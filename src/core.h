@@ -22,7 +22,13 @@
 #endif
 #include "frames.h"
 #include "pixels.h"
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "puff.h"
+#ifdef __cplusplus
+}
+#endif
 #include "physics.h"
 #include "sprites.h"
 #include "lines.h"
@@ -315,6 +321,9 @@ static Pet *evil_wearer(void) { for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i
 /* somebody touched / picked up / told this friend something: whoever wears the head zaps them */
 static void evil_touch(Pet *p) { if (p->alive && !p->evil && !p->popping && p->st != ST_BYE && evil_wearer()) g_zapq |= 1u << p->who; }
 static uint32_t *g_words[SET_COUNT];
+#ifdef __cplusplus
+extern "C"
+#endif
 const unsigned char *cw_blob(int i, unsigned long *len);   /* a character's compressed pixels: art_blobs.c, or main.c's resources */
 static unsigned g_frame;
 static int g_gun, g_weapon, g_gun_sound = 1;
@@ -753,6 +762,7 @@ static void need_frame(Pet *p, int fi, int i)
 static void rot2(double phi, double x, double y, double *ox, double *oy);
 static double half_w(Pet *p) { return FS(p)->half_w * p->s; }
 static double ground_y(Pet *p) { return p->plat ? (double)p->plat_wt : (double)p->work_b; }
+
 static double win_x(Pet *p) { return p->px - CV_W * 0.5 * p->s; }
 static double win_y(Pet *p) { return p->py - CV_GROUND * p->s + p->hop; }
 static double as_x(Pet *p) { return p->fw * 0.5; }               /* feet anchor in sprite pixels */

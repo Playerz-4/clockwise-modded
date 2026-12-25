@@ -124,19 +124,19 @@ jobs:
 
   haiku:
     runs-on: ubuntu-latest
+    container: ghcr.io/haiku/cross-compiler:x86_64-r1beta5
     steps:
       - uses: actions/checkout@v4
-      - name: Install Haiku cross-compiler toolchain
-        run: |
-          curl -fsSL https://raw.githubusercontent.com/haiku/haiku-toolchains-ubuntu/master/fetch.sh | bash -s -- --buildtools
-          export PATH="$PATH:$HOME/haiku/x86_64/bin"
-      - name: Build Clockwise for Haiku
-        run: |
-          export PATH="$PATH:$HOME/haiku/x86_64/bin"
-          cd haiku
-          sh build-haiku.sh
+      - name: Build Clockwise for Haiku (x86_64-unknown-haiku-g++)
+        run: sh haiku/build-haiku.sh
       - name: Zip Haiku binary
-        run: zip -q Clockwise-Haiku.zip Clockwise CREDITS.txt
+        run: |
+          python3 - <<'PY'
+          import zipfile
+          with zipfile.ZipFile('Clockwise-Haiku.zip', 'w', zipfile.ZIP_DEFLATED) as z:
+              z.write('Clockwise')
+              z.write('CREDITS.txt')
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: Clockwise-Haiku
