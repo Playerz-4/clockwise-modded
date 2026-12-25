@@ -4,10 +4,17 @@
 # With the cross-compiler: CXX=x86_64-unknown-haiku-g++ CC=x86_64-unknown-haiku-gcc sh haiku/build-haiku.sh
 # Pick the tools when they are not given.
 if [ -z "$CXX" ]; then
-    if command -v x86_64-unknown-haiku-g++ >/dev/null 2>&1; then CXX=x86_64-unknown-haiku-g++; else CXX=g++; fi
+    if command -v x86_64-unknown-haiku-g++ >/dev/null 2>&1; then
+        CXX=x86_64-unknown-haiku-g++
+    elif [ -x /tools/cross-tools-x86_64/bin/x86_64-unknown-haiku-g++ ]; then
+        PATH="/tools/cross-tools-x86_64/bin:$PATH"; export PATH
+        CXX=x86_64-unknown-haiku-g++
+    else
+        CXX=g++
+    fi
 fi
 if [ -z "$CC" ]; then
-    if [ -z "${CXX##*haiku*}" ]; then CC="${CXX%++}"; else CC=gcc; fi
+    if [ -z "${CXX##*haiku*}" ]; then CC="${CXX%g++}gcc"; else CC=gcc; fi
 fi
 set -e
 cd "$(dirname "$0")/.."
