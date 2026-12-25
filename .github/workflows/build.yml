@@ -135,10 +135,12 @@ jobs:
           export PATH="$PATH:$HOME/haiku/x86_64/bin"
           cd haiku
           sh build-haiku.sh
+      - name: Zip Haiku binary
+        run: zip -q Clockwise-Haiku.zip Clockwise CREDITS.txt
       - uses: actions/upload-artifact@v4
         with:
           name: Clockwise-Haiku
-          path: Clockwise
+          path: Clockwise-Haiku.zip
 
   release:                                    # pushing a v* tag publishes the Releases page
     if: startsWith(github.ref, 'refs/tags/v')
