@@ -1,4 +1,4 @@
-name: Build Clockwise (Windows, Linux, macOS, Android)
+name: Build Clockwise (Windows, Linux, macOS, Android, Haiku)
 
 on:
   push:
@@ -122,9 +122,27 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           sh android/smoke-test.sh
 
+  haiku:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Haiku cross-compiler toolchain
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/haiku/haiku-toolchains-ubuntu/master/fetch.sh | bash -s -- --buildtools
+          export PATH="$PATH:$HOME/haiku/x86_64/bin"
+      - name: Build Clockwise for Haiku
+        run: |
+          export PATH="$PATH:$HOME/haiku/x86_64/bin"
+          cd haiku
+          sh build-haiku.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Clockwise-Haiku
+          path: Clockwise
+
   release:                                    # pushing a v* tag publishes the Releases page
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [windows, linux, macos, web, android]
+    needs: [windows, linux, macos, web, android, haiku]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -149,6 +167,7 @@ jobs:
           | Mac (Intel or Apple Silicon) | Clockwise-macos-universal-intel-arm.zip |
           | Linux x64 (Debian, Arch and others) | Clockwise-linux-x64-debian-arch.AppImage |
           | Android phone or tablet (including Samsung DeX) | Clockwise-android.apk |
+          | Haiku | Clockwise-Haiku.zip |
           | Web (WASM) | Clockwise-web-wasm.zip |
           | Source code, all platforms | Clockwise-source.zip |
 
@@ -156,4 +175,4 @@ jobs:
           Linux: `chmod +x` the AppImage, then run it. Mac: the app is not notarized, so the first time right-click it and choose Open (or allow it in System Settings, Privacy & Security).
           NOTES
           gh release create "$GITHUB_REF_NAME" --title "Clockwise (mod) $GITHUB_REF_NAME" --notes-file notes.md \
-            art/Clockwise-windows-*.zip art/Clockwise-macos-*.zip art/Clockwise-linux-*.AppImage art/Clockwise-web-wasm.zip art/Clockwise-android.apk Clockwise-source.zip
+            art/Clockwise-windows-*.zip art/Clockwise-macos-*.zip art/Clockwise-linux-*.AppImage art/Clockwise-web-wasm.zip art/Clockwise-android.apk art/Clockwise-Haiku.zip Clockwise-source.zip
