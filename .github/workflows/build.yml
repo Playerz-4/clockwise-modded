@@ -13,10 +13,6 @@ jobs:
         run: |
           curl -fsSL https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64.tar.xz | tar -xJ -C ..
           echo "$PWD/../llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64/bin" >> "$GITHUB_PATH"
-      - name: Install msitools/wixl for MSI building
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq msitools wixl wixl-data
       - name: Build x64 and ARM64 exe
         run: |
           for arch in x86_64:x64 aarch64:arm64; do
@@ -27,6 +23,23 @@ jobs:
             zip -q Clockwise-windows-$n.zip Clockwise.exe CREDITS.txt
             rm Clockwise.exe app_res.o
           done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Clockwise-Windows
+          path: Clockwise-windows-*.zip
+
+  windows-msi:                      # MSI setup wizard built independently from the exe job
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install llvm-mingw (x64 and ARM64 compilers)
+        run: |
+          curl -fsSL https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64.tar.xz | tar -xJ -C ..
+          echo "$PWD/../llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64/bin" >> "$GITHUB_PATH"
+      - name: Install msitools/wixl for MSI building
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq msitools wixl wixl-data
       - name: Build MSI installers with wixl
         run: |
           for arch in x86_64:x64 aarch64:arm64; do
@@ -41,10 +54,8 @@ jobs:
           done
       - uses: actions/upload-artifact@v4
         with:
-          name: Clockwise-Windows
-          path: |
-            Clockwise-windows-*.zip
-            Clockwise-windows-installer-*.zip
+          name: Clockwise-Windows-MSI
+          path: Clockwise-windows-installer-*.zip
 
   linux:
     runs-on: ubuntu-22.04
@@ -195,7 +206,7 @@ jobs:
 
   release:                                    # pushing a v* tag publishes the Releases page
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [windows, linux, macos, web, android, haiku]
+    needs: [windows, windows-msi, linux, macos, web, android, haiku]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -228,5 +239,30 @@ jobs:
           Android: open the APK and allow installing from that source, then allow "Display over other apps". To update, uninstall the old one first.
           Linux: `chmod +x` the AppImage, then run it. Mac: the app is not notarized, so the first time right-click it and choose Open (or allow it in System Settings, Privacy & Security).
           NOTES
-          gh release create "$GITHUB_REF_NAME" --title "Clockwise (mod) $GITHUB_REF_NAME" --notes-file notes.md \
-            art/Clockwise-windows-*.zip art/Clockwise-windows-installer-*.zip art/Clockwise-macos-*.zip art/Clockwise-linux-*.AppImage art/Clockwise-android.apk art/Clockwise-Haiku.zip art/Clockwise-web-wasm.zip
+          # Idempotent retries: drop any leftover release for this tag from an earlier attempt.
+          gh release delete "$GITHUB_REF_NAME" --yes 2>/dev/null || true
+          # Create as a draft, upload one asset at a time with retries (uploads.github.com
+          # occasionally 404s on parallel uploads), then publish.
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
+            --title "Clockwise (mod) $GITHUB_REF_NAME" --notes-file notes.md
+          for f in \
+            art/Clockwise-windows-x64.zip \
+            art/Clockwise-windows-arm64.zip \
+            art/Clockwise-windows-installer-x64.zip \
+            art/Clockwise-windows-installer-arm64.zip \
+            art/Clockwise-macos-universal-intel-arm.zip \
+            art/Clockwise-linux-*.AppImage \
+            art/Clockwise-android.apk \
+            art/Clockwise-Haiku.zip \
+            art/Clockwise-web-wasm.zip; do
+            ok=0
+            for try in 1 2 3 4 5; do
+              if gh release upload "$GITHUB_REF_NAME" "$f" --clobber; then ok=1; break; fi
+              echo "upload of $f failed (attempt $try), retrying in 5s..."
+              sleep 5
+            done
+            [ "$ok" = 1 ] || { echo "could not upload $f"; exit 1; }
+          done
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest
+          gh release view "$GITHUB_REF_NAME" --json url,isDraft,tagName,assets \
+            --jq '"published " + .url + " with " + (.assets | length | tostring) + " assets"'
