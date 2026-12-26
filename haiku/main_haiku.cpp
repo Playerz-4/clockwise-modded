@@ -1125,9 +1125,17 @@ CwView::~CwView()
 
 void CwView::Draw(BRect updateRect)
 {
+    /* The view has a B_TRANSPARENT_COLOR background, so the app server does not erase
+       it for us and old sprite pixels would stay in the window buffer.  Erase the dirty
+       rectangle to fully transparent ourselves: in B_OP_COPY mode the drawing engine
+       copies the source alpha, and B_TRANSPARENT_COLOR has alpha 0, so this makes the
+       pixels see-through again (the desktop/other windows behind show through) without
+       ever hiding the window. */
+    SetDrawingMode(B_OP_COPY);
+    SetHighColor(B_TRANSPARENT_COLOR);
+    FillRect(updateRect);
     if (!bmp || !bmp->IsValid()) return;
-    /* Transparent view: draw only the sprite pixels with per-pixel alpha.  The rest of
-       the window is not erased, so the live desktop or other windows stay visible. */
+    /* Now composite only the sprite pixels with per-pixel alpha. */
     BRect src = updateRect & bmp->Bounds();
     if (!src.IsValid()) return;
     SetDrawingMode(B_OP_ALPHA);
@@ -1181,18 +1189,6 @@ void CwWindow::present_region(const uint32_t *src, int W, int H, int x, int y, i
     if (ry + rh > H) rh = H - ry;
     if (rw <= 0 || rh <= 0) return;
     if (!Lock()) return;
-    /* Save the old bitmap bits before overwriting, so the probe can compare
-       against the previous frame's pixels instead of the new ones (which would
-       incorrectly cause the probe to break too early and leave ghost marks). */
-    uint8_t *old_bmp_bits = NULL;
-    int32_t old_bpr = 0;
-    if (view->bmp && view->bmp->IsValid()) {
-        old_bmp_bits = (uint8_t *)malloc((size_t)bw * bh * 4);
-        if (old_bmp_bits) {
-            memcpy(old_bmp_bits, view->bmp->Bits(), (size_t)bw * bh * 4);
-            old_bpr = view->bmp->BytesPerRow();
-        }
-    }
     int resized = (W != bw || H != bh || !view->bmp || !view->bmp->IsValid());
     if (resized) {
         delete view->bmp;
@@ -1203,7 +1199,7 @@ void CwWindow::present_region(const uint32_t *src, int W, int H, int x, int y, i
            is BRect(0, 0, w, h) = w+1 pixels.  Size the window to exactly W x H pixels. */
         ResizeTo(W - 1, H - 1);
         view->ResizeTo(W - 1, H - 1);
-        if (!view->bmp || !view->bmp->IsValid()) { free(old_bmp_bits); bw = bh = 0; Unlock(); return; }
+        if (!view->bmp || !view->bmp->IsValid()) { bw = bh = 0; Unlock(); return; }
     }
     int x0 = resized ? 0 : rx, y0 = resized ? 0 : ry;
     int x1 = resized ? W : rx + rw, y1 = resized ? H : ry + rh;
@@ -1213,86 +1209,24 @@ void CwWindow::present_region(const uint32_t *src, int W, int H, int x, int y, i
         for (int yy = y0; yy < y1; yy++)
             memcpy(d + (size_t)yy * bpr + (size_t)x0 * 4, src + (size_t)yy * W + x0, (size_t)(x1 - x0) * 4);
     }
-    /* A transparent window keeps the screen pixels it did not draw, and Haiku never repaints
-       the real background under a window that is still on screen.  To change a sprite in
-       place, hide the window, give the desktop and the windows below a moment to repaint
-       the area, then move it and show it again. */
-    /* A transparent window cannot erase old sprite pixels by itself: the desktop and the
-       windows below must repaint the vacated area.  Hide this window and every other
-       Clockwise window that overlaps the old or the new frame, then wait only until the
-       old sprite pixels are really gone (probe one opaque sprite pixel on the screen).
-       This keeps the hidden time to a few milliseconds instead of a fixed delay. */
-    CwWindow *others[160]; int no = 0;
-    int ux0 = x, uy0 = y, ux1 = x + W - 1, uy1 = y + H - 1;
-    if (fw > 0) {
-        if (fx < ux0) ux0 = fx; if (fy < uy0) uy0 = fy;
-        if (fx + fw - 1 > ux1) ux1 = fx + fw - 1; if (fy + fh - 1 > uy1) uy1 = fy + fh - 1;
+    /* The view erases its dirty rectangle to transparent in Draw() before drawing the new
+       frame, so we can keep the window on screen all the time.  No Hide()/Show() cycle and
+       no waiting for the desktop to repaint underneath: the window updates in place, which
+       removes the flashing. */
+    if (fx != x || fy != y) {
+        MoveTo(x, y);
+        fx = x; fy = y;
     }
     int was_hidden = IsHidden();
-    if (!was_hidden) {
-        int probe_ok = (view->bmp && view->bmp->IsValid() && fw > 0 && fh > 0);
-        for (int i = 0; i < g_nallwins; i++) {
-            CwWindow *o = g_allwins[i];
-            if (o == this || o->IsHidden()) continue;
-            BRect fr = o->Frame();
-            if (fr.left <= ux1 && fr.right >= ux0 && fr.top <= uy1 && fr.bottom >= uy0) {
-                o->Hide();
-                o->Sync();
-                if (no < 160) others[no++] = o;
-            }
-        }
-        Hide();
-        Sync();
+    if (was_hidden) {
         Unlock();
-        if (probe_ok) {
-            /* Wait until every dark opaque pixel of the old picture has been repainted on
-               screen.  Ghosts of old text and outlines are dark pixels, so this catches
-               all of them, not just a sample.  We use the saved old bitmap data (ob/obpr)
-               instead of view->bmp->Bits() which now contains the new frame. */
-            const uint8_t *ob = old_bmp_bits ? old_bmp_bits : (const uint8_t *)view->bmp->Bits();
-            int32 obpr = old_bmp_bits ? old_bpr : view->bmp->BytesPerRow();
-            BBitmap probe(BRect(0, 0, fw - 1, fh - 1), B_RGB32);
-            BScreen screen;
-            BRect r(fx, fy, fx + fw - 1, fy + fh - 1);
-            for (int t = ob && obpr > 0 ? 0 : 100; t < 100; t++) {
-                int left = 1;
-                if (probe.InitCheck() == B_OK && screen.ReadBitmap(&probe, false, &r) == B_OK) {
-                    const uint8_t *pb = (const uint8_t *)probe.Bits();
-                    int32 pbpr = probe.BytesPerRow();
-                    if (pb && ob) {
-                        left = 0;
-                        for (int ty = 0; ty < fh && !left; ty++) {
-                            const uint32_t *orow = (const uint32_t *)(ob + (size_t)ty * obpr);
-                            const uint32_t *prow = (const uint32_t *)(pb + (size_t)ty * pbpr);
-                            for (int tx = 0; tx < fw; tx++) {
-                                uint32_t o = orow[tx];
-                                if ((o >> 24) < 250) continue;
-                                int rr = (o >> 16) & 255, gg = (o >> 8) & 255, bb = o & 255;
-                                if (rr + gg + bb > 300) continue;     /* only dark pixels */
-                                if ((prow[tx] & 0x00FFFFFFu) == (o & 0x00FFFFFFu)) { left = 1; break; }
-                            }
-                        }
-                    }
-                }
-                if (!left) break;
-                snooze(500);
-            }
-        } else snooze(3000);
+        Show();
         if (!Lock()) return;
     }
-    /* Show() starts the window's message loop. The first Show() leaves the window
-       unlocked, so release our lock before Show() and take it again afterwards. */
-    Unlock();
-    Show();
-    if (!Lock()) return;
     if (resized) view->Invalidate();
     else view->Invalidate(BRect(x0, y0, x1 - 1, y1 - 1));
+    fw = W; fh = H;
     Unlock();
-    /* Free the saved old bitmap data — it has been used for the probe. */
-    free(old_bmp_bits);
-    for (int i = 0; i < no; i++) {
-        if (others[i]->Lock()) { others[i]->Show(); others[i]->view->Invalidate(); others[i]->Unlock(); }
-    }
 }
 
 /* ------------------------------------------------------------------ input queue
