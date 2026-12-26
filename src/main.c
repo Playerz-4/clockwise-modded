@@ -261,7 +261,7 @@ static ULONGLONG g_discord_last_try, g_discord_start_ms;
 static const char *discord_client_id(void)
 {
     const char *e = getenv("CLOCKWISE_DISCORD_CLIENT_ID");
-    return (e && *e) ? e : "1234567890";
+    return (e && *e) ? e : "1246289692941484072";
 }
 
 /* Discord IPC frame: 4-byte LE opcode, 4-byte LE length, then JSON */
