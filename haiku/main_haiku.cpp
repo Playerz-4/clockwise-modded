@@ -1014,8 +1014,8 @@ void CwView::Draw(BRect updateRect)
 }
 
 CwWindow::CwWindow(BRect frame, int k, int w)
-    : BWindow(frame, "Clockwise", B_FLOATING_WINDOW_LOOK, B_FLOATING_APP_WINDOW_FEEL,
-              B_NOT_MOVABLE | B_NOT_RESIZABLE | B_NOT_ZOOMABLE | B_NOT_CLOSABLE | B_AVOID_FRONT),
+    : BWindow(frame, "Clockwise", B_NO_BORDER_WINDOW_LOOK, B_NORMAL_WINDOW_FEEL,
+              B_NOT_MOVABLE | B_NOT_RESIZABLE | B_NOT_ZOOMABLE | B_NOT_CLOSABLE | B_AVOID_FOCUS),
       view(NULL), kind(k), who(w), bits(NULL), bw(0), bh(0)
 {
     view = new CwView(Bounds());
@@ -1038,6 +1038,13 @@ void CwWindow::present_bits(const uint32_t *src, int W, int H, int x, int y, int
     (void)alpha;
     if (!src || W <= 0 || H <= 0) return;
     if (!Lock()) return;
+    if (IsHidden()) {
+        /* Show() starts the window's message loop. The first Show() leaves the window
+           unlocked, so release our lock before Show() and take it again afterwards. */
+        Unlock();
+        Show();
+        if (!Lock()) return;
+    }
     if (W != bw || H != bh) {
         if (view->bmp) { delete view->bmp; view->bmp = NULL; }
         view->bmp = new BBitmap(BRect(0, 0, W - 1, H - 1), B_RGBA32);
@@ -1051,7 +1058,6 @@ void CwWindow::present_bits(const uint32_t *src, int W, int H, int x, int y, int
             memcpy((uint8_t *)d + (size_t)row * bpr, src + (size_t)row * W, (size_t)W * 4);
     }
     MoveTo(x, y);
-    if (IsHidden()) Show();
     view->Invalidate();
     Unlock();
 }
@@ -1166,10 +1172,11 @@ int main(int argc, char **argv)
     srand((unsigned)(time(NULL) ^ (getpid() << 8)));
     bl_seed_state ^= (uint32_t)time(NULL) * 2654435761u;
     ini_load();
-    read_workarea();
 
+    /* The application object must exist before BScreen is used. */
     CwApp *app = new CwApp();
     app->SetName("Clockwise & family");
+    read_workarea();
 
     core_init();
     sound_init();
