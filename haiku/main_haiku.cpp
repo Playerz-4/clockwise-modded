@@ -1128,19 +1128,15 @@ void CwView::Draw(BRect updateRect)
     if (!bmp || !bmp->IsValid()) return;
     /* The view has a B_TRANSPARENT_COLOR background (set in the view constructor),
        so the app server does not erase it for us.  To avoid ghost marks from old sprite
-       pixels we clear the update rectangle to fully transparent (alpha 0) before drawing
-       the new frame, using B_ALPHA_CLEAR blending mode.  This makes the pixels
-       see-through so the desktop/other windows show behind, without ever hiding the window. */
+       pixels we must clear the update rectangle to transparent (alpha 0) before drawing
+       the new frame. */
     BRect src = updateRect & bmp->Bounds();
     if (!src.IsValid()) return;
-    /* Clear the rect to transparent using B_ALPHA_CLEAR: the drawing engine writes
-       alpha=0 to the destination, erasing old sprite pixels in-place. */
-    SetDrawingMode(B_OP_ALPHA);
-    SetBlendingMode(B_PIXEL_ALPHA, B_ALPHA_CLEAR);
-    DrawBitmap(bmp, src, src);
-    /* Now compose the sprite pixels with per-pixel alpha over the cleared area. */
-    SetDrawingMode(B_OP_ALPHA);
-    SetBlendingMode(B_PIXEL_ALPHA, B_ALPHA_OVERLAY);
+    /* Clear the update rectangle to transparent (alpha 0) so old sprite pixels
+       are erased in-place: the desktop/other windows show behind without
+       ever hiding the window. */
+    SetHighColor(B_TRANSPARENT_COLOR);
+    FillRect(updateRect);
     DrawBitmap(bmp, src, src);
 }
 
