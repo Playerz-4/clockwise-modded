@@ -401,7 +401,7 @@ typedef struct {
 
 static Window make_pet_win(int kind, int who)
 {
-    CwWindow *w = new CwWindow(BRect(0, 0, 10, 10), kind, who);
+    CwWindow *w = new CwWindow(BRect(0, 0, 0, 0), kind, who);
     return (Window)w;
 }
 
@@ -1286,7 +1286,14 @@ void CwWindow::present_bits(const uint32_t *src, int W, int H, int x, int y, int
         if (view->bmp) { delete view->bmp; view->bmp = NULL; }
         view->bmp = new BBitmap(BRect(0, 0, W - 1, H - 1), B_RGBA32);
         bw = W; bh = H;
-        ResizeTo(W, H);
+        /* Haiku BRect and BWindow::Bounds() are inclusive: a frame of width W has pixels
+           0..W-1, and ResizeTo(w, h) makes the frame Right() = left + w, so Bounds()
+           is BRect(0, 0, w, h) = w+1 pixels.  ResizeTo(W, H) would leave one extra
+           column and row beside the W x H bitmap, painted with the view color (the
+           background at the window corner).  That showed as colored 1-px lines at
+           window edges.  Size the window to exactly W x H pixels. */
+        ResizeTo(W - 1, H - 1);
+        view->ResizeTo(W - 1, H - 1);
     }
     MoveTo(x, y);
     fx = x; fy = y; fw = W; fh = H;
