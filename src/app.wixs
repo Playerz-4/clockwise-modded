@@ -24,7 +24,7 @@
       <Directory Id="ProgramFiles64Folder">
         <Directory Id="INSTALLDIR" Name="Clockwise">
           <Component Id="ProductComponent" Guid="{GUID-PRODUCT}">
-            <File Id="exe" Name="Clockwise.exe" Source="..\..\Clockwise.exe" />
+            <File Id="exe" Name="Clockwise.exe" Source="Clockwise.exe" />
             <File Id="credits" Name="CREDITS.txt" Source="..\..\CREDITS.txt" />
           </Component>
         </Directory>
@@ -40,7 +40,7 @@
                       Description="Desktop pets for Windows"
                       WorkingDirectory="INSTALLDIR"
                       Icon="Clockwise.exe">
-            <Icon Id="MenuIcon" SourceFile="..\..\res\clockwise.ico" />
+            <Icon Id="MenuIcon" SourceFile="..\res\clockwise.ico" />
             <TargetRef Id="ExeTarget" />
           </Shortcut>
         </Directory>
@@ -54,7 +54,7 @@
                   Description="Desktop pets for Windows"
                   WorkingDirectory="INSTALLDIR"
                   Icon="Clockwise.exe">
-          <Icon Id="DesktopIcon" SourceFile="..\..\res\clockwise.ico" />
+          <Icon Id="DesktopIcon" SourceFile="..\res\clockwise.ico" />
           <TargetRef Id="ExeTarget" />
         </Shortcut>
       </Component>

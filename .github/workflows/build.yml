@@ -31,10 +31,11 @@ jobs:
       - name: Build MSI installer with WiX
         run: |
           export PATH="/opt/wix/bin:$PATH"
+          cp Clockwise.exe src/Clockwise.exe
           candle -out SolarWxl.wixobj src/app.wixs
           light -out Clockwise.msi SolarWxl.wixobj
           zip -q Clockwise-windows-installer-$n.zip Clockwise.msi
-          rm Clockwise.msi SolarWxl.wixobj
+          rm src/Clockwise.exe SolarWxl.wixobj Clockwise.msi
       - uses: actions/upload-artifact@v4
         with:
           name: Clockwise-Windows
