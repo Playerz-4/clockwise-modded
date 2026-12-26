@@ -227,12 +227,14 @@ static void bg_store(void)
 }
 
 /* Compare a fresh screen read with the stored background.  Returns the number of pixels
-   that changed outside our windows and outside rectangles we just left. */
-static int bg_changed(void)
+   that changed outside our windows and outside rectangles we just left, and a hash of
+   which pixels changed (to check next time that the change is still there). */
+static int bg_changed(uint32_t *hash_out)
 {
+    uint32_t hash = 2166136261u;
     int W, H, ox, oy;
     uint32_t *nb = bg_read(&W, &H, &ox, &oy);
-    if (!nb) return 0;
+    if (!nb) { if (hash_out) *hash_out = 0; return 0; }
     int changed = 0;
     if (g_bg && g_bgw == W && g_bgh == H && g_bgx == ox && g_bgy == oy) {
         bigtime_t now = system_time();
@@ -246,10 +248,13 @@ static int bg_changed(void)
                 if (nb[idx] == g_bg[idx]) continue;
                 if (bg_protected(x + ox, sy, now)) continue;
                 changed++;
+                hash = (hash ^ (uint32_t)idx) * 16777619u;
+                hash = (hash ^ nb[idx]) * 16777619u;
             }
         }
     }
     free(nb);
+    if (hash_out) *hash_out = hash;
     return changed;
 }
 
@@ -722,10 +727,11 @@ static void gore_tick(int refreshed)
         }
         bl_step(g->b, rp, n);
         int r[4];
-        if (bl_draw(g->b, g->bits, r)) {
-            CwWindow *cw = cw_lookup(g->wnd);
-            if (cw) { cw->present_bits(g->bits, g->w, g->h, g->x, g->y, 255); g->mapped = 1; }
-        }
+        bl_draw(g->b, g->bits, r);
+        /* Redraw the overlay every tick: it sits above the other windows, so it must show
+           the current positions of all pets, not the ones from the last blood update. */
+        CwWindow *cw = cw_lookup(g->wnd);
+        if (cw) { cw->present_bits(g->bits, g->w, g->h, g->x, g->y, 255); g->mapped = 1; }
         if (bl_busy(g->b)) g->idle = 0;
         else if (++g->idle > 400) gore_free(g);
     }
@@ -1200,7 +1206,7 @@ void CwWindow::compose_locked(void)
     int W = lw, H = lh;
     int sx0 = lx, sy0 = ly, sx1 = lx + W - 1, sy1 = ly + H - 1;
     /* Other sprites that overlap this window.  Each window paints all of our sprites that
-       lie under it, so overlapping pets, bubbles and rope do not erase each other. */
+       lie under it, so overlapping pets, bubbles, blood and rope do not erase each other. */
     struct { CwWindow *o; int x0, y0, x1, y1; } ov[80];
     int nov = 0;
     for (int i = 0; i < g_nallwins && nov < 80; i++) {
@@ -1225,23 +1231,34 @@ void CwWindow::compose_locked(void)
     }
     uint32_t *d = (uint32_t *)view->bmp->Bits();
     int32_t bpr = view->bmp->BytesPerRow();
+    /* 1. the desktop picture */
+    for (int row = 0; row < H; row++) {
+        uint32_t *o = (uint32_t *)((uint8_t *)d + (size_t)row * bpr);
+        int gy = ly + row;
+        for (int col = 0; col < W; col++)
+            o[col] = 0xFF000000u | (bg_at(lx + col, gy) & 0x00FFFFFFu);
+    }
+    /* 2. other sprites, each only over its clipped rectangle */
+    for (int k = 0; k < nov; k++) {
+        CwWindow *ow = ov[k].o;
+        for (int gy = ov[k].y0; gy <= ov[k].y1; gy++) {
+            uint32_t *o = (uint32_t *)((uint8_t *)d + (size_t)(gy - ly) * bpr);
+            const uint32_t *os = ow->last_src + (size_t)(gy - ow->ly) * ow->lw;
+            for (int gx = ov[k].x0; gx <= ov[k].x1; gx++) {
+                uint32_t sp = os[gx - ow->lx];
+                if (sp >> 24) o[gx - lx] = comp_over_bg(sp, o[gx - lx]);
+            }
+        }
+    }
+    /* 3. this window's own sprite on top */
     for (int row = 0; row < H; row++) {
         uint32_t *o = (uint32_t *)((uint8_t *)d + (size_t)row * bpr);
         const uint32_t *s = last_src + (size_t)row * W;
-        int gy = ly + row;
         for (int col = 0; col < W; col++) {
-            int gx = lx + col;
             uint32_t sp = s[col];
-            if ((sp >> 24) == 255) { o[col] = 0xFF000000u | (sp & 0x00FFFFFFu); continue; }
-            uint32_t base = 0xFF000000u | (bg_at(gx, gy) & 0x00FFFFFFu);
-            for (int k = 0; k < nov; k++) {
-                if (gx < ov[k].x0 || gx > ov[k].x1 || gy < ov[k].y0 || gy > ov[k].y1) continue;
-                CwWindow *ow = ov[k].o;
-                uint32_t os = ow->last_src[(size_t)(gy - ow->ly) * ow->lw + (gx - ow->lx)];
-                if (os >> 24) base = comp_over_bg(os, base);
-            }
-            if (sp >> 24) base = comp_over_bg(sp, base);
-            o[col] = base;
+            if (!(sp >> 24)) continue;
+            if ((sp >> 24) == 255) o[col] = 0xFF000000u | (sp & 0x00FFFFFFu);
+            else o[col] = comp_over_bg(sp, o[col]);
         }
     }
     /* Match the view color to the background at the window corner, to reduce flicker. */
@@ -1285,28 +1302,41 @@ void CwWindow::present_bits(const uint32_t *src, int W, int H, int x, int y, int
     Unlock();
 }
 
+/* ------------------------------------------------------------------ input queue
+ * All game logic (core.h) runs on the main loop thread only.  A window's message thread
+ * must not call into it: shooting a pet changes rigid-body state, creates the blood window
+ * and touches the window list, and doing that beside the main loop froze the app.  So window
+ * threads only put an event in this queue and the main loop handles it. */
+typedef struct { int type; int who; int buttons; int clicks; } CwInput;   /* type 0 press, 1 release, 2 menu */
+static CwInput g_inq[64];
+static volatile int g_inq_n;
+
+static void queue_input(int type, int who, int buttons, int clicks)
+{
+    int i = __sync_fetch_and_add(&g_inq_n, 1);
+    if (i >= 0 && i < 64) {
+        g_inq[i].type = type; g_inq[i].who = who; g_inq[i].buttons = buttons; g_inq[i].clicks = clicks;
+    }
+    __sync_synchronize();
+}
+
 void CwWindow::MessageReceived(BMessage *message)
 {
     switch (message->what) {
     case B_MOUSE_DOWN: {
-        BPoint where;
         int32 buttons = 0, clicks = 1;
-        message->FindPoint("where", &where);
         message->FindInt32("buttons", &buttons);
         message->FindInt32("clicks", &clicks);
-        if (kind == 0 && who >= 0 && who < WHO_COUNT) {
-            Pet *p = &g_pets[who];
-            if (p->alive) handle_press(p, (uint32)buttons, (int)clicks);
+        if (kind >= 0 && kind <= 3) {
+            int w = (kind == 0 || kind == 1) ? who : -2;   /* -2: overlay window, find the pet under the pointer */
+            int menu = (buttons & B_SECONDARY_MOUSE_BUTTON) && !(buttons & B_PRIMARY_MOUSE_BUTTON);
+            queue_input(menu ? 2 : 0, w, (int)buttons, (int)clicks);
         }
         break;
     }
-    case B_MOUSE_UP: {
-        if (kind == 0 && who >= 0 && who < WHO_COUNT) {
-            Pet *p = &g_pets[who];
-            if (p->alive && p->pressed) pet_mouse_up(p);
-        }
+    case B_MOUSE_UP:
+        if (kind >= 0 && kind <= 3) queue_input(1, (kind == 0 || kind == 1) ? who : -2, 0, 0);
         break;
-    }
     default:
         BWindow::MessageReceived(message);
         break;
@@ -1330,28 +1360,42 @@ void CwView::MessageReceived(BMessage *message)
    Used when the screen behind changed (for example boot splash to desktop at login). */
 static void bg_full_recapture(void)
 {
+    int ok = 1, hid_any = 0;
     for (int i = 0; i < g_nallwins; i++) {
         CwWindow *cw = g_allwins[i];
-        if (!cw->Lock()) continue;
         cw->hid_for_cap = 0;
-        if (!cw->IsHidden()) { cw->Hide(); cw->Sync(); cw->hid_for_cap = 1; }
+        if (!cw->Lock()) { ok = 0; continue; }
+        if (!cw->IsHidden()) { cw->Hide(); cw->Sync(); cw->hid_for_cap = 1; hid_any = 1; }
         cw->Unlock();
     }
-    /* Wait until the exposed desktop has repainted: two equal reads in a row. */
-    usleep(150000);
-    uint32_t prev = 0;
-    for (int tries = 0; tries < 12; tries++) {
-        bg_store();
-        uint32_t h = bg_checksum();
-        if (tries > 0 && h == prev) break;
-        prev = h;
-        usleep(80000);
+    /* If any window could not be hidden, do not store a snapshot with it in it. */
+    if (ok) {
+        for (int i = 0; i < g_nallwins; i++) {
+            CwWindow *cw = g_allwins[i];
+            if (!cw->hid_for_cap) continue;
+            if (!cw->Lock()) { ok = 0; break; }
+            int still = !cw->IsHidden();
+            cw->Unlock();
+            if (still) { ok = 0; break; }
+        }
+    }
+    if (ok && hid_any) {
+        /* Wait until the exposed desktop has repainted: two equal reads in a row. */
+        usleep(150000);
+        uint32_t prev = 0;
+        for (int tries = 0; tries < 12; tries++) {
+            bg_store();
+            uint32_t h = bg_checksum();
+            if (tries > 0 && h == prev) break;
+            prev = h;
+            usleep(80000);
+        }
     }
     for (int i = 0; i < g_nallwins; i++) {
         CwWindow *cw = g_allwins[i];
         if (!cw->hid_for_cap) continue;
         cw->hid_for_cap = 0;
-        if (!cw->Lock()) continue;
+        if (!cw->Lock()) { cw->Show(); continue; }
         cw->compose_locked();
         cw->Unlock();
         cw->Show();
@@ -1366,23 +1410,66 @@ static double now_s(void)
     return t.tv_sec + t.tv_nsec * 1e-9;
 }
 
+static int g_pend_ok, g_pend_count;
+static uint32_t g_pend_hash;
+
+static void process_input(void)
+{
+    int n = g_inq_n;
+    if (n > 64) n = 64;
+    CwInput q[64];
+    for (int i = 0; i < n; i++) q[i] = g_inq[i];
+    __sync_synchronize();
+    g_inq_n = 0;
+    for (int i = 0; i < n; i++) {
+        int who = q[i].who;
+        Pet *p = NULL;
+        if (who >= 0 && who < WHO_COUNT) p = &g_pets[who];
+        else if (who == -2) { int x, y; pointer_pos(&x, &y); p = pet_at(x, y); }
+        if (q[i].type == 2) {
+            if (p && p->alive && p->st != ST_BYE) show_menu(p);
+        } else if (q[i].type == 0) {
+            if (p && p->alive) handle_press(p, (uint32)q[i].buttons, q[i].clicks);
+        } else if (q[i].type == 1) {
+            if (who == -2) {
+                for (int k = 0; k < WHO_COUNT; k++)
+                    if (g_pets[k].alive && (g_pets[k].pressed || g_pets[k].dragging)) pet_mouse_up(&g_pets[k]);
+            } else if (p && p->alive && (p->pressed || p->dragging)) pet_mouse_up(p);
+        }
+        /* a menu can open and run its own message loop; events queued meanwhile are
+           meant for the menu, not for the pets, so drop any that arrived during it */
+        int extra = g_inq_n;
+        if (extra > 64) extra = 64;
+        if (extra > 0) g_inq_n = 0;
+    }
+}
+
 static void run_frames(void)
 {
     static int busy;
     if (busy) return;
     busy = 1;
+    process_input();
     poll_pointer();
     bigtime_t nowt = system_time();
     if (nowt - g_bg_time > 2000000) {
-        int changed = bg_changed();
+        uint32_t hash = 0;
+        int changed = bg_changed(&hash);
         g_bg_time = nowt;
         /* When the screen behind changes a lot, take a clean snapshot with our windows hidden:
-           early after start (boot splash to desktop), or later when the wallpaper changes. */
+           early after start (boot splash to desktop), or later when the wallpaper changes.
+           Require the same change in two checks in a row, so a menu that is opened and closed
+           quickly is not stored in the background. */
         bigtime_t limit = (nowt - g_bg_start < 60000000) ? 4000 : 15000;
         if (changed > limit) {
-            if (g_debug) fprintf(stderr, "cw: full recapture changed=%d at %lld ms\n", changed, (long long)((nowt - g_bg_start) / 1000));
-            bg_full_recapture();
-        }
+            if (g_pend_ok && g_pend_hash == hash && g_pend_count == changed) {
+                g_pend_ok = 0;
+                if (g_debug) fprintf(stderr, "cw: full recapture changed=%d at %lld ms\n", changed, (long long)((nowt - g_bg_start) / 1000));
+                bg_full_recapture();
+            } else {
+                g_pend_ok = 1; g_pend_hash = hash; g_pend_count = changed;
+            }
+        } else g_pend_ok = 0;
     }
     double now = now_s();
     int guard = 0;
