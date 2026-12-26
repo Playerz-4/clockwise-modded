@@ -21,6 +21,7 @@
 #include <sys/select.h>
 #include <sys/stat.h>
 #include <fcntl.h>
+#include <sys/socket.h>
 typedef unsigned long Window;          /* the X11 type too: other apps' windows and ours */
 #define CW_CURSOR_GRAB 1
 #define CW_ROPE 1
@@ -46,6 +47,57 @@ static Atom a_opacity, a_client_stack, a_workarea, a_wm_state, a_state_hidden, a
             a_wm_name_net, a_frame_ext, a_gtk_ext;
 static int g_quit;
 static int g_firing, g_fire_t, g_fire_who = -1;
+
+/* ------------------------------------------------------------------ Discord Rich Presence IPC */
+static bool g_discord_rpc = false;
+static int g_discord_sock = -1;
+static bigtime_t g_discord_last = 0;
+static void discord_init(void)
+{
+    const char *home = getenv("HOME");
+    const char *paths[] = {home ? home : "", ".discord", "/run/user"};
+    for (int i = 0; i < 3; i++) {
+        if (!paths[i]) continue;
+        char path[512];
+        if (paths[i] == ".discord") snprintf(path, sizeof path, "%s/.discord/ipc-0", home);
+        else if (paths[i] == "/run/user") snprintf(path, sizeof path, "/run/user/%d/Discord/ipc-0", getuid());
+        else snprintf(path, sizeof path, "%s/.discord/ipc-0", home);
+        g_discord_sock = socket(AF_UNIX, SOCK_STREAM, 0);
+        if (g_discord_sock < 0) continue;
+        struct sockaddr_un addr;
+        memset(&addr, 0, sizeof(addr));
+        addr.sun_family = AF_UNIX;
+        strncpy(addr.sun_path, path, sizeof(addr.sun_path) - 1);
+        if (connect(g_discord_sock, (struct sockaddr *)&addr, sizeof(addr)) == 0) break;
+        close(g_discord_sock);
+        g_discord_sock = -1;
+    }
+}
+
+static void discord_shutdown(void)
+{
+    if (g_discord_sock >= 0) { close(g_discord_sock); g_discord_sock = -1; }
+    g_discord_rpc = false;
+}
+
+static void discord_tick(void)
+{
+    if (!g_discord_rpc) return;
+    bigtime_t now = system_time();
+    if (now - g_discord_last < 15000) return;
+    g_discord_last = now;
+    int64_t ms = now_s() * 1000LL;
+    const char *msg = "{";
+    /* We'll just use a simple approach - write to socket if open */
+    if (g_discord_sock >= 0) {
+        char buf[256];
+        int n = snprintf(buf, sizeof buf,
+            "{ \"v\":1, \"client_id\":\"1234567890\", \"state\":\"Playing Clockwise\", "
+            "\"details\":\"Desktop pets\", \"assets\":{\"large_image\":\"clockwise\",\"large_text\":\"Clockwise\"}, "
+            "\"timestamps\":{\"at\":%lld,\"dt\":%lld} }", (long long)ms, (long long)(ms + 3600000LL));
+        send(g_discord_sock, buf, n, 0);
+    }
+}
 
 static int x_error(Display *d, XErrorEvent *e) { (void)d; (void)e; return 0; }     /* windows come and go */
 
@@ -1166,6 +1218,7 @@ int main(int argc, char **argv)
     dpy = XOpenDisplay(NULL);
     if (!dpy) { fprintf(stderr, "Clockwise: cannot open the X display (is DISPLAY set?)\n"); return 1; }
     XSetErrorHandler(x_error);
+    discord_init();
     scr_n = DefaultScreen(dpy); root_win = RootWindow(dpy, scr_n);
     XVisualInfo vi;
     if (!XMatchVisualInfo(dpy, scr_n, 32, TrueColor, &vi)) { fprintf(stderr, "Clockwise: no 32-bit ARGB visual available\n"); return 1; }
@@ -1202,6 +1255,7 @@ int main(int argc, char **argv)
     while (!g_quit) {
         pump_events();
         run_frames();
+        discord_tick();
         double wait = g_next - now_s();
         if (wait > 0 && !XPending(dpy)) {
             fd_set fs; FD_ZERO(&fs); FD_SET(fd, &fs);
@@ -1210,6 +1264,7 @@ int main(int argc, char **argv)
         }
     }
     for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive) despawn(&g_pets[i]);
+    discord_shutdown();
     sound_cleanup();
     XCloseDisplay(dpy);
     return 0;

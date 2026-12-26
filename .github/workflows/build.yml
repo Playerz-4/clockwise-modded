@@ -13,7 +13,12 @@ jobs:
         run: |
           curl -fsSL https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64.tar.xz | tar -xJ -C ..
           echo "$PWD/../llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64/bin" >> "$GITHUB_PATH"
-      - name: Build x64 and ARM64
+      - name: Install WiX toolset for MSI building
+        run: |
+          wget -q https://github.com/wixtoolset/wix3/releases/download/wix31122/wix311-binaries.zip -O /tmp/wix.zip
+          unzip -o /tmp/wix.zip -d /opt/wix
+          export PATH="/opt/wix/bin:$PATH"
+      - name: Build x64 and ARM64 exe
         run: |
           for arch in x86_64:x64 aarch64:arm64; do
             t=${arch%:*}-w64-mingw32; n=${arch#*:}
@@ -23,10 +28,19 @@ jobs:
             zip -q Clockwise-windows-$n.zip Clockwise.exe CREDITS.txt
             rm Clockwise.exe app_res.o
           done
+      - name: Build MSI installer with WiX
+        run: |
+          export PATH="/opt/wix/bin:$PATH"
+          candle -out SolarWxl.wixobj src/app.wixs
+          light -out Clockwise.msi SolarWxl.wixobj
+          zip -q Clockwise-windows-installer-$n.zip Clockwise.msi
+          rm Clockwise.msi SolarWxl.wixobj
       - uses: actions/upload-artifact@v4
         with:
           name: Clockwise-Windows
-          path: Clockwise-windows-*.zip
+          path: |
+            Clockwise-windows-*.zip
+            Clockwise-windows-installer-*.zip
 
   linux:
     runs-on: ubuntu-22.04
@@ -64,13 +78,24 @@ jobs:
             Clockwise-linux-x64-debian-arch.AppImage
 
   macos:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Install osxcross
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git gnupg flex bison gperf libssl-dev libffi-dev python3 default-make libgmp-dev libbz2-dev libreadline-dev libncurses5-dev libsdl2-dev
+          git clone https://github.com/tpoechtrager/osxcross.git /opt/osxcross
+          /opt/osxcross/scripts/download-sdk.sh
       - name: Check the art is built in
         run: clang -O2 -Isrc tests/art_check.c src/art_blobs.c src/puff.c -o art_check && ./art_check
       - name: Build Clockwise.app
-        run: sh build-macos.sh
+        run: |
+          export SDK=/opt/osxcross/TDK/macosx11.3.sdk
+          export PATH=/opt/osxcross/toolchain/Xcode.xctoolchain/usr/bin:$PATH
+          export CC=clang
+          export CFLAGS="-isysroot $SDK -mmacosx-version-min=10.13"
+          make -C src clean && make -C src platform=macos
       - name: Zip the app (keeps it intact)
         run: |
           lipo -archs Clockwise.app/Contents/MacOS/Clockwise
@@ -159,7 +184,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git archive --format=zip --prefix=clockwise/ -o Clockwise-source.zip HEAD
           cat > notes.md <<'NOTES'
           **Clockwise is by Cici. This is a mod of it.**
 
@@ -167,15 +191,17 @@ jobs:
           |---|---|
           | Windows (Intel/AMD) | Clockwise-windows-x64.zip |
           | Windows on ARM | Clockwise-windows-arm64.zip |
+          | Windows installer (MSI) | Clockwise-windows-installer-x64.zip |
+          | Windows on ARM installer | Clockwise-windows-installer-arm64.zip |
           | Mac (Intel or Apple Silicon) | Clockwise-macos-universal-intel-arm.zip |
           | Linux x64 (Debian, Arch and others) | Clockwise-linux-x64-debian-arch.AppImage |
           | Android phone or tablet (including Samsung DeX) | Clockwise-android.apk |
           | Haiku | Clockwise-Haiku.zip |
           | Web (WASM) | Clockwise-web-wasm.zip |
-          | Source code, all platforms | Clockwise-source.zip |
+          | Source code, all platforms | https://github.com/PrinceSingus/clockwise-modded |
 
           Android: open the APK and allow installing from that source, then allow "Display over other apps". To update, uninstall the old one first.
           Linux: `chmod +x` the AppImage, then run it. Mac: the app is not notarized, so the first time right-click it and choose Open (or allow it in System Settings, Privacy & Security).
           NOTES
           gh release create "$GITHUB_REF_NAME" --title "Clockwise (mod) $GITHUB_REF_NAME" --notes-file notes.md \
-            art/Clockwise-windows-*.zip art/Clockwise-macos-*.zip art/Clockwise-linux-*.AppImage art/Clockwise-web-wasm.zip art/Clockwise-android.apk art/Clockwise-Haiku.zip Clockwise-source.zip
+            art/Clockwise-windows-*.zip art/Clockwise-windows-installer-*.zip art/Clockwise-macos-*.zip art/Clockwise-linux-*.AppImage art/Clockwise-android.apk art/Clockwise-Haiku.zip art/Clockwise-web-wasm.zip

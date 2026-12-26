@@ -22,6 +22,16 @@ typedef HWND Window;
 #define CW_ROPE_RASTER 1
 #include "core.h"
 
+/* ------------------------------------------------------------------ Discord Rich Presence */
+#ifndef DWMAPI
+#define DWMAPI extern
+#endif
+static bool g_discord_rpc = false;
+static HANDLE g_discord_pipe = INVALID_HANDLE_VALUE;
+static bigtime_t g_discord_last = 0;
+#define DISCORD_IPC_PIPE L"\\\\.\\pipe\\discord-ipc-0"
+#define DISCORD_IPC_MAX 4096
+
 #define WM_TRAY (WM_APP + 1)
 
 /* ------------------------------------------------------------------ the art: built into the exe (resource 100) */
@@ -248,6 +258,111 @@ static void plat_bubble_place(Pet *p)
     UpdateLayeredWindow(w->bub, NULL, &dst, &sz, w->b_dc, &sp, 0, &bf, ULW_ALPHA);
 }
 static void plat_bubble_hide(Pet *p) { if (PW(p)) ShowWindow(PW(p)->bub, SW_HIDE); }
+
+/* ------------------------------------------------------------------ Discord Rich Presence IPC */
+static void discord_send(const char *msg, int len)
+{
+    if (g_discord_pipe == INVALID_HANDLE_VALUE) return;
+    DWORD written;
+    WriteFile(g_discord_pipe, msg, len, &written, NULL);
+}
+
+static void discord_update_presence(const char *state, const char *details,
+                                      const char *large_image, const char *large_text,
+                                      const char *small_image, const char *small_text,
+                                      int64_t start_ms, int64_t end_ms)
+{
+    char buf[DISCORD_IPC_MAX];
+    int n = snprintf(buf, sizeof(buf),
+        "{\"v\":1,\"client_id\":\"1234567890\",\"pid\":%d,"
+        "\"state\":\"%s\",\"details\":\"%s\",\"assets\":{\"large_image\":\"%s\",\"large_text\":\"%s\""
+        ",\"small_image\":\"%s\",\"small_text\":\"%s\"},\"timestamps\":{\"at\":%lld,\"dt\":%lld}}",
+        (int)g_pid, state, details, large_image, large_text, small_image, small_text,
+        (long long)start_ms, (long long)end_ms);
+    discord_send(buf, n);
+}
+
+static void discord_init(void)
+{
+    g_discord_pipe = CreateFileW(DISCORD_IPC_PIPE, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
+    if (g_discord_pipe != INVALID_HANDLE_VALUE && g_discord_pipe != NULL) {
+        g_discord_rpc = true;
+    }
+}
+
+static void discord_shutdown(void)
+{
+    if (g_discord_pipe != INVALID_HANDLE_VALUE && g_discord_pipe != NULL) {
+        CloseHandle(g_discord_pipe);
+        g_discord_pipe = INVALID_HANDLE_VALUE;
+    }
+    g_discord_rpc = false;
+}
+
+static void discord_tick(void)
+{
+    if (!g_discord_rpc) return;
+    bigtime_t now = system_time();
+    if (now - g_discord_last < 15000) return;  /* update at most every 15s */
+    g_discord_last = now;
+
+    int64_t ms = now_s() * 1000LL;
+    const char *state = "Playing Clockwise";
+    discord_update_presence(state, "Desktop pets",
+                            "clockwise", "Clockwise",
+                            NULL, NULL, ms, ms + 3600000LL);
+}
+
+/* ------------------------------------------------------------------ auto updater */
+static bool g_updater_enabled = true;
+static void auto_check_update(void)
+{
+    if (!g_updater_enabled) return;
+    /* Query GitHub releases API for PrinceSingus/clockwise-modded */
+    HINTERNET hSession = InternetOpenW(L"Clockwise", INTERNET_OPEN_TYPE_PRECONFIG, NULL, NULL, 0);
+    if (!hSession) return;
+    HINTERNET hConn = InternetOpenUrlW(hSession, L"https://api.github.com/repos/PrinceSingus/clockwise-modded/releases/latest", NULL, 0, INTERNET_FLAG_RELOAD, 0);
+    if (!hConn) { InternetCloseHandle(hSession); return; }
+    char buf[8192] = {0};
+    DWORD n = 0;
+    InternetReadFile(hConn, buf, sizeof(buf) - 1, &n);
+    buf[n] = '\0';
+    InternetCloseHandle(hConn);
+    InternetCloseHandle(hSession);
+    
+    /* Parse the JSON to get the tag_name */
+    char *tag = strstr(buf, "\"tag_name\"");
+    if (!tag) { tag = strstr(buf, "tag_name"); if (tag) tag = strchr(tag, ':'); }
+    if (!tag) return;
+    tag = strchr(tag, '"'); if (!tag) return;
+    tag++; /* skip the opening quote */
+    char *tag_end = strchr(tag, '"'); if (!tag_end) return;
+    *tag_end = '\0';
+    /* Move past the opening quote */
+    memmove(tag - 1, tag, tag_end - tag + 1);
+    tag[-1] = '"';
+    tag = tag - 1; /* now tag points to "tag_name":"v..."
+    
+    /* Get the version string between the quotes */
+    char *vstart = strchr(tag, ':');
+    if (!vstart) return;
+    vstart = strchr(vstart, '"'); if (!vstart) return;
+    vstart++;
+    char *vend = strchr(vstart, '"'); if (!vend) return;
+    *vend = '\0';
+    
+    /* Compare version - simple string compare */
+    /* Current version is embedded in the exe, for now just check if newer */
+    if (strcmp(vstart, "v1.0.0") <= 0) return;
+    
+    /* Show update notification */
+    wchar_t msg[256];
+    swprintf(msg, 256, L"Clockwise %s is available! Would you like to download it?", wstr(vstart));
+    if (MessageBoxW(NULL, msg, L"Clockwise Update", MB_YESNO | MB_ICONINFORMATION) == IDYES) {
+        /* Open the releases page */
+        ShellExecuteW(NULL, L"open", L"https://github.com/PrinceSingus/clockwise-modded/releases", NULL, NULL, SW_SHOW);
+    }
+}
 static void plat_say(Pet *p, const wchar_t *text, int ticks)
 {
     PetWin *w = PW(p);
@@ -765,6 +880,8 @@ static void run_frames(void)
     }
     if (now.QuadPart >= g_next) g_next = now.QuadPart + g_frame_q;     /* fell behind (sleep, heavy load): skip, don't spiral */
     busy = 0;
+    /* Update Discord Rich Presence */
+    discord_tick();
 }
 
 /* ------------------------------------------------------------------ input */
@@ -906,6 +1023,8 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE prev, LPSTR cmd, int show)
     QueryPerformanceFrequency(&g_qpf);
     g_frame_q = g_qpf.QuadPart / 60;
     LARGE_INTEGER now; QueryPerformanceCounter(&now); g_next = now.QuadPart;
+    discord_init();
+    auto_check_update();
     SetTimer(g_ctl, TIMER_ID, 15, NULL);
 
     MSG msg;
@@ -922,6 +1041,7 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE prev, LPSTR cmd, int show)
         if (!g_quit) run_frames();
     }
     for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive) despawn(&g_pets[i]);
+    discord_shutdown();
     Shell_NotifyIconW(NIM_DELETE, &g_nid);
     timeEndPeriod(1);
     return 0;

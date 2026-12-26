@@ -238,6 +238,20 @@ static uint32_t *bg_read(int *ow, int *oh, int *ox, int *oy)
     return nb;
 }
 
+/* Reject an obviously bogus screen read (all black): app_server can return an unpainted
+   black frame before the desktop has drawn, and baking that into g_bg left permanent
+   black patches behind our windows (they protect their rect from later refreshes). */
+static int bg_sane(const uint32_t *px, int W, int H)
+{
+    long total = 0, black = 0;
+    long step = (long)W * H / 4000 + 1;
+    for (long i = 0; i < (long)W * H; i += step) {
+        total++;
+        if ((px[i] & 0x00FFFFFFu) == 0) black++;
+    }
+    return total == 0 || black * 10 < total * 9;     /* accept unless >90% pure black */
+}
+
 /* Update the background snapshot from the current screen, leaving alone the pixels
    our own windows cover and the rectangles they just left. */
 static void bg_refresh(void)
@@ -250,6 +264,7 @@ static void bg_refresh(void)
     int W, H, ox, oy;
     uint32_t *nb = bg_read(&W, &H, &ox, &oy);
     if (!nb) return;
+    if (!bg_sane(nb, W, H)) { free(nb); g_bg_time = now; return; }
     g_bg_time = now;
     if (!g_bg || g_bgw != W || g_bgh != H || g_bgx != ox || g_bgy != oy) {
         free(g_bg);
@@ -1532,11 +1547,22 @@ static void process_input(void)
     }
 }
 
+static int g_booted;
+
 static void run_frames(void)
 {
     static int busy;
     if (busy) return;
     busy = 1;
+    if (!g_booted) {
+        /* Wait for a real desktop snapshot before creating any window.  The first
+           BScreen::ReadBitmap before the app loop runs returned black, and the first
+           pet window then froze that black patch in g_bg. */
+        if (!g_bg_ok) bg_refresh();
+        if (!g_bg_ok) { busy = 0; return; }
+        g_booted = 1;
+        spawn(default_who(), NULL);
+    }
     process_input();
     poll_pointer();
     bigtime_t nowt = system_time();
@@ -1618,8 +1644,6 @@ int main(int argc, char **argv)
     core_init();
     sound_init();
     refresh_plats();
-    bg_refresh();
-    spawn(default_who(), NULL);
     g_next = now_s();
 
     app->Run();

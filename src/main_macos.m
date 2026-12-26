@@ -20,6 +20,44 @@ typedef uintptr_t Window;          /* other apps: CGWindowID; our pets: a serial
 #include "core.h"
 #include "icon_png.h"
 
+/* ------------------------------------------------------------------ Discord Rich Presence IPC */
+@private static bool g_discord_rpc = false;
+@private static int g_discord_sock = -1;
+@private static NSString *g_discord_path = nil;
+@private static bigtime_t g_discord_last = 0;
++ (void)discord_init {
+    g_discord_path = [NSHomeDirectory() stringByAppendingPathComponent:@".discord/ipc-0"];
+    g_discord_sock = socket(AF_UNIX, SOCK_STREAM, 0);
+    if (g_discord_sock < 0) return;
+    struct sockaddr_un addr;
+    memset(&addr, 0, sizeof(addr));
+    addr.sun_family = AF_UNIX;
+    [addr.sun_path getCString:g_discord_path.utf8String maxLength:sizeof(addr.sun_path) encoding:NSUTF8StringEncoding];
+    if (connect(g_discord_sock, (struct sockaddr *)&addr, sizeof(addr)) != 0) {
+        close(g_discord_sock);
+        g_discord_sock = -1;
+    }
+}
++ (void)discord_shutdown {
+    if (g_discord_sock >= 0) { close(g_discord_sock); g_discord_sock = -1; }
+    g_discord_rpc = false;
+}
++ (void)discord_tick {
+    if (!g_discord_rpc) return;
+    NSDate *now = [NSDate date];
+    if ([now timeIntervalSinceDate:[NSDate dateWithTimeIntervalSince1970:g_discord_last / 1000.0]] < 15) return;
+    g_discord_last = [now timeIntervalSince1970] * 1000LL;
+    int64_t ms = [now timeIntervalSince1970] * 1000LL;
+    NSString *msg = [NSString stringWithFormat:
+        "{ \"v\":1, \"client_id\":\"1234567890\", \"state\":\"Playing Clockwise\", "
+        "\"details\":\"Desktop pets\", \"assets\":{\"large_image\":\"clockwise\",\"large_text\":\"Clockwise\"}, "
+        "\"timestamps\":{\"at\":%ld,\"dt\":%ld} }", (long)ms, (long)(ms + 3600000LL)];
+    if (g_discord_sock >= 0) {
+        const char *c = [msg UTF8String];
+        send(g_discord_sock, c, (int)strlen(c), 0);
+    }
+}
+
 /* ------------------------------------------------------------------ small helpers */
 static NSString *wstr(const wchar_t *w)
 {
@@ -897,7 +935,7 @@ static void wave_all(void)
 @property (strong) NSStatusItem *status;
 @end
 @implementation CWApp
-- (void)tick:(NSTimer *)t { (void)t; run_frames(); }
+- (void)tick:(NSTimer *)t { (void)t; run_frames(); [NSApp discord_tick]; }
 - (void)statusClicked:(id)sender
 {
     (void)sender;
@@ -964,6 +1002,7 @@ int main(int argc, char **argv)
         spawn(default_who(), NULL);
         status_init(app);
         g_next = CACurrentMediaTime();
+        [NSApp discord_init];
         NSTimer *timer = [NSTimer timerWithTimeInterval:FRAME_REAL target:app selector:@selector(tick:) userInfo:nil repeats:YES];
         [NSRunLoop.mainRunLoop addTimer:timer forMode:NSRunLoopCommonModes];    /* keeps them moving while a menu or dialog is open */
 #ifdef CLOCKWISE_TESTHOOK
@@ -971,5 +1010,6 @@ int main(int argc, char **argv)
 #endif
         [NSApp run];
     }
+    [NSApp discord_shutdown];
     return 0;
 }
