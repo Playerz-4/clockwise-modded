@@ -1181,6 +1181,18 @@ void CwWindow::present_region(const uint32_t *src, int W, int H, int x, int y, i
     if (ry + rh > H) rh = H - ry;
     if (rw <= 0 || rh <= 0) return;
     if (!Lock()) return;
+    /* Save the old bitmap bits before overwriting, so the probe can compare
+       against the previous frame's pixels instead of the new ones (which would
+       incorrectly cause the probe to break too early and leave ghost marks). */
+    uint8_t *old_bmp_bits = NULL;
+    int32_t old_bpr = 0;
+    if (view->bmp && view->bmp->IsValid()) {
+        old_bmp_bits = (uint8_t *)malloc((size_t)bw * bh * 4);
+        if (old_bmp_bits) {
+            memcpy(old_bmp_bits, view->bmp->Bits(), (size_t)bw * bh * 4);
+            old_bpr = view->bmp->BytesPerRow();
+        }
+    }
     int resized = (W != bw || H != bh || !view->bmp || !view->bmp->IsValid());
     if (resized) {
         delete view->bmp;
@@ -1191,7 +1203,7 @@ void CwWindow::present_region(const uint32_t *src, int W, int H, int x, int y, i
            is BRect(0, 0, w, h) = w+1 pixels.  Size the window to exactly W x H pixels. */
         ResizeTo(W - 1, H - 1);
         view->ResizeTo(W - 1, H - 1);
-        if (!view->bmp || !view->bmp->IsValid()) { bw = bh = 0; Unlock(); return; }
+        if (!view->bmp || !view->bmp->IsValid()) { free(old_bmp_bits); bw = bh = 0; Unlock(); return; }
     }
     int x0 = resized ? 0 : rx, y0 = resized ? 0 : ry;
     int x1 = resized ? W : rx + rw, y1 = resized ? H : ry + rh;
@@ -1235,9 +1247,10 @@ void CwWindow::present_region(const uint32_t *src, int W, int H, int x, int y, i
         if (probe_ok) {
             /* Wait until every dark opaque pixel of the old picture has been repainted on
                screen.  Ghosts of old text and outlines are dark pixels, so this catches
-               all of them, not just a sample. */
-            const uint8_t *ob = (const uint8_t *)view->bmp->Bits();
-            int32 obpr = view->bmp->BytesPerRow();
+               all of them, not just a sample.  We use the saved old bitmap data (ob/obpr)
+               instead of view->bmp->Bits() which now contains the new frame. */
+            const uint8_t *ob = old_bmp_bits ? old_bmp_bits : (const uint8_t *)view->bmp->Bits();
+            int32 obpr = old_bmp_bits ? old_bpr : view->bmp->BytesPerRow();
             BBitmap probe(BRect(0, 0, fw - 1, fh - 1), B_RGB32);
             BScreen screen;
             BRect r(fx, fy, fx + fw - 1, fy + fh - 1);
@@ -1275,6 +1288,8 @@ void CwWindow::present_region(const uint32_t *src, int W, int H, int x, int y, i
     if (resized) view->Invalidate();
     else view->Invalidate(BRect(x0, y0, x1 - 1, y1 - 1));
     Unlock();
+    /* Free the saved old bitmap data — it has been used for the probe. */
+    free(old_bmp_bits);
     for (int i = 0; i < no; i++) {
         if (others[i]->Lock()) { others[i]->Show(); others[i]->view->Invalidate(); others[i]->Unlock(); }
     }
