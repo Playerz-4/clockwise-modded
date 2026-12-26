@@ -81,12 +81,16 @@ public:
     uint32_t *bits;           /* last picture, for hit testing */
     int bw, bh;
     int fx, fy, fw, fh;       /* last presented frame, for the background snapshot */
+    uint32_t *last_src;       /* last sprite pixels, to redraw after a new background snapshot */
+    int lw, lh, lx, ly;
+    int hid_for_cap;          /* hidden by bg_full_recapture, must be shown again */
 
     CwWindow(BRect frame, int k, int w);
     virtual ~CwWindow();
     virtual void MessageReceived(BMessage *message);
     virtual bool QuitRequested() { return true; }
     void present_bits(const uint32_t *src, int W, int H, int x, int y, int alpha);
+    void compose_locked(void);
 };
 
 static void cw_register(CwWindow *w)
@@ -142,26 +146,45 @@ static inline uint32_t comp_over_bg(uint32_t sp, uint32_t bp)
 }
 
 /* Take a new screen snapshot.  With keep_windows set, pixels under our own windows are taken
-   from the old snapshot, because the screen there shows our windows, not the background. */
-static void bg_capture(int keep_windows)
+   from the old snapshot, because the screen there shows our windows, not the background.
+   Returns the number of pixels that changed outside our windows. */
+static int bg_capture(int keep_windows)
 {
     BScreen screen;
-    if (!screen.IsValid()) return;
+    if (!screen.IsValid()) return 0;
     BRect frame = screen.Frame();
     int W = (int)frame.Width() + 1, H = (int)frame.Height() + 1;
-    if (W <= 0 || H <= 0) return;
+    if (W <= 0 || H <= 0) return 0;
     BBitmap *bmp = new BBitmap(BRect(0, 0, W - 1, H - 1), B_RGB32);
-    if (!bmp || bmp->InitCheck() != B_OK) { delete bmp; return; }
-    if (screen.ReadBitmap(bmp, false) != B_OK) { delete bmp; return; }
+    if (!bmp || bmp->InitCheck() != B_OK) { delete bmp; return 0; }
+    if (screen.ReadBitmap(bmp, false) != B_OK) { delete bmp; return 0; }
     int32_t bpr = bmp->BytesPerRow();
     const uint8_t *bits = (const uint8_t *)bmp->Bits();
-    if (!bits) { delete bmp; return; }
+    if (!bits) { delete bmp; return 0; }
     uint32_t *nb = (uint32_t *)malloc((size_t)W * H * 4);
-    if (!nb) { delete bmp; return; }
+    if (!nb) { delete bmp; return 0; }
     for (int y = 0; y < H; y++)
         memcpy((uint8_t *)nb + (size_t)y * W * 4, bits + (size_t)y * bpr, (size_t)W * 4);
-    if (keep_windows && g_bg && g_bgw == W && g_bgh == H
-        && g_bgx == (int)frame.left && g_bgy == (int)frame.top) {
+    int changed = 0;
+    int same_geom = g_bg && g_bgw == W && g_bgh == H
+        && g_bgx == (int)frame.left && g_bgy == (int)frame.top;
+    if (keep_windows && same_geom) {
+        /* Count changes outside our windows, before old pixels are kept under them. */
+        for (int y = 0; y < H; y++) {
+            int sy = y + g_bgy;
+            for (int x = 0; x < W; x++) {
+                size_t idx = (size_t)y * W + x;
+                if (nb[idx] == g_bg[idx]) continue;
+                int sx = x + g_bgx;
+                int inwin = 0;
+                for (int i = 0; i < g_nallwins; i++) {
+                    CwWindow *cw = g_allwins[i];
+                    if (cw->fw > 0 && sx >= cw->fx && sx < cw->fx + cw->fw
+                        && sy >= cw->fy && sy < cw->fy + cw->fh) { inwin = 1; break; }
+                }
+                if (!inwin) changed++;
+            }
+        }
         for (int i = 0; i < g_nallwins; i++) {
             CwWindow *cw = g_allwins[i];
             for (int yy = 0; yy < cw->fh; yy++) {
@@ -181,7 +204,10 @@ static void bg_capture(int keep_windows)
     g_bgx = (int)frame.left; g_bgy = (int)frame.top;
     g_bg_ok = 1;
     g_bg_time = system_time();
+    return changed;
 }
+
+static bigtime_t g_bg_start;
 
 /* ------------------------------------------------------------------ text helpers */
 static void wc2u8(const wchar_t *w, char *o, int cap)
@@ -1093,7 +1119,9 @@ void CwView::Draw(BRect updateRect)
 CwWindow::CwWindow(BRect frame, int k, int w)
     : BWindow(frame, "Clockwise", B_NO_BORDER_WINDOW_LOOK, B_NORMAL_WINDOW_FEEL,
               B_NOT_MOVABLE | B_NOT_RESIZABLE | B_NOT_ZOOMABLE | B_NOT_CLOSABLE | B_AVOID_FOCUS),
-      view(NULL), kind(k), who(w), bits(NULL), bw(0), bh(0)
+      view(NULL), kind(k), who(w), bits(NULL), bw(0), bh(0),
+      fx(0), fy(0), fw(0), fh(0),
+      last_src(NULL), lw(0), lh(0), lx(0), ly(0), hid_for_cap(0)
 {
     view = new CwView(Bounds());
     AddChild(view);
@@ -1103,6 +1131,8 @@ CwWindow::CwWindow(BRect frame, int k, int w)
 CwWindow::~CwWindow()
 {
     cw_unregister(this);
+    free(last_src);
+    last_src = NULL;
     if (view) {
         view->RemoveSelf();
         delete view;
@@ -1110,42 +1140,56 @@ CwWindow::~CwWindow()
     }
 }
 
+void CwWindow::compose_locked(void)
+{
+    if (!last_src || !view->bmp || !view->bmp->IsValid()) return;
+    int W = lw, H = lh;
+    uint32_t *d = (uint32_t *)view->bmp->Bits();
+    int32_t bpr = view->bmp->BytesPerRow();
+    for (int row = 0; row < H; row++) {
+        uint32_t *o = (uint32_t *)((uint8_t *)d + (size_t)row * bpr);
+        const uint32_t *s = last_src + (size_t)row * W;
+        int sy = ly + row;
+        for (int col = 0; col < W; col++)
+            o[col] = comp_over_bg(s[col], bg_at(lx + col, sy));
+    }
+    /* Match the view color to the background at the window corner, to reduce flicker. */
+    uint32_t c = bg_at(lx, ly);
+    rgb_color col = { (uint8_t)(c >> 16), (uint8_t)(c >> 8), (uint8_t)c, 255 };
+    view->SetViewColor(col);
+    view->Invalidate();
+}
+
 void CwWindow::present_bits(const uint32_t *src, int W, int H, int x, int y, int alpha)
 {
     (void)alpha;
     if (!src || W <= 0 || H <= 0) return;
     if (!Lock()) return;
+    if (W != lw || H != lh) {
+        free(last_src);
+        last_src = (uint32_t *)malloc((size_t)W * H * 4);
+        lw = last_src ? W : 0; lh = last_src ? H : 0;
+        if (!last_src) { Unlock(); return; }
+    }
+    memcpy(last_src, src, (size_t)W * H * 4);
+    lx = x; ly = y;
     if (W != bw || H != bh) {
         if (view->bmp) { delete view->bmp; view->bmp = NULL; }
         view->bmp = new BBitmap(BRect(0, 0, W - 1, H - 1), B_RGBA32);
         bw = W; bh = H;
         ResizeTo(W, H);
     }
-    if (view->bmp && view->bmp->IsValid()) {
-        uint32_t *d = (uint32_t *)view->bmp->Bits();
-        int32_t bpr = view->bmp->BytesPerRow();
-        for (int row = 0; row < H; row++) {
-            uint32_t *o = (uint32_t *)((uint8_t *)d + (size_t)row * bpr);
-            const uint32_t *s = src + (size_t)row * W;
-            int sy = y + row;
-            for (int col = 0; col < W; col++)
-                o[col] = comp_over_bg(s[col], bg_at(x + col, sy));
-        }
-        /* Match the view color to the background at the window corner, to reduce flicker. */
-        uint32_t c = bg_at(x, y);
-        rgb_color col = { (uint8_t)(c >> 16), (uint8_t)(c >> 8), (uint8_t)c, 255 };
-        view->SetViewColor(col);
-    }
     MoveTo(x, y);
     fx = x; fy = y; fw = W; fh = H;
+    compose_locked();
     if (IsHidden()) {
         /* Show() starts the window's message loop. The first Show() leaves the window
            unlocked, so release our lock before Show() and take it again afterwards. */
         Unlock();
         Show();
         if (!Lock()) return;
+        compose_locked();
     }
-    view->Invalidate();
     Unlock();
 }
 
@@ -1190,6 +1234,30 @@ void CwView::MessageReceived(BMessage *message)
     BView::MessageReceived(message);
 }
 
+/* Hide all windows for a moment, read the real desktop behind them, then put them back.
+   Used when the screen behind changed (for example boot splash to desktop at login). */
+static void bg_full_recapture(void)
+{
+    for (int i = 0; i < g_nallwins; i++) {
+        CwWindow *cw = g_allwins[i];
+        if (!cw->Lock()) continue;
+        cw->hid_for_cap = 0;
+        if (!cw->IsHidden()) { cw->Hide(); cw->Sync(); cw->hid_for_cap = 1; }
+        cw->Unlock();
+    }
+    usleep(180000);
+    bg_capture(0);
+    for (int i = 0; i < g_nallwins; i++) {
+        CwWindow *cw = g_allwins[i];
+        if (!cw->hid_for_cap) continue;
+        cw->hid_for_cap = 0;
+        if (!cw->Lock()) continue;
+        cw->compose_locked();
+        cw->Unlock();
+        cw->Show();
+    }
+}
+
 /* ------------------------------------------------------------------ timing: physics at a fixed 60 Hz, behaviour every 30 ms */
 static double now_s(void)
 {
@@ -1205,7 +1273,12 @@ static void run_frames(void)
     busy = 1;
     poll_pointer();
     bigtime_t nowt = system_time();
-    if (nowt - g_bg_time > 2000000) bg_capture(1);
+    if (nowt - g_bg_time > 2000000) {
+        int changed = bg_capture(1);
+        /* Early after start the desktop may still be loading (boot splash).  If the screen
+           behind changed, take a clean snapshot with our windows hidden. */
+        if (nowt - g_bg_start < 60000000 && changed > 4000) bg_full_recapture();
+    }
     double now = now_s();
     int guard = 0;
     while (now >= g_next && guard++ < 4 && !g_quit) {
@@ -1279,6 +1352,7 @@ int main(int argc, char **argv)
     CwApp *app = new CwApp();
     app->SetName("Clockwise & family");
     read_workarea();
+    g_bg_start = system_time();
     bg_capture(0);
 
     core_init();
