@@ -158,12 +158,29 @@ static void mark_dirty(int x, int y, int w, int h)
     d->x = x; d->y = y; d->w = w; d->h = h; d->until = until;
 }
 
+/* Windows briefly hidden for a targeted background recapture, and the rectangles being
+   recaptured (their own window rects).  bg_protected ignores the hidden windows and lets
+   the forced rectangles through (still protecting any other visible Clockwise window that
+   happens to overlap them). */
+static CwWindow *g_cap_hidden[160];
+static int g_ncap_hidden;
+static int g_force[160][4];
+static int g_nforce;
+
 static int bg_protected(int sx, int sy, bigtime_t now)
 {
     for (int i = 0; i < g_nallwins; i++) {
         CwWindow *cw = g_allwins[i];
-        if (cw->fw > 0 && sx >= cw->fx && sx < cw->fx + cw->fw
+        if (cw->fw <= 0) continue;
+        int capturing = 0;
+        for (int j = 0; j < g_ncap_hidden; j++) if (g_cap_hidden[j] == cw) { capturing = 1; break; }
+        if (capturing) continue;
+        if (sx >= cw->fx && sx < cw->fx + cw->fw
             && sy >= cw->fy && sy < cw->fy + cw->fh) return 1;
+    }
+    for (int i = 0; i < g_nforce; i++) {
+        if (sx >= g_force[i][0] && sx < g_force[i][2]
+            && sy >= g_force[i][1] && sy < g_force[i][3]) return 0;
     }
     for (int i = 0; i < g_ndirty; i++) {
         DirtyRect *d = &g_dirty[i];
