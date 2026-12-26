@@ -37,8 +37,8 @@ adb shell am start -W -n mod.clockwise/.MainActivity
 sleep 3
 python3 android/tap.py "Friends and settings"
 sleep 5
-adb shell uiautomator dump /sdcard/u.xml >/dev/null
-adb shell cat /sdcard/u.xml | grep -q "Bring a friend" && echo "settings menu opened" || { echo "settings menu did not open"; exit 1; }
+timeout 30 adb shell uiautomator dump /sdcard/u.xml >/dev/null || true
+timeout 15 adb shell cat /sdcard/u.xml | grep -q "Bring a friend" && echo "settings menu opened" || { echo "settings menu did not open"; exit 1; }
 # how fast is it with everyone out?
 python3 android/tap.py "Bring a friend"
 sleep 2
