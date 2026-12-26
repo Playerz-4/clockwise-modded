@@ -40,6 +40,7 @@
 #include <Directory.h>
 #include <FindDirectory.h>
 #include <OS.h>
+#include <private/interface/WindowInfo.h>
 
 typedef void *Window;
 #define CW_CURSOR_GRAB 1
@@ -78,19 +79,17 @@ public:
     CwView *view;
     int kind;                 /* 0 pet, 1 bubble, 2 blood, 3 rope */
     int who;
-    uint32_t *bits;           /* last picture, for hit testing */
     int bw, bh;
-    int fx, fy, fw, fh;       /* last presented frame, for the background snapshot */
-    uint32_t *last_src;       /* last sprite pixels, to redraw after a new background snapshot */
-    int lw, lh, lx, ly;
-    int hid_for_cap;          /* hidden by bg_full_recapture, must be shown again */
+    int fw, fh;               /* presented bitmap size; fw > 0 means the window is shown */
+    int fx, fy;               /* presented frame position */
 
     CwWindow(BRect frame, int k, int w);
     virtual ~CwWindow();
     virtual void MessageReceived(BMessage *message);
     virtual bool QuitRequested() { return true; }
     void present_bits(const uint32_t *src, int W, int H, int x, int y, int alpha);
-    void compose_locked(void);
+    void present_region(const uint32_t *src, int W, int H, int x, int y, int rx, int ry, int rw, int rh);
+    void hide_window(void);
 };
 
 static void cw_register(CwWindow *w)
@@ -112,161 +111,13 @@ static CwWindow *cw_lookup(Window h)
     return NULL;
 }
 
-/* ------------------------------------------------------------------ screen background snapshot
- * Haiku windows are not composited: a window with a transparent view color shows whatever is
- * behind it, and that goes stale (or wrong) when the window is moved, resized or its picture
- * changes, which leaves trails of old speech bubbles and sprites.  So each window is opaque:
- * we keep one bitmap of the screen behind our windows and draw the sprite over a crop of it. */
-static uint32_t *g_bg;
-static int g_bgw, g_bgh, g_bgx, g_bgy, g_bg_ok;
-static bigtime_t g_bg_time;
-
-/* Rectangles our windows just left.  The desktop may not have repainted there yet, so the
-   snapshot refresh must not copy our own trails into the background. */
-typedef struct { int x, y, w, h; bigtime_t until; } DirtyRect;
-static DirtyRect g_dirty[128];
-static int g_ndirty;
-
-static void mark_dirty(int x, int y, int w, int h)
-{
-    if (w <= 0 || h <= 0) return;
-    bigtime_t until = system_time() + 800000;
-    for (int i = 0; i < g_ndirty; i++) {
-        DirtyRect *d = &g_dirty[i];
-        if (d->x == x && d->y == y && d->w == w && d->h == h) {
-            if (d->until < until) d->until = until;
-            return;
-        }
-    }
-    if (g_ndirty >= 128) {
-        int oi = 0;
-        for (int i = 1; i < 128; i++) if (g_dirty[i].until < g_dirty[oi].until) oi = i;
-        g_dirty[oi].x = x; g_dirty[oi].y = y; g_dirty[oi].w = w; g_dirty[oi].h = h; g_dirty[oi].until = until;
-        return;
-    }
-    DirtyRect *d = &g_dirty[g_ndirty++];
-    d->x = x; d->y = y; d->w = w; d->h = h; d->until = until;
-}
-
-static int bg_protected(int sx, int sy, bigtime_t now)
-{
-    for (int i = 0; i < g_nallwins; i++) {
-        CwWindow *cw = g_allwins[i];
-        if (cw->fw > 0 && sx >= cw->fx && sx < cw->fx + cw->fw
-            && sy >= cw->fy && sy < cw->fy + cw->fh) return 1;
-    }
-    for (int i = 0; i < g_ndirty; i++) {
-        DirtyRect *d = &g_dirty[i];
-        if (d->until > now && sx >= d->x && sx < d->x + d->w
-            && sy >= d->y && sy < d->y + d->h) return 1;
-    }
-    return 0;
-}
-
-static inline uint32_t bg_at(int x, int y)
-{
-    if (g_bg_ok) {
-        int ix = x - g_bgx, iy = y - g_bgy;
-        if (ix >= 0 && iy >= 0 && ix < g_bgw && iy < g_bgh) return g_bg[(size_t)iy * g_bgw + ix];
-    }
-    return 0xFF3B6EA5u;      /* desktop blue fallback */
-}
-
-static inline uint32_t comp_over_bg(uint32_t sp, uint32_t bp)
-{
-    unsigned a = sp >> 24;
-    if (a == 0) return 0xFF000000u | (bp & 0x00FFFFFFu);
-    if (a == 255) return 0xFF000000u | (sp & 0x00FFFFFFu);
-    unsigned ia = 255 - a;
-    unsigned r = ((sp >> 16) & 255u) + ((bp >> 16) & 255u) * ia / 255u;
-    unsigned g = ((sp >> 8) & 255u) + ((bp >> 8) & 255u) * ia / 255u;
-    unsigned b = (sp & 255u) + (bp & 255u) * ia / 255u;
-    if (r > 255) r = 255;
-    if (g > 255) g = 255;
-    if (b > 255) b = 255;
-    return 0xFF000000u | (r << 16) | (g << 8) | b;
-}
-
-/* Read the screen into a new pixel buffer (caller frees it). */
-static uint32_t *bg_read(int *ow, int *oh, int *ox, int *oy)
-{
-    *ow = *oh = 0;
-    BScreen screen;
-    if (!screen.IsValid()) return NULL;
-    BRect frame = screen.Frame();
-    int W = (int)frame.Width() + 1, H = (int)frame.Height() + 1;
-    if (W <= 0 || H <= 0) return NULL;
-    BBitmap *bmp = new BBitmap(BRect(0, 0, W - 1, H - 1), B_RGB32);
-    if (!bmp || bmp->InitCheck() != B_OK) { delete bmp; return NULL; }
-    if (screen.ReadBitmap(bmp, false) != B_OK) { delete bmp; return NULL; }
-    int32_t bpr = bmp->BytesPerRow();
-    const uint8_t *bits = (const uint8_t *)bmp->Bits();
-    uint32_t *nb = bits ? (uint32_t *)malloc((size_t)W * H * 4) : NULL;
-    if (nb) {
-        for (int y = 0; y < H; y++)
-            memcpy((uint8_t *)nb + (size_t)y * W * 4, (const uint8_t *)bits + (size_t)y * bpr, (size_t)W * 4);
-        *ow = W; *oh = H; *ox = (int)frame.left; *oy = (int)frame.top;
-    }
-    delete bmp;
-    return nb;
-}
-
-/* Store a new screen snapshot (with our windows hidden, so the screen shows the real
-   background).  g_bg is never updated while our windows are visible: transient screen
-   content (menus, other windows, our own trails) must not become part of the background. */
-static void bg_store(void)
-{
-    int W, H, ox, oy;
-    uint32_t *nb = bg_read(&W, &H, &ox, &oy);
-    if (!nb) return;
-    free(g_bg);
-    g_bg = nb; g_bgw = W; g_bgh = H; g_bgx = ox; g_bgy = oy;
-    g_bg_ok = 1;
-    g_ndirty = 0;
-    g_bg_time = system_time();
-}
-
-/* Compare a fresh screen read with the stored background.  Returns the number of pixels
-   that changed outside our windows and outside rectangles we just left, and a hash of
-   which pixels changed (to check next time that the change is still there). */
-static int bg_changed(uint32_t *hash_out)
-{
-    uint32_t hash = 2166136261u;
-    int W, H, ox, oy;
-    uint32_t *nb = bg_read(&W, &H, &ox, &oy);
-    if (!nb) { if (hash_out) *hash_out = 0; return 0; }
-    int changed = 0;
-    if (g_bg && g_bgw == W && g_bgh == H && g_bgx == ox && g_bgy == oy) {
-        bigtime_t now = system_time();
-        int w = 0;
-        for (int i = 0; i < g_ndirty; i++) if (g_dirty[i].until > now) g_dirty[w++] = g_dirty[i];
-        g_ndirty = w;
-        for (int y = 0; y < H; y++) {
-            int sy = y + oy;
-            for (int x = 0; x < W; x++) {
-                size_t idx = (size_t)y * W + x;
-                if (nb[idx] == g_bg[idx]) continue;
-                if (bg_protected(x + ox, sy, now)) continue;
-                changed++;
-                hash = (hash ^ (uint32_t)idx) * 16777619u;
-                hash = (hash ^ nb[idx]) * 16777619u;
-            }
-        }
-    }
-    free(nb);
-    if (hash_out) *hash_out = hash;
-    return changed;
-}
-
-static bigtime_t g_bg_start;
-static uint32_t bg_checksum(void)
-{
-    if (!g_bg) return 0;
-    uint32_t h = 2166136261u;
-    size_t n = (size_t)g_bgw * g_bgh;
-    for (size_t i = 0; i < n; i += 7) h = (h ^ g_bg[i]) * 16777619u;
-    return h;
-}
+/* ------------------------------------------------------------------ transparent windows
+ * Haiku draws windows directly to the screen and is not composited.  A window whose top
+ * view has B_TRANSPARENT_COLOR as its view color is not erased by the app server: the
+ * pixels the view does not draw keep showing the desktop and the other windows behind it.
+ * The view only draws its sprite bitmap with per-pixel alpha (B_OP_ALPHA), so the sprite
+ * floats over the live background: the wallpaper, other apps' windows and other pets.
+ * There is no background snapshot to go stale or to paint over other windows. */
 
 /* ------------------------------------------------------------------ text helpers */
 static void wc2u8(const wchar_t *w, char *o, int cap)
@@ -396,6 +247,8 @@ typedef struct {
     Window wnd, bub;
     uint32_t *bits; int w, h, x, y; int mapped, opa;
     uint32_t *bbits; int bw, bh, bmapped, bopa;
+    int bl_valid, bl_x, bl_y, bl_w, bl_h;
+    unsigned bl_gen, bl_shown_gen;
 } PetWin;
 #define PW(p) ((PetWin *)(p)->pdat)
 
@@ -411,6 +264,7 @@ static void cw_move_window(Window h, int x, int y)
     if (!w) return;
     if (!w->Lock()) return;
     w->MoveTo(x, y);
+    w->fx = x; w->fy = y;
     w->Unlock();
 }
 
@@ -447,8 +301,19 @@ static void plat_bubble_place(Pet *p)
     if (x < p->work_l) x = p->work_l;
     if (x + p->b_w > p->work_r) x = p->work_r - p->b_w;
     if (y < p->work_t) y = p->work_t;
+    /* Core calls this every tick; only touch the window when the bubble really changed,
+       so a pet that stands still does not re-hide and re-show its bubble 30 times a second. */
+    if (w->bl_valid && w->bl_x == x && w->bl_y == y && w->bl_w == w->bw && w->bl_h == w->bh && w->bl_shown_gen == w->bl_gen) return;
+    if (w->bl_valid && w->bl_w == w->bw && w->bl_h == w->bh && w->bl_shown_gen == w->bl_gen) {
+        /* same bubble, new place: plain window move, the app server carries the pixels along */
+        cw_move_window(w->bub, x, y);
+        w->bl_x = x; w->bl_y = y;
+        w->bmapped = 1;
+        return;
+    }
     CwWindow *bw = cw_lookup(w->bub);
     if (bw) bw->present_bits(w->bbits, w->bw, w->bh, x, y, p->alpha);
+    w->bl_valid = 1; w->bl_x = x; w->bl_y = y; w->bl_w = w->bw; w->bl_h = w->bh; w->bl_shown_gen = w->bl_gen;
     w->bmapped = 1;
 }
 
@@ -457,8 +322,8 @@ static void plat_bubble_hide(Pet *p)
     PetWin *w = PW(p);
     if (!w || !w->bmapped) return;
     CwWindow *bw = cw_lookup(w->bub);
-    if (bw) { if (bw->Lock()) { if (bw->fw > 0) mark_dirty(bw->fx, bw->fy, bw->fw, bw->fh); bw->Hide(); bw->fw = 0; bw->Unlock(); } }
-    w->bmapped = 0;
+    if (bw) bw->hide_window();
+    w->bmapped = 0; w->bl_valid = 0;
 }
 
 static void plat_say(Pet *p, const wchar_t *text, int ticks)
@@ -526,6 +391,7 @@ static void plat_say(Pet *p, const wchar_t *text, int ticks)
         w->bbits = bits;
         bubble_shape(w->bbits, W, H, m, bw, bh, k);
         w->bw = W; w->bh = H;
+        w->bl_gen++; w->bl_valid = 0;
         p->b_w = W; p->b_h = H; p->b_life = ticks * 3;
         plat_bubble_place(p);
     }
@@ -547,9 +413,9 @@ static void plat_pet_destroy(Pet *p)
     if (!w) return;
     if (g_fire_who == p->who) { g_firing = 0; g_fire_who = -1; }
     CwWindow *ww = cw_lookup(w->wnd);
-    if (ww) { if (ww->fw > 0) mark_dirty(ww->fx, ww->fy, ww->fw, ww->fh); ww->Quit(); }
+    if (ww) ww->Quit();
     CwWindow *bw = cw_lookup(w->bub);
-    if (bw) { if (bw->fw > 0) mark_dirty(bw->fx, bw->fy, bw->fw, bw->fh); bw->Quit(); }
+    if (bw) bw->Quit();
     free(w->bits); free(w->bbits); free(w); p->pdat = NULL;
 }
 
@@ -578,31 +444,73 @@ static void plat_pet_monitor(Pet *p)
 }
 
 /* ------------------------------------------------------------------ other windows */
+/* Other applications' windows are identified by their app-server token (an int32),
+   stored in our Window handle.  Our own windows are CwWindow pointers. */
+static client_window_info *win_info(Window w)
+{
+    if (!w || cw_lookup(w)) return NULL;
+    return get_window_info((int32)(intptr_t)w);
+}
+
 static int win_rect(Window w, int *x0, int *yt, int *x1, int *yb)
 {
     CwWindow *cw = cw_lookup(w);
-    if (!cw) return 0;
-    if (!cw->Lock()) return 0;
-    BRect f = cw->Frame();
-    int hidden = cw->IsHidden();
-    cw->Unlock();
-    if (hidden) return 0;
-    *x0 = (int)f.left; *yt = (int)f.top; *x1 = (int)f.right + 1; *yb = (int)f.bottom + 1;
-    return 1;
+    if (cw) {
+        if (!cw->Lock()) return 0;
+        BRect f = cw->Frame();
+        int hidden = cw->IsHidden();
+        cw->Unlock();
+        if (hidden) return 0;
+        *x0 = (int)f.left; *yt = (int)f.top; *x1 = (int)f.right + 1; *yb = (int)f.bottom + 1;
+        return 1;
+    }
+    client_window_info *info = win_info(w);
+    if (!info) return 0;
+    int ok = info->layer == 3 && !info->is_mini;
+    if (ok) {
+        *x0 = info->window_left; *yt = info->window_top;
+        *x1 = info->window_right + 1; *yb = info->window_bottom + 1;
+    }
+    free(info);
+    return ok;
 }
 
 static int win_usable(Window w)
 {
     CwWindow *cw = cw_lookup(w);
-    if (!cw) return 0;
-    if (!cw->Lock()) return 0;
-    int ok = !cw->IsHidden();
-    cw->Unlock();
+    if (cw) {
+        if (!cw->Lock()) return 0;
+        int ok = !cw->IsHidden();
+        cw->Unlock();
+        return ok;
+    }
+    client_window_info *info = win_info(w);
+    if (!info) return 0;
+    int ok = info->layer == 3 && !info->is_mini;
+    free(info);
     return ok;
 }
 
-static int win_has_title(Window w) { return w != NULL; }
-static int win_is_desktop(Window w) { (void)w; return 0; }
+static int win_has_title(Window w)
+{
+    if (cw_lookup(w)) return 0;
+    client_window_info *info = win_info(w);
+    if (!info) return 0;
+    int ok = info->name[0] != 0;
+    free(info);
+    return ok;
+}
+
+static int win_is_desktop(Window w)
+{
+    if (cw_lookup(w)) return 0;
+    client_window_info *info = win_info(w);
+    if (!info) return 0;
+    int ok = info->layer == 2;
+    free(info);
+    return ok;
+}
+
 static int is_ours(Window w) { return cw_lookup(w) != NULL; }
 
 static void plat_win_nudge(Window w, int dx, int dy, int dw, int dh)
@@ -621,7 +529,23 @@ static void refresh_plats(void)
     plats_begin();
     read_workarea();
     work_l = g_wa[0]; work_t = g_wa[1]; work_r = g_wa[2]; work_b = g_wa[3];
-    /* Haiku has no public list of other applications' windows: pets walk on the screen edges. */
+    int32 *tokens = NULL; int32 count = 0;
+    int32 workspace = current_workspace();
+    if (BPrivate::get_window_order(workspace, &tokens, &count) != B_OK || !tokens) return;
+    team_id me = be_app ? be_app->Team() : -1;
+    for (int32 i = 0; i < count; i++) {              /* front to back */
+        client_window_info *info = get_window_info(tokens[i]);
+        if (!info) continue;
+        if (info->team == me || info->is_mini || info->layer == 2 || info->name[0] == 0) { free(info); continue; }
+        int x0 = info->window_left, yt = info->window_top;
+        int x1 = info->window_right + 1, yb = info->window_bottom + 1;
+        int is_plat = x1 - x0 >= 120 && yb - yt >= 80 &&
+                      x0 < work_r && x1 > work_l && yt < work_b && yb > work_t;
+        free(info);
+        if (x1 - x0 < 40 || yb - yt < 30) continue;
+        plats_window((Window)(intptr_t)tokens[i], x0, yt, x1, yb, is_plat);
+    }
+    free(tokens);
 }
 
 /* ------------------------------------------------------------------ pointer (get_mouse) */
@@ -674,7 +598,7 @@ static void gore_free(Gore *g)
 {
     if (!g->used) return;
     CwWindow *cw = cw_lookup(g->wnd);
-    if (cw) { if (cw->fw > 0) mark_dirty(cw->fx, cw->fy, cw->fw, cw->fh); cw->Close(); }
+    if (cw) cw->Close();
     free(g->bits); free(g->b);
     memset(g, 0, sizeof(*g));
 }
@@ -727,11 +651,42 @@ static void gore_tick(int refreshed)
         }
         bl_step(g->b, rp, n);
         int r[4];
-        bl_draw(g->b, g->bits, r);
-        /* Redraw the overlay every tick: it sits above the other windows, so it must show
-           the current positions of all pets, not the ones from the last blood update. */
-        CwWindow *cw = cw_lookup(g->wnd);
-        if (cw) { cw->present_bits(g->bits, g->w, g->h, g->x, g->y, 255); g->mapped = 1; }
+        if (bl_draw(g->b, g->bits, r)) {
+            /* Keep the overlay window only as big as the blood itself: the window is
+               transparent, so redrawing it repaints the real background under it.
+               Cropping to the blood bounding box keeps that repaint small. */
+            int bx0 = g->w, by0 = g->h, bx1 = 0, by1 = 0;
+            for (int di = 0; di < BL_MAXD; di++) {
+                const BDrop *dd = &g->b->d[di];
+                if (!dd->alive) continue;
+                float x0, y0, x1, y1; bl_drop_box(dd, &x0, &y0, &x1, &y1);
+                if ((int)x0 < bx0) bx0 = (int)x0; if ((int)y0 < by0) by0 = (int)y0;
+                if ((int)x1 + 1 > bx1) bx1 = (int)x1 + 1; if ((int)y1 + 1 > by1) by1 = (int)y1 + 1;
+            }
+            for (int si = 0; si < BL_MAXS; si++) {
+                const BSplat *ss = &g->b->sp[si];
+                if (!ss->used || ss->a <= 0) continue;
+                float x0, y0, x1, y1; bl_splat_box(ss, &x0, &y0, &x1, &y1);
+                if ((int)x0 < bx0) bx0 = (int)x0; if ((int)y0 < by0) by0 = (int)y0;
+                if ((int)x1 + 1 > bx1) bx1 = (int)x1 + 1; if ((int)y1 + 1 > by1) by1 = (int)y1 + 1;
+            }
+            if (bx0 < 0) bx0 = 0; if (by0 < 0) by0 = 0;
+            if (bx1 > g->w) bx1 = g->w; if (by1 > g->h) by1 = g->h;
+            bx0 -= 2; by0 -= 2; bx1 += 2; by1 += 2;
+            if (bx0 < 0) bx0 = 0; if (by0 < 0) by0 = 0;
+            if (bx1 > g->w) bx1 = g->w; if (by1 > g->h) by1 = g->h;
+            CwWindow *cw = cw_lookup(g->wnd);
+            if (!cw) continue;
+            if (bx1 <= bx0 || by1 <= by0) { cw->hide_window(); continue; }
+            static uint32_t *crop; static int cropcap;
+            int cw_ = bx1 - bx0, ch_ = by1 - by0;
+            if (cw_ * ch_ > cropcap) { free(crop); cropcap = cw_ * ch_ + 4096; crop = (uint32_t *)malloc((size_t)cropcap * 4); }
+            if (!crop) continue;
+            for (int yy = 0; yy < ch_; yy++)
+                memcpy(crop + (size_t)yy * cw_, g->bits + (size_t)(by0 + yy) * g->w + bx0, (size_t)cw_ * 4);
+            cw->present_region(crop, cw_, ch_, g->x + bx0, g->y + by0, 0, 0, cw_, ch_);
+            g->mapped = 1;
+        }
         if (bl_busy(g->b)) g->idle = 0;
         else if (++g->idle > 400) gore_free(g);
     }
@@ -1070,7 +1025,7 @@ static void plat_rope(int id, const int *xy, int n)
     if (id >= 0) { rope_store(id, xy, n); return; }
     int x0, y0, x1, y1;
     if (!rope_bbox(&x0, &y0, &x1, &y1)) {
-        if (g_rope_wnd) { CwWindow *cw = cw_lookup(g_rope_wnd); if (cw) { if (cw->Lock()) { if (cw->fw > 0) mark_dirty(cw->fx, cw->fy, cw->fw, cw->fh); cw->Hide(); cw->fw = 0; cw->Unlock(); } } }
+        if (g_rope_wnd) { CwWindow *cw = cw_lookup(g_rope_wnd); if (cw) cw->hide_window(); }
         return;
     }
     int W = x1 - x0 + 1, H = y1 - y0 + 1;
@@ -1170,18 +1125,20 @@ CwView::~CwView()
 
 void CwView::Draw(BRect updateRect)
 {
-    (void)updateRect;
     if (!bmp || !bmp->IsValid()) return;
-    SetDrawingMode(B_OP_COPY);
-    DrawBitmap(bmp, BPoint(0, 0));
+    /* Transparent view: draw only the sprite pixels with per-pixel alpha.  The rest of
+       the window is not erased, so the live desktop or other windows stay visible. */
+    BRect src = updateRect & bmp->Bounds();
+    if (!src.IsValid()) return;
+    SetDrawingMode(B_OP_ALPHA);
+    SetBlendingMode(B_PIXEL_ALPHA, B_ALPHA_OVERLAY);
+    DrawBitmap(bmp, src, src);
 }
 
 CwWindow::CwWindow(BRect frame, int k, int w)
     : BWindow(frame, "Clockwise", B_NO_BORDER_WINDOW_LOOK, B_NORMAL_WINDOW_FEEL,
               B_NOT_MOVABLE | B_NOT_RESIZABLE | B_NOT_ZOOMABLE | B_NOT_CLOSABLE | B_AVOID_FOCUS),
-      view(NULL), kind(k), who(w), bits(NULL), bw(0), bh(0),
-      fx(0), fy(0), fw(0), fh(0),
-      last_src(NULL), lw(0), lh(0), lx(0), ly(0), hid_for_cap(0)
+      view(NULL), kind(k), who(w), bw(0), bh(0), fw(0), fh(0), fx(0), fy(0)
 {
     view = new CwView(Bounds());
     AddChild(view);
@@ -1191,8 +1148,6 @@ CwWindow::CwWindow(BRect frame, int k, int w)
 CwWindow::~CwWindow()
 {
     cw_unregister(this);
-    free(last_src);
-    last_src = NULL;
     if (view) {
         view->RemoveSelf();
         delete view;
@@ -1200,113 +1155,97 @@ CwWindow::~CwWindow()
     }
 }
 
-void CwWindow::compose_locked(void)
+void CwWindow::hide_window(void)
 {
-    if (!last_src || !view->bmp || !view->bmp->IsValid()) return;
-    int W = lw, H = lh;
-    int sx0 = lx, sy0 = ly, sx1 = lx + W - 1, sy1 = ly + H - 1;
-    /* Other sprites that overlap this window.  Each window paints all of our sprites that
-       lie under it, so overlapping pets, bubbles, blood and rope do not erase each other. */
-    struct { CwWindow *o; int x0, y0, x1, y1; } ov[80];
-    int nov = 0;
-    for (int i = 0; i < g_nallwins && nov < 80; i++) {
-        CwWindow *o = g_allwins[i];
-        if (o == this || !o->last_src || o->fw <= 0 || o->lw <= 0 || o->lh <= 0) continue;
-        int x0 = o->lx, y0 = o->ly, x1 = o->lx + o->lw - 1, y1 = o->ly + o->lh - 1;
-        if (x0 < sx0) x0 = sx0;
-        if (y0 < sy0) y0 = sy0;
-        if (x1 > sx1) x1 = sx1;
-        if (y1 > sy1) y1 = sy1;
-        if (x0 > x1 || y0 > y1) continue;
-        ov[nov].o = o; ov[nov].x0 = x0; ov[nov].y0 = y0; ov[nov].x1 = x1; ov[nov].y1 = y1;
-        nov++;
-    }
-    /* Lower layers first: pets (0), bubbles (1), blood (2), rope (3). */
-    for (int i = 0; i < nov; i++) {
-        for (int j = i + 1; j < nov; j++) {
-            if (ov[j].o->kind < ov[i].o->kind) {
-                typeof(ov[0]) t = ov[i]; ov[i] = ov[j]; ov[j] = t;
-            }
-        }
-    }
-    uint32_t *d = (uint32_t *)view->bmp->Bits();
-    int32_t bpr = view->bmp->BytesPerRow();
-    /* 1. the desktop picture */
-    for (int row = 0; row < H; row++) {
-        uint32_t *o = (uint32_t *)((uint8_t *)d + (size_t)row * bpr);
-        int gy = ly + row;
-        for (int col = 0; col < W; col++)
-            o[col] = 0xFF000000u | (bg_at(lx + col, gy) & 0x00FFFFFFu);
-    }
-    /* 2. other sprites, each only over its clipped rectangle */
-    for (int k = 0; k < nov; k++) {
-        CwWindow *ow = ov[k].o;
-        for (int gy = ov[k].y0; gy <= ov[k].y1; gy++) {
-            uint32_t *o = (uint32_t *)((uint8_t *)d + (size_t)(gy - ly) * bpr);
-            const uint32_t *os = ow->last_src + (size_t)(gy - ow->ly) * ow->lw;
-            for (int gx = ov[k].x0; gx <= ov[k].x1; gx++) {
-                uint32_t sp = os[gx - ow->lx];
-                if (sp >> 24) o[gx - lx] = comp_over_bg(sp, o[gx - lx]);
-            }
-        }
-    }
-    /* 3. this window's own sprite on top */
-    for (int row = 0; row < H; row++) {
-        uint32_t *o = (uint32_t *)((uint8_t *)d + (size_t)row * bpr);
-        const uint32_t *s = last_src + (size_t)row * W;
-        for (int col = 0; col < W; col++) {
-            uint32_t sp = s[col];
-            if (!(sp >> 24)) continue;
-            if ((sp >> 24) == 255) o[col] = 0xFF000000u | (sp & 0x00FFFFFFu);
-            else o[col] = comp_over_bg(sp, o[col]);
-        }
-    }
-    /* Match the view color to the background at the window corner, to reduce flicker. */
-    uint32_t c = bg_at(lx, ly);
-    rgb_color col = { (uint8_t)(c >> 16), (uint8_t)(c >> 8), (uint8_t)c, 255 };
-    view->SetViewColor(col);
-    view->Invalidate();
+    if (!Lock()) return;
+    if (!IsHidden()) Hide();
+    fw = fh = 0;
+    Unlock();
 }
 
 void CwWindow::present_bits(const uint32_t *src, int W, int H, int x, int y, int alpha)
 {
     (void)alpha;
+    present_region(src, W, H, x, y, 0, 0, W, H);
+}
+
+/* Copy a rectangle of the sprite bitmap into the window bitmap and redraw that part.
+   Pixels with alpha 0 are transparent: the view does not draw them, so the live
+   desktop, other apps' windows and other pets stay visible there. */
+void CwWindow::present_region(const uint32_t *src, int W, int H, int x, int y, int rx, int ry, int rw, int rh)
+{
     if (!src || W <= 0 || H <= 0) return;
+    if (rx < 0) rx = 0;
+    if (ry < 0) ry = 0;
+    if (rx + rw > W) rw = W - rx;
+    if (ry + rh > H) rh = H - ry;
+    if (rw <= 0 || rh <= 0) return;
     if (!Lock()) return;
-    if (W != lw || H != lh) {
-        free(last_src);
-        last_src = (uint32_t *)malloc((size_t)W * H * 4);
-        lw = last_src ? W : 0; lh = last_src ? H : 0;
-        if (!last_src) { Unlock(); return; }
-    }
-    if (fw > 0 && (fx != x || fy != y || fw != W || fh != H)) mark_dirty(fx, fy, fw, fh);
-    memcpy(last_src, src, (size_t)W * H * 4);
-    lx = x; ly = y;
-    if (W != bw || H != bh) {
-        if (view->bmp) { delete view->bmp; view->bmp = NULL; }
+    int resized = (W != bw || H != bh || !view->bmp || !view->bmp->IsValid());
+    if (resized) {
+        delete view->bmp;
         view->bmp = new BBitmap(BRect(0, 0, W - 1, H - 1), B_RGBA32);
         bw = W; bh = H;
         /* Haiku BRect and BWindow::Bounds() are inclusive: a frame of width W has pixels
            0..W-1, and ResizeTo(w, h) makes the frame Right() = left + w, so Bounds()
-           is BRect(0, 0, w, h) = w+1 pixels.  ResizeTo(W, H) would leave one extra
-           column and row beside the W x H bitmap, painted with the view color (the
-           background at the window corner).  That showed as colored 1-px lines at
-           window edges.  Size the window to exactly W x H pixels. */
+           is BRect(0, 0, w, h) = w+1 pixels.  Size the window to exactly W x H pixels. */
         ResizeTo(W - 1, H - 1);
         view->ResizeTo(W - 1, H - 1);
+        if (!view->bmp || !view->bmp->IsValid()) { bw = bh = 0; Unlock(); return; }
+    }
+    int x0 = resized ? 0 : rx, y0 = resized ? 0 : ry;
+    int x1 = resized ? W : rx + rw, y1 = resized ? H : ry + rh;
+    uint8_t *d = (uint8_t *)view->bmp->Bits();
+    int32_t bpr = view->bmp->BytesPerRow();
+    if (d) {
+        for (int yy = y0; yy < y1; yy++)
+            memcpy(d + (size_t)yy * bpr + (size_t)x0 * 4, src + (size_t)yy * W + x0, (size_t)(x1 - x0) * 4);
+    }
+    /* A transparent window keeps the screen pixels it did not draw, and Haiku never repaints
+       the real background under a window that is still on screen.  To change a sprite in
+       place, hide the window, give the desktop and the windows below a moment to repaint
+       the area, then move it and show it again. */
+    /* All Clockwise windows that overlap the old or the new frame hide for a moment as
+       well: otherwise their transparent frames would block the desktop and the windows
+       below from repainting the pixels under them, and the previous picture would stay
+       there as a ghost. */
+    CwWindow *others[160]; int no = 0;
+    int ux0 = x, uy0 = y, ux1 = x + W - 1, uy1 = y + H - 1;
+    if (fw > 0) {
+        if (fx < ux0) ux0 = fx; if (fy < uy0) uy0 = fy;
+        if (fx + fw - 1 > ux1) ux1 = fx + fw - 1; if (fy + fh - 1 > uy1) uy1 = fy + fh - 1;
+    }
+    int was_hidden = IsHidden();
+    if (!was_hidden) {
+        for (int i = 0; i < g_nallwins; i++) {
+            CwWindow *o = g_allwins[i];
+            if (o == this || o->IsHidden()) continue;
+            BRect fr = o->Frame();
+            if (fr.left <= ux1 && fr.right >= ux0 && fr.top <= uy1 && fr.bottom >= uy0) {
+                o->Hide();
+                o->Sync();
+                if (no < 160) others[no++] = o;
+            }
+        }
+        Hide();
+        Sync();
+        Unlock();
+        snooze(12000);
+        if (!Lock()) return;
     }
     MoveTo(x, y);
-    fx = x; fy = y; fw = W; fh = H;
-    compose_locked();
-    if (IsHidden()) {
-        /* Show() starts the window's message loop. The first Show() leaves the window
-           unlocked, so release our lock before Show() and take it again afterwards. */
-        Unlock();
-        Show();
-        if (!Lock()) return;
-        compose_locked();
-    }
+    fw = W; fh = H; fx = x; fy = y;
+    /* Show() starts the window's message loop. The first Show() leaves the window
+       unlocked, so release our lock before Show() and take it again afterwards. */
     Unlock();
+    Show();
+    if (!Lock()) return;
+    if (resized) view->Invalidate();
+    else view->Invalidate(BRect(x0, y0, x1 - 1, y1 - 1));
+    Unlock();
+    for (int i = 0; i < no; i++) {
+        if (others[i]->Lock()) { others[i]->Show(); others[i]->view->Invalidate(); others[i]->Unlock(); }
+    }
 }
 
 /* ------------------------------------------------------------------ input queue
@@ -1363,52 +1302,6 @@ void CwView::MessageReceived(BMessage *message)
     BView::MessageReceived(message);
 }
 
-/* Hide all windows for a moment, read the real desktop behind them, then put them back.
-   Used when the screen behind changed (for example boot splash to desktop at login). */
-static void bg_full_recapture(void)
-{
-    int ok = 1, hid_any = 0;
-    for (int i = 0; i < g_nallwins; i++) {
-        CwWindow *cw = g_allwins[i];
-        cw->hid_for_cap = 0;
-        if (!cw->Lock()) { ok = 0; continue; }
-        if (!cw->IsHidden()) { cw->Hide(); cw->Sync(); cw->hid_for_cap = 1; hid_any = 1; }
-        cw->Unlock();
-    }
-    /* If any window could not be hidden, do not store a snapshot with it in it. */
-    if (ok) {
-        for (int i = 0; i < g_nallwins; i++) {
-            CwWindow *cw = g_allwins[i];
-            if (!cw->hid_for_cap) continue;
-            if (!cw->Lock()) { ok = 0; break; }
-            int still = !cw->IsHidden();
-            cw->Unlock();
-            if (still) { ok = 0; break; }
-        }
-    }
-    if (ok && hid_any) {
-        /* Wait until the exposed desktop has repainted: two equal reads in a row. */
-        usleep(150000);
-        uint32_t prev = 0;
-        for (int tries = 0; tries < 12; tries++) {
-            bg_store();
-            uint32_t h = bg_checksum();
-            if (tries > 0 && h == prev) break;
-            prev = h;
-            usleep(80000);
-        }
-    }
-    for (int i = 0; i < g_nallwins; i++) {
-        CwWindow *cw = g_allwins[i];
-        if (!cw->hid_for_cap) continue;
-        cw->hid_for_cap = 0;
-        if (!cw->Lock()) { cw->Show(); continue; }
-        cw->compose_locked();
-        cw->Unlock();
-        cw->Show();
-    }
-}
-
 /* ------------------------------------------------------------------ timing: physics at a fixed 60 Hz, behaviour every 30 ms */
 static double now_s(void)
 {
@@ -1416,9 +1309,6 @@ static double now_s(void)
     clock_gettime(CLOCK_MONOTONIC, &t);
     return t.tv_sec + t.tv_nsec * 1e-9;
 }
-
-static int g_pend_ok, g_pend_count;
-static uint32_t g_pend_hash;
 
 static void process_input(void)
 {
@@ -1458,26 +1348,6 @@ static void run_frames(void)
     busy = 1;
     process_input();
     poll_pointer();
-    bigtime_t nowt = system_time();
-    if (nowt - g_bg_time > 2000000) {
-        uint32_t hash = 0;
-        int changed = bg_changed(&hash);
-        g_bg_time = nowt;
-        /* When the screen behind changes a lot, take a clean snapshot with our windows hidden:
-           early after start (boot splash to desktop), or later when the wallpaper changes.
-           Require the same change in two checks in a row, so a menu that is opened and closed
-           quickly is not stored in the background. */
-        bigtime_t limit = (nowt - g_bg_start < 60000000) ? 4000 : 15000;
-        if (changed > limit) {
-            if (g_pend_ok && g_pend_hash == hash && g_pend_count == changed) {
-                g_pend_ok = 0;
-                if (g_debug) fprintf(stderr, "cw: full recapture changed=%d at %lld ms\n", changed, (long long)((nowt - g_bg_start) / 1000));
-                bg_full_recapture();
-            } else {
-                g_pend_ok = 1; g_pend_hash = hash; g_pend_count = changed;
-            }
-        } else g_pend_ok = 0;
-    }
     double now = now_s();
     int guard = 0;
     while (now >= g_next && guard++ < 4 && !g_quit) {
@@ -1551,8 +1421,6 @@ int main(int argc, char **argv)
     CwApp *app = new CwApp();
     app->SetName("Clockwise & family");
     read_workarea();
-    g_bg_start = system_time();
-    bg_store();
 
     core_init();
     sound_init();
