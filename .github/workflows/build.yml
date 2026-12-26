@@ -6,7 +6,7 @@ on:
 
 jobs:
   windows:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Install llvm-mingw (x64 and ARM64 compilers)
@@ -35,7 +35,7 @@ jobs:
             $t-clang -O2 -s -static src/main.c src/frames_data.c src/puff.c app_res.o -o src/Clockwise.exe -mwindows \
               -luser32 -lgdi32 -lshell32 -ldwmapi -lcomdlg32 -lwinmm -lgdiplus -lshcore -lwininet
             cp src/License.rtf License.rtf
-            wixl -o Clockwise.msi src/app.wxs
+            wixl --ext ui -o Clockwise.msi src/app.wxs
             zip -q Clockwise-windows-installer-$n.zip Clockwise.msi
             rm -f src/Clockwise.exe Clockwise.msi License.rtf app_res.o
           done
