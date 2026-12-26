@@ -15,8 +15,7 @@ jobs:
           echo "$PWD/../llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64/bin" >> "$GITHUB_PATH"
       - name: Install WiX toolset for MSI building
         run: |
-          wget -q https://github.com/wixtoolset/wix3/releases/download/wix31122/wix311-binaries.zip -O /tmp/wix.zip
-          unzip -o /tmp/wix.zip -d /opt/wix
+          sudo apt-get update -qq && sudo apt-get install -y -qq wix3.11-tools
           export PATH="/opt/wix/bin:$PATH"
       - name: Build x64 and ARM64 exe
         run: |
