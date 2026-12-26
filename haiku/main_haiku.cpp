@@ -70,6 +70,7 @@ public:
     CwView(BRect frame);
     virtual ~CwView();
     virtual void Draw(BRect updateRect);
+    virtual void MessageReceived(BMessage *message);
 };
 
 class CwWindow : public BWindow {
@@ -79,6 +80,7 @@ public:
     int who;
     uint32_t *bits;           /* last picture, for hit testing */
     int bw, bh;
+    int fx, fy, fw, fh;       /* last presented frame, for the background snapshot */
 
     CwWindow(BRect frame, int k, int w);
     virtual ~CwWindow();
@@ -104,6 +106,81 @@ static CwWindow *cw_lookup(Window h)
     for (int i = 0; i < g_nallwins; i++)
         if ((Window)g_allwins[i] == h) return g_allwins[i];
     return NULL;
+}
+
+/* ------------------------------------------------------------------ screen background snapshot
+ * Haiku windows are not composited: a window with a transparent view color shows whatever is
+ * behind it, and that goes stale (or wrong) when the window is moved, resized or its picture
+ * changes, which leaves trails of old speech bubbles and sprites.  So each window is opaque:
+ * we keep one bitmap of the screen behind our windows and draw the sprite over a crop of it. */
+static uint32_t *g_bg;
+static int g_bgw, g_bgh, g_bgx, g_bgy, g_bg_ok;
+static bigtime_t g_bg_time;
+
+static inline uint32_t bg_at(int x, int y)
+{
+    if (g_bg_ok) {
+        int ix = x - g_bgx, iy = y - g_bgy;
+        if (ix >= 0 && iy >= 0 && ix < g_bgw && iy < g_bgh) return g_bg[(size_t)iy * g_bgw + ix];
+    }
+    return 0xFF3B6EA5u;      /* desktop blue fallback */
+}
+
+static inline uint32_t comp_over_bg(uint32_t sp, uint32_t bp)
+{
+    unsigned a = sp >> 24;
+    if (a == 0) return 0xFF000000u | (bp & 0x00FFFFFFu);
+    if (a == 255) return 0xFF000000u | (sp & 0x00FFFFFFu);
+    unsigned ia = 255 - a;
+    unsigned r = ((sp >> 16) & 255u) + ((bp >> 16) & 255u) * ia / 255u;
+    unsigned g = ((sp >> 8) & 255u) + ((bp >> 8) & 255u) * ia / 255u;
+    unsigned b = (sp & 255u) + (bp & 255u) * ia / 255u;
+    if (r > 255) r = 255;
+    if (g > 255) g = 255;
+    if (b > 255) b = 255;
+    return 0xFF000000u | (r << 16) | (g << 8) | b;
+}
+
+/* Take a new screen snapshot.  With keep_windows set, pixels under our own windows are taken
+   from the old snapshot, because the screen there shows our windows, not the background. */
+static void bg_capture(int keep_windows)
+{
+    BScreen screen;
+    if (!screen.IsValid()) return;
+    BRect frame = screen.Frame();
+    int W = (int)frame.Width() + 1, H = (int)frame.Height() + 1;
+    if (W <= 0 || H <= 0) return;
+    BBitmap *bmp = new BBitmap(BRect(0, 0, W - 1, H - 1), B_RGB32);
+    if (!bmp || bmp->InitCheck() != B_OK) { delete bmp; return; }
+    if (screen.ReadBitmap(bmp, false) != B_OK) { delete bmp; return; }
+    int32_t bpr = bmp->BytesPerRow();
+    const uint8_t *bits = (const uint8_t *)bmp->Bits();
+    if (!bits) { delete bmp; return; }
+    uint32_t *nb = (uint32_t *)malloc((size_t)W * H * 4);
+    if (!nb) { delete bmp; return; }
+    for (int y = 0; y < H; y++)
+        memcpy((uint8_t *)nb + (size_t)y * W * 4, bits + (size_t)y * bpr, (size_t)W * 4);
+    if (keep_windows && g_bg && g_bgw == W && g_bgh == H
+        && g_bgx == (int)frame.left && g_bgy == (int)frame.top) {
+        for (int i = 0; i < g_nallwins; i++) {
+            CwWindow *cw = g_allwins[i];
+            for (int yy = 0; yy < cw->fh; yy++) {
+                int sy = cw->fy + yy - g_bgy;
+                if (sy < 0 || sy >= H) continue;
+                for (int xx = 0; xx < cw->fw; xx++) {
+                    int sx = cw->fx + xx - g_bgx;
+                    if (sx < 0 || sx >= W) continue;
+                    nb[(size_t)sy * W + sx] = g_bg[(size_t)sy * W + sx];
+                }
+            }
+        }
+    }
+    delete bmp;
+    free(g_bg);
+    g_bg = nb; g_bgw = W; g_bgh = H;
+    g_bgx = (int)frame.left; g_bgy = (int)frame.top;
+    g_bg_ok = 1;
+    g_bg_time = system_time();
 }
 
 /* ------------------------------------------------------------------ text helpers */
@@ -295,7 +372,7 @@ static void plat_bubble_hide(Pet *p)
     PetWin *w = PW(p);
     if (!w || !w->bmapped) return;
     CwWindow *bw = cw_lookup(w->bub);
-    if (bw) { if (bw->Lock()) { bw->Hide(); bw->Unlock(); } }
+    if (bw) { if (bw->Lock()) { bw->Hide(); bw->fw = 0; bw->Unlock(); } }
     w->bmapped = 0;
 }
 
@@ -858,7 +935,8 @@ static void menu_to_popup(BMenu *bm, Menu *m)
             mi->SetEnabled(false);
             bm->AddItem(mi);
         } else if (it->kind == 3 && it->sub) {
-            BPopUpMenu *sub = new BPopUpMenu("sub");
+            /* labelFromMarked must be off, or the submenu shows the label of its marked item. */
+            BPopUpMenu *sub = new BPopUpMenu(u, false, false);
             menu_to_popup(sub, it->sub);
             bm->AddItem(new BMenuItem(sub));
         } else {
@@ -882,7 +960,7 @@ static void show_menu(Pet *p)
     int x, y; pointer_pos(&x, &y);
     Menu *m = build_menu(p);
     int who = p ? p->who : -1;
-    BPopUpMenu *menu = new BPopUpMenu("Clockwise");
+    BPopUpMenu *menu = new BPopUpMenu("Clockwise", false, false);
     menu_to_popup(menu, m);
     BMenuItem *chosen = menu->Go(BPoint(x, y), true, true, false);
     int cmd = 0;
@@ -906,7 +984,7 @@ static void plat_rope(int id, const int *xy, int n)
     if (id >= 0) { rope_store(id, xy, n); return; }
     int x0, y0, x1, y1;
     if (!rope_bbox(&x0, &y0, &x1, &y1)) {
-        if (g_rope_wnd) { CwWindow *cw = cw_lookup(g_rope_wnd); if (cw) { if (cw->Lock()) { cw->Hide(); cw->Unlock(); } } }
+        if (g_rope_wnd) { CwWindow *cw = cw_lookup(g_rope_wnd); if (cw) { if (cw->Lock()) { cw->Hide(); cw->fw = 0; cw->Unlock(); } } }
         return;
     }
     int W = x1 - x0 + 1, H = y1 - y0 + 1;
@@ -1008,8 +1086,7 @@ void CwView::Draw(BRect updateRect)
 {
     (void)updateRect;
     if (!bmp || !bmp->IsValid()) return;
-    SetDrawingMode(B_OP_ALPHA);
-    SetBlendingMode(B_PIXEL_ALPHA, B_ALPHA_OVERLAY);
+    SetDrawingMode(B_OP_COPY);
     DrawBitmap(bmp, BPoint(0, 0));
 }
 
@@ -1038,13 +1115,6 @@ void CwWindow::present_bits(const uint32_t *src, int W, int H, int x, int y, int
     (void)alpha;
     if (!src || W <= 0 || H <= 0) return;
     if (!Lock()) return;
-    if (IsHidden()) {
-        /* Show() starts the window's message loop. The first Show() leaves the window
-           unlocked, so release our lock before Show() and take it again afterwards. */
-        Unlock();
-        Show();
-        if (!Lock()) return;
-    }
     if (W != bw || H != bh) {
         if (view->bmp) { delete view->bmp; view->bmp = NULL; }
         view->bmp = new BBitmap(BRect(0, 0, W - 1, H - 1), B_RGBA32);
@@ -1054,10 +1124,27 @@ void CwWindow::present_bits(const uint32_t *src, int W, int H, int x, int y, int
     if (view->bmp && view->bmp->IsValid()) {
         uint32_t *d = (uint32_t *)view->bmp->Bits();
         int32_t bpr = view->bmp->BytesPerRow();
-        for (int row = 0; row < H; row++)
-            memcpy((uint8_t *)d + (size_t)row * bpr, src + (size_t)row * W, (size_t)W * 4);
+        for (int row = 0; row < H; row++) {
+            uint32_t *o = (uint32_t *)((uint8_t *)d + (size_t)row * bpr);
+            const uint32_t *s = src + (size_t)row * W;
+            int sy = y + row;
+            for (int col = 0; col < W; col++)
+                o[col] = comp_over_bg(s[col], bg_at(x + col, sy));
+        }
+        /* Match the view color to the background at the window corner, to reduce flicker. */
+        uint32_t c = bg_at(x, y);
+        rgb_color col = { (uint8_t)(c >> 16), (uint8_t)(c >> 8), (uint8_t)c, 255 };
+        view->SetViewColor(col);
     }
     MoveTo(x, y);
+    fx = x; fy = y; fw = W; fh = H;
+    if (IsHidden()) {
+        /* Show() starts the window's message loop. The first Show() leaves the window
+           unlocked, so release our lock before Show() and take it again afterwards. */
+        Unlock();
+        Show();
+        if (!Lock()) return;
+    }
     view->Invalidate();
     Unlock();
 }
@@ -1090,6 +1177,19 @@ void CwWindow::MessageReceived(BMessage *message)
     }
 }
 
+void CwView::MessageReceived(BMessage *message)
+{
+    /* The server sends mouse messages to the view under the pointer; pass them to the window. */
+    if (message->what == B_MOUSE_DOWN || message->what == B_MOUSE_UP) {
+        CwWindow *w = dynamic_cast<CwWindow *>(Window());
+        if (w) {
+            w->MessageReceived(message);
+            return;
+        }
+    }
+    BView::MessageReceived(message);
+}
+
 /* ------------------------------------------------------------------ timing: physics at a fixed 60 Hz, behaviour every 30 ms */
 static double now_s(void)
 {
@@ -1104,6 +1204,8 @@ static void run_frames(void)
     if (busy) return;
     busy = 1;
     poll_pointer();
+    bigtime_t nowt = system_time();
+    if (nowt - g_bg_time > 2000000) bg_capture(1);
     double now = now_s();
     int guard = 0;
     while (now >= g_next && guard++ < 4 && !g_quit) {
@@ -1177,6 +1279,7 @@ int main(int argc, char **argv)
     CwApp *app = new CwApp();
     app->SetName("Clockwise & family");
     read_workarea();
+    bg_capture(0);
 
     core_init();
     sound_init();
