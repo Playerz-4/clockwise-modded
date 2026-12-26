@@ -268,7 +268,7 @@ static int g_discord_rxlen;
 static const char *discord_client_id(void)
 {
     const char *e = getenv("CLOCKWISE_DISCORD_CLIENT_ID");
-    return (e && *e) ? e : "1246289692941484072";
+    return (e && *e) ? e : "1586507911167737905";
 }
 
 /* Optional trace when CLOCKWISE_DISCORD_LOG is set to a file path: helps diagnose why Discord ignores us. */
