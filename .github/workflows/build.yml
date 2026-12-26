@@ -22,7 +22,7 @@ jobs:
           for arch in x86_64:x64 aarch64:arm64; do
             t=${arch%:*}-w64-mingw32; n=${arch#*:}
             $t-windres res/app.rc -O coff -o app_res.o
-            $t-clang -O2 -s -static src/main.c src/frames_data.c src/puff.c src/art_blobs.c app_res.o -o Clockwise.exe -mwindows \
+            $t-clang -O2 -s -static src/main.c src/frames_data.c src/puff.c app_res.o -o Clockwise.exe -mwindows \
               -luser32 -lgdi32 -lshell32 -ldwmapi -lcomdlg32 -lwinmm -lgdiplus -lshcore -lwininet
             zip -q Clockwise-windows-$n.zip Clockwise.exe CREDITS.txt
             rm Clockwise.exe app_res.o
@@ -32,7 +32,7 @@ jobs:
           for arch in x86_64:x64 aarch64:arm64; do
             t=${arch%:*}-w64-mingw32; n=${arch#*:}
             $t-windres res/app.rc -O coff -o app_res.o
-            $t-clang -O2 -s -static src/main.c src/frames_data.c src/puff.c src/art_blobs.c app_res.o -o src/Clockwise.exe -mwindows \
+            $t-clang -O2 -s -static src/main.c src/frames_data.c src/puff.c app_res.o -o src/Clockwise.exe -mwindows \
               -luser32 -lgdi32 -lshell32 -ldwmapi -lcomdlg32 -lwinmm -lgdiplus -lshcore -lwininet
             cp src/License.rtf License.rtf
             wixl -o Clockwise.msi src/app.wxs
@@ -88,7 +88,7 @@ jobs:
       - name: Install osxcross build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y bash clang cmake python3 git make patch sed tar gzip xz-utils bzip2 cpio \
+          sudo apt-get install -y bash clang lld llvm cmake python3 git make patch sed tar gzip xz-utils bzip2 cpio \
             libxml2-dev libssl-dev zlib1g-dev liblzma-dev libbz2-dev llvm-dev uuid-dev
       - name: Build osxcross with macOS 11.3 SDK (arm64 + x86_64)
         run: |
