@@ -1205,10 +1205,11 @@ void CwWindow::present_region(const uint32_t *src, int W, int H, int x, int y, i
        the real background under a window that is still on screen.  To change a sprite in
        place, hide the window, give the desktop and the windows below a moment to repaint
        the area, then move it and show it again. */
-    /* All Clockwise windows that overlap the old or the new frame hide for a moment as
-       well: otherwise their transparent frames would block the desktop and the windows
-       below from repainting the pixels under them, and the previous picture would stay
-       there as a ghost. */
+    /* A transparent window cannot erase old sprite pixels by itself: the desktop and the
+       windows below must repaint the vacated area.  Hide this window and every other
+       Clockwise window that overlaps the old or the new frame, then wait only until the
+       old sprite pixels are really gone (probe one opaque sprite pixel on the screen).
+       This keeps the hidden time to a few milliseconds instead of a fixed delay. */
     CwWindow *others[160]; int no = 0;
     int ux0 = x, uy0 = y, ux1 = x + W - 1, uy1 = y + H - 1;
     if (fw > 0) {
@@ -1217,6 +1218,7 @@ void CwWindow::present_region(const uint32_t *src, int W, int H, int x, int y, i
     }
     int was_hidden = IsHidden();
     if (!was_hidden) {
+        int probe_ok = (view->bmp && view->bmp->IsValid() && fw > 0 && fh > 0);
         for (int i = 0; i < g_nallwins; i++) {
             CwWindow *o = g_allwins[i];
             if (o == this || o->IsHidden()) continue;
@@ -1230,11 +1232,41 @@ void CwWindow::present_region(const uint32_t *src, int W, int H, int x, int y, i
         Hide();
         Sync();
         Unlock();
-        snooze(12000);
+        if (probe_ok) {
+            /* Wait until every dark opaque pixel of the old picture has been repainted on
+               screen.  Ghosts of old text and outlines are dark pixels, so this catches
+               all of them, not just a sample. */
+            const uint8_t *ob = (const uint8_t *)view->bmp->Bits();
+            int32 obpr = view->bmp->BytesPerRow();
+            BBitmap probe(BRect(0, 0, fw - 1, fh - 1), B_RGB32);
+            BScreen screen;
+            BRect r(fx, fy, fx + fw - 1, fy + fh - 1);
+            for (int t = ob && obpr > 0 ? 0 : 100; t < 100; t++) {
+                int left = 1;
+                if (probe.InitCheck() == B_OK && screen.ReadBitmap(&probe, false, &r) == B_OK) {
+                    const uint8_t *pb = (const uint8_t *)probe.Bits();
+                    int32 pbpr = probe.BytesPerRow();
+                    if (pb && ob) {
+                        left = 0;
+                        for (int ty = 0; ty < fh && !left; ty++) {
+                            const uint32_t *orow = (const uint32_t *)(ob + (size_t)ty * obpr);
+                            const uint32_t *prow = (const uint32_t *)(pb + (size_t)ty * pbpr);
+                            for (int tx = 0; tx < fw; tx++) {
+                                uint32_t o = orow[tx];
+                                if ((o >> 24) < 250) continue;
+                                int rr = (o >> 16) & 255, gg = (o >> 8) & 255, bb = o & 255;
+                                if (rr + gg + bb > 300) continue;     /* only dark pixels */
+                                if ((prow[tx] & 0x00FFFFFFu) == (o & 0x00FFFFFFu)) { left = 1; break; }
+                            }
+                        }
+                    }
+                }
+                if (!left) break;
+                snooze(500);
+            }
+        } else snooze(3000);
         if (!Lock()) return;
     }
-    MoveTo(x, y);
-    fw = W; fh = H; fx = x; fy = y;
     /* Show() starts the window's message loop. The first Show() leaves the window
        unlocked, so release our lock before Show() and take it again afterwards. */
     Unlock();
