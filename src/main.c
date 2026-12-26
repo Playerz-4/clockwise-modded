@@ -254,9 +254,16 @@ static void plat_bubble_place(Pet *p)
 static void plat_bubble_hide(Pet *p) { if (PW(p)) ShowWindow(PW(p)->bub, SW_HIDE); }
 
 /* ------------------------------------------------------------------ Discord Rich Presence IPC */
-static int g_discord_on;
+/* Discord IPC frame: 4-byte LE opcode, 4-byte LE length, then JSON.
+   Opcodes: 0 handshake, 1 frame, 2 close, 3 ping, 4 pong.
+   Flow: connect to \\.\pipe\discord-ipc-N, send handshake, wait for the READY frame,
+   only then send SET_ACTIVITY. Pings must be answered with pongs. */
 static HANDLE g_discord_pipe = INVALID_HANDLE_VALUE;
-static ULONGLONG g_discord_last_try, g_discord_start_ms;
+static int g_discord_state;                      /* 0 = offline, 1 = handshake sent, 2 = ready */
+static int g_discord_assets = 1;                 /* use the app's "clockwise" art asset if Discord accepts it */
+static ULONGLONG g_discord_retry_at, g_discord_handshake_at, g_discord_last_set, g_discord_start_ms;
+static unsigned char g_discord_rx[DISCORD_IPC_MAX];
+static int g_discord_rxlen;
 
 static const char *discord_client_id(void)
 {
@@ -264,7 +271,18 @@ static const char *discord_client_id(void)
     return (e && *e) ? e : "1246289692941484072";
 }
 
-/* Discord IPC frame: 4-byte LE opcode, 4-byte LE length, then JSON */
+/* Optional trace when CLOCKWISE_DISCORD_LOG is set to a file path: helps diagnose why Discord ignores us. */
+static void discord_log(const char *what, const char *detail)
+{
+    const char *path = getenv("CLOCKWISE_DISCORD_LOG");
+    if (!path || !*path) return;
+    FILE *f = fopen(path, "a");
+    if (!f) return;
+    fprintf(f, "[%llu] %s%s%s\n", (unsigned long long)GetTickCount64(),
+            what, detail ? ": " : "", detail ? detail : "");
+    fclose(f);
+}
+
 static int discord_send(int op, const char *json)
 {
     if (g_discord_pipe == INVALID_HANDLE_VALUE) return 0;
@@ -278,6 +296,39 @@ static int discord_send(int op, const char *json)
     return 1;
 }
 
+static void discord_close(void)
+{
+    if (g_discord_pipe != INVALID_HANDLE_VALUE) CloseHandle(g_discord_pipe);
+    g_discord_pipe = INVALID_HANDLE_VALUE;
+    g_discord_state = 0;
+    g_discord_rxlen = 0;
+}
+
+static void discord_send_activity(void)
+{
+    if (!g_discord_start_ms) {
+        FILETIME ft; GetSystemTimeAsFileTime(&ft);
+        ULARGE_INTEGER u; u.LowPart = ft.dwLowDateTime; u.HighPart = ft.dwHighDateTime;
+        g_discord_start_ms = (u.QuadPart - 116444736000000000ULL) / 10000ULL;   /* unix epoch ms */
+    }
+    char json[DISCORD_IPC_MAX];
+    if (g_discord_assets)
+        snprintf(json, sizeof json,
+            "{\"cmd\":\"SET_ACTIVITY\",\"args\":{\"pid\":%lu,\"activity\":{"
+            "\"state\":\"Playing with desktop pets\",\"details\":\"Clockwise & family\","
+            "\"assets\":{\"large_image\":\"clockwise\",\"large_text\":\"Clockwise\"},"
+            "\"timestamps\":{\"start\":%llu},\"instance\":false}},\"nonce\":\"cw-1\"}",
+            (unsigned long)g_pid, (unsigned long long)g_discord_start_ms);
+    else
+        snprintf(json, sizeof json,
+            "{\"cmd\":\"SET_ACTIVITY\",\"args\":{\"pid\":%lu,\"activity\":{"
+            "\"state\":\"Playing with desktop pets\",\"details\":\"Clockwise & family\","
+            "\"timestamps\":{\"start\":%llu},\"instance\":false}},\"nonce\":\"cw-1\"}",
+            (unsigned long)g_pid, (unsigned long long)g_discord_start_ms);
+    g_discord_last_set = GetTickCount64();
+    if (!discord_send(1, json)) { discord_log("activity send failed", NULL); discord_close(); }
+}
+
 static int discord_connect(void)
 {
     for (int i = 0; i < 10; i++) {
@@ -286,64 +337,109 @@ static int discord_connect(void)
         HANDLE p = CreateFileW(path, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
         if (p == INVALID_HANDLE_VALUE || !p) continue;
         g_discord_pipe = p;
+        g_discord_rxlen = 0;
+        g_discord_state = 1;
         char json[128];
         snprintf(json, sizeof json, "{\"v\":1,\"client_id\":\"%s\"}", discord_client_id());
-        if (!discord_send(0, json)) { CloseHandle(p); g_discord_pipe = INVALID_HANDLE_VALUE; continue; }
-        g_discord_on = 1;
+        if (!discord_send(0, json)) { discord_close(); continue; }
+        g_discord_handshake_at = GetTickCount64();
+        { char w[24]; snprintf(w, sizeof w, "pipe %d", i); discord_log("connected, handshake sent", w); }
         return 1;
     }
     return 0;
 }
 
+static void discord_frame(uint32_t op, char *msg)
+{
+    if (op == 3) { if (!discord_send(4, msg)) discord_close(); return; }   /* ping -> pong */
+    if (op == 2) { discord_log("closed by Discord", msg); discord_close(); return; }
+    if (op != 1) return;                                                   /* frame (READY / command replies) */
+    if (strstr(msg, "\"READY\"")) {
+        g_discord_state = 2;
+        discord_log("ready", NULL);
+        discord_send_activity();
+        return;
+    }
+    if (g_discord_state == 1) {           /* handshake refused (e.g. invalid client id) or unexpected reply */
+        discord_log("handshake error", msg);
+        discord_close();
+        return;
+    }
+    if (strstr(msg, "\"evt\":\"ERROR\"") || strstr(msg, "\"evt\": \"ERROR\"")) {
+        discord_log("activity error", msg);
+        if (g_discord_assets) { g_discord_assets = 0; discord_send_activity(); }   /* no art asset on the app: text only */
+        return;
+    }
+    /* SET_ACTIVITY replies echo the accepted activity. If our large_image is missing from the echo,
+       the Discord app has no art asset saved under that name (Discord silently drops images it doesn't
+       know) - resend once without assets so the presence still says something useful. */
+    if (g_discord_assets && strstr(msg, "SET_ACTIVITY") && strstr(msg, "\"application_id\"") &&
+        !strstr(msg, "\"large_image\"")) {
+        discord_log("asset dropped by Discord, resending without it", NULL);
+        g_discord_assets = 0;
+        discord_send_activity();
+    }
+}
+
+/* Non-blocking read of Discord's replies: answers pings, catches close/ERROR frames and READY. */
+static void discord_poll(void)
+{
+    while (g_discord_pipe != INVALID_HANDLE_VALUE) {
+        DWORD avail = 0;
+        if (!PeekNamedPipe(g_discord_pipe, NULL, 0, NULL, &avail, NULL)) { discord_close(); return; }
+        if (!avail) break;
+        DWORD room = (DWORD)(sizeof g_discord_rx - (size_t)g_discord_rxlen);
+        if (!room) { discord_close(); return; }
+        DWORD want = avail < room ? avail : room, got = 0;
+        if (!ReadFile(g_discord_pipe, g_discord_rx + g_discord_rxlen, want, &got, NULL) || !got) { discord_close(); return; }
+        g_discord_rxlen += (int)got;
+        int off = 0;
+        while (g_discord_rxlen - off >= 8) {
+            uint32_t op = 0, len = 0;
+            memcpy(&op, g_discord_rx + off, 4);
+            memcpy(&len, g_discord_rx + off + 4, 4);
+            if (len > sizeof g_discord_rx - 8) { discord_close(); return; }
+            if ((uint32_t)(g_discord_rxlen - off - 8) < len) break;
+            char msg[DISCORD_IPC_MAX];
+            memcpy(msg, g_discord_rx + off + 8, len);
+            msg[len] = 0;
+            off += 8 + (int)len;
+            discord_frame(op, msg);
+        }
+        if (g_discord_pipe == INVALID_HANDLE_VALUE) return;
+        if (off) { memmove(g_discord_rx, g_discord_rx + off, (size_t)(g_discord_rxlen - off)); g_discord_rxlen -= off; }
+    }
+}
+
 static void discord_init(void)
 {
-    g_discord_last_try = 0;
+    g_discord_retry_at = 0;
     discord_connect();
 }
 
 static void discord_shutdown(void)
 {
-    if (g_discord_pipe != INVALID_HANDLE_VALUE) {
-        CloseHandle(g_discord_pipe);
-        g_discord_pipe = INVALID_HANDLE_VALUE;
-    }
-    g_discord_on = 0;
+    discord_close();
 }
 
 static void discord_tick(void)
 {
     ULONGLONG now = GetTickCount64();
-    if (g_discord_last_try && now - g_discord_last_try < 15000) return;  /* retry/refresh every 15s */
-    g_discord_last_try = now;
-    if (!g_discord_on || g_discord_pipe == INVALID_HANDLE_VALUE) {
-        g_discord_on = 0;
-        if (!discord_connect()) return;
+    if (g_discord_pipe == INVALID_HANDLE_VALUE) {
+        if (now < g_discord_retry_at) return;
+        if (!discord_connect()) { g_discord_retry_at = now + 3000; return; }
+        return;                                   /* wait for READY on a later tick */
     }
-    if (!g_discord_start_ms) {
-        FILETIME ft; GetSystemTimeAsFileTime(&ft);
-        ULARGE_INTEGER u; u.LowPart = ft.dwLowDateTime; u.HighPart = ft.dwHighDateTime;
-        g_discord_start_ms = (u.QuadPart - 116444736000000000ULL) / 10000ULL;   /* unix epoch ms */
-    }
-    char json[DISCORD_IPC_MAX];
-    snprintf(json, sizeof json,
-        "{\"cmd\":\"SET_ACTIVITY\",\"args\":{\"pid\":%lu,\"activity\":{"
-        "\"state\":\"Playing with desktop pets\",\"details\":\"Clockwise & family\","
-        "\"assets\":{\"large_image\":\"clockwise\",\"large_text\":\"Clockwise\"},"
-        "\"timestamps\":{\"start\":%llu}}},\"nonce\":\"cw-1\"}",
-        (unsigned long)g_pid, (unsigned long long)g_discord_start_ms);
-    if (!discord_send(1, json)) {
-        CloseHandle(g_discord_pipe);
-        g_discord_pipe = INVALID_HANDLE_VALUE;
-        g_discord_on = 0;
+    discord_poll();
+    if (g_discord_pipe == INVALID_HANDLE_VALUE) { g_discord_retry_at = now + 3000; return; }
+    if (g_discord_state == 1 && now - g_discord_handshake_at > 5000) {
+        discord_log("handshake timed out", NULL);
+        discord_close();
+        g_discord_retry_at = now + 3000;
         return;
     }
-    /* drain Discord's replies so the pipe buffer doesn't fill up */
-    DWORD avail = 0;
-    while (PeekNamedPipe(g_discord_pipe, NULL, 0, NULL, &avail, NULL) && avail > 0) {
-        char tmp[512]; DWORD got = 0;
-        DWORD want = avail < sizeof tmp ? avail : (DWORD)sizeof tmp;
-        if (!ReadFile(g_discord_pipe, tmp, want, &got, NULL) || !got) break;
-    }
+    if (g_discord_state == 2 && now - g_discord_last_set >= 15000)
+        discord_send_activity();                  /* periodic refresh */
 }
 
 /* ------------------------------------------------------------------ auto updater */
