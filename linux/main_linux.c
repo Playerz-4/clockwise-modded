@@ -22,6 +22,7 @@
 #include <sys/stat.h>
 #include <fcntl.h>
 #include <sys/socket.h>
+#include <sys/un.h>
 typedef unsigned long Window;          /* the X11 type too: other apps' windows and ours */
 #define CW_CURSOR_GRAB 1
 #define CW_ROPE 1
@@ -49,54 +50,107 @@ static int g_quit;
 static int g_firing, g_fire_t, g_fire_who = -1;
 
 /* ------------------------------------------------------------------ Discord Rich Presence IPC */
-static bool g_discord_rpc = false;
 static int g_discord_sock = -1;
-static bigtime_t g_discord_last = 0;
+static time_t g_discord_last_try;
+static long long g_discord_start_ms;
+#ifdef MSG_NOSIGNAL
+#define CW_SEND_FLAGS MSG_NOSIGNAL
+#else
+#define CW_SEND_FLAGS 0
+#endif
+
+static const char *discord_client_id(void)
+{
+    const char *e = getenv("CLOCKWISE_DISCORD_CLIENT_ID");
+    return (e && *e) ? e : "1234567890";
+}
+
+/* Discord IPC frame: 4-byte LE opcode, 4-byte LE length, then JSON */
+static int discord_send(int op, const char *json)
+{
+    if (g_discord_sock < 0) return 0;
+    size_t len = strlen(json);
+    unsigned char hdr[8];
+    uint32_t o = (uint32_t)op, l = (uint32_t)len;
+    memcpy(hdr, &o, 4); memcpy(hdr + 4, &l, 4);
+    if (send(g_discord_sock, hdr, 8, CW_SEND_FLAGS) != 8) return 0;
+    if (send(g_discord_sock, json, len, CW_SEND_FLAGS) != (ssize_t)len) return 0;
+    return 1;
+}
+
+static int discord_try_path(const char *path)
+{
+    int fd = socket(AF_UNIX, SOCK_STREAM, 0);
+    if (fd < 0) return 0;
+    struct sockaddr_un addr;
+    memset(&addr, 0, sizeof addr);
+    addr.sun_family = AF_UNIX;
+    if (strlen(path) >= sizeof(addr.sun_path)) { close(fd); return 0; }
+    strcpy(addr.sun_path, path);
+    if (connect(fd, (struct sockaddr *)&addr, sizeof addr) != 0) { close(fd); return 0; }
+    g_discord_sock = fd;
+    return 1;
+}
+
+static int discord_connect(void)
+{
+    const char *xdg = getenv("XDG_RUNTIME_DIR");
+    const char *home = getenv("HOME");
+    for (int i = 0; i < 10; i++) {
+        char path[512];
+        int ok = 0;
+        if (xdg && *xdg) {
+            snprintf(path, sizeof path, "%s/discord-ipc-%d", xdg, i);
+            ok = discord_try_path(path);
+            if (!ok) { snprintf(path, sizeof path, "%s/app/com.discordapp.Discord/discord-ipc-%d", xdg, i); ok = discord_try_path(path); }
+            if (!ok) { snprintf(path, sizeof path, "%s/snap.discord/discord-ipc-%d", xdg, i); ok = discord_try_path(path); }
+            if (!ok) { snprintf(path, sizeof path, "%s/.flatpak/com.discordapp.Discord/discord-ipc-%d", xdg, i); ok = discord_try_path(path); }
+        }
+        if (!ok) { snprintf(path, sizeof path, "/run/user/%d/discord-ipc-%d", (int)getuid(), i); ok = discord_try_path(path); }
+        if (!ok) { snprintf(path, sizeof path, "/tmp/discord-ipc-%d", i); ok = discord_try_path(path); }
+        if (!ok && home && *home) { snprintf(path, sizeof path, "%s/.discord/ipc-%d", home, i); ok = discord_try_path(path); }
+        if (!ok) continue;
+        char json[128];
+        snprintf(json, sizeof json, "{\"v\":1,\"client_id\":\"%s\"}", discord_client_id());
+        if (!discord_send(0, json)) { close(g_discord_sock); g_discord_sock = -1; continue; }
+        return 1;
+    }
+    return 0;
+}
+
 static void discord_init(void)
 {
-    const char *home = getenv("HOME");
-    const char *paths[] = {home ? home : "", ".discord", "/run/user"};
-    for (int i = 0; i < 3; i++) {
-        if (!paths[i]) continue;
-        char path[512];
-        if (paths[i] == ".discord") snprintf(path, sizeof path, "%s/.discord/ipc-0", home);
-        else if (paths[i] == "/run/user") snprintf(path, sizeof path, "/run/user/%d/Discord/ipc-0", getuid());
-        else snprintf(path, sizeof path, "%s/.discord/ipc-0", home);
-        g_discord_sock = socket(AF_UNIX, SOCK_STREAM, 0);
-        if (g_discord_sock < 0) continue;
-        struct sockaddr_un addr;
-        memset(&addr, 0, sizeof(addr));
-        addr.sun_family = AF_UNIX;
-        strncpy(addr.sun_path, path, sizeof(addr.sun_path) - 1);
-        if (connect(g_discord_sock, (struct sockaddr *)&addr, sizeof(addr)) == 0) break;
-        close(g_discord_sock);
-        g_discord_sock = -1;
-    }
+    g_discord_last_try = 0;
+    discord_connect();
 }
 
 static void discord_shutdown(void)
 {
     if (g_discord_sock >= 0) { close(g_discord_sock); g_discord_sock = -1; }
-    g_discord_rpc = false;
 }
 
 static void discord_tick(void)
 {
-    if (!g_discord_rpc) return;
-    bigtime_t now = system_time();
-    if (now - g_discord_last < 15000) return;
-    g_discord_last = now;
-    int64_t ms = now_s() * 1000LL;
-    const char *msg = "{";
-    /* We'll just use a simple approach - write to socket if open */
-    if (g_discord_sock >= 0) {
-        char buf[256];
-        int n = snprintf(buf, sizeof buf,
-            "{ \"v\":1, \"client_id\":\"1234567890\", \"state\":\"Playing Clockwise\", "
-            "\"details\":\"Desktop pets\", \"assets\":{\"large_image\":\"clockwise\",\"large_text\":\"Clockwise\"}, "
-            "\"timestamps\":{\"at\":%lld,\"dt\":%lld} }", (long long)ms, (long long)(ms + 3600000LL));
-        send(g_discord_sock, buf, n, 0);
+    time_t now = time(NULL);
+    if (g_discord_last_try && now - g_discord_last_try < 15) return;   /* retry/refresh every 15s */
+    g_discord_last_try = now;
+    if (g_discord_sock < 0 && !discord_connect()) return;
+    if (!g_discord_start_ms) g_discord_start_ms = (long long)now * 1000LL;
+    char json[768];
+    snprintf(json, sizeof json,
+        "{\"cmd\":\"SET_ACTIVITY\",\"args\":{\"pid\":%d,\"activity\":{"
+        "\"state\":\"Playing with desktop pets\",\"details\":\"Clockwise & family\","
+        "\"assets\":{\"large_image\":\"clockwise\",\"large_text\":\"Clockwise\"},"
+        "\"timestamps\":{\"start\":%lld}}},\"nonce\":\"cw-1\"}",
+        (int)getpid(), g_discord_start_ms);
+    if (!discord_send(1, json)) {
+        close(g_discord_sock);
+        g_discord_sock = -1;
+        return;
     }
+    /* drain replies so the socket buffer doesn't fill */
+    char tmp[512];
+    while (recv(g_discord_sock, tmp, sizeof tmp, MSG_DONTWAIT) > 0) {}
 }
 
 static int x_error(Display *d, XErrorEvent *e) { (void)d; (void)e; return 0; }     /* windows come and go */

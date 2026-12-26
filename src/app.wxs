@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <!-- Built on Linux in CI with msitools' wixl (apt install wixl msitools). -->
+  <Product Name="Clockwise"
+           Id="*"
+           Manufacturer="PrinceSingus"
+           UpgradeCode="7E3B0C4B-6D0C-4F6E-9F7A-3C2A9B8D1E55"
+           Language="1033"
+           Codepage="1252"
+           Version="1.4.0.0">
+    <Package Id="*"
+             Keywords="Installer"
+             Description="Clockwise desktop pets"
+             Manufacturer="PrinceSingus"
+             InstallerVersion="200"
+             Languages="1033"
+             Compressed="yes"
+             SummaryCodepage="1252" />
+    <Media Id="1" Cabinet="Clockwise.cab" EmbedCab="yes" />
+
+    <!-- Setup wizard: welcome/EULA, progress, finish (WixUI_Minimal bundled with wixl) -->
+    <UIRef Id="WixUI_Minimal" />
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFilesFolder" Name="PFiles">
+        <Directory Id="INSTALLDIR" Name="Clockwise">
+          <Component Id="MainComponent" Guid="3C1B0F22-4E1F-4A5B-8C6D-9E0F1A2B3C4D">
+            <File Id="ExeFile" Name="Clockwise.exe" DiskId="1" Source="src/Clockwise.exe" KeyPath="yes">
+              <Shortcut Id="StartMenuShortcut"
+                        Directory="ProgramMenuDir"
+                        Name="Clockwise"
+                        Description="Clockwise desktop pets"
+                        WorkingDirectory="INSTALLDIR"
+                        Icon="CW.ico"
+                        IconIndex="0"
+                        Advertise="yes" />
+              <Shortcut Id="DesktopShortcut"
+                        Directory="DesktopFolder"
+                        Name="Clockwise"
+                        Description="Clockwise desktop pets"
+                        WorkingDirectory="INSTALLDIR"
+                        Icon="CW.ico"
+                        IconIndex="0"
+                        Advertise="yes" />
+            </File>
+            <File Id="CreditsFile" Name="CREDITS.txt" DiskId="1" Source="CREDITS.txt" KeyPath="no" />
+          </Component>
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder" Name="Programs">
+        <Directory Id="ProgramMenuDir" Name="Clockwise">
+          <Component Id="MenuComponent" Guid="5A2C1B33-6F2E-4B6C-9D7E-1F2A3B4C5D6E">
+            <RemoveFolder Id="ProgramMenuDir" On="uninstall" />
+            <RegistryValue Root="HKCU" Key="Software\[Manufacturer]\[ProductName]" Type="string" Value="" KeyPath="yes" />
+          </Component>
+        </Directory>
+      </Directory>
+      <Directory Id="DesktopFolder" Name="Desktop" />
+    </Directory>
+
+    <Feature Id="Complete" Title="Clockwise" Description="Clockwise desktop pets" Level="1">
+      <ComponentRef Id="MainComponent" />
+      <ComponentRef Id="MenuComponent" />
+    </Feature>
+
+    <Icon Id="CW.ico" SourceFile="res/clockwise.ico" />
+  </Product>
+</Wix>

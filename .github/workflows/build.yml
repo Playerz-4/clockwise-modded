@@ -13,28 +13,32 @@ jobs:
         run: |
           curl -fsSL https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64.tar.xz | tar -xJ -C ..
           echo "$PWD/../llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64/bin" >> "$GITHUB_PATH"
-      - name: Install WiX toolset for MSI building
+      - name: Install msitools/wixl for MSI building
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq wix3.11-tools
-          export PATH="/opt/wix/bin:$PATH"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq msitools wixl wixl-data
       - name: Build x64 and ARM64 exe
         run: |
           for arch in x86_64:x64 aarch64:arm64; do
             t=${arch%:*}-w64-mingw32; n=${arch#*:}
             $t-windres res/app.rc -O coff -o app_res.o
-            $t-clang -O2 -s -static src/main.c src/frames_data.c src/puff.c app_res.o -o Clockwise.exe -mwindows \
-              -luser32 -lgdi32 -lshell32 -ldwmapi -lcomdlg32 -lwinmm -lgdiplus -lshcore
+            $t-clang -O2 -s -static src/main.c src/frames_data.c src/puff.c src/art_blobs.c app_res.o -o Clockwise.exe -mwindows \
+              -luser32 -lgdi32 -lshell32 -ldwmapi -lcomdlg32 -lwinmm -lgdiplus -lshcore -lwininet
             zip -q Clockwise-windows-$n.zip Clockwise.exe CREDITS.txt
             rm Clockwise.exe app_res.o
           done
-      - name: Build MSI installer with WiX
+      - name: Build MSI installers with wixl
         run: |
-          export PATH="/opt/wix/bin:$PATH"
-          cp Clockwise.exe src/Clockwise.exe
-          candle -out SolarWxl.wixobj src/app.wixs
-          light -out Clockwise.msi SolarWxl.wixobj
-          zip -q Clockwise-windows-installer-$n.zip Clockwise.msi
-          rm src/Clockwise.exe SolarWxl.wixobj Clockwise.msi
+          for arch in x86_64:x64 aarch64:arm64; do
+            t=${arch%:*}-w64-mingw32; n=${arch#*:}
+            $t-windres res/app.rc -O coff -o app_res.o
+            $t-clang -O2 -s -static src/main.c src/frames_data.c src/puff.c src/art_blobs.c app_res.o -o src/Clockwise.exe -mwindows \
+              -luser32 -lgdi32 -lshell32 -ldwmapi -lcomdlg32 -lwinmm -lgdiplus -lshcore -lwininet
+            cp src/License.rtf License.rtf
+            wixl -o Clockwise.msi src/app.wxs
+            zip -q Clockwise-windows-installer-$n.zip Clockwise.msi
+            rm -f src/Clockwise.exe Clockwise.msi License.rtf app_res.o
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: Clockwise-Windows
@@ -81,26 +85,38 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install osxcross
+      - name: Install osxcross build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y git gnupg flex bison gperf libssl-dev libffi-dev python3 default-make libgmp-dev libbz2-dev libreadline-dev libncurses5-dev libsdl2-dev
-          git clone https://github.com/tpoechtrager/osxcross.git /opt/osxcross
-          /opt/osxcross/scripts/download-sdk.sh
+          sudo apt-get install -y bash clang cmake python3 git make patch sed tar gzip xz-utils bzip2 cpio \
+            libxml2-dev libssl-dev zlib1g-dev liblzma-dev libbz2-dev llvm-dev uuid-dev
+      - name: Build osxcross with macOS 11.3 SDK (arm64 + x86_64)
+        run: |
+          git clone --depth 1 https://github.com/tpoechtrager/osxcross.git /opt/osxcross
+          cd /opt/osxcross
+          curl -fsSL -o tarballs/MacOSX11.3.sdk.tar.xz \
+            https://github.com/joseluisq/macosx-sdks/releases/download/11.3/MacOSX11.3.sdk.tar.xz
+          UNATTENDED=1 BUILD_FLAVOR=llvm ENABLE_ARCHS="arm64 x86_64" DEFAULT_DEPLOYMENT_TARGET=10.13 \
+            TARGET_DIR=/opt/osxcross/target ./build.sh
       - name: Check the art is built in
         run: clang -O2 -Isrc tests/art_check.c src/art_blobs.c src/puff.c -o art_check && ./art_check
-      - name: Build Clockwise.app
+      - name: Build Clockwise.app (universal)
         run: |
-          export SDK=/opt/osxcross/TDK/macosx11.3.sdk
-          export PATH=/opt/osxcross/toolchain/Xcode.xctoolchain/usr/bin:$PATH
-          export CC=clang
-          export CFLAGS="-isysroot $SDK -mmacosx-version-min=10.13"
-          make -C src clean && make -C src platform=macos
+          export PATH="/opt/osxcross/target/bin:$PATH"
+          ls /opt/osxcross/target/bin | grep -i -E 'clang|osxcross' | head -20
+          CC=$(ls /opt/osxcross/target/bin | grep -E '^x86_64-apple-darwin.*-clang$' | head -1)
+          echo "using compiler: $CC"
+          mkdir -p Clockwise.app/Contents/MacOS Clockwise.app/Contents/Resources
+          $CC -O2 -std=gnu11 -fobjc-arc -Isrc -arch x86_64 -arch arm64 \
+            src/main_macos.m src/frames_data.c src/art_blobs.c src/puff.c \
+            -framework Cocoa -framework QuartzCore -o Clockwise.app/Contents/MacOS/Clockwise
+          cp res/Info-macos.plist Clockwise.app/Contents/Info.plist
+          [ -f res/clockwise.icns ] && cp res/clockwise.icns Clockwise.app/Contents/Resources/clockwise.icns || true
+          file Clockwise.app/Contents/MacOS/Clockwise
       - name: Zip the app (keeps it intact)
         run: |
-          lipo -archs Clockwise.app/Contents/MacOS/Clockwise
           mkdir Clockwise-mac && cp -R Clockwise.app CREDITS.txt Clockwise-mac/
-          ditto -c -k Clockwise-mac Clockwise-macos-universal-intel-arm.zip
+          zip -qr Clockwise-macos-universal-intel-arm.zip Clockwise-mac
       - uses: actions/upload-artifact@v4
         with:
           name: Clockwise-macOS

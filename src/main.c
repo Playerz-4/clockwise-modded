@@ -15,6 +15,7 @@
 #include <commdlg.h>
 #include <mmsystem.h>
 #include <shellscalingapi.h>
+#include <wininet.h>
 #include <stdint.h>
 typedef HWND Window;
 #define CW_CURSOR_GRAB 1
@@ -23,16 +24,9 @@ typedef HWND Window;
 #include "core.h"
 
 /* ------------------------------------------------------------------ Discord Rich Presence */
-#ifndef DWMAPI
-#define DWMAPI extern
-#endif
-static bool g_discord_rpc = false;
-static HANDLE g_discord_pipe = INVALID_HANDLE_VALUE;
-static bigtime_t g_discord_last = 0;
-#define DISCORD_IPC_PIPE L"\\\\.\\pipe\\discord-ipc-0"
 #define DISCORD_IPC_MAX 4096
-
 #define WM_TRAY (WM_APP + 1)
+#define WM_UPDATE (WM_APP + 2)
 
 /* ------------------------------------------------------------------ the art: built into the exe (resource 100) */
 const unsigned char *cw_z;
@@ -260,108 +254,171 @@ static void plat_bubble_place(Pet *p)
 static void plat_bubble_hide(Pet *p) { if (PW(p)) ShowWindow(PW(p)->bub, SW_HIDE); }
 
 /* ------------------------------------------------------------------ Discord Rich Presence IPC */
-static void discord_send(const char *msg, int len)
+static int g_discord_on;
+static HANDLE g_discord_pipe = INVALID_HANDLE_VALUE;
+static ULONGLONG g_discord_last_try, g_discord_start_ms;
+
+static const char *discord_client_id(void)
 {
-    if (g_discord_pipe == INVALID_HANDLE_VALUE) return;
-    DWORD written;
-    WriteFile(g_discord_pipe, msg, len, &written, NULL);
+    const char *e = getenv("CLOCKWISE_DISCORD_CLIENT_ID");
+    return (e && *e) ? e : "1234567890";
 }
 
-static void discord_update_presence(const char *state, const char *details,
-                                      const char *large_image, const char *large_text,
-                                      const char *small_image, const char *small_text,
-                                      int64_t start_ms, int64_t end_ms)
+/* Discord IPC frame: 4-byte LE opcode, 4-byte LE length, then JSON */
+static int discord_send(int op, const char *json)
 {
-    char buf[DISCORD_IPC_MAX];
-    int n = snprintf(buf, sizeof(buf),
-        "{\"v\":1,\"client_id\":\"1234567890\",\"pid\":%d,"
-        "\"state\":\"%s\",\"details\":\"%s\",\"assets\":{\"large_image\":\"%s\",\"large_text\":\"%s\""
-        ",\"small_image\":\"%s\",\"small_text\":\"%s\"},\"timestamps\":{\"at\":%lld,\"dt\":%lld}}",
-        (int)g_pid, state, details, large_image, large_text, small_image, small_text,
-        (long long)start_ms, (long long)end_ms);
-    discord_send(buf, n);
+    if (g_discord_pipe == INVALID_HANDLE_VALUE) return 0;
+    size_t len = strlen(json);
+    unsigned char hdr[8];
+    uint32_t o = (uint32_t)op, l = (uint32_t)len;
+    memcpy(hdr, &o, 4); memcpy(hdr + 4, &l, 4);
+    DWORD written = 0;
+    if (!WriteFile(g_discord_pipe, hdr, 8, &written, NULL) || written != 8) return 0;
+    if (!WriteFile(g_discord_pipe, json, (DWORD)len, &written, NULL) || written != len) return 0;
+    return 1;
+}
+
+static int discord_connect(void)
+{
+    for (int i = 0; i < 10; i++) {
+        wchar_t path[64];
+        swprintf(path, 64, L"\\\\.\\pipe\\discord-ipc-%d", i);
+        HANDLE p = CreateFileW(path, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
+        if (p == INVALID_HANDLE_VALUE || !p) continue;
+        g_discord_pipe = p;
+        char json[128];
+        snprintf(json, sizeof json, "{\"v\":1,\"client_id\":\"%s\"}", discord_client_id());
+        if (!discord_send(0, json)) { CloseHandle(p); g_discord_pipe = INVALID_HANDLE_VALUE; continue; }
+        g_discord_on = 1;
+        return 1;
+    }
+    return 0;
 }
 
 static void discord_init(void)
 {
-    g_discord_pipe = CreateFileW(DISCORD_IPC_PIPE, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
-    if (g_discord_pipe != INVALID_HANDLE_VALUE && g_discord_pipe != NULL) {
-        g_discord_rpc = true;
-    }
+    g_discord_last_try = 0;
+    discord_connect();
 }
 
 static void discord_shutdown(void)
 {
-    if (g_discord_pipe != INVALID_HANDLE_VALUE && g_discord_pipe != NULL) {
+    if (g_discord_pipe != INVALID_HANDLE_VALUE) {
         CloseHandle(g_discord_pipe);
         g_discord_pipe = INVALID_HANDLE_VALUE;
     }
-    g_discord_rpc = false;
+    g_discord_on = 0;
 }
 
 static void discord_tick(void)
 {
-    if (!g_discord_rpc) return;
-    bigtime_t now = system_time();
-    if (now - g_discord_last < 15000) return;  /* update at most every 15s */
-    g_discord_last = now;
-
-    int64_t ms = now_s() * 1000LL;
-    const char *state = "Playing Clockwise";
-    discord_update_presence(state, "Desktop pets",
-                            "clockwise", "Clockwise",
-                            NULL, NULL, ms, ms + 3600000LL);
+    ULONGLONG now = GetTickCount64();
+    if (g_discord_last_try && now - g_discord_last_try < 15000) return;  /* retry/refresh every 15s */
+    g_discord_last_try = now;
+    if (!g_discord_on || g_discord_pipe == INVALID_HANDLE_VALUE) {
+        g_discord_on = 0;
+        if (!discord_connect()) return;
+    }
+    if (!g_discord_start_ms) {
+        FILETIME ft; GetSystemTimeAsFileTime(&ft);
+        ULARGE_INTEGER u; u.LowPart = ft.dwLowDateTime; u.HighPart = ft.dwHighDateTime;
+        g_discord_start_ms = (u.QuadPart - 116444736000000000ULL) / 10000ULL;   /* unix epoch ms */
+    }
+    char json[DISCORD_IPC_MAX];
+    snprintf(json, sizeof json,
+        "{\"cmd\":\"SET_ACTIVITY\",\"args\":{\"pid\":%lu,\"activity\":{"
+        "\"state\":\"Playing with desktop pets\",\"details\":\"Clockwise & family\","
+        "\"assets\":{\"large_image\":\"clockwise\",\"large_text\":\"Clockwise\"},"
+        "\"timestamps\":{\"start\":%llu}}},\"nonce\":\"cw-1\"}",
+        (unsigned long)g_pid, (unsigned long long)g_discord_start_ms);
+    if (!discord_send(1, json)) {
+        CloseHandle(g_discord_pipe);
+        g_discord_pipe = INVALID_HANDLE_VALUE;
+        g_discord_on = 0;
+        return;
+    }
+    /* drain Discord's replies so the pipe buffer doesn't fill up */
+    DWORD avail = 0;
+    while (PeekNamedPipe(g_discord_pipe, NULL, 0, NULL, &avail, NULL) && avail > 0) {
+        char tmp[512]; DWORD got = 0;
+        DWORD want = avail < sizeof tmp ? avail : (DWORD)sizeof tmp;
+        if (!ReadFile(g_discord_pipe, tmp, want, &got, NULL) || !got) break;
+    }
 }
 
 /* ------------------------------------------------------------------ auto updater */
-static bool g_updater_enabled = true;
+static char g_update_tag[64];
+
+static int next_ver_num(const char **s)
+{
+    while (**s && (**s < '0' || **s > '9')) (*s)++;
+    int v = 0;
+    while (**s >= '0' && **s <= '9') { v = v * 10 + (**s - '0'); (*s)++; }
+    return v;
+}
+static int version_gt(const char *a, const char *b)
+{
+    for (int i = 0; i < 4; i++) {
+        int x = next_ver_num(&a), y = next_ver_num(&b);
+        if (x != y) return x > y;
+    }
+    return 0;
+}
+
+static int fetch_latest_tag(char *out, size_t cap)
+{
+    out[0] = 0;
+    HINTERNET hs = InternetOpenW(L"Clockwise", INTERNET_OPEN_TYPE_PRECONFIG, NULL, NULL, 0);
+    if (!hs) return 0;
+    DWORD timeout = 8000;
+    InternetSetOptionW(hs, INTERNET_OPTION_CONNECT_TIMEOUT, &timeout, sizeof timeout);
+    InternetSetOptionW(hs, INTERNET_OPTION_RECEIVE_TIMEOUT, &timeout, sizeof timeout);
+    HINTERNET hc = InternetOpenUrlW(hs, L"https://api.github.com/repos/PrinceSingus/clockwise-modded/releases/latest", NULL, 0, INTERNET_FLAG_RELOAD | INTERNET_FLAG_NO_CACHE_WRITE, 0);
+    if (!hc) { InternetCloseHandle(hs); return 0; }
+    char buf[8192];
+    DWORD n = 0, total = 0;
+    while (total < sizeof(buf) - 1 && InternetReadFile(hc, buf + total, (DWORD)(sizeof(buf) - 1 - total), &n) && n > 0) total += n;
+    buf[total] = 0;
+    InternetCloseHandle(hc);
+    InternetCloseHandle(hs);
+    char *p = strstr(buf, "\"tag_name\"");
+    if (!p) return 0;
+    p = strchr(p + 10, '"'); if (!p) return 0;
+    p++;
+    char *e = strchr(p, '"'); if (!e) return 0;
+    size_t len = (size_t)(e - p);
+    if (len >= cap) len = cap - 1;
+    memcpy(out, p, len); out[len] = 0;
+    return out[0] != 0;
+}
+
+static DWORD WINAPI update_thread(LPVOID arg)
+{
+    (void)arg;
+    char tag[64];
+    if (!fetch_latest_tag(tag, sizeof tag)) return 0;
+    wchar_t prev[64] = L"";
+    ini_gets(L"General", L"last_update_tag", prev, 64);
+    wchar_t wtag[64];
+    MultiByteToWideChar(CP_UTF8, 0, tag, -1, wtag, 64);
+    if (!prev[0]) {
+        ini_puts(L"General", L"last_update_tag", wtag);   /* first run: remember, don't nag */
+        return 0;
+    }
+    char prevA[64];
+    WideCharToMultiByte(CP_UTF8, 0, prev, -1, prevA, 64, NULL, NULL);
+    if (strcmp(prevA, tag) && version_gt(tag, prevA)) {
+        snprintf(g_update_tag, sizeof g_update_tag, "%s", tag);
+        ini_puts(L"General", L"last_update_tag", wtag);
+        PostMessageW(g_ctl, WM_UPDATE, 1, 0);
+    }
+    return 0;
+}
+
 static void auto_check_update(void)
 {
-    if (!g_updater_enabled) return;
-    /* Query GitHub releases API for PrinceSingus/clockwise-modded */
-    HINTERNET hSession = InternetOpenW(L"Clockwise", INTERNET_OPEN_TYPE_PRECONFIG, NULL, NULL, 0);
-    if (!hSession) return;
-    HINTERNET hConn = InternetOpenUrlW(hSession, L"https://api.github.com/repos/PrinceSingus/clockwise-modded/releases/latest", NULL, 0, INTERNET_FLAG_RELOAD, 0);
-    if (!hConn) { InternetCloseHandle(hSession); return; }
-    char buf[8192] = {0};
-    DWORD n = 0;
-    InternetReadFile(hConn, buf, sizeof(buf) - 1, &n);
-    buf[n] = '\0';
-    InternetCloseHandle(hConn);
-    InternetCloseHandle(hSession);
-    
-    /* Parse the JSON to get the tag_name */
-    char *tag = strstr(buf, "\"tag_name\"");
-    if (!tag) { tag = strstr(buf, "tag_name"); if (tag) tag = strchr(tag, ':'); }
-    if (!tag) return;
-    tag = strchr(tag, '"'); if (!tag) return;
-    tag++; /* skip the opening quote */
-    char *tag_end = strchr(tag, '"'); if (!tag_end) return;
-    *tag_end = '\0';
-    /* Move past the opening quote */
-    memmove(tag - 1, tag, tag_end - tag + 1);
-    tag[-1] = '"';
-    tag = tag - 1; /* now tag points to "tag_name":"v..."
-    
-    /* Get the version string between the quotes */
-    char *vstart = strchr(tag, ':');
-    if (!vstart) return;
-    vstart = strchr(vstart, '"'); if (!vstart) return;
-    vstart++;
-    char *vend = strchr(vstart, '"'); if (!vend) return;
-    *vend = '\0';
-    
-    /* Compare version - simple string compare */
-    /* Current version is embedded in the exe, for now just check if newer */
-    if (strcmp(vstart, "v1.0.0") <= 0) return;
-    
-    /* Show update notification */
-    wchar_t msg[256];
-    swprintf(msg, 256, L"Clockwise %s is available! Would you like to download it?", wstr(vstart));
-    if (MessageBoxW(NULL, msg, L"Clockwise Update", MB_YESNO | MB_ICONINFORMATION) == IDYES) {
-        /* Open the releases page */
-        ShellExecuteW(NULL, L"open", L"https://github.com/PrinceSingus/clockwise-modded/releases", NULL, NULL, SW_SHOW);
-    }
+    HANDLE t = CreateThread(NULL, 0, update_thread, NULL, 0, NULL);
+    if (t) CloseHandle(t);
 }
 static void plat_say(Pet *p, const wchar_t *text, int ticks)
 {
@@ -953,6 +1010,15 @@ static LRESULT CALLBACK ctl_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     switch (msg) {
     case WM_TIMER:
         if (wp == TIMER_ID) run_frames();           /* keeps them moving while a menu or a dialog is open */
+        return 0;
+    case WM_UPDATE:
+        if (wp && g_update_tag[0]) {
+            wchar_t wtag[64], msg[256];
+            MultiByteToWideChar(CP_UTF8, 0, g_update_tag, -1, wtag, 64);
+            swprintf(msg, 256, L"Clockwise %ls is available! Open the downloads page?", wtag);
+            if (MessageBoxW(NULL, msg, L"Clockwise Update", MB_YESNO | MB_ICONINFORMATION) == IDYES)
+                ShellExecuteW(NULL, L"open", L"https://github.com/PrinceSingus/clockwise-modded/releases/latest", NULL, NULL, SW_SHOW);
+        }
         return 0;
     case WM_TRAY:
         if (lp == WM_RBUTTONUP || lp == WM_CONTEXTMENU) show_menu(NULL);

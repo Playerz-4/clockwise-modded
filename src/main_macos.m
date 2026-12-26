@@ -13,6 +13,8 @@
 #import <QuartzCore/QuartzCore.h>
 #include <stdint.h>
 #include <unistd.h>
+#include <sys/socket.h>
+#include <sys/un.h>
 
 typedef uintptr_t Window;          /* other apps: CGWindowID; our pets: a serial number */
 #define CW_CURSOR_GRAB 1
@@ -21,41 +23,100 @@ typedef uintptr_t Window;          /* other apps: CGWindowID; our pets: a serial
 #include "icon_png.h"
 
 /* ------------------------------------------------------------------ Discord Rich Presence IPC */
-@private static bool g_discord_rpc = false;
-@private static int g_discord_sock = -1;
-@private static NSString *g_discord_path = nil;
-@private static bigtime_t g_discord_last = 0;
-+ (void)discord_init {
-    g_discord_path = [NSHomeDirectory() stringByAppendingPathComponent:@".discord/ipc-0"];
-    g_discord_sock = socket(AF_UNIX, SOCK_STREAM, 0);
-    if (g_discord_sock < 0) return;
+static int g_discord_sock = -1;
+static time_t g_discord_last_try;
+static long long g_discord_start_ms;
+#ifdef MSG_NOSIGNAL
+#define CW_SEND_FLAGS MSG_NOSIGNAL
+#else
+#define CW_SEND_FLAGS 0
+#endif
+
+static const char *discord_client_id(void)
+{
+    const char *e = getenv("CLOCKWISE_DISCORD_CLIENT_ID");
+    return (e && *e) ? e : "1234567890";
+}
+
+/* Discord IPC frame: 4-byte LE opcode, 4-byte LE length, then JSON */
+static int discord_send(int op, const char *json)
+{
+    if (g_discord_sock < 0) return 0;
+    size_t len = strlen(json);
+    unsigned char hdr[8];
+    uint32_t o = (uint32_t)op, l = (uint32_t)len;
+    memcpy(hdr, &o, 4); memcpy(hdr + 4, &l, 4);
+    if (send(g_discord_sock, hdr, 8, CW_SEND_FLAGS) != 8) return 0;
+    if (send(g_discord_sock, json, len, CW_SEND_FLAGS) != (ssize_t)len) return 0;
+    return 1;
+}
+
+static int discord_try_path(const char *path)
+{
+    int fd = socket(AF_UNIX, SOCK_STREAM, 0);
+    if (fd < 0) return 0;
     struct sockaddr_un addr;
-    memset(&addr, 0, sizeof(addr));
+    memset(&addr, 0, sizeof addr);
     addr.sun_family = AF_UNIX;
-    [addr.sun_path getCString:g_discord_path.utf8String maxLength:sizeof(addr.sun_path) encoding:NSUTF8StringEncoding];
-    if (connect(g_discord_sock, (struct sockaddr *)&addr, sizeof(addr)) != 0) {
+    if (strlen(path) >= sizeof(addr.sun_path)) { close(fd); return 0; }
+    strcpy(addr.sun_path, path);
+    if (connect(fd, (struct sockaddr *)&addr, sizeof addr) != 0) { close(fd); return 0; }
+    g_discord_sock = fd;
+    return 1;
+}
+
+static int discord_connect(void)
+{
+    const char *tmp = getenv("TMPDIR");
+    const char *home = getenv("HOME");
+    for (int i = 0; i < 10; i++) {
+        char path[512];
+        int ok = 0;
+        if (tmp && *tmp) { snprintf(path, sizeof path, "%s/discord-ipc-%d", tmp, i); ok = discord_try_path(path); }
+        if (!ok && tmp && *tmp) { snprintf(path, sizeof path, "%s/.discord/discord-ipc-%d", tmp, i); ok = discord_try_path(path); }
+        if (!ok && home && *home) { snprintf(path, sizeof path, "%s/.discord/ipc-%d", home, i); ok = discord_try_path(path); }
+        if (!ok) { snprintf(path, sizeof path, "/tmp/discord-ipc-%d", i); ok = discord_try_path(path); }
+        if (!ok) continue;
+        char json[128];
+        snprintf(json, sizeof json, "{\"v\":1,\"client_id\":\"%s\"}", discord_client_id());
+        if (!discord_send(0, json)) { close(g_discord_sock); g_discord_sock = -1; continue; }
+        return 1;
+    }
+    return 0;
+}
+
+static void discord_init(void)
+{
+    g_discord_last_try = 0;
+    discord_connect();
+}
+
+static void discord_shutdown(void)
+{
+    if (g_discord_sock >= 0) { close(g_discord_sock); g_discord_sock = -1; }
+}
+
+static void discord_tick(void)
+{
+    time_t now = time(NULL);
+    if (g_discord_last_try && now - g_discord_last_try < 15) return;   /* retry/refresh every 15s */
+    g_discord_last_try = now;
+    if (g_discord_sock < 0 && !discord_connect()) return;
+    if (!g_discord_start_ms) g_discord_start_ms = (long long)now * 1000LL;
+    char json[768];
+    snprintf(json, sizeof json,
+        "{\"cmd\":\"SET_ACTIVITY\",\"args\":{\"pid\":%d,\"activity\":{"
+        "\"state\":\"Playing with desktop pets\",\"details\":\"Clockwise & family\","
+        "\"assets\":{\"large_image\":\"clockwise\",\"large_text\":\"Clockwise\"},"
+        "\"timestamps\":{\"start\":%lld}}},\"nonce\":\"cw-1\"}",
+        (int)getpid(), g_discord_start_ms);
+    if (!discord_send(1, json)) {
         close(g_discord_sock);
         g_discord_sock = -1;
+        return;
     }
-}
-+ (void)discord_shutdown {
-    if (g_discord_sock >= 0) { close(g_discord_sock); g_discord_sock = -1; }
-    g_discord_rpc = false;
-}
-+ (void)discord_tick {
-    if (!g_discord_rpc) return;
-    NSDate *now = [NSDate date];
-    if ([now timeIntervalSinceDate:[NSDate dateWithTimeIntervalSince1970:g_discord_last / 1000.0]] < 15) return;
-    g_discord_last = [now timeIntervalSince1970] * 1000LL;
-    int64_t ms = [now timeIntervalSince1970] * 1000LL;
-    NSString *msg = [NSString stringWithFormat:
-        "{ \"v\":1, \"client_id\":\"1234567890\", \"state\":\"Playing Clockwise\", "
-        "\"details\":\"Desktop pets\", \"assets\":{\"large_image\":\"clockwise\",\"large_text\":\"Clockwise\"}, "
-        "\"timestamps\":{\"at\":%ld,\"dt\":%ld} }", (long)ms, (long)(ms + 3600000LL)];
-    if (g_discord_sock >= 0) {
-        const char *c = [msg UTF8String];
-        send(g_discord_sock, c, (int)strlen(c), 0);
-    }
+    char tmp[512];
+    while (recv(g_discord_sock, tmp, sizeof tmp, MSG_DONTWAIT) > 0) {}
 }
 
 /* ------------------------------------------------------------------ small helpers */
@@ -935,7 +996,7 @@ static void wave_all(void)
 @property (strong) NSStatusItem *status;
 @end
 @implementation CWApp
-- (void)tick:(NSTimer *)t { (void)t; run_frames(); [NSApp discord_tick]; }
+- (void)tick:(NSTimer *)t { (void)t; run_frames(); discord_tick(); }
 - (void)statusClicked:(id)sender
 {
     (void)sender;
@@ -1002,7 +1063,7 @@ int main(int argc, char **argv)
         spawn(default_who(), NULL);
         status_init(app);
         g_next = CACurrentMediaTime();
-        [NSApp discord_init];
+        discord_init();
         NSTimer *timer = [NSTimer timerWithTimeInterval:FRAME_REAL target:app selector:@selector(tick:) userInfo:nil repeats:YES];
         [NSRunLoop.mainRunLoop addTimer:timer forMode:NSRunLoopCommonModes];    /* keeps them moving while a menu or dialog is open */
 #ifdef CLOCKWISE_TESTHOOK
@@ -1010,6 +1071,6 @@ int main(int argc, char **argv)
 #endif
         [NSApp run];
     }
-    [NSApp discord_shutdown];
+    discord_shutdown();
     return 0;
 }
