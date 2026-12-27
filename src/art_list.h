@@ -11,4 +11,4 @@
     X(6, DEW, "res/art/dew.bin", 720792) \
     X(7, MAXI, "res/art/maxi.bin", 961327) \
     X(8, AADEN, "res/art/aaden.bin", 914476) \
-    X(9, SINGUS, "res/art/singus.bin", 865210)
+    X(9, SINGUS, "res/art/singus.bin", 938477)
