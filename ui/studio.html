@@ -81,11 +81,23 @@ canvas.face{background:none;border-radius:0}
 .board{flex:1;min-width:0;display:flex;gap:14px;align-items:center;justify-content:center;background:var(--card);border-radius:12px;padding:10px}
 .chips{display:grid;grid-template-columns:repeat(2,1fr);gap:5px}
 .chips button{font-size:12.5px;padding:5px 6px}
-.cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:4px}
-.cats button{font-size:12px;padding:4px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--dim)}
-.cats button.full{color:var(--live)}
-.cats button.on{color:var(--on-strong)}
-.fit textarea{flex:1;min-height:70px}
+.cats{display:grid;grid-template-columns:62px 1fr;gap:7px 10px;align-items:start}
+.cats>span{font-size:11px;font-weight:600;color:var(--dim);text-transform:uppercase;letter-spacing:.07em;padding-top:5px}
+.cats>div{display:flex;flex-wrap:wrap;gap:4px}
+.cats button{display:flex;align-items:center;gap:6px;font-size:12px;padding:4px 9px;border-radius:20px;background:var(--card);color:var(--dim)}
+.cats button::before{content:"";width:6px;height:6px;border-radius:50%;box-shadow:inset 0 0 0 1.2px #6a6a6a}
+.cats button.full{color:var(--ink)}
+.cats button.full::before{background:var(--live);box-shadow:none}
+.cats button:hover{background:var(--raised)}
+.cats button.on{background:var(--strong);color:var(--on-strong)}
+.progress{height:4px;flex:none;border-radius:2px;background:var(--card);overflow:hidden}
+.progress i{display:block;height:100%;background:var(--live);transition:width .2s}
+.editor{flex:1;min-height:0;display:flex;flex-direction:column;gap:9px;background:var(--card);border-radius:12px;padding:13px 14px}
+.editor b{font-size:14.5px}
+.fit .editor textarea{flex:1;min-height:52px}
+.said{display:flex;gap:5px;flex-wrap:wrap;align-items:center;height:24px;overflow:hidden;flex:none}
+.said span{background:var(--strong);color:var(--on-strong);border-radius:11px;padding:2px 10px;font-size:12px;white-space:nowrap;max-width:200px;overflow:hidden;text-overflow:ellipsis}
+.said em{font-style:normal}
 .foot{display:flex;gap:8px;align-items:center}
 .foot .dim{margin-right:auto}
 .parts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%}
@@ -172,7 +184,8 @@ function pageFriends() {
   const out = S.friends.filter(f => f.out), away = S.friends.filter(f => !f.out);
   return [head('Friends',
       away.length > 0 && el('button', { className: 'pri', onclick: () => send('bringall') }, 'Bring everyone'),
-      el('button', { onclick: () => cmd(I.byeAll) }, 'Quit Clockwise')),
+      out.length > 0 && el('button', { onclick: () => cmd(I.byeAll) }, 'Send everyone away'),
+      el('button', { onclick: () => cmd(I.quit) }, 'Quit Clockwise')),
     out.length > 0 && el('h4', {}, 'On screen'),
     out.map(f => el('div', { className: 'out' }, face(f.who), el('div', { className: 'who' },
       el('div', { className: 'name' }, f.name),
@@ -230,6 +243,18 @@ const CAT_LABEL = { idle: 'Doing nothing', click: 'Poked', drag: 'Being dragged'
   comfort: 'Comforting a friend', tag: 'Tagging someone', catch: 'Catching someone', tagend: 'End of tag', knock: 'Bumped into',
   hug: 'Hugging', hugback: 'Hugging back', shot: 'Shot', scared: 'Scared of the gun', mourn: 'A friend is down', revive: 'Revived',
   patch: 'Patched up', doing: 'Doing their action' };
+const CAT_GROUPS = [['Alone', ['idle', 'zzz', 'morning', 'night', 'hop', 'stare', 'doing']],
+  ['Handled', ['click', 'pet', 'drag', 'thrown', 'land', 'getup', 'wake']],
+  ['Friends', ['hi', 'bye', 'wave', 'hug', 'hugback', 'comfort', 'knock']],
+  ['Play', ['window', 'ride', 'tag', 'catch', 'tagend']],
+  ['Gun', ['shot', 'scared', 'mourn', 'revive', 'patch']]];
+const CAT_WHEN = { idle: 'now and then, while just standing around', zzz: 'while asleep', morning: 'greetings before noon', night: 'when it is late', hop: 'when they jump',
+  stare: 'when your cursor lingers on them', doing: 'during their special action', click: 'when you click them', pet: 'when you pet them', drag: 'while you drag them',
+  thrown: 'as they fly through the air', land: 'after a rough landing', getup: 'as they stand back up', wake: 'when you wake them', hi: 'when they show up',
+  bye: 'when you send them away', wave: 'when they wave', hug: 'when they hug a friend', hugback: 'when a friend hugs them', comfort: 'to a friend who had a bad fall',
+  knock: 'when someone bumps into them', window: 'while sitting on a window', ride: 'while the window they are on moves', tag: 'as they tag someone',
+  catch: 'when they catch someone', tagend: 'when the game is over', shot: 'when they get shot', scared: 'when they see the gun', mourn: 'when a friend goes down',
+  revive: 'when they are brought back', patch: 'after being patched up' };
 let C = fresh();
 function fresh() {
   return { slot: null, stamp: '', step: 0, cat: 'idle', name: '', action: 1, mode: 'sheet', sheet: null, cropping: 1, parts: [null, null, null, null, null, null],
@@ -522,6 +547,37 @@ document.addEventListener('paste', e => {
   if (file) { e.preventDefault(); useImage(file); }
 });
 
+/* changes in place, so the text box stays where it is and can be typed in at once */
+function linesStep() {
+  const full = k => split(C.lines[k] || '').length > 0;
+  const chip = {}, title = el('b', {}), when = el('span', { className: 'dim' }), count = el('span', { className: 'dim' }), bar = el('i', {}), said = el('div', { className: 'said' });
+  const box = el('textarea', { placeholder: 'One line each. Separate them with commas or new lines.',
+    oninput: () => { C.lines[C.cat] = box.value; refresh(); },
+    onkeydown: e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); next(); } } });
+  function refresh() {
+    const done = S.cats.length - missing().length, lines = split(C.lines[C.cat] || '');
+    for (const k in chip) chip[k].className = (C.cat === k ? 'on ' : '') + (full(k) ? 'full' : '');
+    count.textContent = done + ' of ' + S.cats.length + ' done';
+    bar.style.width = 100 * done / S.cats.length + '%';
+    said.replaceChildren(...(lines.length ? lines.map(t => el('span', {}, t)) : [el('em', { className: 'dim' }, 'Their speech bubbles show up here.')]));
+  }
+  function show(k) {
+    C.cat = k; title.textContent = CAT_LABEL[k]; when.textContent = 'Said ' + CAT_WHEN[k];
+    box.value = C.lines[k] || ''; refresh(); box.focus();
+  }
+  function next() {
+    const i = S.cats.indexOf(C.cat), rest = S.cats.slice(i + 1).concat(S.cats.slice(0, i));
+    show(rest.find(k => !full(k)) || rest[0]);
+  }
+  const groups = el('div', { className: 'cats' }, CAT_GROUPS.map(([name, keys]) => [el('span', {}, name),
+    el('div', {}, keys.map(k => chip[k] = el('button', { onclick: () => show(k) }, CAT_LABEL[k])))]));
+  setTimeout(() => { if (box.isConnected) show(C.cat); });
+  return [el('div', { className: 'progress' }, bar), groups,
+    el('div', { className: 'editor' },
+      el('div', { className: 'row' }, title, when, el('span', { style: 'margin-left:auto' }), count, el('button', { onclick: next }, 'Next empty one')),
+      box, said)];
+}
+
 function pageCreator() {
   const mine = S.friends.filter(f => f.slot >= 0);
   const go = step => { C.step = step; render(); };
@@ -566,19 +622,7 @@ function pageCreator() {
         el('div', { className: 'board' }, rig.cv));
     }
   } else {
-    const count = () => { const n = missing().length; return n ? n + ' of ' + S.cats.length + ' still empty' : 'All ' + S.cats.length + ' filled in'; };
-    const status = el('div', { className: 'dim' }, count());
-    const full = k => split(C.lines[k] || '').length > 0;
-    const chips = S.cats.map(k => el('button', { className: (C.cat === k ? 'on ' : '') + (full(k) ? 'full' : ''), title: CAT_LABEL[k], onclick: () => { C.cat = k; render(); } }, CAT_LABEL[k]));
-    const chip = chips[S.cats.indexOf(C.cat)];
-    const box = el('textarea', { value: C.lines[C.cat] || '', placeholder: 'What do they say? Separate lines with commas or new lines.',
-      oninput: e => { C.lines[C.cat] = e.target.value; chip.classList.toggle('full', full(C.cat)); status.textContent = count(); } });
-    const next = () => {
-      const i = S.cats.indexOf(C.cat), rest = S.cats.slice(i + 1).concat(S.cats.slice(0, i));
-      C.cat = rest.find(k => !full(k)) || rest[0]; render(); const t = $('textarea'); if (t) t.focus();
-    };
-    body = [el('div', { className: 'cats' }, chips),
-      el('div', { className: 'foot' }, el('b', { style: 'margin-right:auto' }, CAT_LABEL[C.cat]), status, el('button', { onclick: next }, 'Next empty one')), box];
+    body = linesStep();
   }
   return el('div', { className: 'wrap fit' },
     head('Character creator',

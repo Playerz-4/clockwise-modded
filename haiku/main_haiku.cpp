@@ -46,6 +46,7 @@ typedef void *Window;
 #define CW_CURSOR_GRAB 1
 #define CW_ROPE 1
 #define CW_ROPE_RASTER 1
+#define CW_QUIT_WHEN_EMPTY 1
 #include "core.h"
 
 #ifndef IDM_BRING_ALL

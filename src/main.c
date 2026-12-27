@@ -1011,7 +1011,8 @@ static void show_menu(Pet *p)
     if (p) AppendMenuW(m, MF_STRING | (default_who() == p->who ? MF_CHECKED : 0), IDM_MAKE_DEFAULT, L"Make default");
     if (p) AppendMenuW(m, MF_STRING, IDM_BYE_OTHERS, L"Bye friends (everyone but this one)");
     AppendMenuW(m, MF_STRING, IDM_STUDIO, L"Settings and character creator...");
-    AppendMenuW(m, MF_STRING, IDM_BYE_ALL, L"Bye everyone (exit)");
+    AppendMenuW(m, MF_STRING, IDM_BYE_ALL, L"Bye everyone");
+    AppendMenuW(m, MF_STRING, IDM_QUIT, L"Quit Clockwise");
     HWND owner = p ? PW(p)->wnd : g_ctl;
     SetForegroundWindow(owner);
     int cmd = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY, pt.x, pt.y, 0, owner, NULL);

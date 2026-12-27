@@ -969,7 +969,8 @@ static NSMenu *build_menu(Pet *p)
     if (p) add_item(m, @"Make default", IDM_MAKE_DEFAULT, default_who() == p->who);
     if (p) add_item(m, @"Bye friends (everyone but this one)", IDM_BYE_OTHERS, 0);
     add_item(m, @"Settings and character creator...", IDM_STUDIO, 0);
-    add_item(m, @"Bye everyone (exit)", IDM_BYE_ALL, 0);
+    add_item(m, @"Bye everyone", IDM_BYE_ALL, 0);
+    add_item(m, @"Quit Clockwise", IDM_QUIT, 0);
     return m;
 }
 static void show_menu(Pet *p)
@@ -1201,6 +1202,7 @@ static void wave_all(void)
     (void)sender;
     NSEvent *e = NSApp.currentEvent;
     if (e.type == NSEventTypeRightMouseUp || (e.modifierFlags & NSEventModifierFlagControl)) queue_menu(-1);
+    else if (!alive_count()) queue_menu(-1);
     else wave_all();
 }
 - (BOOL)applicationShouldHandleReopen:(NSApplication *)a hasVisibleWindows:(BOOL)v { (void)a; (void)v; open_studio(); return NO; }

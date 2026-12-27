@@ -1122,7 +1122,8 @@ static Menu *build_menu(Pet *p)
     if (p) ITEM(m, L"Make default", IDM_MAKE_DEFAULT, default_who() == p->who);
     if (p) ITEM(m, L"Bye friends (everyone but this one)", IDM_BYE_OTHERS, 0);
     ITEM(m, L"Settings and character creator...", IDM_STUDIO, 0);
-    ITEM(m, L"Bye everyone (exit)", IDM_BYE_ALL, 0);
+    ITEM(m, L"Bye everyone", IDM_BYE_ALL, 0);
+    ITEM(m, L"Quit Clockwise", IDM_QUIT, 0);
     return m;
 }
 
@@ -1439,6 +1440,9 @@ int main(int argc, char **argv)
         run_frames();
         discord_tick();
         cw_http_poll();
+        static int had;
+        if (had && !alive_count() && time(NULL) - g_http_last > 4) open_studio();
+        had = alive_count() > 0;
         double wait = g_next - now_s();
         if (wait > 0 && !XPending(dpy)) {
             fd_set fs; FD_ZERO(&fs); FD_SET(fd, &fs);

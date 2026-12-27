@@ -76,7 +76,7 @@ static double g_dt = 1.0 / 60.0;     /* simulated seconds per frame (slow motion
 enum { IDM_SAY = 100, IDM_WAVE, IDM_SIT, IDM_FOLLOW, IDM_HEAD, IDM_TINY, IDM_MEDIUM, IDM_BIG,
        IDM_BYE_ONE, IDM_BYE_ALL, IDM_JUMP, IDM_HANG, IDM_EDGE, IDM_ACC_CLEAR, IDM_CUSTOM_LOAD, IDM_CUSTOM_DEL,
        IDM_GUN, IDM_GUNSND, IDM_CLEAN, IDM_REVIVE, IDM_PATCH, IDM_REVIVE_ALL, IDM_CGRAB,
-       IDM_BRING = 200, IDM_SET = 300, IDM_ACT = 400, IDM_ACC = 500, IDM_CSLOT = 600, IDM_CSIZE = 610, IDM_WEAPON = 620, IDM_BYE_OTHERS = 701, IDM_MAKE_DEFAULT = 702, IDM_DISCORD = 703, IDM_STUDIO = 704,   /* 704: the front ends open the settings window */
+       IDM_BRING = 200, IDM_SET = 300, IDM_ACT = 400, IDM_ACC = 500, IDM_CSLOT = 600, IDM_CSIZE = 610, IDM_WEAPON = 620, IDM_BYE_OTHERS = 701, IDM_MAKE_DEFAULT = 702, IDM_DISCORD = 703, IDM_STUDIO = 704, IDM_QUIT = 705,   /* 704: the front ends open the settings window */
        IDM_WITH = 950 /* + who */, IDM_WITH_N = 990 /* + 2,3,4, or 0 for a lot */ };     /* (700 is the front ends' "bring all") */
 #define IDM_ROPE 850            /* + who: tie / untie that friend to the cursor */
 #define IDM_ROPE_CLEAR 880
@@ -3603,7 +3603,9 @@ static void despawn(Pet *p)
     p->rb_on = 0; p->limbs = 0;
     free(p->rot_buf); p->rot_buf = NULL; p->rot_cap = 0;
     p->wnd = p->bub = 0;
+#ifdef CW_QUIT_WHEN_EMPTY     /* where nothing is left to click once everyone has gone */
     if (alive_count() == 0) plat_quit();
+#endif
 }
 static Pet *pet_by_win(Window w)
 {
@@ -3868,6 +3870,7 @@ static void handle_cmd(Pet *p, int cmd)
         for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive) { rescale(&g_pets[i]); g_pets[i].b_life = 1; }
         ini_put(L"General", L"size", cmd == IDM_TINY ? 0 : cmd == IDM_MEDIUM ? 1 : 2);
         return;
+    case IDM_QUIT: plat_quit(); return;
     case IDM_BYE_ALL:
         for (int i = 0; i < WHO_COUNT; i++) begin_bye(&g_pets[i]);
         return;

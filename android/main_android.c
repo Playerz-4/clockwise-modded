@@ -487,7 +487,8 @@ static Menu *build_menu(Pet *p)
     if (p) { swprintf(buf, 128, L"Bye %ls", CHARS[p->who].name); ITEM(m, buf, IDM_BYE_ONE, 0); }
     if (p) ITEM(m, L"Make default", IDM_MAKE_DEFAULT, default_who() == p->who);
     if (p) ITEM(m, L"Bye friends (everyone but this one)", IDM_BYE_OTHERS, 0);
-    ITEM(m, L"Bye everyone (exit)", IDM_BYE_ALL, 0);
+    ITEM(m, L"Bye everyone", IDM_BYE_ALL, 0);
+    ITEM(m, L"Quit Clockwise", IDM_QUIT, 0);
     return m;
 }
 

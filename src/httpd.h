@@ -2,6 +2,7 @@
  * the thread that runs the pets, and opened in a browser window. Every request must carry a random token that
  * only this run of the program knows. Include after ui.h; on Windows include winsock2.h before windows.h. */
 #pragma once
+#include <time.h>
 #ifdef _WIN32
 typedef SOCKET cw_sock;
 #define cw_sockclose closesocket
@@ -22,6 +23,7 @@ typedef int cw_sock;
 #define CW_HTTP_MAX (10 * 1024 * 1024)
 static cw_sock g_http = INVALID_SOCKET;
 static int g_http_port;
+static time_t g_http_last;                          /* when the window last asked for something */
 static char g_http_token[33], g_http_url[96];
 static struct { cw_sock s; char *buf; size_t n, cap; int age; } g_conn[CW_HTTP_CONNS];
 
@@ -119,6 +121,7 @@ static int cw_http_handle(cw_sock s, char *buf, size_t n)
     char *eol = strstr(buf, "\r\n");
     char *q = strstr(buf, query);
     cw_nonblock(s, 0);
+    g_http_last = time(NULL);
 #ifdef _WIN32
     DWORD tv = 2000; setsockopt(s, SOL_SOCKET, SO_SNDTIMEO, (const char *)&tv, sizeof tv);
 #else
