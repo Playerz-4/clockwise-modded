@@ -71,6 +71,16 @@ canvas.face{background:none;border-radius:0}
 .cols{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start;margin:12px 0}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;background:var(--strong);color:var(--on-strong);padding:9px 16px;border-radius:9px;display:none;max-width:80%;box-shadow:0 8px 28px #0008;font-weight:500}
 #close{display:none}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.mine{display:flex;flex-direction:column;align-items:center;gap:6px;background:var(--card);border-radius:12px;padding:14px 10px 10px;text-align:center}
+.mine .face{width:77px;height:96px}
+.mine b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mine .row{justify-content:center;gap:5px}
+.mine .row+.row{margin-top:0}
+.mine .row button{font-size:12px;padding:4px 10px}
+.mine.new{border:1px solid #4a4a4a;border-style:dashed;background:none}
+.mine.new .face{width:100%;border-radius:8px}
+.mine.fresh{outline:2px solid var(--live)}
 .fit{height:100%;display:flex;flex-direction:column;gap:12px;max-width:none}
 .fit header,.fit h2{margin:0}
 .fit .card{margin:0}
@@ -113,6 +123,7 @@ nav h1,nav button svg{display:none}nav button{white-space:nowrap}main{padding:14
   <button data-tab="general"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>General</button>
   <button data-tab="play"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>Gun and rope</button>
   <button data-tab="physics"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Physics</button>
+  <button data-tab="gallery"><svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>My characters</button>
   <button data-tab="creator"><svg viewBox="0 0 24 24"><path d="M15 4l5 5L9 20H4v-5zM13 6l5 5"/></svg>Character creator</button>
   <button id="close">Close</button>
 </nav>
@@ -162,9 +173,9 @@ const seg = (names, sel, fn) => el('div', { className: 'seg' }, names.map((n, i)
 const head = (title, ...right) => el('header', {}, el('h2', {}, title), ...right);
 
 /* everyone's picture, asked for again only when someone new turns up */
-let faces = {}, facesFor = '', faceW = 64, faceH = 80;
+let savedStamp = '', justSaved = -1, faces = {}, facesFor = '', faceW = 64, faceH = 80;
 async function loadFaces() {
-  const key = S.friends.map(f => f.who + f.name).join() + C.stamp;
+  const key = S.friends.map(f => f.who + f.name).join() + savedStamp;
   if (key === facesFor) return;
   facesFor = key;
   try { const r = await call('faces'); faces = r.faces || {}; faceW = r.w; faceH = r.h; render(); } catch (e) {}
@@ -231,6 +242,18 @@ function pagePhysics() {
     S.physics.map((g, gi) => setting(g.name, seg(g.opts, g.sel, oi => cmd(S.ids.set + gi * 10 + oi)))))];
 }
 
+function pageGallery() {
+  const I = S.ids, mine = S.friends.filter(f => f.slot >= 0);
+  const create = () => { C = fresh(); show('creator'); };
+  const actionName = id => (S.actions.find(a => a.id === id) || {}).name || '';
+  return [head('My characters', el('span', { className: 'dim' }, mine.length + ' of 8')),
+    el('div', { className: 'gallery' }, mine.map(f => el('div', { className: 'mine' + (f.slot === justSaved ? ' fresh' : '') },
+        face(f.who), el('b', {}, f.name), el('span', { className: 'dim' }, actionName(f.action)),
+        el('div', { className: 'row' }, f.out ? el('button', { onclick: () => cmd(I.bye, f.who) }, 'Send away') : el('button', { className: 'pri', onclick: () => cmd(I.bring + f.who) }, 'Bring out')),
+        el('div', { className: 'row' }, el('button', { onclick: () => edit(f.slot) }, 'Edit'), el('button', { onclick: () => remove(f.slot, f.name) }, 'Delete')))),
+      mine.length < 8 && el('button', { className: 'mine new', onclick: create }, el('b', {}, '+ New character'), el('span', { className: 'dim' }, mine.length ? 'Make another' : 'Make your first one')))];
+}
+
 /* ---------- character creator ---------- */
 const W = 240, H = 300, GROUND = 292;
 const PART = ['Body', 'Head', 'Back arm', 'Front arm', 'Back leg', 'Front leg'];     // the file's order
@@ -257,7 +280,7 @@ const CAT_WHEN = { idle: 'now and then, while just standing around', zzz: 'while
   revive: 'when they are brought back', patch: 'after being patched up' };
 let C = fresh();
 function fresh() {
-  return { slot: null, stamp: '', step: 0, cat: 'idle', name: '', action: 1, mode: 'sheet', sheet: null, cropping: 1, parts: [null, null, null, null, null, null],
+  return { slot: null, step: 0, cat: 'idle', name: '', action: 1, mode: 'sheet', sheet: null, cropping: 1, parts: [null, null, null, null, null, null],
     sel: 1, joints: [[120, 122], [104, 140], [136, 140], [108, 205], [132, 205]], lines: {} };
 }
 const newCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -474,11 +497,12 @@ async function save() {
   let bin = ''; for (let i = 0; i < all.length; i += 32768) bin += String.fromCharCode.apply(null, all.subarray(i, i + 32768));
   const b64 = btoa(bin);
   if (await send('save ' + slot + '\n' + b64)) {
-    C.slot = slot; C.stamp = String(Date.now());
+    C.slot = slot; savedStamp = String(Date.now());
     if (embedded && window.parent.cwKeep) window.parent.cwKeep(slot, b64);
     const me = S.friends.find(f => f.slot === slot);
     if (me && !me.out) await cmd(S.ids.bring + me.who);
-    toast(C.name + ' is saved and on screen.'); render();
+    toast(C.name + ' is saved and on screen.');
+    C = fresh(); justSaved = slot; show('gallery');
   }
 }
 async function edit(slot) {
@@ -503,7 +527,7 @@ async function edit(slot) {
       const t = trim(full);
       if (t) c.parts[p] = { img: t.img, x: t.x + t.img.width / 2, y: t.y + t.img.height / 2, scale: 1, rot: 0 };
     }
-    C = c; render();
+    C = c; show('creator');
   } catch (e) { toast('Could not open that character for editing.'); }
 }
 async function remove(slot, name) {
@@ -512,6 +536,7 @@ async function remove(slot, name) {
   if (await send('delete ' + slot)) {
     if (embedded && window.parent.cwKeep) window.parent.cwKeep(slot, null);
     if (C.slot === slot) C = fresh();
+    savedStamp = String(Date.now());
     render();
   }
 }
@@ -625,10 +650,8 @@ function pageCreator() {
     body = linesStep();
   }
   return el('div', { className: 'wrap fit' },
-    head('Character creator',
-      mine.map(f => toggle(f.name, C.slot === f.slot, () => edit(f.slot))),
-      (C.slot !== null || C.name) && mine.length < 8 && el('button', { onclick: () => { C = fresh(); render(); } }, '+ New'),
-      C.slot !== null && el('button', { onclick: () => remove(C.slot, C.name) }, 'Delete')),
+    head(C.slot === null ? 'Character creator' : 'Editing ' + C.name,
+      (C.slot !== null || C.name) && mine.length < 8 && el('button', { onclick: () => { C = fresh(); render(); } }, '+ New')),
     el('div', {}, el('div', { className: 'seg' }, ['1. Parts', '2. Pose', '3. Lines'].map((n, i) => toggle(n, C.step === i, () => go(i))))),
     body,
     el('div', { className: 'foot' }, el('span', { className: 'dim' }, (8 - mine.length) + ' spots left'),
@@ -640,22 +663,22 @@ function pageCreator() {
 /* ---------- the window ---------- */
 function render() {
   const m = $('#main'), y = m.scrollTop;
-  const page = { friends: pageFriends, general: pageGeneral, play: pagePlay, physics: pagePhysics, creator: pageCreator }[tab];
+  const page = { friends: pageFriends, general: pageGeneral, play: pagePlay, physics: pagePhysics, gallery: pageGallery, creator: pageCreator }[tab];
   m.replaceChildren(tab === 'creator' ? page() : el('div', { className: 'wrap' }, page()));
   m.scrollTop = y;
   loadFaces();
 }
-document.querySelectorAll('nav button[data-tab]').forEach(b => b.onclick = () => {
-  tab = b.dataset.tab;
-  document.querySelectorAll('nav button').forEach(o => o.classList.toggle('on', o === b));
+function show(name) {
+  tab = name;
+  document.querySelectorAll('nav button').forEach(o => o.classList.toggle('on', o.dataset.tab === name));
   if (S) { render(); $('#main').scrollTop = 0; }
-  send('state');
-});
+}
+document.querySelectorAll('nav button[data-tab]').forEach(b => b.onclick = () => { justSaved = -1; show(b.dataset.tab); send('state'); });
 if (embedded) { const c = $('#close'); c.style.display = 'block'; c.onclick = () => window.parent.cwCloseMenu(); }
 send('state');
 let resized = 0;
 window.onresize = () => { clearTimeout(resized); resized = setTimeout(() => S && tab === 'creator' && render(), 150); };
-setInterval(() => { if (tab === 'friends' && S && !document.hidden) send('state'); }, 2000);
+setInterval(() => { if ((tab === 'friends' || tab === 'gallery') && S && !document.hidden) send('state'); }, 2000);
 </script>
 </body>
 </html>
