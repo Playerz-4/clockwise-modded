@@ -34,6 +34,10 @@ public class MainActivity extends Activity {
         start = new Button(this);
         start.setOnClickListener(v -> go());
         box.addView(start);
+        Button studio = new Button(this);
+        studio.setText("Settings and character creator");
+        studio.setOnClickListener(v -> { if (ready()) startActivity(new Intent(this, StudioActivity.class)); });
+        box.addView(studio);
         Button settings = new Button(this);
         settings.setText("Friends and settings");
         settings.setOnClickListener(v -> { if (ready()) Overlay.settings(this); });

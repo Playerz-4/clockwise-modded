@@ -4,7 +4,7 @@
 # Falls back to Zig (pip install ziglang), but Windows Defender is more likely to flag Zig-built exes.
 set -e
 cd "$(dirname "$0")"
-LIBS="-luser32 -lgdi32 -lshell32 -ldwmapi -lcomdlg32 -lwinmm -lgdiplus -lshcore"
+LIBS="-luser32 -lgdi32 -lshell32 -ldwmapi -lcomdlg32 -lwinmm -lgdiplus -lshcore -lwininet -lws2_32"
 WARN="-Wall -Wno-misleading-indentation -Wno-unused-function"
 if command -v x86_64-w64-mingw32-gcc >/dev/null 2>&1; then
   x86_64-w64-mingw32-windres res/app.rc -O coff -o app_res.o

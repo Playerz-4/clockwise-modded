@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clockwise</title>
+<style>
+:root{--bg:#f6f4fa;--card:#fff;--ink:#231d2e;--dim:#6d6480;--line:#e2dcec;--accent:#6a30b8;--soft:#efe8fb;--bad:#b4232c}
+@media (prefers-color-scheme:dark){:root{--bg:#17141d;--card:#211c2a;--ink:#ece8f4;--dim:#a49bb8;--line:#352e44;--accent:#a878f0;--soft:#2e2540;--bad:#ff7a84}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);display:flex}
+nav{width:190px;flex:none;background:var(--card);border-right:1px solid var(--line);padding:14px 10px;display:flex;flex-direction:column;gap:4px}
+nav h1{font-size:18px;margin:4px 8px 14px}
+nav button{border:0;background:none;text-align:left;padding:10px 12px;border-radius:8px}
+nav button.on{background:var(--soft);color:var(--accent);font-weight:600}
+main{flex:1;overflow:auto;padding:22px}
+h2{margin:0 0 14px;font-size:20px}
+h3{margin:0 0 10px;font-size:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px;max-width:860px}
+button,select,input,textarea{font:inherit;color:inherit}
+button{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
+button.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+button.on{border-color:var(--accent);color:var(--accent);background:var(--soft)}
+button:disabled{opacity:.45;cursor:default}
+select,input[type=text],textarea{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+textarea{width:100%;min-height:58px;resize:vertical}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row+.row{margin-top:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;max-width:860px}
+.friend{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.friend b{display:block;margin-bottom:8px}
+.friend .row{gap:6px}
+.friend button{padding:4px 9px;font-size:13px}
+.dim{color:var(--dim);font-size:13px}
+.bad{color:var(--bad)}
+label.line{display:block;margin:10px 0 4px;font-weight:600;font-size:14px}
+canvas{touch-action:none;max-width:100%;border:1px solid var(--line);border-radius:8px;
+  background:repeating-conic-gradient(#8883 0 25%,#0000 0 50%) 0 0/18px 18px}
+.cols{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
+#toast{position:fixed;right:14px;bottom:14px;background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:8px;display:none;max-width:80%}
+#close{display:none}
+@media (max-width:640px){body{flex-direction:column}nav{width:100%;flex-direction:row;overflow:auto;border-right:0;border-bottom:1px solid var(--line);padding:8px}
+nav h1{display:none}nav button{white-space:nowrap}main{padding:12px}}
+</style>
+</head>
+<body>
+<nav>
+  <h1>Clockwise</h1>
+  <button data-tab="friends" class="on">Friends</button>
+  <button data-tab="general">General</button>
+  <button data-tab="play">Gun and rope</button>
+  <button data-tab="physics">Physics</button>
+  <button data-tab="creator">Character creator</button>
+  <button id="close">Close</button>
+</nav>
+<main id="main"></main>
+<div id="toast"></div>
+<script>
+"use strict";
+/* ---------- talking to the engine ---------- */
+const waiting = new Map(); let nextCall = 1;
+window.cwReply = (id, data) => { const f = waiting.get(id); if (f) { waiting.delete(id); f(data); } };
+let embedded = false;
+try { embedded = window.parent !== window && !!window.parent.cwBridge; } catch (e) {}
+function call(req) {
+  if (embedded) return Promise.resolve(JSON.parse(window.parent.cwBridge(req)));
+  const mac = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.cw;
+  if (mac || window.cwAndroid) return new Promise(done => {
+    const id = nextCall++; waiting.set(id, done);
+    if (mac) mac.postMessage({ id, req }); else window.cwAndroid.post(id, req);
+  });
+  return fetch('call' + location.search, { method: 'POST', body: req }).then(r => r.json());
+}
+
+let S = null, tab = 'friends';
+const $ = s => document.querySelector(s);
+function el(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in props || {}) { if (k.startsWith('on')) e[k] = props[k]; else if (k in e) e[k] = props[k]; else e.setAttribute(k, props[k]); }
+  for (const c of kids.flat(9)) if (c !== null && c !== undefined && c !== false && c !== 0) e.append(c);
+  return e;
+}
+let toastTimer = 0;
+function toast(t) { const e = $('#toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toastTimer); toastTimer = setTimeout(() => e.style.display = 'none', 3500); }
+async function send(req) {
+  try {
+    const r = await call(req);
+    if (r.error) { toast(r.error); return false; }
+    S = r; if (tab !== 'creator') render();
+    return true;
+  } catch (e) { toast('Clockwise is not answering. Is it still running?'); return false; }
+}
+const cmd = (id, who = -1) => send('cmd ' + id + ' ' + who);
+const toggle = (label, on, fn) => el('button', { className: on ? 'on' : '', onclick: fn }, (on ? '✓ ' : '') + label);
+
+/* ---------- settings pages ---------- */
+function pageFriends() {
+  const I = S.ids;
+  return [el('h2', {}, 'Friends'),
+    el('div', { className: 'card row' },
+      el('button', { className: 'pri', onclick: () => send('bringall') }, 'Bring all friends'),
+      el('button', { onclick: () => cmd(I.byeAll) }, 'Bye everyone (quit)')),
+    el('div', { className: 'grid' }, S.friends.map(f => el('div', { className: 'friend' },
+      el('b', {}, f.name + (f.slot >= 0 ? ' (yours)' : '')),
+      el('div', { className: 'row' },
+        f.out ? el('button', { onclick: () => cmd(I.bye, f.who) }, 'Bye') : el('button', { className: 'pri', onclick: () => cmd(I.bring + f.who) }, 'Bring'),
+        f.out && el('button', { onclick: () => cmd(I.say, f.who) }, 'Say'),
+        f.out && el('button', { onclick: () => cmd(I.wave, f.who) }, 'Wave'),
+        f.out && el('button', { onclick: () => cmd(I.sit, f.who) }, 'Sit'),
+        f.out && el('button', { onclick: () => cmd(I.trick, f.who) }, 'Do a trick'),
+        f.out && el('button', { onclick: () => cmd(I.follow, f.who) }, 'Follow cursor'),
+        f.out && toggle('Start with', f.def, () => cmd(I.def, f.who))))))];
+}
+function pageGeneral() {
+  const I = S.ids;
+  return [el('h2', {}, 'General'),
+    el('div', { className: 'card' }, el('h3', {}, 'Size'),
+      el('div', { className: 'row' }, ['Tiny', 'Medium', 'Big'].map((n, i) => toggle(n, S.size === i, () => cmd([I.tiny, I.medium, I.big][i]))))),
+    el('div', { className: 'card' }, el('h3', {}, 'Behaviour'),
+      el('div', { className: 'row' },
+        I.cgrab !== undefined && toggle('Friends may grab the cursor', S.cgrab, () => cmd(I.cgrab)),
+        toggle('Friends may move windows', S.winmove, () => cmd(I.winmove)),
+        S.discord >= 0 && toggle('Discord status', S.discord, () => cmd(I.discord))),
+      !embedded && !window.cwAndroid && el('div', { className: 'row' }, toggle('Open this window when Clockwise starts', S.launch, () => send('launch'))))];
+}
+function pagePlay() {
+  const I = S.ids;
+  return [el('h2', {}, 'Gun and rope'),
+    el('div', { className: 'card' }, el('h3', {}, 'Gun'),
+      el('div', { className: 'row' }, toggle('Gun mode (click them to shoot)', S.gun, () => cmd(I.gun)), toggle('Gunshot sound', S.gunSound, () => cmd(I.gunSound))),
+      el('div', { className: 'row' }, S.weapons.map((n, i) => toggle(n, S.weapon === i, () => cmd(I.weapon + i)))),
+      el('div', { className: 'row' }, el('button', { onclick: () => cmd(I.clean) }, 'Clean up the blood'), el('button', { onclick: () => cmd(I.revive) }, 'Revive everyone'))),
+    I.rope !== undefined && el('div', { className: 'card' }, el('h3', {}, 'Rope on my cursor'),
+      el('div', { className: 'row' }, S.friends.filter(f => f.out).map(f => toggle(f.name, f.rope, () => cmd(I.rope + f.who)))),
+      el('div', { className: 'row' }, 'Length:', S.ropeLens.map((n, i) => toggle(n, S.ropeLen === i, () => cmd(I.ropeLen + i)))),
+      el('div', { className: 'row' }, el('button', { onclick: () => cmd(I.ropeClear) }, 'Untie everyone')))];
+}
+function pagePhysics() {
+  return [el('h2', {}, 'Physics'), S.physics.map((g, gi) => el('div', { className: 'card' }, el('h3', {}, g.name),
+    el('div', { className: 'row' }, g.opts.map((o, oi) => toggle(o, g.sel === oi, () => cmd(S.ids.set + gi * 10 + oi))))))];
+}
+
+/* ---------- character creator ---------- */
+const W = 240, H = 300, GROUND = 292;
+const PART = ['Body', 'Head', 'Back arm', 'Front arm', 'Back leg', 'Front leg'];     // the file's order
+const DRAW = [2, 4, 0, 5, 1, 3];
+const JOINT = ['Neck', 'Back shoulder', 'Front shoulder', 'Back hip', 'Front hip'];
+const JOINT_OF = [-1, 0, 1, 2, 3, 4];
+const CAT_LABEL = { idle: 'Doing nothing', click: 'Poked', drag: 'Being dragged', thrown: 'Thrown', land: 'Hard landing', getup: 'Getting up',
+  wake: 'Woken up', pet: 'Petted', wave: 'Waving', hi: 'Arriving', bye: 'Leaving', zzz: 'Sleeping', window: 'Sitting on a window',
+  ride: 'Riding a moving window', stare: 'Stared at', hop: 'Jumping', morning: 'In the morning', night: 'Late at night',
+  comfort: 'Comforting a friend', tag: 'Tagging someone', catch: 'Catching someone', tagend: 'End of tag', knock: 'Bumped into',
+  hug: 'Hugging', hugback: 'Hugging back', shot: 'Shot', scared: 'Scared of the gun', mourn: 'A friend is down', revive: 'Revived',
+  patch: 'Patched up', doing: 'Doing their action' };
+let C = fresh();
+function fresh() {
+  return { slot: null, name: '', action: 1, mode: 'sheet', sheet: null, cropping: 1, parts: [null, null, null, null, null, null],
+    sel: 1, joints: [[120, 122], [104, 140], [136, 140], [108, 205], [132, 205]], lines: {} };
+}
+const newCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+function readImage(file) {
+  return new Promise((ok, no) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, 900 / Math.max(img.width, img.height));
+      const c = newCanvas(Math.max(1, Math.round(img.width * k)), Math.max(1, Math.round(img.height * k)));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); ok(c);
+    };
+    img.onerror = () => no(new Error('not a picture'));
+    img.src = url;
+  });
+}
+function bounds(c) {
+  const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+  let x0 = c.width, y0 = c.height, x1 = 0, y1 = 0;
+  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 110) {
+    if (x < x0) x0 = x; if (x >= x1) x1 = x + 1; if (y < y0) y0 = y; if (y >= y1) y1 = y + 1;
+  }
+  return x1 > x0 ? [x0, y0, x1, y1] : null;
+}
+function trim(c) {
+  const b = bounds(c); if (!b) return null;
+  const o = newCanvas(b[2] - b[0], b[3] - b[1]);
+  o.getContext('2d').drawImage(c, -b[0], -b[1]);
+  return { img: o, x: b[0], y: b[1] };
+}
+/* make the plain colour around the edge see-through */
+function clearBackground(c) {
+  const g = c.getContext('2d'), im = g.getImageData(0, 0, c.width, c.height), d = im.data, w = c.width, h = c.height;
+  const bg = [d[0], d[1], d[2]], seen = new Uint8Array(w * h), todo = [];
+  if (d[3] < 40) return toast('The background is already see-through.');
+  for (let x = 0; x < w; x++) todo.push(x, x + (h - 1) * w);
+  for (let y = 0; y < h; y++) todo.push(y * w, y * w + w - 1);
+  while (todo.length) {
+    const i = todo.pop(); if (seen[i]) continue; seen[i] = 1;
+    if (Math.abs(d[i * 4] - bg[0]) + Math.abs(d[i * 4 + 1] - bg[1]) + Math.abs(d[i * 4 + 2] - bg[2]) > 60) continue;
+    d[i * 4 + 3] = 0;
+    if (i % w > 0) todo.push(i - 1); if (i % w < w - 1) todo.push(i + 1); if (i >= w) todo.push(i - w); if (i < w * (h - 1)) todo.push(i + w);
+  }
+  g.putImageData(im, 0, 0);
+}
+const sheetFit = () => { const s = C.sheet, k = Math.min(200 / s.width, 270 / s.height); return { k, x: 120 - s.width * k / 2, y: GROUND - s.height * k }; };
+function autoJoints(i) {
+  const b = partBox(i); if (!b) return;
+  const cx = (b[0] + b[2]) / 2, top = b[1] + Math.min(12, (b[3] - b[1]) * 0.15);
+  if (i === 1) C.joints[0] = [cx, b[3] - 8]; else if (i > 1) C.joints[i - 1] = [cx, top];
+}
+function crop(poly) {
+  const s = C.sheet, c = newCanvas(s.width, s.height), g = c.getContext('2d');
+  g.beginPath(); poly.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.clip();
+  g.drawImage(s, 0, 0);
+  const t = trim(c); if (!t) return toast('Nothing inside that outline.');
+  const f = sheetFit(), i = C.cropping;
+  C.parts[i] = { img: t.img, x: f.x + (t.x + t.img.width / 2) * f.k, y: f.y + (t.y + t.img.height / 2) * f.k, scale: f.k, rot: 0 };
+  autoJoints(i); C.sel = i;
+  const nextEmpty = [1, 0, 3, 2, 5, 4].find(j => !C.parts[j]);
+  if (nextEmpty !== undefined) C.cropping = nextEmpty;
+  render();
+}
+const PLACE = [[120, 165, 90, 100], [120, 75, 110, 100], [100, 170, 36, 80], [140, 170, 36, 80], [106, 245, 40, 92], [134, 245, 40, 92]];
+async function loadPart(i, file) {
+  try {
+    const t = trim(await readImage(file)); if (!t) return toast('That picture is empty.');
+    const [x, y, w, h] = PLACE[i];
+    C.parts[i] = { img: t.img, x, y, scale: Math.min(w / t.img.width, h / t.img.height), rot: 0 };
+    autoJoints(i); C.sel = i; render();
+  } catch (e) { toast('Could not read that picture.'); }
+}
+function drawPart(g, p) {
+  g.save(); g.translate(p.x, p.y); g.rotate(p.rot * Math.PI / 180); g.scale(p.scale * (p.flip ? -1 : 1), p.scale);
+  g.drawImage(p.img, -p.img.width / 2, -p.img.height / 2); g.restore();
+}
+function partCanvas(i) { const c = newCanvas(W, H); if (C.parts[i]) drawPart(c.getContext('2d'), C.parts[i]); return c; }
+function partBox(i) { return C.parts[i] ? bounds(partCanvas(i)) : null; }
+function flipAll() {
+  C.parts.forEach(p => { if (p) { p.x = W - p.x; p.rot = -p.rot; p.flip = !p.flip; } });
+  C.joints.forEach(j => j[0] = W - j[0]);
+  render();
+}
+function copyLimb(from, to) {
+  const p = C.parts[from]; if (!p) return toast('Add the ' + PART[from].toLowerCase() + ' first.');
+  const c = newCanvas(p.img.width, p.img.height), g = c.getContext('2d');
+  g.drawImage(p.img, 0, 0);
+  if (to === 2 || to === 4) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, 0, c.width, c.height); }
+  C.parts[to] = { img: c, x: p.x, y: p.y, scale: p.scale, rot: p.rot, flip: p.flip };
+  C.joints[to - 1] = C.joints[from - 1].slice(); C.sel = to; render();
+}
+
+/* the preview does what the engine does: each part turns about its joint */
+let previewParts = [], previewTimer = 0;
+function startPreview(cv) {
+  clearInterval(previewTimer);
+  previewParts = C.parts.map((p, i) => p ? partCanvas(i) : null);
+  let n = 0;
+  const g = cv.getContext('2d');
+  previewTimer = setInterval(() => {
+    if (!cv.isConnected) return clearInterval(previewTimer);
+    const phase = Math.floor(n / 25) % 3, s = Math.sin(n / 3);
+    const pose = phase === 0 ? [0, 0, -22 * s, 22 * s, 28 * s, -28 * s] : phase === 1 ? [0, 0, 18, 30, 80, 92] : [0, n % 6 < 3 ? 0 : -4, 0, n % 6 < 3 ? 138 : 165, 0, 0];
+    n++;
+    const tmp = newCanvas(W, H), t = tmp.getContext('2d');
+    for (const i of DRAW) {
+      if (!previewParts[i]) continue;
+      const j = i === 0 ? null : C.joints[JOINT_OF[i]];
+      t.save();
+      if (j) { t.translate(j[0], j[1]); t.rotate(pose[i] * Math.PI / 180); t.translate(-j[0], -j[1]); }
+      t.drawImage(previewParts[i], 0, 0); t.restore();
+    }
+    const b = bounds(tmp);
+    g.clearRect(0, 0, W, H);
+    g.drawImage(tmp, 0, b ? GROUND - b[3] : 0);
+    g.fillStyle = '#8886'; g.fillRect(0, GROUND, W, 2);
+  }, 80);
+}
+
+function pointer(cv, down, move, up) {
+  const at = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
+  let on = false;
+  cv.onpointerdown = e => { on = true; try { cv.setPointerCapture(e.pointerId); } catch (x) {} down(at(e)); };
+  cv.onpointermove = e => { if (on) move(at(e)); };
+  cv.onpointerup = cv.onpointercancel = e => { if (on) { on = false; up(at(e)); } };
+}
+function cropCanvas() {
+  const s = C.sheet, cv = newCanvas(s.width, s.height), g = cv.getContext('2d');
+  cv.style.width = Math.min(480, s.width * 2) + 'px';
+  let poly = [];
+  const paint = () => {
+    g.clearRect(0, 0, cv.width, cv.height); g.drawImage(s, 0, 0);
+    if (poly.length < 2) return;
+    g.beginPath(); poly.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]));
+    g.lineWidth = Math.max(2, s.width / 200); g.strokeStyle = '#a040ff'; g.stroke();
+  };
+  paint();
+  pointer(cv, p => { poly = [p]; }, p => { poly.push(p); paint(); }, () => { if (poly.length > 4) crop(poly); else { toast('Drag a loop around the part.'); poly = []; paint(); } });
+  return cv;
+}
+function rigCanvas() {
+  const cv = newCanvas(W, H), g = cv.getContext('2d');
+  cv.style.width = '360px';
+  const paint = () => {
+    g.clearRect(0, 0, W, H);
+    g.fillStyle = '#8886'; g.fillRect(0, GROUND, W, 2);
+    for (const i of DRAW) if (C.parts[i]) drawPart(g, C.parts[i]);
+    C.joints.forEach((j, n) => {
+      if (!C.parts[n + 1]) return;
+      g.beginPath(); g.arc(j[0], j[1], 4, 0, 7); g.fillStyle = n + 1 === C.sel ? '#ff3da0' : '#7a3df0'; g.fill();
+      g.lineWidth = 1.5; g.strokeStyle = '#fff'; g.stroke();
+    });
+  };
+  paint();
+  let drag = null;
+  pointer(cv, p => {
+    const n = C.joints.findIndex((j, k) => C.parts[k + 1] && Math.hypot(j[0] - p[0], j[1] - p[1]) < 9);
+    if (n >= 0) { drag = { joint: n }; C.sel = n + 1; return paint(); }
+    const under = i => partCanvas(i).getContext('2d').getImageData(Math.max(0, Math.min(W - 1, p[0] | 0)), Math.max(0, Math.min(H - 1, p[1] | 0)), 1, 1).data[3] > 40;
+    const hit = C.parts[C.sel] && under(C.sel) ? C.sel : DRAW.slice().reverse().find(i => C.parts[i] && under(i));
+    if (hit === undefined) return;
+    C.sel = hit; drag = { part: hit, from: p, x: C.parts[hit].x, y: C.parts[hit].y, j: hit ? C.joints[hit - 1].slice() : null };
+    paint();
+  }, p => {
+    if (!drag) return;
+    if (drag.joint !== undefined) C.joints[drag.joint] = [Math.max(0, Math.min(W, p[0])), Math.max(0, Math.min(H, p[1]))];
+    else {
+      const q = C.parts[drag.part], dx = p[0] - drag.from[0], dy = p[1] - drag.from[1];
+      q.x = drag.x + dx; q.y = drag.y + dy;
+      if (drag.j) C.joints[drag.part - 1] = [drag.j[0] + dx, drag.j[1] + dy];
+    }
+    paint();
+  }, () => { drag = null; render(); });
+  return { cv, paint };
+}
+
+const split = t => t.split(/[\n,]+/).map(s => s.trim().replace(/\t/g, ' ')).filter(Boolean);
+const missing = () => S.cats.filter(k => !split(C.lines[k] || '').length);
+
+async function squeeze(bytes) {
+  if (window.CompressionStream) {
+    try {
+      const s = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+      return new Uint8Array(await new Response(s).arrayBuffer());
+    } catch (e) {}
+  }
+  const out = [];                                   // older web views: stored blocks, no compression
+  for (let i = 0; i < bytes.length; i += 65535) {
+    const b = bytes.subarray(i, i + 65535), n = b.length;
+    out.push(new Uint8Array([i + 65535 >= bytes.length ? 1 : 0, n & 255, n >> 8, ~n & 255, (~n >> 8) & 255]), b);
+  }
+  return new Uint8Array(await new Blob(out).arrayBuffer());
+}
+function freeSlot() { const i = S.slots.indexOf(0); return i < 0 ? null : i; }
+async function save() {
+  if (!C.name.trim()) return toast('Give your character a name.');
+  const nopart = PART.filter((n, i) => !C.parts[i]);
+  if (nopart.length) return toast('Still needs: ' + nopart.join(', ').toLowerCase() + '.');
+  const gaps = missing();
+  if (gaps.length) return toast('Every kind of line is required. Still empty: ' + gaps.map(k => CAT_LABEL[k]).join(', '));
+  const slot = C.slot !== null ? C.slot : freeSlot();
+  if (slot === null) return toast('All your character spots are full. Delete one first.');
+  let head = 'CWC1\nname=' + C.name.trim().replace(/[\n\t]/g, ' ') + '\naction=' + C.action + '\njoints=' + C.joints.flat().map(v => v.toFixed(1)).join(',') + '\n';
+  for (const k of S.cats) head += k + '=' + split(C.lines[k]).join('\t') + '\n';
+  const chunks = [new TextEncoder().encode(head + '\n')];
+  for (let i = 0; i < 6; i++) {
+    const d = partCanvas(i).getContext('2d').getImageData(0, 0, W, H).data;
+    const z = await squeeze(new Uint8Array(d.buffer));
+    chunks.push(new Uint8Array([z.length & 255, z.length >> 8 & 255, z.length >> 16 & 255, z.length >>> 24]), z);
+  }
+  const all = new Uint8Array(await new Blob(chunks).arrayBuffer());
+  let bin = ''; for (let i = 0; i < all.length; i += 32768) bin += String.fromCharCode.apply(null, all.subarray(i, i + 32768));
+  const b64 = btoa(bin);
+  if (await send('save ' + slot + '\n' + b64)) {
+    C.slot = slot;
+    if (embedded && window.parent.cwKeep) window.parent.cwKeep(slot, b64);
+    const me = S.friends.find(f => f.slot === slot);
+    if (me && !me.out) await cmd(S.ids.bring + me.who);
+    toast(C.name + ' is saved and on screen.'); render();
+  }
+}
+async function edit(slot) {
+  try {
+    const r = await call('get ' + slot);
+    const all = Uint8Array.from(atob(r.data), c => c.charCodeAt(0));
+    let end = 5; while (!(all[end] === 10 && all[end - 1] === 10)) end++;
+    const c = fresh(); c.slot = slot; c.mode = 'files';
+    for (const line of new TextDecoder().decode(all.subarray(5, end)).split('\n')) {
+      const i = line.indexOf('='); if (i < 0) continue;
+      const k = line.slice(0, i), v = line.slice(i + 1);
+      if (k === 'name') c.name = v; else if (k === 'action') c.action = +v;
+      else if (k === 'joints') { const n = v.split(',').map(Number); c.joints = [0, 1, 2, 3, 4].map(j => [n[2 * j], n[2 * j + 1]]); }
+      else c.lines[k] = v.split('\t').join('\n');
+    }
+    let at = end + 1;
+    for (let p = 0; p < 6; p++) {
+      const len = all[at] | all[at + 1] << 8 | all[at + 2] << 16 | all[at + 3] << 24; at += 4;
+      const s = new Blob([all.subarray(at, at + len)]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      const px = new Uint8ClampedArray(await new Response(s).arrayBuffer()); at += len;
+      const full = newCanvas(W, H); full.getContext('2d').putImageData(new ImageData(px, W, H), 0, 0);
+      const t = trim(full);
+      if (t) c.parts[p] = { img: t.img, x: t.x + t.img.width / 2, y: t.y + t.img.height / 2, scale: 1, rot: 0 };
+    }
+    C = c; render();
+  } catch (e) { toast('Could not open that character for editing.'); }
+}
+async function remove(slot, name) {
+  if (remove.armed !== slot) { remove.armed = slot; toast('Press Delete again to remove ' + name + ' for good.'); return setTimeout(() => remove.armed = null, 4000); }
+  remove.armed = null;
+  if (await send('delete ' + slot)) {
+    if (embedded && window.parent.cwKeep) window.parent.cwKeep(slot, null);
+    if (C.slot === slot) C = fresh();
+    render();
+  }
+}
+
+function pageCreator() {
+  const mine = S.friends.filter(f => f.slot >= 0);
+  const filePick = fn => el('input', { type: 'file', accept: 'image/*', onchange: e => e.target.files[0] && fn(e.target.files[0]) });
+  const rig = C.parts.some(Boolean) ? rigCanvas() : null;
+  const preview = newCanvas(W, H); preview.style.width = '180px';
+  if (rig) startPreview(preview);
+  const sel = C.parts[C.sel];
+  const slider = (label, min, max, step, value, fn) => el('label', { className: 'row' }, label,
+    el('input', { type: 'range', min, max, step, value, oninput: e => { fn(+e.target.value); rig.paint(); }, onchange: () => render() }));
+  const count = () => { const n = missing().length; return n ? n + ' of ' + S.cats.length + ' still empty' : 'All ' + S.cats.length + ' filled in'; };
+  const status = el('div', { className: 'dim' }, count());
+  return [el('h2', {}, 'Character creator'),
+    el('div', { className: 'card' }, el('h3', {}, 'Your characters'),
+      mine.length ? mine.map(f => el('div', { className: 'row' }, el('b', {}, f.name),
+        el('button', { onclick: () => edit(f.slot) }, 'Edit'), el('button', { onclick: () => remove(f.slot, f.name) }, 'Delete'))) : el('div', { className: 'dim' }, 'None yet.'),
+      el('div', { className: 'row' }, el('button', { onclick: () => { C = fresh(); render(); } }, 'Start a new one'), el('span', { className: 'dim' }, (8 - mine.length) + ' spots left'))),
+    el('div', { className: 'card' }, el('h3', {}, '1. Name and action'),
+      el('div', { className: 'row' },
+        el('input', { type: 'text', placeholder: 'Name', maxLength: 24, value: C.name, oninput: e => C.name = e.target.value }),
+        el('select', { onchange: e => C.action = +e.target.value }, S.actions.map(a => el('option', { value: a.id, selected: a.id === C.action }, a.name))))),
+    el('div', { className: 'card' }, el('h3', {}, '2. Body parts'),
+      el('div', { className: 'row' }, toggle('Cut them out of one picture', C.mode === 'sheet', () => { C.mode = 'sheet'; render(); }),
+        toggle('One picture per part', C.mode === 'files', () => { C.mode = 'files'; render(); })),
+      C.mode === 'sheet' ? [
+        el('div', { className: 'row' }, filePick(async f => { try { C.sheet = await readImage(f); render(); } catch (e) { toast('Could not read that picture.'); } }),
+          C.sheet && el('button', { onclick: () => { clearBackground(C.sheet); render(); } }, 'Remove plain background')),
+        C.sheet && el('div', { className: 'dim' }, 'Pick a part, then drag a loop around it on the picture.'),
+        C.sheet && el('div', { className: 'row' }, [1, 0, 3, 2, 5, 4].map(i => toggle(PART[i] + (C.parts[i] ? ' ✓' : ''), C.cropping === i, () => { C.cropping = i; C.sel = i; render(); }))),
+        C.sheet && el('div', { className: 'row' }, cropCanvas())
+      ] : [1, 0, 3, 2, 5, 4].map(i => el('div', { className: 'row' }, el('b', { style: 'width:90px' }, PART[i] + (C.parts[i] ? ' ✓' : '')), filePick(f => loadPart(i, f)))),
+      el('div', { className: 'row' },
+        el('button', { onclick: () => copyLimb(3, 2) }, 'Use front arm for the back arm'),
+        el('button', { onclick: () => copyLimb(5, 4) }, 'Use front leg for the back leg'))),
+    rig && el('div', { className: 'card' }, el('h3', {}, '3. Put them together'),
+      el('div', { className: 'dim' }, 'Characters face left. Drag parts into place, and drag each dot to where that part bends. Arms and legs should hang down.'),
+      el('div', { className: 'cols' }, el('div', {}, rig.cv), el('div', {}, el('div', { className: 'dim' }, 'Preview'), preview)),
+      el('div', { className: 'row' }, el('b', {}, PART[C.sel]),
+        sel && slider('Size', 0.05, Math.max(3, sel.scale * 2), 0.01, sel.scale, v => sel.scale = v),
+        sel && slider('Turn', -180, 180, 1, sel.rot, v => sel.rot = v)),
+      el('div', { className: 'row' }, el('button', { onclick: flipAll }, 'My art faces right: flip it'))),
+    el('div', { className: 'card' }, el('h3', {}, '4. What they say'),
+      el('div', { className: 'dim' }, 'Every box needs at least one line. Separate lines with commas or new lines.'), status,
+      S.cats.map(k => [el('label', { className: 'line' }, CAT_LABEL[k]),
+        el('textarea', { value: C.lines[k] || '', oninput: e => { C.lines[k] = e.target.value; status.textContent = count(); } })])),
+    el('div', { className: 'card row' }, el('button', { className: 'pri', onclick: save }, C.slot === null ? 'Save and bring them out' : 'Save changes'))];
+}
+
+/* ---------- the window ---------- */
+function render() {
+  const m = $('#main'), y = m.scrollTop;
+  const page = { friends: pageFriends, general: pageGeneral, play: pagePlay, physics: pagePhysics, creator: pageCreator }[tab];
+  m.replaceChildren(...page().flat(9).filter(Boolean));
+  m.scrollTop = y;
+}
+document.querySelectorAll('nav button[data-tab]').forEach(b => b.onclick = () => {
+  tab = b.dataset.tab;
+  document.querySelectorAll('nav button').forEach(o => o.classList.toggle('on', o === b));
+  if (S) { render(); $('#main').scrollTop = 0; }
+  send('state');
+});
+if (embedded) { const c = $('#close'); c.style.display = 'block'; c.onclick = () => window.parent.cwCloseMenu(); }
+send('state');
+setInterval(() => { if (tab === 'friends' && S && !document.hidden) send('state'); }, 2000);
+</script>
+</body>
+</html>

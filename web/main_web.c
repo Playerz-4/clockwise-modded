@@ -17,6 +17,7 @@ typedef unsigned long Window;
 #define CW_NO_CARRY 1         /* ... but a page cannot move the real pointer, so they never run off with it */
 #define CW_ROPE 1             /* tie friends to the pointer with a rope */
 #include "core.h"
+#include "ui.h"
 
 /* ------------------------------------------------------------------ calls into the page (cw_host.js) */
 EM_JS(void, js_present, (int id, const uint8_t *rgba, int W, int H, int x, int y, int alpha), { Module.cw.present(id, rgba, W, H, x, y, alpha); });
@@ -519,7 +520,7 @@ static Menu *build_menu(Pet *p)
     SUB(m, L"Gun", gun_menu());
     SUB(m, L"Physics toys", physics_menu());
     int any = 0;
-    for (int i = 0; i < WHO_COUNT; i++) if (!g_pets[i].alive) { ITEM(fr, CHARS[i].name, IDM_BRING + i, 0); any = 1; }
+    for (int i = 0; i < WHO_COUNT; i++) if (!g_pets[i].alive && who_exists(i)) { ITEM(fr, CHARS[i].name, IDM_BRING + i, 0); any = 1; }
     if (!any) LABEL(fr, L"Everyone's here");
     else { SEP(fr); ITEM(fr, L"Bring all friends", IDM_BRING_ALL, 0); }
     SUB(m, L"Bring a friend", fr);
@@ -531,6 +532,7 @@ static Menu *build_menu(Pet *p)
     if (p) { swprintf(buf, 128, L"Bye %ls", CHARS[p->who].name); ITEM(m, buf, IDM_BYE_ONE, 0); }
     if (p) ITEM(m, L"Make default", IDM_MAKE_DEFAULT, default_who() == p->who);
     if (p) ITEM(m, L"Bye friends (everyone but this one)", IDM_BYE_OTHERS, 0);
+    ITEM(m, L"Settings and character creator...", IDM_STUDIO, 0);
     ITEM(m, L"Bye everyone (exit)", IDM_BYE_ALL, 0);
     return m;
 }
@@ -576,6 +578,11 @@ static void show_menu(Pet *p, int x, int y)
     js_menu(json, x, y, p->who);
 }
 static int g_bq[WHO_COUNT], g_bq_n, g_bq_anchor, g_bq_t;              /* friends still waiting to be brought out */
+static int plat_custom_file(int slot, char *path, int cap) { (void)slot; (void)path; (void)cap; return 0; }   /* cw_host.js keeps them */
+EM_JS(void, js_studio, (void), { window.cwOpenMenu(); });
+/* the settings and character creator window (web/cw_host.js shows it); the answer is freed by the caller */
+EMSCRIPTEN_KEEPALIVE char *cw_ui(const char *req) { return cw_ui_call(req); }
+
 EMSCRIPTEN_KEEPALIVE void cw_menu_cmd(int who, int cmd)
 {
     Pet *p = who >= 0 && who < WHO_COUNT ? &g_pets[who] : NULL;
@@ -586,6 +593,7 @@ EMSCRIPTEN_KEEPALIVE void cw_menu_cmd(int who, int cmd)
         return;
     }
     if (cmd == IDM_CUSTOM_LOAD) { if (p) js_pick_image(who); return; }
+    if (cmd == IDM_STUDIO) { js_studio(); return; }
     if (cmd == IDM_WEB_CLIMB || cmd == IDM_WEB_DROP) {
         if (p && !try_climb_wall(p, cmd == IDM_WEB_CLIMB ? 1 : 2)) say(p, cmd == IDM_WEB_CLIMB ? L"nothing to climb here" : L"i need to be on top of something tall", 70);
         return;

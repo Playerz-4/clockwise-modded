@@ -23,6 +23,7 @@ typedef unsigned long Window;
 static int g_draw = 1;
 #define CW_DRAW_NOW g_draw
 #include "core.h"
+#include "ui.h"
 
 /* ------------------------------------------------------------------ calls into Java (Overlay.java) */
 static JNIEnv *g_env; static jclass g_cls;
@@ -94,6 +95,13 @@ static void ini_save(void)
     (*g_env)->SetByteArrayRegion(g_env, a, 0, n, (const jbyte *)buf);
     CALL(m_store, a);
     (*g_env)->DeleteLocalRef(g_env, a);
+}
+static char g_dir[512];
+static int plat_custom_file(int slot, char *path, int cap)
+{
+    if (!g_dir[0]) return 0;
+    snprintf(path, (size_t)cap, "%s/custom%d.cwc", g_dir, slot);
+    return 1;
 }
 static void ini_load(void)
 {
@@ -467,7 +475,7 @@ static Menu *build_menu(Pet *p)
     SUB(m, L"Gun", gun_menu());
     SUB(m, L"Physics toys", physics_menu());
     int any = 0;
-    for (int i = 0; i < WHO_COUNT; i++) if (!g_pets[i].alive) { ITEM(fr, CHARS[i].name, IDM_BRING + i, 0); any = 1; }
+    for (int i = 0; i < WHO_COUNT; i++) if (!g_pets[i].alive && who_exists(i)) { ITEM(fr, CHARS[i].name, IDM_BRING + i, 0); any = 1; }
     if (!any) LABEL(fr, L"Everyone's here");
     else { SEP(fr); ITEM(fr, L"Bring all friends", IDM_BRING_ALL, 0); }
     SUB(m, L"Bring a friend", fr);
@@ -623,6 +631,27 @@ JNI(void, boot)(JNIEnv *env, jclass cls, jint w, jint h, jfloat scale, jint slop
     refresh_plats();
     spawn(default_who(), NULL);
     g_next = now;
+}
+JNI(void, dir)(JNIEnv *env, jclass cls, jbyteArray path)      /* where the user's characters are kept; before boot */
+{
+    (void)cls;
+    jsize n = (*env)->GetArrayLength(env, path);
+    if (n >= (jsize)sizeof g_dir) return;
+    (*env)->GetByteArrayRegion(env, path, 0, n, (jbyte *)g_dir);
+    g_dir[n] = 0;
+}
+JNI(jbyteArray, ui)(JNIEnv *env, jclass cls, jbyteArray req)  /* the settings screen; UTF-8 both ways */
+{
+    (void)cls; g_env = env;
+    jsize n = (*env)->GetArrayLength(env, req);
+    char *in = (char *)calloc((size_t)n + 1, 1);
+    (*env)->GetByteArrayRegion(env, req, 0, n, (jbyte *)in);
+    char *out = cw_ui_call(in);
+    free(in);
+    jbyteArray a = (*env)->NewByteArray(env, (jsize)strlen(out));
+    (*env)->SetByteArrayRegion(env, a, 0, (jsize)strlen(out), (const jbyte *)out);
+    free(out);
+    return a;
 }
 JNI(void, frame)(JNIEnv *env, jclass cls, jdouble now) { (void)cls; g_env = env; frame(now); }
 JNI(void, resize)(JNIEnv *env, jclass cls, jint w, jint h) { (void)cls; g_env = env; g_vw = w; g_vh = h; }

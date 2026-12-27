@@ -51,3 +51,7 @@ WebAssembly from other places. Chrome may ask permission the first time a public
 
 Needs Emscripten (https://emscripten.org). With it active:  `sh web/build-web.sh`  ->  `web-out/`.
 GitHub does this for you in the *web* job of `.github/workflows/build.yml` (download the `Clockwise-Web` artifact).
+
+## Settings and character creator
+
+Call `cwOpenMenu()` from your page (and `cwCloseMenu()` to close it). It is also in every pet's right-click menu. Characters made there are kept in the site's localStorage.

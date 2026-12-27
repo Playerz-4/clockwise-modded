@@ -31,6 +31,7 @@ extern "C" {
 #endif
 #include "physics.h"
 #include "sprites.h"
+#define CW_CUSTOM 8
 #include "lines.h"
 #include "evil_data.h"     /* the Evil Gotham hat: tools/evil_render.m */
 #define IDM_EVIL 900
@@ -75,7 +76,7 @@ static double g_dt = 1.0 / 60.0;     /* simulated seconds per frame (slow motion
 enum { IDM_SAY = 100, IDM_WAVE, IDM_SIT, IDM_FOLLOW, IDM_HEAD, IDM_TINY, IDM_MEDIUM, IDM_BIG,
        IDM_BYE_ONE, IDM_BYE_ALL, IDM_JUMP, IDM_HANG, IDM_EDGE, IDM_ACC_CLEAR, IDM_CUSTOM_LOAD, IDM_CUSTOM_DEL,
        IDM_GUN, IDM_GUNSND, IDM_CLEAN, IDM_REVIVE, IDM_PATCH, IDM_REVIVE_ALL, IDM_CGRAB,
-       IDM_BRING = 200, IDM_SET = 300, IDM_ACT = 400, IDM_ACC = 500, IDM_CSLOT = 600, IDM_CSIZE = 610, IDM_WEAPON = 620, IDM_BYE_OTHERS = 701, IDM_MAKE_DEFAULT = 702, IDM_DISCORD = 703,
+       IDM_BRING = 200, IDM_SET = 300, IDM_ACT = 400, IDM_ACC = 500, IDM_CSLOT = 600, IDM_CSIZE = 610, IDM_WEAPON = 620, IDM_BYE_OTHERS = 701, IDM_MAKE_DEFAULT = 702, IDM_DISCORD = 703, IDM_STUDIO = 704,   /* 704: the front ends open the settings window */
        IDM_WITH = 950 /* + who */, IDM_WITH_N = 990 /* + 2,3,4, or 0 for a lot */ };     /* (700 is the front ends' "bring all") */
 #define IDM_ROPE 850            /* + who: tie / untie that friend to the cursor */
 #define IDM_ROPE_CLEAR 880
@@ -116,7 +117,7 @@ enum { TGT_NONE, TGT_FLOOR, TGT_PLAT, TGT_HANG, TGT_WALL };
 
 static const double SIZE_TINY = 0.72, SIZE_MEDIUM = 1.0, SIZE_BIG = 1.4;
 /* ------------------------------------------------------------------ who says what (lines.h) */
-static const CharDef CHARS[WHO_COUNT] = {
+static CharDef CHARS[WHO_COUNT] = {       /* custom ones are filled in by custom_apply(); name NULL = none */
     { L"Clockwise", SET_CLOCK, CHAR_LINES(CW) },
     { L"Counterclockwise", SET_CCW, CHAR_LINES(CC) },
     { L"Mina", SET_MINA, CHAR_LINES(MI) },
@@ -320,7 +321,10 @@ static unsigned g_zapq;                                 /* friends touched this 
 static Pet *evil_wearer(void) { for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive && !g_pets[i].dead && g_pets[i].evil && g_pets[i].st != ST_BYE) return &g_pets[i]; return NULL; }
 /* somebody touched / picked up / told this friend something: whoever wears the head zaps them */
 static void evil_touch(Pet *p) { if (p->alive && !p->evil && !p->popping && p->st != ST_BYE && evil_wearer()) g_zapq |= 1u << p->who; }
-static uint32_t *g_words[SET_COUNT];
+#define CW_SETS (SET_COUNT + CW_CUSTOM)
+#include "custom.h"
+static int who_exists(int who) { return who >= 0 && who < WHO_COUNT && CHARS[who].name != NULL; }
+static uint32_t *g_words[CW_SETS];
 #ifdef __cplusplus
 extern "C"
 #endif
@@ -335,11 +339,12 @@ static int alive_count(void) { int n = 0; for (int i = 0; i < WHO_COUNT; i++) n 
 #define CV_W (CW_GRID_W + 2 * CW_PADX)          /* the canvas pets are drawn on */
 #define CV_H (CW_GRID_H + CW_PADT + CW_PADB)
 #define CV_GROUND (CW_GROUND_Y + CW_PADT)
-static const FrameSet *fs_raw(int set) { return set == SET_TREY ? &TREY_FS : set == SET_CIRCUIT ? &CIRCUIT_FS : set == SET_PIERRE ? &PIERRE_FS : set == SET_ROCK ? &ROCK_FS : set == SET_KAI ? &KAI_FS : set == SET_PLAYERZ ? &PLAYERZ_FS : set == SET_DEW ? &DEW_FS : set == SET_MAXI ? &MAXI_FS : set == SET_AADEN ? &AADEN_FS : set == SET_SINGUS ? &SINGUS_FS : &cw_sets[set]; }
+static const FrameSet *fs_raw(int set) { return set >= SET_COUNT ? &g_cust[set - SET_COUNT].fs : set == SET_TREY ? &TREY_FS : set == SET_CIRCUIT ? &CIRCUIT_FS : set == SET_PIERRE ? &PIERRE_FS : set == SET_ROCK ? &ROCK_FS : set == SET_KAI ? &KAI_FS : set == SET_PLAYERZ ? &PLAYERZ_FS : set == SET_DEW ? &DEW_FS : set == SET_MAXI ? &MAXI_FS : set == SET_AADEN ? &AADEN_FS : set == SET_SINGUS ? &SINGUS_FS : &cw_sets[set]; }
 static void fs_shift(short *xy) { xy[0] += CW_PADX * 10; xy[1] += CW_PADT * 10; }
+static FrameSet *g_fsc[CW_SETS];
 static const FrameSet *fs_of(int set)          /* the set with every picture coordinate moved onto the canvas */
 {
-    static FrameSet *c[SET_COUNT];
+    FrameSet **c = g_fsc;
     if (!c[set]) {
         FrameSet *f = (FrameSet *)malloc(sizeof *f); *f = *fs_raw(set);
         for (int d = 0; d < 2; d++) for (int i = 0; i < F_COUNT; i++) {
@@ -390,9 +395,11 @@ static void ini_puts(const wchar_t *sec, const wchar_t *key, const wchar_t *v);
 static void plat_quit(void);
 static void plat_win_nudge(Window w, int dx, int dy, int dw, int dh);   /* move / resize another app's window */
 
+static int g_say_action;       /* the one line a custom character may say while doing a borrowed action */
 static void say(Pet *p, const wchar_t *text, int ticks)
 {
     if (!p->alive || p->dead || !text || !text[0]) return;
+    if (p->who >= WHO_CUSTOM0 && p->uq && !g_say_action) return;      /* the borrowed action's own lines are someone else's voice */
     plat_say(p, text, ticks);
 }
 static void bubble_tick(Pet *p) { if (p->b_life > 0 && --p->b_life == 0) plat_bubble_hide(p); }
@@ -549,6 +556,7 @@ static const uint32_t *dressed(Pet *p, int fi, int fr)
 /* ------------------------------------------------------------------ frames */
 static const uint32_t *set_words(int set)
 {
+    if (set >= SET_COUNT) return g_cust[set - SET_COUNT].words;
     if (!g_words[set]) {
         static const int own[] = { SET_TREY, SET_CIRCUIT, SET_PIERRE, SET_ROCK, SET_KAI, SET_PLAYERZ, SET_DEW, SET_MAXI, SET_AADEN, SET_SINGUS };   /* res/art/*.bin */
         static const unsigned long count[] = { TREY_WORDS, CIRCUIT_WORDS, PIERRE_WORDS, ROCK_WORDS, KAI_WORDS, PLAYERZ_WORDS, DEW_WORDS, MAXI_WORDS, AADEN_WORDS, SINGUS_WORDS };
@@ -661,6 +669,23 @@ static void rescale(Pet *p)
 /* ------------------------------------------------------------------ run-time poses
    The standing pose's parts (torso, head, two arms, two legs) are put back together with the limbs turned about their
    joints. angle: degrees from hanging straight down, positive = swung forward (the way he faces) / up. */
+static void cw_rim(uint32_t *out, int fw, int fh)
+{
+    /* the same light rim the ordinary frames have, drawn under the picture */
+    float *a = (float *)calloc((size_t)fw * fh, sizeof(float)), *b2 = (float *)calloc((size_t)fw * fh, sizeof(float));
+    for (int i = 0; i < fw * fh; i++) a[i] = (out[i] >> 24) / 255.0f;
+    for (int y = 0; y < fh; y++) for (int x = 0; x < fw; x++) { float m = 0; for (int dd = -2; dd <= 2; dd++) { int xx = x + dd; if (xx >= 0 && xx < fw && a[y * fw + xx] > m) m = a[y * fw + xx]; } b2[y * fw + x] = m; }
+    for (int y = 0; y < fh; y++) for (int x = 0; x < fw; x++) { float m = 0; for (int dd = -2; dd <= 2; dd++) { int yy = y + dd; if (yy >= 0 && yy < fh && b2[yy * fw + x] > m) m = b2[yy * fw + x]; } a[y * fw + x] = m; }
+    for (int y = 0; y < fh; y++) for (int x = 0; x < fw; x++) {
+        float sacc = 0; int n = 0;
+        for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) { int xx = x + dx, yy = y + dy; if (xx >= 0 && xx < fw && yy >= 0 && yy < fh) { sacc += a[yy * fw + xx]; n++; } }
+        float ha = sacc / n * 0.42f; uint32_t o = out[(size_t)y * fw + x]; float ia = 1.0f - (o >> 24) / 255.0f; if (ia <= 0) continue;
+        unsigned A = (o >> 24) + (unsigned)(ha * ia * 255 + 0.5f), R = ((o >> 16) & 255) + (unsigned)(236 * ha * ia + 0.5f);
+        unsigned G = ((o >> 8) & 255) + (unsigned)(222 * ha * ia + 0.5f), B = (o & 255) + (unsigned)(206 * ha * ia + 0.5f);
+        out[(size_t)y * fw + x] = ((A > 255 ? 255 : A) << 24) | ((R > 255 ? 255 : R) << 16) | ((G > 255 ? 255 : G) << 8) | (B > 255 ? 255 : B);
+    }
+    free(a); free(b2);
+}
 static int limb_joint(int l);
 static void compose_pose(Pet *p, int fi, int xf, double a_far, double a_near, double l_far, double l_near)
 {
@@ -705,20 +730,7 @@ static void compose_pose(Pet *p, int fi, int xf, double a_far, double a_near, do
             out[(size_t)y * fw + x] = ((A > 255 ? 255 : A) << 24) | ((R > 255 ? 255 : R) << 16) | ((G > 255 ? 255 : G) << 8) | (B > 255 ? 255 : B);
         }
     }
-    /* the same light rim the ordinary frames have, drawn under the picture */
-    float *a = (float *)calloc((size_t)fw * fh, sizeof(float)), *b2 = (float *)calloc((size_t)fw * fh, sizeof(float));
-    for (int i = 0; i < fw * fh; i++) a[i] = (out[i] >> 24) / 255.0f;
-    for (int y = 0; y < fh; y++) for (int x = 0; x < fw; x++) { float m = 0; for (int dd = -2; dd <= 2; dd++) { int xx = x + dd; if (xx >= 0 && xx < fw && a[y * fw + xx] > m) m = a[y * fw + xx]; } b2[y * fw + x] = m; }
-    for (int y = 0; y < fh; y++) for (int x = 0; x < fw; x++) { float m = 0; for (int dd = -2; dd <= 2; dd++) { int yy = y + dd; if (yy >= 0 && yy < fh && b2[yy * fw + x] > m) m = b2[yy * fw + x]; } a[y * fw + x] = m; }
-    for (int y = 0; y < fh; y++) for (int x = 0; x < fw; x++) {
-        float sacc = 0; int n = 0;
-        for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) { int xx = x + dx, yy = y + dy; if (xx >= 0 && xx < fw && yy >= 0 && yy < fh) { sacc += a[yy * fw + xx]; n++; } }
-        float ha = sacc / n * 0.42f; uint32_t o = out[(size_t)y * fw + x]; float ia = 1.0f - (o >> 24) / 255.0f; if (ia <= 0) continue;
-        unsigned A = (o >> 24) + (unsigned)(ha * ia * 255 + 0.5f), R = ((o >> 16) & 255) + (unsigned)(236 * ha * ia + 0.5f);
-        unsigned G = ((o >> 8) & 255) + (unsigned)(222 * ha * ia + 0.5f), B = (o & 255) + (unsigned)(206 * ha * ia + 0.5f);
-        out[(size_t)y * fw + x] = ((A > 255 ? 255 : A) << 24) | ((R > 255 ? 255 : R) << 16) | ((G > 255 ? 255 : G) << 8) | (B > 255 ? 255 : B);
-    }
-    free(a); free(b2);
+    cw_rim(out, fw, fh);
     p->frm[fi][F_COUNT + xf] = out;
 }
 static void build_extra_frames(Pet *p)          /* forget them all: need_frame draws each one when it is first wanted */
@@ -1556,7 +1568,7 @@ static const wchar_t *idle_line(Pet *p)
 {
     int others = 0;
     for (int i = 0; i < WHO_COUNT; i++) if (&g_pets[i] != p && g_pets[i].alive) others++;
-    if (!others && rnd(0, 99) < 45) return LONELY[p->who][rand() % 4];
+    if (!others && p->who < WHO_CUSTOM0 && rnd(0, 99) < 45) return LONELY[p->who][rand() % 4];
     return pick(CHARS[p->who].idle);
 }
 static void choose_next(Pet *p)
@@ -2547,7 +2559,7 @@ static void end_drag(Pet *p)
             for (int i = 0; i < WHO_COUNT; i++) {
                 Pet *o = &g_pets[i];
                 if (o == p || !o->alive || o->dead || o->rb_on || o->st == ST_BYE || o->b_life > 0) continue;
-                if (rnd(0, 99) < 60) say(o, REACT[o->who][p->who], 60);
+                if (rnd(0, 99) < 60) say(o, REACT[o->who][p->who] ? REACT[o->who][p->who] : pick(CHARS[o->who].scared), 60);
             }
         }
     } else {
@@ -3513,6 +3525,7 @@ static void pets_collide(void)
 /* ------------------------------------------------------------------ spawn/despawn */
 static void spawn(int who, Pet *near_pet)
 {
+    if (!who_exists(who)) return;
     Pet *p = &g_pets[who];
     if (p->alive) return;
     memset(p, 0, sizeof(*p));
@@ -3572,7 +3585,7 @@ static void bring_tick(void)
     static int wait;
     if (!g_bring || ++wait < 4) return;
     wait = 0;
-    for (int i = 0; i < WHO_COUNT; i++) if (!g_pets[i].alive) { spawn(i, NULL); return; }
+    for (int i = 0; i < WHO_COUNT; i++) if (!g_pets[i].alive && who_exists(i)) { spawn(i, NULL); return; }
     g_bring = 0;
 }
 static void despawn(Pet *p)
@@ -3633,7 +3646,7 @@ static void go_down(Pet *p)
     for (int i = 0; i < WHO_COUNT; i++) {
         Pet *o = &g_pets[i];
         if (o == p || !o->alive || o->dead || o->st == ST_BYE) continue;
-        say(o, DOWN[o->who][p->who], 90);
+        say(o, DOWN[o->who][p->who] ? DOWN[o->who][p->who] : pick(CHARS[o->who].mourn), 90);
         o->scared_cd = 160;
         if (!o->rb_on && on_ground(o) && rnd(0, 99) < 55) go_hang_out(o, p->who, IT_MOURN);
     }
@@ -3813,7 +3826,7 @@ static void plat_blood_clear(void);
 
 /* ------------------------------------------------------------------ menu commands */
 /* who turns up when the app starts: Clockwise, unless somebody else was made the default */
-static int default_who(void) { int w = ini_get(L"General", L"default_pet", 0); return w >= 0 && w < WHO_COUNT ? w : 0; }
+static int default_who(void) { int w = ini_get(L"General", L"default_pet", 0); return who_exists(w) ? w : 0; }
 static void hang_with(Pet *p, int other);
 static void hang_group(Pet *p, int count);
 static int g_discord_on = 1;       /* "Discord status" in the menu (front ends that have it define CW_DISCORD) */
@@ -3892,7 +3905,7 @@ static void handle_cmd(Pet *p, int cmd)
     if (p->dead && cmd != IDM_BYE_ONE && !wardrobe) return;
     if (cmd == IDM_EVIL) {
         p->evil = !p->evil; acc_rebuild(p); acc_save(p);
-        if (p->evil) { say(p, EVIL_LINES[p->who], 130); plat_evil_sound(0); }
+        if (p->evil) { say(p, EVIL_LINES[p->who] ? EVIL_LINES[p->who] : pick(CHARS[p->who].click), 130); plat_evil_sound(0); }
         return;
     }
     if (!wardrobe && cmd != IDM_BYE_ONE) evil_touch(p);
@@ -3964,9 +3977,57 @@ static void handle_cmd(Pet *p, int cmd)
 }
 
 /* ------------------------------------------------------------------ the driver */
+/* put g_cust[slot] into the character table (or take it out) */
+static void custom_apply(int slot)
+{
+    CwCustom *c = &g_cust[slot];
+    CharDef *d = &CHARS[WHO_CUSTOM0 + slot];
+    memset(d, 0, sizeof *d);
+    free(g_fsc[SET_COUNT + slot]); g_fsc[SET_COUNT + slot] = NULL;
+    if (!c->used) return;
+    d->name = c->name; d->set = SET_COUNT + slot;
+    Lines *l = &d->idle;                                 /* the 30 lists, in CW_CAT_KEY's order */
+    for (int i = 0; i < CW_CATS - 1; i++) { l[i].v = c->list[i]; l[i].n = c->count[i]; }
+}
+static void custom_load_all(void)
+{
+    for (int i = 0; i < CW_CUSTOM; i++) {
+        size_t n; unsigned char *d = cw_custom_read(i, &n);
+        if (d) { cw_custom_parse(i, d, n); free(d); }
+        custom_apply(i);
+    }
+}
+/* save (d != NULL) or delete a character while the program runs; returns NULL or what went wrong */
+static const char *cw_custom_set(int slot, const unsigned char *d, size_t n)
+{
+    int who = WHO_CUSTOM0 + slot;
+    Pet *p = &g_pets[who];
+    int was = p->alive;
+    if (d) {                                             /* check it before touching the old one */
+        CwCustom keep = g_cust[slot];
+        memset(&g_cust[slot], 0, sizeof keep);
+        const char *err = cw_custom_parse(slot, d, n);
+        if (err) { g_cust[slot] = keep; return err; }
+        CwCustom fresh = g_cust[slot];
+        g_cust[slot] = keep;
+        if (was) despawn(p);
+        cw_custom_free(slot);
+        g_cust[slot] = fresh;
+        custom_apply(slot);
+        if (!cw_custom_write(slot, d, n)) return "it works, but it could not be saved to disk";
+        if (was) spawn(who, NULL);
+    } else {
+        if (was) despawn(p);
+        cw_custom_free(slot);
+        custom_apply(slot);
+        cw_custom_remove(slot);
+    }
+    return NULL;
+}
 static void core_init(void)
 {
     world_init();
+    custom_load_all();
     int sz = ini_get(L"General", L"size", 0);
     g_size = sz == 1 ? SIZE_MEDIUM : sz == 2 ? SIZE_BIG : SIZE_TINY;
     g_weapon = ini_get(L"Gun", L"weapon", GUN_PISTOL);

@@ -108,20 +108,32 @@ static void uq_begin(Pet *p, int kind)
     memset(p->bit, 0, sizeof p->bit);
 }
 #include "gangs.h"
+static int start_unique_any(Pet *p);
 static int start_unique(Pet *p)
+{
+    if (!start_unique_any(p)) return 0;
+    if (p->who >= WHO_CUSTOM0) {
+        CwCustom *c = &g_cust[p->who - WHO_CUSTOM0];
+        g_say_action = 1; say(p, c->list[CW_CATS - 1][rand() % c->count[CW_CATS - 1]], 60); g_say_action = 0;
+    }
+    return 1;
+}
+static int start_unique_any(Pet *p)
 {
     if (p->who == WHO_AADEN) {                          /* his one: tells Trey to work on jumpline (needs Trey close by) */
         if (!uq_free(p) || !jl_ok(p) || !start_gang(GX_JUMPLINE, p->who)) return 0;
         say(p, L"hold on", 25); return 1;
     }
-    if (p->who < 0 || (p->who >= 17 && p->who != WHO_SINGUS) /* one per character */ || !uq_free(p)) return 0;
-    int kind = p->who == WHO_SINGUS ? UQ_RAM : p->who + 1;
-    if (kind == UQ_YOYO && rnd(0, 1) && start_heli(p)) return 1;                                                     /* Yottsu's other one */
+    int custom = p->who >= WHO_CUSTOM0;
+    if (p->who < 0 || (p->who >= 17 && p->who != WHO_SINGUS && !custom) /* one per character */ || !uq_free(p)) return 0;
+    int kind = custom ? g_cust[p->who - WHO_CUSTOM0].action : p->who == WHO_SINGUS ? UQ_RAM : p->who + 1;
+    if (kind <= UQ_NONE || kind >= UQ_PARTNER) return 0;
+    if (!custom && kind == UQ_YOYO && rnd(0, 1) && start_heli(p)) return 1;                                                     /* Yottsu's other one */
     if (kind == UQ_FAST) { if (ga_target(p, 700) < 0 || !start_gang(GX_YAMS, p->who)) return 0; say(p, L"YAM TIME!!", 45); return 1; }          /* Counterclockwise */
     if (kind == UQ_REBOOT) { if (ga_target(p, 700) < 0 || !start_gang(GX_LAPTOP, p->who)) return 0; say(p, L"booting RockOS...", 45); return 1; }
     if (kind == UQ_SHOTGUN && ga_target(p, 700) >= 0 && start_gang(GX_SHOT, p->who)) { say(p, L"free lunch bro", 45); return 1; }
-    if (kind == UQ_VISOR && rnd(0, 1) && start_fly(p)) return 1;                                                    /* Kai's other one */
-    if (kind == UQ_LAPTOP && rnd(0, 1) && start_headhop(p)) return 1;                                               /* Trey's */
+    if (!custom && kind == UQ_VISOR && rnd(0, 1) && start_fly(p)) return 1;                                                    /* Kai's other one */
+    if (!custom && kind == UQ_LAPTOP && rnd(0, 1) && start_headhop(p)) return 1;                                               /* Trey's */
     double l, r; int el, er; walk_bounds(p, &l, &r, &el, &er);
     if (kind == UQ_CASTLE) {                            /* needs somebody else on the same surface */
         int best = -1;

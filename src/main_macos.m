@@ -11,6 +11,7 @@
  */
 #import <Cocoa/Cocoa.h>
 #import <QuartzCore/QuartzCore.h>
+#import <WebKit/WebKit.h>
 #include <stdint.h>
 #include <unistd.h>
 #include <errno.h>
@@ -21,6 +22,8 @@ typedef uintptr_t Window;          /* other apps: CGWindowID; our pets: a serial
 #define CW_CURSOR_GRAB 1
 #define CW_ROPE 1
 #include "core.h"
+#include "ui.h"
+static void open_studio(void);
 #include "icon_png.h"
 
 /* ------------------------------------------------------------------ Discord Rich Presence IPC */
@@ -952,7 +955,7 @@ static NSMenu *build_menu(Pet *p)
     add_sub(m, @"Physics toys", physics_menu());
     int any = 0;
     for (int i = 0; i < WHO_COUNT; i++)
-        if (!g_pets[i].alive) { add_item(fr, wstr(CHARS[i].name), IDM_BRING + i, 0); any = 1; }
+        if (!g_pets[i].alive && who_exists(i)) { add_item(fr, wstr(CHARS[i].name), IDM_BRING + i, 0); any = 1; }
     if (!any) add_label(fr, @"Everyone's here");
     else { add_sep(fr); add_item(fr, @"Bring all friends", IDM_BRING_ALL, 0); }
     add_sub(m, @"Bring a friend", fr);
@@ -965,6 +968,7 @@ static NSMenu *build_menu(Pet *p)
     if (p) add_item(m, [@"Bye " stringByAppendingString:name], IDM_BYE_ONE, 0);
     if (p) add_item(m, @"Make default", IDM_MAKE_DEFAULT, default_who() == p->who);
     if (p) add_item(m, @"Bye friends (everyone but this one)", IDM_BYE_OTHERS, 0);
+    add_item(m, @"Settings and character creator...", IDM_STUDIO, 0);
     add_item(m, @"Bye everyone (exit)", IDM_BYE_ALL, 0);
     return m;
 }
@@ -982,9 +986,86 @@ static void show_menu(Pet *p)
     if (!cmd || (p && !p->alive)) return;
     if (cmd == IDM_CUSTOM_LOAD) { if (p) choose_custom_image(p); return; }
     if (cmd == IDM_BRING_ALL) { bring_all(p); return; }
+    if (cmd == IDM_STUDIO) { open_studio(); return; }
     handle_cmd(p, cmd);
 }
 /* open the menu after the current event has been handled */
+/* ------------------------------------------------------------------ the settings and character creator window */
+static int plat_custom_file(int slot, char *path, int cap)
+{
+    NSString *dir = [NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES).firstObject stringByAppendingPathComponent:@"Clockwise"];
+    if (!dir) return 0;
+    [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
+    snprintf(path, (size_t)cap, "%s/custom%d.cwc", dir.fileSystemRepresentation, slot);
+    return 1;
+}
+@interface CWStudio : NSObject <WKScriptMessageHandler, WKUIDelegate, WKNavigationDelegate>
+@property (strong) NSWindow *window;
+@property (strong) WKWebView *web;
+@end
+@implementation CWStudio
+- (void)userContentController:(WKUserContentController *)c didReceiveScriptMessage:(WKScriptMessage *)m
+{
+    (void)c;
+    if (![m.body isKindOfClass:NSDictionary.class]) return;
+    NSNumber *num = m.body[@"id"]; NSString *req = m.body[@"req"];
+    if (![num isKindOfClass:NSNumber.class] || ![req isKindOfClass:NSString.class]) return;
+    char *reply = cw_ui_call(req.UTF8String);
+    [self.web evaluateJavaScript:[NSString stringWithFormat:@"cwReply(%d,%s)", num.intValue, reply] completionHandler:nil];
+    free(reply);
+}
+- (void)webView:(WKWebView *)v runOpenPanelWithParameters:(WKOpenPanelParameters *)pars initiatedByFrame:(WKFrameInfo *)fr completionHandler:(void (^)(NSArray<NSURL *> *))done
+{
+    (void)v; (void)fr;
+    NSOpenPanel *o = [NSOpenPanel openPanel];
+    o.canChooseDirectories = NO; o.allowsMultipleSelection = pars.allowsMultipleSelection;
+    [o beginSheetModalForWindow:self.window completionHandler:^(NSModalResponse r) { done(r == NSModalResponseOK ? o.URLs : nil); }];
+}
+- (void)webView:(WKWebView *)v decidePolicyForNavigationAction:(WKNavigationAction *)a decisionHandler:(void (^)(WKNavigationActionPolicy))done
+{
+    (void)v;                                  /* only our own page, nowhere else */
+    done([a.request.URL.absoluteString isEqualToString:@"about:blank"] ? WKNavigationActionPolicyAllow : WKNavigationActionPolicyCancel);
+}
+@end
+static CWStudio *g_studio;
+static void add_edit_menu(void)               /* without one, copy and paste do nothing in the text boxes */
+{
+    NSMenu *bar = [[NSMenu alloc] initWithTitle:@""], *edit = [[NSMenu alloc] initWithTitle:@"Edit"], *win = [[NSMenu alloc] initWithTitle:@"Window"];
+    [edit addItemWithTitle:@"Undo" action:@selector(undo:) keyEquivalent:@"z"];
+    [edit addItemWithTitle:@"Redo" action:@selector(redo:) keyEquivalent:@"Z"];
+    [edit addItemWithTitle:@"Cut" action:@selector(cut:) keyEquivalent:@"x"];
+    [edit addItemWithTitle:@"Copy" action:@selector(copy:) keyEquivalent:@"c"];
+    [edit addItemWithTitle:@"Paste" action:@selector(paste:) keyEquivalent:@"v"];
+    [edit addItemWithTitle:@"Select All" action:@selector(selectAll:) keyEquivalent:@"a"];
+    [win addItemWithTitle:@"Close" action:@selector(performClose:) keyEquivalent:@"w"];
+    for (NSMenu *m in @[ edit, win ]) [bar addItemWithTitle:m.title action:NULL keyEquivalent:@""].submenu = m;
+    NSApp.mainMenu = bar;
+}
+static void open_studio(void)
+{
+    if (!g_studio) {
+        g_studio = [CWStudio new];
+        NSWindow *w = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 940, 700)
+                                                  styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable | NSWindowStyleMaskMiniaturizable
+                                                    backing:NSBackingStoreBuffered defer:NO];
+        w.title = @"Clockwise"; w.releasedWhenClosed = NO; w.contentMinSize = NSMakeSize(420, 400);
+        WKWebViewConfiguration *cfg = [WKWebViewConfiguration new];
+        [cfg.userContentController addScriptMessageHandler:g_studio name:@"cw"];
+        WKWebView *v = [[WKWebView alloc] initWithFrame:w.contentLayoutRect configuration:cfg];
+        v.UIDelegate = g_studio; v.navigationDelegate = g_studio;
+        v.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+        w.contentView = v;
+        g_studio.window = w; g_studio.web = v;
+        char *page = cw_ui_call("html");
+        [v loadHTMLString:[NSString stringWithUTF8String:page] baseURL:nil];
+        free(page);
+        [w center];
+        add_edit_menu();
+    }
+    [NSApp activateIgnoringOtherApps:YES];
+    [g_studio.window makeKeyAndOrderFront:nil];
+}
+
 static void queue_menu(int who)
 {
     dispatch_async(dispatch_get_main_queue(), ^{ show_menu(who >= 0 ? &g_pets[who] : NULL); });
@@ -1101,6 +1182,7 @@ static void wave_all(void)
     if (e.type == NSEventTypeRightMouseUp || (e.modifierFlags & NSEventModifierFlagControl)) queue_menu(-1);
     else wave_all();
 }
+- (BOOL)applicationShouldHandleReopen:(NSApplication *)a hasVisibleWindows:(BOOL)v { (void)a; (void)v; open_studio(); return NO; }
 - (void)applicationWillTerminate:(NSNotification *)n { (void)n; [NSUserDefaults.standardUserDefaults synchronize]; }
 @end
 
@@ -1161,6 +1243,7 @@ int main(int argc, char **argv)
         status_init(app);
         g_next = CACurrentMediaTime();
         discord_init();
+        if (ini_get(L"General", L"studio_open", 1) && !g_debug) dispatch_async(dispatch_get_main_queue(), ^{ open_studio(); });
         NSTimer *timer = [NSTimer timerWithTimeInterval:FRAME_REAL target:app selector:@selector(tick:) userInfo:nil repeats:YES];
         [NSRunLoop.mainRunLoop addTimer:timer forMode:NSRunLoopCommonModes];    /* keeps them moving while a menu or dialog is open */
 #ifdef CLOCKWISE_TESTHOOK

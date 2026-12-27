@@ -297,11 +297,45 @@ Module.cw = (function () {
     on(window, 'mousedown', function (e) { if (menuEl && e.target !== host) closeMenu(); }, true);      /* clicks inside our shadow tree arrive retargeted to the host */
     on(cv, 'mousedown', onDown);
     on(cv, 'contextmenu', onCtx);
+    for (var slot = 0; slot < 8; slot++) {                      /* characters made earlier on this site */
+      var kept = null;
+      try { kept = localStorage.getItem('clockwise-custom-' + slot); } catch (e) {}
+      if (kept) studioCall('save ' + slot + '\n' + kept);
+    }
+    window.cwOpenMenu = openStudio; window.cwCloseMenu = closeStudio; window.cwBridge = studioCall;
+    window.cwKeep = function (slot, b64) {
+      try { if (b64) localStorage.setItem('clockwise-custom-' + slot, b64); else localStorage.removeItem('clockwise-custom-' + slot); }
+      catch (e) { console.warn('Clockwise: this browser would not keep the character', e); }
+    };
     M._cw_boot(vw, vh, dpr, performance.now() / 1000);
     M._cw_pointer(-100000, -100000, 0);
     raf = requestAnimationFrame(loop);
   }
+  /* ---------- the settings and character creator window:  cwOpenMenu() / cwCloseMenu() ---------- */
+  var studio = null;
+  function studioCall(req) {
+    var n = M.lengthBytesUTF8(req) + 1, p = M._malloc(n);
+    M.stringToUTF8(req, p, n);
+    var r = M._cw_ui(p), text = M.UTF8ToString(r);
+    M._free(p); M._free(r);
+    return text;
+  }
+  function openStudio() {
+    if (studio || !running) return;
+    closeMenu();
+    studio = document.createElement('div');
+    studio.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center';
+    var frame = document.createElement('iframe');
+    frame.title = 'Clockwise settings';
+    frame.style.cssText = 'width:min(960px,96vw);height:min(720px,92vh);border:0;border-radius:12px;background:#fff';
+    frame.srcdoc = studioCall('html');
+    studio.appendChild(frame);
+    studio.addEventListener('mousedown', function (e) { if (e.target === studio) closeStudio(); });
+    document.body.appendChild(studio);
+  }
+  function closeStudio() { if (studio) { studio.remove(); studio = null; } }
   function quit() {
+    closeStudio();
     running = false; cancelAnimationFrame(raf); closeMenu();
     listeners.forEach(function (l) { l[0].removeEventListener(l[1], l[2], l[3]); });
     listeners = [];
@@ -310,5 +344,5 @@ Module.cw = (function () {
   }
   return { start: start, quit: quit, present: present, move: move, petGone: petGone, bubble: bubble, bubbleAt: bubbleAt, bubbleHide: bubbleHide,
            scan: scan, blood: blood, bloodClear: bloodClear, store: store, load: load, soundLoad: soundLoad, soundPlay: soundPlay,
-           menu: menu, pickImage: pickImage, cursor: cursor, rope: rope, nudge: nudge };
+           menu: menu, openStudio: openStudio, closeStudio: closeStudio, pickImage: pickImage, cursor: cursor, rope: rope, nudge: nudge };
 })();

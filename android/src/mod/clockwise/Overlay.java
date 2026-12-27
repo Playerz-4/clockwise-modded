@@ -51,6 +51,8 @@ final class Overlay {
 
     private static native void boot(int w, int h, float scale, int slop, double now);
     private static native void frame(double now);
+    private static native void dir(byte[] path);
+    private static native byte[] ui(byte[] request);
     private static native void resize(int w, int h);
     private static native boolean down(int who, int x, int y, boolean dbl);
     private static native void pointer(int x, int y, boolean down);
@@ -95,6 +97,7 @@ final class Overlay {
         size();
         addLayer(s, d);
         showSpeed = s.getSharedPreferences("app", 0).getBoolean("speed", false);
+        dir(service.getFilesDir().getPath().getBytes(StandardCharsets.UTF_8));
         boot((int) (vw / res), (int) (vh / res), density * 0.8f / res, (int) (slop / res), System.nanoTime() / 1e9);
         Log.i("Clockwise", "started " + vw + "x" + vh + " pets=" + pets.size());
         Choreographer.getInstance().postFrameCallback(tick);
@@ -464,6 +467,9 @@ final class Overlay {
     }
 
     static void left() { host = null; }
+
+    /** The settings screen's requests; call on the main thread, where the pets run. */
+    static String studio(String request) { return new String(ui(request.getBytes(StandardCharsets.UTF_8)), StandardCharsets.UTF_8); }
 
     /* ---------- the menu: over other apps from a pet, or inside the app ---------- */
     static void menu(byte[] json, int who) {

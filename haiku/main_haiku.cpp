@@ -401,6 +401,15 @@ static void ini_puts(const wchar_t *sec, const wchar_t *key, const wchar_t *val)
     kv_set(k, b);
 }
 
+static int plat_custom_file(int slot, char *path, int cap)
+{
+    if (!g_ini_path[0]) return 0;
+    const char *cut = strrchr(g_ini_path, '/');
+    if (!cut) return 0;
+    snprintf(path, (size_t)cap, "%.*s/custom%d.cwc", (int)(cut - g_ini_path), g_ini_path, slot);
+    return 1;
+}
+
 /* ------------------------------------------------------------------ sounds (silent on Haiku for now) */
 static void sound_init(void) { }
 static void sound_cleanup(void) { }
@@ -1121,7 +1130,7 @@ static Menu *build_menu(Pet *p)
     SUB(m, L"Rope on my cursor", rope_menu());
     SUB(m, L"Physics toys", physics_menu());
     int any = 0;
-    for (int i = 0; i < WHO_COUNT; i++) if (!g_pets[i].alive) { ITEM(fr, CHARS[i].name, IDM_BRING + i, 0); any = 1; }
+    for (int i = 0; i < WHO_COUNT; i++) if (!g_pets[i].alive && who_exists(i)) { ITEM(fr, CHARS[i].name, IDM_BRING + i, 0); any = 1; }
     if (!any) LABEL(fr, L"Everyone's here");
     else { SEP(fr); ITEM(fr, L"Bring all friends", IDM_BRING_ALL, 0); }
     SUB(m, L"Bring a friend", fr);

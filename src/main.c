@@ -9,6 +9,7 @@
  */
 #define _WIN32_WINNT 0x0A00
 #define WIN32_LEAN_AND_MEAN
+#include <winsock2.h>
 #include <windows.h>
 #include <shellapi.h>
 #include <dwmapi.h>
@@ -22,6 +23,8 @@ typedef HWND Window;
 #define CW_ROPE 1
 #define CW_ROPE_RASTER 1
 #include "core.h"
+#include "ui.h"
+#include "httpd.h"
 
 /* ------------------------------------------------------------------ Discord Rich Presence */
 #define DISCORD_IPC_MAX 4096
@@ -123,6 +126,26 @@ static void ini_gets(const wchar_t *sec, const wchar_t *key, wchar_t *out, int c
     if (g_ini[0]) GetPrivateProfileStringW(sec, key, L"", out, cap, g_ini);
 }
 static void ini_puts(const wchar_t *sec, const wchar_t *key, const wchar_t *v) { if (g_ini[0]) WritePrivateProfileStringW(sec, key, v, g_ini); }
+
+static int plat_custom_file(int slot, char *path, int cap)
+{
+    if (!g_ini[0]) return 0;
+    wchar_t w[MAX_PATH]; wcscpy(w, g_ini);
+    wchar_t *cut = wcsrchr(w, L'\\'); if (!cut) return 0;
+    swprintf(cut + 1, (size_t)(MAX_PATH - (cut + 1 - w)), L"custom%d.cwc", slot);
+    return WideCharToMultiByte(CP_UTF8, 0, w, -1, path, cap, NULL, NULL) > 0;
+}
+/* the settings and character creator window: Edge in app mode, or whatever opens web pages */
+static void open_studio(void)
+{
+    const char *url = cw_http_start();
+    if (!url) return;
+    wchar_t w[128], args[160];
+    MultiByteToWideChar(CP_UTF8, 0, url, -1, w, 128);
+    swprintf(args, 160, L"--app=%ls", w);
+    if ((INT_PTR)ShellExecuteW(NULL, L"open", L"msedge.exe", args, NULL, SW_SHOWNORMAL) <= 32)
+        ShellExecuteW(NULL, L"open", w, NULL, NULL, SW_SHOWNORMAL);
+}
 
 /* ------------------------------------------------------------------ screens */
 static UINT monitor_dpi(HMONITOR m)
@@ -974,7 +997,7 @@ static void show_menu(Pet *p)
     AppendMenuW(m, MF_POPUP, (UINT_PTR)physics_menu(), L"Physics toys");
     int any = 0;
     for (int i = 0; i < WHO_COUNT; i++)
-        if (!g_pets[i].alive) { AppendMenuW(fr, MF_STRING, IDM_BRING + i, CHARS[i].name); any = 1; }
+        if (!g_pets[i].alive && who_exists(i)) { AppendMenuW(fr, MF_STRING, IDM_BRING + i, CHARS[i].name); any = 1; }
     if (!any) AppendMenuW(fr, MF_STRING | MF_GRAYED, 0, L"Everyone's here");
     if (any) AppendMenuW(fr, MF_STRING, IDM_BRING_ALL, L"Bring all friends");
     AppendMenuW(m, MF_POPUP, (UINT_PTR)fr, L"Bring a friend");
@@ -987,6 +1010,7 @@ static void show_menu(Pet *p)
     if (p) { swprintf(buf, 128, L"Bye %ls", CHARS[p->who].name); AppendMenuW(m, MF_STRING, IDM_BYE_ONE, buf); }
     if (p) AppendMenuW(m, MF_STRING | (default_who() == p->who ? MF_CHECKED : 0), IDM_MAKE_DEFAULT, L"Make default");
     if (p) AppendMenuW(m, MF_STRING, IDM_BYE_OTHERS, L"Bye friends (everyone but this one)");
+    AppendMenuW(m, MF_STRING, IDM_STUDIO, L"Settings and character creator...");
     AppendMenuW(m, MF_STRING, IDM_BYE_ALL, L"Bye everyone (exit)");
     HWND owner = p ? PW(p)->wnd : g_ctl;
     SetForegroundWindow(owner);
@@ -996,6 +1020,7 @@ static void show_menu(Pet *p)
     if (!cmd) return;
     if (cmd == IDM_CUSTOM_LOAD) { if (p) choose_custom_image(p); return; }
     if (cmd == IDM_BRING_ALL) { g_bring = 1; return; }
+    if (cmd == IDM_STUDIO) { open_studio(); return; }
     handle_cmd(p, cmd);
 }
 
@@ -1033,6 +1058,7 @@ static void run_frames(void)
     busy = 0;
     /* Update Discord Rich Presence */
     discord_tick();
+    cw_http_poll();
 }
 
 /* ------------------------------------------------------------------ input */
@@ -1185,6 +1211,7 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE prev, LPSTR cmd, int show)
     LARGE_INTEGER now; QueryPerformanceCounter(&now); g_next = now.QuadPart;
     discord_init();
     auto_check_update();
+    if (ini_get(L"General", L"studio_open", 1)) open_studio();
     SetTimer(g_ctl, TIMER_ID, 15, NULL);
 
     MSG msg;

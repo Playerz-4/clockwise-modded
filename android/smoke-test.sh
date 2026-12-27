@@ -39,6 +39,19 @@ python3 android/tap.py "Friends and settings"
 sleep 5
 timeout 30 adb shell uiautomator dump /sdcard/u.xml >/dev/null || true
 timeout 15 adb shell cat /sdcard/u.xml | grep -q "Bring a friend" && echo "settings menu opened" || { echo "settings menu did not open"; exit 1; }
+# the settings and character creator screen must open and get an answer from the engine
+adb shell input keyevent BACK
+adb shell am start -W -n mod.clockwise/.MainActivity
+sleep 3
+python3 android/tap.py "Settings and character creator"
+sleep 12
+adb logcat -d -s Clockwise | grep -q "studio state" && echo "studio screen answered" || { echo "studio screen did not answer"; exit 1; }
+adb shell input keyevent BACK
+sleep 2
+adb shell am start -W -n mod.clockwise/.MainActivity
+sleep 3
+python3 android/tap.py "Friends and settings"
+sleep 5
 # how fast is it with everyone out?
 python3 android/tap.py "Bring a friend"
 sleep 2

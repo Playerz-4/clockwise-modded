@@ -22,6 +22,7 @@
 #include <sys/stat.h>
 #include <fcntl.h>
 #include <errno.h>
+#include <sys/wait.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 typedef unsigned long Window;          /* the X11 type too: other apps' windows and ours */
@@ -29,6 +30,8 @@ typedef unsigned long Window;          /* the X11 type too: other apps' windows 
 #define CW_ROPE 1
 #define CW_ROPE_RASTER 1
 #include "core.h"                      /* before the X headers: they #define names such as None and Status */
+#include "ui.h"
+#include "httpd.h"
 
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
@@ -1105,7 +1108,7 @@ static Menu *build_menu(Pet *p)
     SUB(m, L"Rope on my cursor", rope_menu());
     SUB(m, L"Physics toys", physics_menu());
     int any = 0;
-    for (int i = 0; i < WHO_COUNT; i++) if (!g_pets[i].alive) { ITEM(fr, CHARS[i].name, IDM_BRING + i, 0); any = 1; }
+    for (int i = 0; i < WHO_COUNT; i++) if (!g_pets[i].alive && who_exists(i)) { ITEM(fr, CHARS[i].name, IDM_BRING + i, 0); any = 1; }
     if (!any) LABEL(fr, L"Everyone's here");
     else { SEP(fr); ITEM(fr, L"Bring all friends", IDM_BRING_ALL, 0); }
     SUB(m, L"Bring a friend", fr);
@@ -1118,6 +1121,7 @@ static Menu *build_menu(Pet *p)
     if (p) { swprintf(buf, 128, L"Bye %ls", CHARS[p->who].name); ITEM(m, buf, IDM_BYE_ONE, 0); }
     if (p) ITEM(m, L"Make default", IDM_MAKE_DEFAULT, default_who() == p->who);
     if (p) ITEM(m, L"Bye friends (everyone but this one)", IDM_BYE_OTHERS, 0);
+    ITEM(m, L"Settings and character creator...", IDM_STUDIO, 0);
     ITEM(m, L"Bye everyone (exit)", IDM_BYE_ALL, 0);
     return m;
 }
@@ -1232,6 +1236,33 @@ static int menu_run(Menu *root, int x, int y)
     XFlush(dpy);
     return result;
 }
+static int plat_custom_file(int slot, char *path, int cap)
+{
+    if (!g_ini_path[0]) return 0;
+    const char *cut = strrchr(g_ini_path, '/');
+    if (!cut) return 0;
+    snprintf(path, (size_t)cap, "%.*s/custom%d.cwc", (int)(cut - g_ini_path), g_ini_path, slot);
+    return 1;
+}
+/* the settings and character creator window: a browser in app mode, or whatever opens web pages */
+static void open_studio(void)
+{
+    const char *url = cw_http_start();
+    if (!url) return;
+    printf("Clockwise settings: %s\n", url);
+    pid_t pid = fork();
+    if (pid == 0) {
+        if (fork() == 0) {                         /* twice, so nothing is left to wait for */
+            static const char *const app[] = { "chromium", "chromium-browser", "google-chrome", "microsoft-edge", "brave-browser" };
+            char arg[128]; snprintf(arg, sizeof arg, "--app=%s", url);
+            unsetenv("LD_LIBRARY_PATH");
+            for (int i = 0; i < 5; i++) execlp(app[i], app[i], arg, (char *)NULL);
+            execlp("xdg-open", "xdg-open", url, (char *)NULL);
+        }
+        _exit(0);
+    }
+    if (pid > 0) waitpid(pid, NULL, 0);
+}
 static void show_menu(Pet *p)
 {
     static int open;
@@ -1245,6 +1276,7 @@ static void show_menu(Pet *p)
     p = who >= 0 ? &g_pets[who] : NULL;
     if (!cmd || (p && !p->alive)) return;
     if (cmd == IDM_BRING_ALL) { g_bring = 1; return; }
+    if (cmd == IDM_STUDIO) { open_studio(); return; }
     if (cmd == IDM_CUSTOM_LOAD) { if (p) choose_custom_image(p); return; }
     handle_cmd(p, cmd);
 }
@@ -1401,10 +1433,12 @@ int main(int argc, char **argv)
     spawn(default_who(), NULL);
     g_next = now_s();
     int fd = ConnectionNumber(dpy);
+    if (ini_get(L"General", L"studio_open", 1)) open_studio();
     while (!g_quit) {
         pump_events();
         run_frames();
         discord_tick();
+        cw_http_poll();
         double wait = g_next - now_s();
         if (wait > 0 && !XPending(dpy)) {
             fd_set fs; FD_ZERO(&fs); FD_SET(fd, &fs);

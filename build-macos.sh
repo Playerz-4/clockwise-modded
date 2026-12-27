@@ -21,7 +21,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 # shellcheck disable=SC2086
 clang $ARCHFLAGS -O2 -std=gnu11 -fobjc-arc -Isrc \
     src/main_macos.m src/frames_data.c src/art_blobs.c src/puff.c \
-    -framework Cocoa -framework QuartzCore \
+    -framework Cocoa -framework QuartzCore -framework WebKit \
     -o "$APP/Contents/MacOS/Clockwise"
 
 cp res/Info-macos.plist "$APP/Contents/Info.plist"

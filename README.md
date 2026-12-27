@@ -92,3 +92,7 @@ Every character has one of their own (`src/uniques.h`); there are two-, three- a
 ## Haiku, installer, Discord and updates
 
 From [PrinceSingus's fork](https://github.com/PrinceSingus/clockwise-modded): `haiku/` is a Haiku version (build with `sh haiku/build-haiku.sh`; no sound yet), releases carry a Windows MSI installer, Windows asks GitHub at start whether a newer release exists, and Windows, Mac and Linux show a Discord status while Discord is running (untick **Discord status** in a pet's menu to turn it off).
+
+## Character creator and settings window
+
+The desktop apps open a window at start (turn that off under General): friends, size and behaviour, gun and rope, physics, and a **Character creator**. Make a character from one picture (loop around each limb) or one picture per part, give every kind of line at least one entry (commas or new lines), and borrow one of the others' actions. Up to 8. It is one page, `ui/studio.html` (run `python3 tools/embed_ui.py` after editing it), shown by a web view on Mac and Android, an Edge or Chromium app window on Windows and Linux (served to this computer only, behind a random token), and by `cwOpenMenu()` on the web. Haiku has no settings window yet.
