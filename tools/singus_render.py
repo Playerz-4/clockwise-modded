@@ -521,8 +521,7 @@ def render(P, only, mirror):
     C = cairo.Context(surface)
     ONLY = only
     C.set_antialias(cairo.ANTIALIAS_DEFAULT)
-    C.translate(0, PH_)
-    C.scale(SS, -SS)
+    C.scale(SS, SS)
     if P.rot:
         C.translate(60, P.pivy)
         C.rotate(P.rot)
