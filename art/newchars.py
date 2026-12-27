@@ -1,7 +1,7 @@
 """Brandon, Gabrielle, Cici, Elia and No Name: clothes, bodies and heads on top of render.py's rig.
 Importing this registers them (render.CH) and the drawing hooks (render.OUTFIT / HEADS / HEAD_METRICS)."""
 import math
-import cairocffi as cairo
+import cairo
 import render as R
 from render import hx, D, add, u, Limb, C_OUT, C_WHITE, OL, stroke, blush, rot_pts, build_side, run_ops, path_poly, hull
 
@@ -435,7 +435,7 @@ def head_gabrielle(ctx, ch, xf, c, tilt, expr, part='front'):
         ctx.move_to(-2.0, 8.4); ctx.curve_to(-1.2, 7.6, -0.2, 7.6, 0.4, 8.4); stroke(ctx, hx('5e3030'), 0.75)
     def bangs():
         ctx.new_path(); ctx.move_to(-9.8, 6)
-        ctx.curve_to(-11.6, -6, -7, -13.4, 0.4, -13.6); ctx.curve_to(7, -13.4, 11.4, -8, 10.6, 3)
+        ctx.curve_to(-11.6, -6, -7, -10.4, 0.4, -11.6); ctx.curve_to(7, -10.4, 11.4, -8, 10.6, 3)
         ctx.line_to(11.8, 12); ctx.line_to(8.4, 6.6); ctx.curve_to(8.2, 2.6, 7.2, -0.6, 5.0, -3.0); ctx.line_to(4.2, 0.2)
         ctx.line_to(2.6, -3.8); ctx.line_to(0.4, -1.0); ctx.line_to(-1.2, -4.6); ctx.line_to(-3.4, -1.2); ctx.line_to(-5.0, -4.4)
         ctx.line_to(-6.8, -0.2); ctx.line_to(-7.6, 9.0); ctx.close_path()
