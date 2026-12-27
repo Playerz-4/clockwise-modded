@@ -5,7 +5,11 @@ on:
 
 jobs:
   gen:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-14, macos-15]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - name: Build and run singus renderer
@@ -15,5 +19,5 @@ jobs:
           head -5 src/singus_data.h
       - uses: actions/upload-artifact@v4
         with:
-          name: singus-data
+          name: singus-data-${{ matrix.os }}
           path: src/singus_data.h
