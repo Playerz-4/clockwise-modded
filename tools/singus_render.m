@@ -58,7 +58,7 @@ typedef struct {
     double rot, pivy; int heart, wave, blink;
 } Pose;
 typedef struct { V neck, sh[2], el[2], wr[2], glove[2], hipj[2], knee[2], ank[2], hc; double hang; V axis, perp; } Skel;
-static const double TORSO = 36, UARM = 16, FARM = 14, THIGH = 19.5, SHIN = 19.5, HK = 1.14;
+static const double TORSO = 32, UARM = 16, FARM = 14, THIGH = 15, SHIN = 15, HK = 1.14;
 
 static void ik(V hip, V t, V *knee)
 {
