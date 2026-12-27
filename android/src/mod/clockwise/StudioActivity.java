@@ -1,6 +1,11 @@
 package mod.clockwise;
 
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.util.Base64;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import android.content.Intent;
 import android.os.Bundle;
 import android.webkit.JavascriptInterface;
@@ -41,12 +46,28 @@ public class StudioActivity extends Activity {
                 runOnUiThread(() -> {
                     if (web == null || !Overlay.running()) return;
                     Log.i("Clockwise", "studio " + request.split("\n", 2)[0]);
-                    web.evaluateJavascript("cwReply(" + id + "," + Overlay.studio(request) + ")", null);
+                    String reply = request.equals("paste") ? "{data:'" + clipboard() + "'}" : Overlay.studio(request);
+                    web.evaluateJavascript("cwReply(" + id + "," + reply + ")", null);
                 });
             }
         }, "cwAndroid");
         setContentView(web);
         web.loadDataWithBaseURL("https://clockwise.invalid/", Overlay.studio("html"), "text/html", "utf-8", null);
+    }
+
+    /** The picture on the clipboard, base64 encoded, or nothing. */
+    private String clipboard() {
+        try {
+            ClipData clip = ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).getPrimaryClip();
+            Uri uri = clip == null ? null : clip.getItemAt(0).getUri();
+            if (uri == null) return "";
+            try (InputStream in = getContentResolver().openInputStream(uri)) {
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                byte[] b = new byte[65536];
+                for (int n; (n = in.read(b)) > 0 && out.size() < 20_000_000; ) out.write(b, 0, n);
+                return Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
+            }
+        } catch (Exception e) { return ""; }
     }
 
     @Override protected void onActivityResult(int code, int result, Intent data) {

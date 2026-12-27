@@ -51,15 +51,16 @@ textarea{width:100%;min-height:56px;resize:none;display:block}
 .switch::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}
 .switch.on{background:var(--live)}
 .switch.on::after{left:19px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px}
-.tile{display:flex;flex-direction:column;align-items:center;gap:6px;background:var(--card);border-radius:12px;padding:12px 8px 9px;text-align:center;font-weight:500}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:7px}
+.tile{display:flex;flex-direction:column;align-items:center;gap:3px;background:var(--card);border-radius:10px;padding:7px 4px 6px;text-align:center;font-size:12px;font-weight:500;overflow:hidden}
+.tile .face{width:42px;height:52px}
+.tile span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tile:hover{background:var(--raised)}
-.tile .add{font-size:11.5px;color:var(--dim);font-weight:400}
-.tile:hover .add{color:var(--ink)}
 .face{width:64px;height:80px;flex:none;border:0;border-radius:0;background:none}
-.out{display:flex;gap:14px;background:var(--card);border-radius:12px;padding:12px 14px;margin-bottom:10px;align-items:center}
+.out{display:flex;gap:12px;background:var(--card);border-radius:12px;padding:8px 12px;margin-bottom:7px;align-items:center}
+.out .face{width:42px;height:52px}
 .out .who{flex:1;min-width:0}
-.out .name{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14.5px;margin-bottom:9px}
+.out .name{display:flex;align-items:center;gap:8px;font-weight:600;margin-bottom:6px}
 .out .name::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--live)}
 .out .row{gap:5px}
 .out .row button{padding:4px 10px;font-size:12.5px}
@@ -70,6 +71,25 @@ canvas.face{background:none;border-radius:0}
 .cols{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start;margin:12px 0}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;background:var(--strong);color:var(--on-strong);padding:9px 16px;border-radius:9px;display:none;max-width:80%;box-shadow:0 8px 28px #0008;font-weight:500}
 #close{display:none}
+.fit{height:100%;display:flex;flex-direction:column;gap:12px;max-width:none}
+.fit header,.fit h2{margin:0}
+.fit .card{margin:0}
+.stage{flex:1;min-height:0;display:flex;gap:12px}
+.side{width:250px;flex:none;display:flex;flex-direction:column;gap:8px;min-height:0;overflow:auto}
+.side>*{flex:none}
+.side .row+.row{margin-top:0}
+.board{flex:1;min-width:0;display:flex;gap:14px;align-items:center;justify-content:center;background:var(--card);border-radius:12px;padding:10px}
+.chips{display:grid;grid-template-columns:repeat(2,1fr);gap:5px}
+.chips button{font-size:12.5px;padding:5px 6px}
+.cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:4px}
+.cats button{font-size:12px;padding:4px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--dim)}
+.cats button.full{color:var(--live)}
+.cats button.on{color:var(--on-strong)}
+.fit textarea{flex:1;min-height:70px}
+.foot{display:flex;gap:8px;align-items:center}
+.foot .dim{margin-right:auto}
+.parts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%}
+.parts .drop{background:var(--bg);border-radius:10px;padding:14px 12px;display:flex;flex-direction:column;gap:8px}
 @media (max-width:640px){body{flex-direction:column}nav{width:100%;flex-direction:row;overflow:auto;border-right:0;border-bottom:1px solid #2c2c2c;padding:8px}
 nav h1,nav button svg{display:none}nav button{white-space:nowrap}main{padding:14px}}
 </style>
@@ -164,9 +184,9 @@ function pageFriends() {
         el('button', { onclick: () => cmd(I.follow, f.who) }, 'Follow cursor'),
         toggle('Starts with app', f.def, () => cmd(I.def, f.who)),
         el('button', { onclick: () => cmd(I.bye, f.who) }, 'Send away'))))),
-    away.length > 0 && el('h4', {}, 'Bring someone out'),
+    away.length > 0 && el('h4', {}, 'Click someone to bring them out'),
     el('div', { className: 'grid' }, away.map(f => el('button', { className: 'tile', onclick: () => cmd(I.bring + f.who) },
-      face(f.who), el('span', {}, f.name), el('span', { className: 'add' }, f.slot >= 0 ? 'Yours' : 'Bring'))))];
+      face(f.who), el('span', {}, f.name))))];
 }
 function pageGeneral() {
   const I = S.ids;
@@ -212,7 +232,7 @@ const CAT_LABEL = { idle: 'Doing nothing', click: 'Poked', drag: 'Being dragged'
   patch: 'Patched up', doing: 'Doing their action' };
 let C = fresh();
 function fresh() {
-  return { slot: null, stamp: '', name: '', action: 1, mode: 'sheet', sheet: null, cropping: 1, parts: [null, null, null, null, null, null],
+  return { slot: null, stamp: '', step: 0, cat: 'idle', name: '', action: 1, mode: 'sheet', sheet: null, cropping: 1, parts: [null, null, null, null, null, null],
     sel: 1, joints: [[120, 122], [104, 140], [136, 140], [108, 205], [132, 205]], lines: {} };
 }
 const newCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -341,7 +361,8 @@ function pointer(cv, down, move, up) {
 }
 function cropCanvas() {
   const s = C.sheet, cv = newCanvas(s.width, s.height), g = cv.getContext('2d');
-  cv.style.width = Math.min(480, s.width * 2) + 'px';
+  const k = Math.min(2, Math.max(240, innerWidth - 560) / s.width, Math.max(200, innerHeight - 210) / s.height);
+  cv.style.width = s.width * k + 'px'; cv.style.height = s.height * k + 'px';
   let poly = [];
   const paint = () => {
     g.clearRect(0, 0, cv.width, cv.height); g.drawImage(s, 0, 0);
@@ -355,7 +376,8 @@ function cropCanvas() {
 }
 function rigCanvas() {
   const cv = newCanvas(W, H), g = cv.getContext('2d');
-  cv.style.width = '360px';
+  const tall = Math.max(240, Math.min(560, innerHeight - 210, (innerWidth - 570) * H / W));
+  cv.style.width = tall * W / H + 'px'; cv.style.height = tall + 'px';
   const paint = () => {
     g.clearRect(0, 0, W, H);
     g.fillStyle = '#8886'; g.fillRect(0, GROUND, W, 2);
@@ -469,58 +491,113 @@ async function remove(slot, name) {
   }
 }
 
+/* a picture from the clipboard: the whole character, or the next part in "one per part" */
+const native = () => window.cwAndroid || (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.cw);
+async function useImage(file) {
+  if (C.mode === 'files') {
+    const i = [1, 0, 3, 2, 5, 4].find(j => !C.parts[j]);
+    await loadPart(i !== undefined ? i : C.sel, file);
+  } else {
+    try { C.sheet = await readImage(file); render(); } catch (e) { toast('Could not read that picture.'); }
+  }
+}
+async function pasteImage() {
+  try {
+    if (native()) {
+      const r = await call('paste');
+      if (!r.data) return toast('There is no picture on the clipboard.');
+      return useImage(new Blob([Uint8Array.from(atob(r.data), c => c.charCodeAt(0))]));
+    }
+    for (const item of await navigator.clipboard.read()) {
+      const type = item.types.find(t => t.startsWith('image/'));
+      if (type) return useImage(await item.getType(type));
+    }
+    toast('There is no picture on the clipboard.');
+  } catch (e) { toast('Press ' + (/Mac/.test(navigator.platform) ? 'Cmd' : 'Ctrl') + '+V to paste.'); }
+}
+document.addEventListener('paste', e => {
+  if (tab !== 'creator' || C.step !== 0 || /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'file') return;
+  if (native()) { e.preventDefault(); return pasteImage(); }
+  const file = [...e.clipboardData.files].find(f => f.type.startsWith('image/'));
+  if (file) { e.preventDefault(); useImage(file); }
+});
+
 function pageCreator() {
   const mine = S.friends.filter(f => f.slot >= 0);
+  const go = step => { C.step = step; render(); };
   const filePick = fn => el('input', { type: 'file', accept: 'image/*', onchange: e => e.target.files[0] && fn(e.target.files[0]) });
-  const rig = C.parts.some(Boolean) ? rigCanvas() : null;
-  const preview = newCanvas(W, H); preview.style.width = '180px';
-  if (rig) startPreview(preview);
-  const sel = C.parts[C.sel];
-  const slider = (label, min, max, step, value, fn) => el('label', { className: 'row' }, label,
-    el('input', { type: 'range', min, max, step, value, oninput: e => { fn(+e.target.value); rig.paint(); }, onchange: () => render() }));
-  const count = () => { const n = missing().length; return n ? n + ' of ' + S.cats.length + ' still empty' : 'All ' + S.cats.length + ' filled in'; };
-  const status = el('div', { className: 'dim' }, count());
-  return [head('Character creator'),
-    el('div', { className: 'card' }, el('h3', {}, 'Your characters'),
-      mine.length ? mine.map(f => el('div', { className: 'row' }, el('b', {}, f.name),
-        el('button', { onclick: () => edit(f.slot) }, 'Edit'), el('button', { onclick: () => remove(f.slot, f.name) }, 'Delete'))) : el('div', { className: 'dim' }, 'None yet.'),
-      el('div', { className: 'row' }, el('button', { onclick: () => { C = fresh(); render(); } }, 'Start a new one'), el('span', { className: 'dim' }, (8 - mine.length) + ' spots left'))),
-    el('div', { className: 'card' }, el('h3', {}, '1. Name and action'),
-      el('div', { className: 'row' },
+  const order = [1, 0, 3, 2, 5, 4];
+  const copies = [el('button', { onclick: () => copyLimb(3, 2) }, 'Copy front arm to back'), el('button', { onclick: () => copyLimb(5, 4) }, 'Copy front leg to back')];
+  let body;
+  if (C.step === 0) {
+    const mode = el('div', { className: 'seg' }, toggle('One picture', C.mode === 'sheet', () => { C.mode = 'sheet'; render(); }),
+      toggle('One per part', C.mode === 'files', () => { C.mode = 'files'; render(); }));
+    body = el('div', { className: 'stage' },
+      el('div', { className: 'side' },
         el('input', { type: 'text', placeholder: 'Name', maxLength: 24, value: C.name, oninput: e => C.name = e.target.value }),
-        el('select', { onchange: e => C.action = +e.target.value }, S.actions.map(a => el('option', { value: a.id, selected: a.id === C.action }, a.name))))),
-    el('div', { className: 'card' }, el('h3', {}, '2. Body parts'),
-      el('div', { className: 'row' }, toggle('Cut them out of one picture', C.mode === 'sheet', () => { C.mode = 'sheet'; render(); }),
-        toggle('One picture per part', C.mode === 'files', () => { C.mode = 'files'; render(); })),
-      C.mode === 'sheet' ? [
-        el('div', { className: 'row' }, filePick(async f => { try { C.sheet = await readImage(f); render(); } catch (e) { toast('Could not read that picture.'); } }),
-          C.sheet && el('button', { onclick: () => { clearBackground(C.sheet); render(); } }, 'Remove plain background')),
-        C.sheet && el('div', { className: 'dim' }, 'Pick a part, then drag a loop around it on the picture.'),
-        C.sheet && el('div', { className: 'row' }, [1, 0, 3, 2, 5, 4].map(i => toggle(PART[i] + (C.parts[i] ? ' ✓' : ''), C.cropping === i, () => { C.cropping = i; C.sel = i; render(); }))),
-        C.sheet && el('div', { className: 'row' }, cropCanvas())
-      ] : [1, 0, 3, 2, 5, 4].map(i => el('div', { className: 'row' }, el('b', { style: 'width:90px' }, PART[i] + (C.parts[i] ? ' ✓' : '')), filePick(f => loadPart(i, f)))),
-      el('div', { className: 'row' },
-        el('button', { onclick: () => copyLimb(3, 2) }, 'Use front arm for the back arm'),
-        el('button', { onclick: () => copyLimb(5, 4) }, 'Use front leg for the back leg'))),
-    rig && el('div', { className: 'card' }, el('h3', {}, '3. Put them together'),
-      el('div', { className: 'dim' }, 'Characters face left. Drag parts into place, and drag each dot to where that part bends. Arms and legs should hang down.'),
-      el('div', { className: 'cols' }, el('div', {}, rig.cv), el('div', {}, el('div', { className: 'dim' }, 'Preview'), preview)),
-      el('div', { className: 'row' }, el('b', {}, PART[C.sel]),
-        sel && slider('Size', 0.05, Math.max(3, sel.scale * 2), 0.01, sel.scale, v => sel.scale = v),
-        sel && slider('Turn', -180, 180, 1, sel.rot, v => sel.rot = v)),
-      el('div', { className: 'row' }, el('button', { onclick: flipAll }, 'My art faces right: flip it'))),
-    el('div', { className: 'card' }, el('h3', {}, '4. What they say'),
-      el('div', { className: 'dim' }, 'Every box needs at least one line. Separate lines with commas or new lines.'), status,
-      S.cats.map(k => [el('label', { className: 'line' }, CAT_LABEL[k]),
-        el('textarea', { value: C.lines[k] || '', oninput: e => { C.lines[k] = e.target.value; status.textContent = count(); } })])),
-    el('div', { className: 'card row' }, el('button', { className: 'pri', onclick: save }, C.slot === null ? 'Save and bring them out' : 'Save changes'))];
+        el('div', { className: 'dim' }, 'Special action'),
+        el('select', { onchange: e => C.action = +e.target.value }, S.actions.map(a => el('option', { value: a.id, selected: a.id === C.action }, a.name))),
+        el('div', { className: 'dim' }, 'Body parts from'), el('div', {}, mode),
+        el('button', { onclick: pasteImage }, 'Paste from clipboard'),
+        C.mode === 'sheet' && filePick(async f => { try { C.sheet = await readImage(f); render(); } catch (e) { toast('Could not read that picture.'); } }),
+        C.mode === 'sheet' && C.sheet && [
+          el('button', { onclick: () => { clearBackground(C.sheet); render(); } }, 'Remove plain background'),
+          el('div', { className: 'dim' }, 'Pick a part, then drag a loop around it.'),
+          el('div', { className: 'chips' }, order.map(i => toggle((C.parts[i] ? '✓ ' : '') + PART[i], C.cropping === i, () => { C.cropping = i; C.sel = i; render(); })))]),
+      el('div', { className: 'board' },
+        C.mode === 'files' ? el('div', { className: 'parts' }, order.map(i => el('div', { className: 'drop' },
+            el('b', {}, (C.parts[i] ? '✓ ' : '') + PART[i]), filePick(f => loadPart(i, f)))))
+          : C.sheet ? cropCanvas() : el('div', { className: 'dim' }, 'Choose a picture of your whole character, facing left.')));
+  } else if (C.step === 1) {
+    if (!C.parts.some(Boolean)) body = el('div', { className: 'stage' }, el('div', { className: 'board' }, el('div', { className: 'dim' }, 'Add some body parts first.')));
+    else {
+      const rig = rigCanvas(), preview = newCanvas(W, H), sel = C.parts[C.sel];
+      preview.style.width = '96px'; preview.style.alignSelf = 'center';
+      startPreview(preview);
+      const slider = (label, min, max, step, value, fn) => el('label', { className: 'row' }, el('span', { style: 'width:34px' }, label),
+        el('input', { type: 'range', min, max, step, value, oninput: e => { fn(+e.target.value); rig.paint(); }, onchange: () => render() }));
+      body = el('div', { className: 'stage' },
+        el('div', { className: 'side' },
+          el('div', { className: 'dim' }, 'Drag the parts into place, and each dot to where that part bends. Face left, arms and legs hanging down.'),
+          el('b', {}, PART[C.sel]),
+          sel && slider('Size', 0.05, Math.max(3, sel.scale * 2), 0.01, sel.scale, v => sel.scale = v),
+          sel && slider('Turn', -180, 180, 1, sel.rot, v => sel.rot = v),
+          el('button', { onclick: flipAll }, 'My art faces right: flip it'), copies, preview),
+        el('div', { className: 'board' }, rig.cv));
+    }
+  } else {
+    const count = () => { const n = missing().length; return n ? n + ' of ' + S.cats.length + ' still empty' : 'All ' + S.cats.length + ' filled in'; };
+    const status = el('div', { className: 'dim' }, count());
+    const full = k => split(C.lines[k] || '').length > 0;
+    const chips = S.cats.map(k => el('button', { className: (C.cat === k ? 'on ' : '') + (full(k) ? 'full' : ''), title: CAT_LABEL[k], onclick: () => { C.cat = k; render(); } }, CAT_LABEL[k]));
+    const chip = chips[S.cats.indexOf(C.cat)];
+    const box = el('textarea', { value: C.lines[C.cat] || '', placeholder: 'What do they say? Separate lines with commas or new lines.',
+      oninput: e => { C.lines[C.cat] = e.target.value; chip.classList.toggle('full', full(C.cat)); status.textContent = count(); } });
+    const next = () => {
+      const i = S.cats.indexOf(C.cat), rest = S.cats.slice(i + 1).concat(S.cats.slice(0, i));
+      C.cat = rest.find(k => !full(k)) || rest[0]; render(); const t = $('textarea'); if (t) t.focus();
+    };
+    body = [el('div', { className: 'cats' }, chips),
+      el('div', { className: 'foot' }, el('b', { style: 'margin-right:auto' }, CAT_LABEL[C.cat]), status, el('button', { onclick: next }, 'Next empty one')), box];
+  }
+  return el('div', { className: 'wrap fit' },
+    head('Character creator',
+      mine.map(f => toggle(f.name, C.slot === f.slot, () => edit(f.slot))),
+      (C.slot !== null || C.name) && mine.length < 8 && el('button', { onclick: () => { C = fresh(); render(); } }, '+ New'),
+      C.slot !== null && el('button', { onclick: () => remove(C.slot, C.name) }, 'Delete')),
+    el('div', {}, el('div', { className: 'seg' }, ['1. Parts', '2. Pose', '3. Lines'].map((n, i) => toggle(n, C.step === i, () => go(i))))),
+    body,
+    el('div', { className: 'foot' }, el('span', { className: 'dim' }, (8 - mine.length) + ' spots left'),
+      C.step > 0 && el('button', { onclick: () => go(C.step - 1) }, 'Back'),
+      C.step < 2 && el('button', { className: C.slot === null ? 'pri' : '', onclick: () => go(C.step + 1) }, 'Next'),
+      (C.step === 2 || C.slot !== null) && el('button', { className: 'pri', onclick: save }, C.slot === null ? 'Save and bring them out' : 'Save changes')));
 }
 
 /* ---------- the window ---------- */
 function render() {
   const m = $('#main'), y = m.scrollTop;
   const page = { friends: pageFriends, general: pageGeneral, play: pagePlay, physics: pagePhysics, creator: pageCreator }[tab];
-  m.replaceChildren(el('div', { className: 'wrap' }, page()));
+  m.replaceChildren(tab === 'creator' ? page() : el('div', { className: 'wrap' }, page()));
   m.scrollTop = y;
   loadFaces();
 }
@@ -532,6 +609,8 @@ document.querySelectorAll('nav button[data-tab]').forEach(b => b.onclick = () =>
 });
 if (embedded) { const c = $('#close'); c.style.display = 'block'; c.onclick = () => window.parent.cwCloseMenu(); }
 send('state');
+let resized = 0;
+window.onresize = () => { clearTimeout(resized); resized = setTimeout(() => S && tab === 'creator' && render(), 150); };
 setInterval(() => { if (tab === 'friends' && S && !document.hidden) send('state'); }, 2000);
 </script>
 </body>

@@ -999,6 +999,18 @@ static int plat_custom_file(int slot, char *path, int cap)
     snprintf(path, (size_t)cap, "%s/custom%d.cwc", dir.fileSystemRepresentation, slot);
     return 1;
 }
+/* the picture on the clipboard as a base64 PNG: a copied image, or a copied picture file */
+static NSString *clipboard_png(void)
+{
+    NSPasteboard *pb = NSPasteboard.generalPasteboard;
+    NSImage *img = nil;
+    NSArray<NSURL *> *urls = [pb readObjectsForClasses:@[ NSURL.class ] options:@{ NSPasteboardURLReadingFileURLsOnlyKey : @YES }];
+    if (urls.count) img = [[NSImage alloc] initWithContentsOfURL:urls.firstObject];   /* a file: not its icon */
+    else img = [[NSImage alloc] initWithPasteboard:pb];
+    NSData *tiff = img.TIFFRepresentation;
+    NSData *png = tiff ? [[NSBitmapImageRep imageRepWithData:tiff] representationUsingType:NSBitmapImageFileTypePNG properties:@{}] : nil;
+    return png ? [png base64EncodedStringWithOptions:0] : @"";
+}
 @interface CWStudio : NSObject <WKScriptMessageHandler, WKUIDelegate, WKNavigationDelegate, NSWindowDelegate>
 @property (strong) NSWindow *window;
 @property (strong) WKWebView *web;
@@ -1012,6 +1024,10 @@ static int plat_custom_file(int slot, char *path, int cap)
     if (![m.body isKindOfClass:NSDictionary.class]) return;
     NSNumber *num = m.body[@"id"]; NSString *req = m.body[@"req"];
     if (![num isKindOfClass:NSNumber.class] || ![req isKindOfClass:NSString.class]) return;
+    if ([req isEqualToString:@"paste"]) {          /* only when the page asks, from a button or Cmd+V */
+        [self.web evaluateJavaScript:[NSString stringWithFormat:@"cwReply(%d,{data:'%@'})", num.intValue, clipboard_png()] completionHandler:nil];
+        return;
+    }
     char *reply = cw_ui_call(req.UTF8String);
     [self.web evaluateJavaScript:[NSString stringWithFormat:@"cwReply(%d,%s)", num.intValue, reply] completionHandler:nil];
     free(reply);

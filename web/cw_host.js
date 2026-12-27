@@ -327,6 +327,7 @@ Module.cw = (function () {
     studio.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center';
     var frame = document.createElement('iframe');
     frame.title = 'Clockwise settings';
+    frame.allow = 'clipboard-read';
     frame.style.cssText = 'width:min(960px,96vw);height:min(720px,92vh);border:0;border-radius:12px;background:#fff';
     frame.srcdoc = studioCall('html');
     studio.appendChild(frame);
