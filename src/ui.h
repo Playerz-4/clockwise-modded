@@ -1,5 +1,5 @@
 /* The settings and character creator window (ui/studio.html) talks to the engine through this one function,
- * whatever the front end is. A request is one line ("state", "cmd ID WHO", "bringall", "launch",
+ * whatever the front end is. A request is one line ("state", "faces", "cmd ID WHO", "bringall", "launch",
  * "save SLOT", "delete SLOT", "get SLOT", "html"), for save followed by the file in base64 on the next line.
  * The answer is JSON (for "html" the page itself); the caller frees it. Include after core.h; call it from
  * the thread that runs the pets. */
@@ -58,6 +58,60 @@ static const struct { int id; const char *name; } UI_ACTIONS[] = {
     { UQ_DIRT, "Disappear and come back" }, { UQ_LAPTOP, "Push code on a laptop" }, { UQ_SHOTGUN, "Free lunch (shotgun)" },
     { UQ_SANDWICH, "Make a sandwich" }, { UQ_REBOOT, "Reboot the laptop" }, { UQ_VISOR, "Visor test" }, { UQ_CAT, "Cat tree" },
     { UQ_CASTLE, "Build a castle (needs a friend)" }, { UQ_TRAIN, "Ride the train" }, { UQ_RAM, "RAM upgrade" } };
+
+static void ui_b64(UiStr *u, const unsigned char *d, size_t n)
+{
+    for (size_t i = 0; i < n; i += 3) {
+        unsigned v = d[i] << 16 | (i + 1 < n ? d[i + 1] << 8 : 0) | (i + 2 < n ? d[i + 2] : 0);
+        char o[4] = { UI_B64[v >> 18], UI_B64[v >> 12 & 63], i + 1 < n ? UI_B64[v >> 6 & 63] : '=', i + 2 < n ? UI_B64[v & 63] : '=' };
+        ui_raw(u, o, 4);
+    }
+}
+/* a small picture of everyone: their first standing frame, cut to what is drawn, 64x80 straight RGBA */
+#define UI_FW 64
+#define UI_FH 80
+static void ui_faces(UiStr *u)
+{
+    uint32_t *src = (uint32_t *)malloc((size_t)SRC_W * SRC_H * 4);
+    unsigned char out[UI_FW * UI_FH * 4];
+    int first = 1;
+    ui_add(u, "{\"w\":%d,\"h\":%d,\"faces\":{", UI_FW, UI_FH);
+    for (int who = 0; who < WHO_COUNT; who++) {
+        if (!who_exists(who)) continue;
+        int set = CHARS[who].set, had = set >= SET_COUNT || g_words[set] != NULL;
+        const uint32_t *words = set_words(set);
+        if (!words) continue;
+        rle_decode(words + fs_of(set)->off[0][0], src, SRC_W * SRC_H);
+        if (!had) { free(g_words[set]); g_words[set] = NULL; }        /* do not keep everyone's art in memory */
+        int x0 = SRC_W, y0 = SRC_H, x1 = 0, y1 = 0;
+        for (int y = 0; y < SRC_H; y++) for (int x = 0; x < SRC_W; x++) if (src[y * SRC_W + x] >> 24 > 40) {
+            if (x < x0) x0 = x; if (x >= x1) x1 = x + 1; if (y < y0) y0 = y; if (y >= y1) y1 = y + 1;
+        }
+        if (x1 <= x0) continue;
+        double step = (double)(x1 - x0) / UI_FW, sy = (double)(y1 - y0) / UI_FH;
+        if (sy > step) step = sy;
+        double ox = (x0 + x1) / 2.0 - step * UI_FW / 2, oy = y1 - step * UI_FH;
+        for (int y = 0; y < UI_FH; y++) for (int x = 0; x < UI_FW; x++) {
+            unsigned a = 0, r = 0, g = 0, b = 0, n = 0;
+            for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) {
+                int px = (int)(ox + (x + (i + 0.5) / 4) * step), py = (int)(oy + (y + (j + 0.5) / 4) * step);
+                uint32_t c = px >= 0 && py >= 0 && px < SRC_W && py < SRC_H ? src[py * SRC_W + px] : 0;
+                a += c >> 24; r += c >> 16 & 255; g += c >> 8 & 255; b += c & 255; n++;
+            }
+            unsigned char *o = out + (y * UI_FW + x) * 4;                /* the frames are premultiplied */
+            o[0] = a ? (unsigned char)(r * 255 / a > 255 ? 255 : r * 255 / a) : 0;
+            o[1] = a ? (unsigned char)(g * 255 / a > 255 ? 255 : g * 255 / a) : 0;
+            o[2] = a ? (unsigned char)(b * 255 / a > 255 ? 255 : b * 255 / a) : 0;
+            o[3] = (unsigned char)(a / n);
+        }
+        ui_add(u, "%s\"%d\":\"", first ? "" : ",", who);
+        ui_b64(u, out, sizeof out);
+        ui_add(u, "\"");
+        first = 0;
+    }
+    ui_add(u, "}}");
+    free(src);
+}
 
 static void ui_state(UiStr *u)
 {
@@ -126,6 +180,7 @@ static char *cw_ui_call(const char *req)
     body = body ? body + 1 : "";
     int a = 0, b = -1;
     if (!strncmp(req, "html", 4)) { ui_raw(&u, (const char *)UI_HTML, sizeof UI_HTML); return u.s; }
+    if (!strncmp(req, "faces", 5)) { ui_faces(&u); return u.s; }
     if (sscanf(req, "cmd %d %d", &a, &b) >= 1) {
         Pet *p = b >= 0 && b < WHO_COUNT && g_pets[b].alive ? &g_pets[b] : NULL;
         if (a >= IDM_BRING && a < IDM_BRING + WHO_COUNT) handle_cmd(NULL, a);
@@ -140,12 +195,7 @@ static char *cw_ui_call(const char *req)
     } else if (sscanf(req, "delete %d", &a) == 1 && a >= 0 && a < CW_CUSTOM) cw_custom_set(a, NULL, 0);
     else if (sscanf(req, "get %d", &a) == 1 && a >= 0 && a < CW_CUSTOM && g_cust[a].used) {
         ui_add(&u, "{\"data\":\"");
-        const unsigned char *d = g_cust[a].raw; size_t n = g_cust[a].raw_len;
-        for (size_t i = 0; i < n; i += 3) {
-            unsigned v = d[i] << 16 | (i + 1 < n ? d[i + 1] << 8 : 0) | (i + 2 < n ? d[i + 2] : 0);
-            char o[4] = { UI_B64[v >> 18], UI_B64[v >> 12 & 63], i + 1 < n ? UI_B64[v >> 6 & 63] : '=', i + 2 < n ? UI_B64[v & 63] : '=' };
-            ui_raw(&u, o, 4);
-        }
+        ui_b64(&u, g_cust[a].raw, g_cust[a].raw_len);
         ui_add(&u, "\"}");
         return u.s;
     }
