@@ -99,5 +99,5 @@ extern const unsigned int cw_accw[];
 extern const FrameSet cw_sets[SET_COUNT];
 /* the compressed frames, from res/Clockwise.dat (src/art_blobs.c; a resource on Windows) */
 extern const unsigned char *cw_z;
-#define CW_Z_LEN 11047288u
-#define CW_Z_CRC 0xb3c0539du
+#define CW_Z_LEN 11135291u
+#define CW_Z_CRC 0xea06c4deu

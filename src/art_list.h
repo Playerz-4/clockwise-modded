@@ -1,6 +1,6 @@
 /* the character pixel files, in the order cw_blob() numbers them, with their lengths (written by tools/pack.py) */
 #pragma once
-#define CW_DAT_LEN 11047304
+#define CW_DAT_LEN 11135307
 #define ART_LIST(X) \
     X(0, TREY, "res/art/trey.bin", 1199872) \
     X(1, CIRCUIT, "res/art/circuit.bin", 924940) \
