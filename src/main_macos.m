@@ -999,11 +999,13 @@ static int plat_custom_file(int slot, char *path, int cap)
     snprintf(path, (size_t)cap, "%s/custom%d.cwc", dir.fileSystemRepresentation, slot);
     return 1;
 }
-@interface CWStudio : NSObject <WKScriptMessageHandler, WKUIDelegate, WKNavigationDelegate>
+@interface CWStudio : NSObject <WKScriptMessageHandler, WKUIDelegate, WKNavigationDelegate, NSWindowDelegate>
 @property (strong) NSWindow *window;
 @property (strong) WKWebView *web;
 @end
 @implementation CWStudio
+/* an ordinary app (Cmd+Tab, Dock icon) only while the window is open; the pets alone stay out of the way */
+- (void)windowWillClose:(NSNotification *)n { (void)n; [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory]; }
 - (void)userContentController:(WKUserContentController *)c didReceiveScriptMessage:(WKScriptMessage *)m
 {
     (void)c;
@@ -1030,7 +1032,9 @@ static int plat_custom_file(int slot, char *path, int cap)
 static CWStudio *g_studio;
 static void add_edit_menu(void)               /* without one, copy and paste do nothing in the text boxes */
 {
-    NSMenu *bar = [[NSMenu alloc] initWithTitle:@""], *edit = [[NSMenu alloc] initWithTitle:@"Edit"], *win = [[NSMenu alloc] initWithTitle:@"Window"];
+    NSMenu *bar = [[NSMenu alloc] initWithTitle:@""], *app = [[NSMenu alloc] initWithTitle:@"Clockwise"], *edit = [[NSMenu alloc] initWithTitle:@"Edit"], *win = [[NSMenu alloc] initWithTitle:@"Window"];
+    [app addItemWithTitle:@"Hide Clockwise" action:@selector(hide:) keyEquivalent:@"h"];
+    [app addItemWithTitle:@"Quit Clockwise" action:@selector(terminate:) keyEquivalent:@"q"];
     [edit addItemWithTitle:@"Undo" action:@selector(undo:) keyEquivalent:@"z"];
     [edit addItemWithTitle:@"Redo" action:@selector(redo:) keyEquivalent:@"Z"];
     [edit addItemWithTitle:@"Cut" action:@selector(cut:) keyEquivalent:@"x"];
@@ -1038,7 +1042,7 @@ static void add_edit_menu(void)               /* without one, copy and paste do 
     [edit addItemWithTitle:@"Paste" action:@selector(paste:) keyEquivalent:@"v"];
     [edit addItemWithTitle:@"Select All" action:@selector(selectAll:) keyEquivalent:@"a"];
     [win addItemWithTitle:@"Close" action:@selector(performClose:) keyEquivalent:@"w"];
-    for (NSMenu *m in @[ edit, win ]) [bar addItemWithTitle:m.title action:NULL keyEquivalent:@""].submenu = m;
+    for (NSMenu *m in @[ app, edit, win ]) [bar addItemWithTitle:m.title action:NULL keyEquivalent:@""].submenu = m;
     NSApp.mainMenu = bar;
 }
 static void open_studio(void)
@@ -1048,7 +1052,7 @@ static void open_studio(void)
         NSWindow *w = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 940, 700)
                                                   styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable | NSWindowStyleMaskMiniaturizable
                                                     backing:NSBackingStoreBuffered defer:NO];
-        w.title = @"Clockwise"; w.releasedWhenClosed = NO; w.contentMinSize = NSMakeSize(420, 400);
+        w.title = @"Clockwise"; w.releasedWhenClosed = NO; w.delegate = g_studio; w.contentMinSize = NSMakeSize(420, 400);
         WKWebViewConfiguration *cfg = [WKWebViewConfiguration new];
         [cfg.userContentController addScriptMessageHandler:g_studio name:@"cw"];
         WKWebView *v = [[WKWebView alloc] initWithFrame:w.contentLayoutRect configuration:cfg];
@@ -1062,6 +1066,7 @@ static void open_studio(void)
         [w center];
         add_edit_menu();
     }
+    [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
     [NSApp activateIgnoringOtherApps:YES];
     [g_studio.window makeKeyAndOrderFront:nil];
 }
