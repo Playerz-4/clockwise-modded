@@ -11,7 +11,7 @@ Slots: head (top/center/side), face, neck.
 import math
 try:
     import cairocffi as cairo
-except ImportError:
+except (ImportError, OSError):
     import cairo
 from render import hx, OL, C_OUT, flower, heart
 

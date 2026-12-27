@@ -3,7 +3,7 @@ Importing this registers them (render.CH) and the drawing hooks (render.OUTFIT /
 import math
 try:
     import cairocffi as cairo
-except ImportError:
+except (ImportError, OSError):
     import cairo
 import render as R
 from render import hx, D, add, u, Limb, C_OUT, C_WHITE, OL, stroke, blush, rot_pts, build_side, run_ops, path_poly, hull
