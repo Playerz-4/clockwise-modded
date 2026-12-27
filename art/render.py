@@ -5,7 +5,10 @@ base space and transformed (rotation about a pivot for dangling, mirror for faci
 Clock faces are never mirrored, so their hands always read 12 + down-right.
 """
 import math
-import cairocffi as cairo
+try:
+    import cairocffi as cairo
+except (ImportError, OSError):
+    import cairo
 
 W, H = 120, 150
 GY = 146
@@ -936,7 +939,7 @@ def render_pose(ch, pose, facing=-1, phase=0.0, only=None, canvas=None, offset=(
         if want('arm_far'): sleeve_arm(ctx, ch, xf, sh_far, *pose['arm_far'][:3], near=False)
         if want('torso'): draw_mina_body(ctx, ch, xf, R, legs, None, None, pose)
     else:
-        if want('head') and ch['head'] in HEAD_BACK:
+        if want('torso') and ch['head'] in HEAD_BACK:
             HEADS[ch['head']](ctx, dict(ch, _hair_sway=pose.get('hair_sway', 0.0)), xf, hc, tilt, expr, part='back')
         if ch.get('tail') and want('torso'):
             draw_tail(ctx, xf, R, phase, tail_mode)

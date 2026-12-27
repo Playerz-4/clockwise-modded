@@ -58,7 +58,7 @@ typedef struct {
     double rot, pivy; int heart, wave, blink;
 } Pose;
 typedef struct { V neck, sh[2], el[2], wr[2], glove[2], hipj[2], knee[2], ank[2], hc; double hang; V axis, perp; } Skel;
-static const double TORSO = 38, UARM = 16, FARM = 14, THIGH = 20.5, SHIN = 20.5, HK = 1.14;
+static const double TORSO = 32, UARM = 16, FARM = 14, THIGH = 15, SHIN = 15, HK = 1.14;
 
 static void ik(V hip, V t, V *knee)
 {
@@ -131,7 +131,7 @@ static void draw_head(const Pose *P, const Skel *s)
     CGContextBeginPath(C);
     if (P->expr == 1) { CGContextAddEllipseInRect(C, CGRectMake(-9.6, 4.6, 5.6, 6)); CGContextFillPath(C); }
     else if (P->expr == 2) { CGContextMoveToPoint(C, -11.4, 7.6); CGContextAddLineToPoint(C, -9.2, 6); CGContextAddLineToPoint(C, -7, 7.8); CGContextAddLineToPoint(C, -4.8, 6); CGContextAddLineToPoint(C, -2.8, 7.6); CGContextStrokePath(C); }
-    else { CGContextMoveToPoint(C, -11.6, 7); CGContextAddLineToPoint(C, -3, 7); CGContextStrokePath(C); }     /* the flat line, always a bit to the side */
+    else { CGContextMoveToPoint(C, 11.6, 7); CGContextAddLineToPoint(C, 3, 7); CGContextStrokePath(C); }     /* the flat line, always a bit to the other side */
     if (P->expr == 5) { fillc(C_PINK); CGContextFillEllipseInRect(C, CGRectMake(-15.4, 1.6, 4.4, 2.6)); CGContextFillEllipseInRect(C, CGRectMake(8.6, 1.6, 4.4, 2.6)); }
     CGContextRestoreGState(C);
 }
