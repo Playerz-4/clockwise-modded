@@ -9,7 +9,10 @@ Every accessory has an anchor (the point that gets pinned to the character) and 
 Slots: head (top/center/side), face, neck.
 """
 import math
-import cairo
+try:
+    import cairocffi as cairo
+except ImportError:
+    import cairo
 from render import hx, OL, C_OUT, flower, heart
 
 RREF = 20.0

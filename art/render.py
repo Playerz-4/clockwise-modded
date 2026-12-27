@@ -5,7 +5,10 @@ base space and transformed (rotation about a pivot for dangling, mirror for faci
 Clock faces are never mirrored, so their hands always read 12 + down-right.
 """
 import math
-import cairo
+try:
+    import cairocffi as cairo
+except ImportError:
+    import cairo
 
 W, H = 120, 150
 GY = 146

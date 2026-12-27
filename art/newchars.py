@@ -1,7 +1,10 @@
 """Brandon, Gabrielle, Cici, Elia and No Name: clothes, bodies and heads on top of render.py's rig.
 Importing this registers them (render.CH) and the drawing hooks (render.OUTFIT / HEADS / HEAD_METRICS)."""
 import math
-import cairo
+try:
+    import cairocffi as cairo
+except ImportError:
+    import cairo
 import render as R
 from render import hx, D, add, u, Limb, C_OUT, C_WHITE, OL, stroke, blush, rot_pts, build_side, run_ops, path_poly, hull
 
