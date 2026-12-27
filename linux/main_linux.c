@@ -21,6 +21,9 @@
 #include <sys/select.h>
 #include <sys/stat.h>
 #include <fcntl.h>
+#include <errno.h>
+#include <sys/socket.h>
+#include <sys/un.h>
 typedef unsigned long Window;          /* the X11 type too: other apps' windows and ours */
 #define CW_CURSOR_GRAB 1
 #define CW_ROPE 1
@@ -46,6 +49,203 @@ static Atom a_opacity, a_client_stack, a_workarea, a_wm_state, a_state_hidden, a
             a_wm_name_net, a_frame_ext, a_gtk_ext;
 static int g_quit;
 static int g_firing, g_fire_t, g_fire_who = -1;
+
+/* ------------------------------------------------------------------ Discord Rich Presence IPC */
+/* Discord IPC frame: 4-byte LE opcode, 4-byte LE length, then JSON.
+   Opcodes: 0 handshake, 1 frame, 2 close, 3 ping, 4 pong.
+   Flow: connect to discord-ipc-N, send handshake, wait for the READY frame,
+   only then send SET_ACTIVITY. Pings must be answered with pongs. */
+#define DISCORD_IPC_MAX 4096
+static int g_discord_sock = -1;
+static int g_discord_state;                      /* 0 = offline, 1 = handshake sent, 2 = ready */
+static int g_discord_assets = 1;
+static time_t g_discord_retry_at, g_discord_handshake_at, g_discord_last_set;
+static long long g_discord_start_ms;
+static unsigned char g_discord_rx[DISCORD_IPC_MAX];
+static int g_discord_rxlen;
+#ifdef MSG_NOSIGNAL
+#define CW_SEND_FLAGS MSG_NOSIGNAL
+#else
+#define CW_SEND_FLAGS 0
+#endif
+
+static const char *discord_client_id(void)
+{
+    const char *e = getenv("CLOCKWISE_DISCORD_CLIENT_ID");
+    return (e && *e) ? e : "1586507911167737905";
+}
+
+static int discord_send(int op, const char *json)
+{
+    if (g_discord_sock < 0) return 0;
+    size_t len = strlen(json);
+    unsigned char hdr[8];
+    uint32_t o = (uint32_t)op, l = (uint32_t)len;
+    memcpy(hdr, &o, 4); memcpy(hdr + 4, &l, 4);
+    if (send(g_discord_sock, hdr, 8, CW_SEND_FLAGS) != 8) return 0;
+    if (send(g_discord_sock, json, len, CW_SEND_FLAGS) != (ssize_t)len) return 0;
+    return 1;
+}
+
+static void discord_close(void)
+{
+    if (g_discord_sock >= 0) close(g_discord_sock);
+    g_discord_sock = -1;
+    g_discord_state = 0;
+    g_discord_rxlen = 0;
+}
+
+static void discord_send_activity(void)
+{
+    if (!g_discord_start_ms) g_discord_start_ms = (long long)time(NULL) * 1000LL;
+    char json[768];
+    if (g_discord_assets)
+        snprintf(json, sizeof json,
+            "{\"cmd\":\"SET_ACTIVITY\",\"args\":{\"pid\":%d,\"activity\":{"
+            "\"state\":\"Playing with desktop pets\",\"details\":\"Clockwise & family\","
+            "\"assets\":{\"large_image\":\"clockwise\",\"large_text\":\"Clockwise\"},"
+            "\"timestamps\":{\"start\":%lld},\"instance\":false}},\"nonce\":\"cw-1\"}",
+            (int)getpid(), g_discord_start_ms);
+    else
+        snprintf(json, sizeof json,
+            "{\"cmd\":\"SET_ACTIVITY\",\"args\":{\"pid\":%d,\"activity\":{"
+            "\"state\":\"Playing with desktop pets\",\"details\":\"Clockwise & family\","
+            "\"timestamps\":{\"start\":%lld},\"instance\":false}},\"nonce\":\"cw-1\"}",
+            (int)getpid(), g_discord_start_ms);
+    g_discord_last_set = time(NULL);
+    if (!discord_send(1, json)) discord_close();
+}
+
+static int discord_try_path(const char *path)
+{
+    int fd = socket(AF_UNIX, SOCK_STREAM, 0);
+    if (fd < 0) return 0;
+    struct sockaddr_un addr;
+    memset(&addr, 0, sizeof addr);
+    addr.sun_family = AF_UNIX;
+    if (strlen(path) >= sizeof(addr.sun_path)) { close(fd); return 0; }
+    strcpy(addr.sun_path, path);
+    if (connect(fd, (struct sockaddr *)&addr, sizeof addr) != 0) { close(fd); return 0; }
+    g_discord_sock = fd;
+    return 1;
+}
+
+static int discord_connect(void)
+{
+    const char *xdg = getenv("XDG_RUNTIME_DIR");
+    const char *home = getenv("HOME");
+    for (int i = 0; i < 10; i++) {
+        char path[512];
+        int ok = 0;
+        if (xdg && *xdg) {
+            snprintf(path, sizeof path, "%s/discord-ipc-%d", xdg, i);
+            ok = discord_try_path(path);
+            if (!ok) { snprintf(path, sizeof path, "%s/app/com.discordapp.Discord/discord-ipc-%d", xdg, i); ok = discord_try_path(path); }
+            if (!ok) { snprintf(path, sizeof path, "%s/snap.discord/discord-ipc-%d", xdg, i); ok = discord_try_path(path); }
+            if (!ok) { snprintf(path, sizeof path, "%s/.flatpak/com.discordapp.Discord/discord-ipc-%d", xdg, i); ok = discord_try_path(path); }
+        }
+        if (!ok) { snprintf(path, sizeof path, "/run/user/%d/discord-ipc-%d", (int)getuid(), i); ok = discord_try_path(path); }
+        if (!ok) { snprintf(path, sizeof path, "/tmp/discord-ipc-%d", i); ok = discord_try_path(path); }
+        if (!ok && home && *home) { snprintf(path, sizeof path, "%s/.discord/ipc-%d", home, i); ok = discord_try_path(path); }
+        if (!ok) continue;
+        g_discord_rxlen = 0;
+        g_discord_state = 1;
+        char json[128];
+        snprintf(json, sizeof json, "{\"v\":1,\"client_id\":\"%s\"}", discord_client_id());
+        if (!discord_send(0, json)) { discord_close(); continue; }
+        g_discord_handshake_at = time(NULL);
+        return 1;
+    }
+    return 0;
+}
+
+static void discord_frame(uint32_t op, char *msg)
+{
+    if (op == 3) { if (!discord_send(4, msg)) discord_close(); return; }   /* ping -> pong */
+    if (op == 2) { discord_close(); return; }                              /* closed by Discord */
+    if (op != 1) return;                                                   /* frame (READY / command replies) */
+    if (strstr(msg, "\"READY\"")) {
+        g_discord_state = 2;
+        discord_send_activity();
+        return;
+    }
+    if (g_discord_state == 1) { discord_close(); return; }                 /* handshake refused */
+    if (strstr(msg, "\"evt\":\"ERROR\"") || strstr(msg, "\"evt\": \"ERROR\"")) {
+        if (g_discord_assets) { g_discord_assets = 0; discord_send_activity(); }   /* no art asset on the app: text only */
+        return;
+    }
+    /* SET_ACTIVITY replies echo the accepted activity. If our large_image is missing from the echo,
+       the Discord app has no art asset saved under that name (Discord silently drops images it doesn't
+       know) - resend once without assets so the presence still says something useful. */
+    if (g_discord_assets && strstr(msg, "SET_ACTIVITY") && strstr(msg, "\"application_id\"") &&
+        !strstr(msg, "\"large_image\"")) {
+        g_discord_assets = 0;
+        discord_send_activity();
+    }
+}
+
+/* Non-blocking read of Discord's replies: answers pings, catches close/ERROR frames and READY. */
+static void discord_poll(void)
+{
+    while (g_discord_sock >= 0) {
+        if (g_discord_rxlen >= (int)sizeof g_discord_rx) { discord_close(); return; }
+        ssize_t n = recv(g_discord_sock, g_discord_rx + g_discord_rxlen,
+                         sizeof g_discord_rx - (size_t)g_discord_rxlen, MSG_DONTWAIT);
+        if (n < 0) {
+            if (errno == EAGAIN || errno == EWOULDBLOCK) break;
+            if (errno == EINTR) continue;
+            discord_close();
+            return;
+        }
+        if (n == 0) { discord_close(); return; }
+        g_discord_rxlen += (int)n;
+        int off = 0;
+        while (g_discord_rxlen - off >= 8) {
+            uint32_t op = 0, len = 0;
+            memcpy(&op, g_discord_rx + off, 4);
+            memcpy(&len, g_discord_rx + off + 4, 4);
+            if (len > sizeof g_discord_rx - 8) { discord_close(); return; }
+            if ((uint32_t)(g_discord_rxlen - off - 8) < len) break;
+            char msg[DISCORD_IPC_MAX];
+            memcpy(msg, g_discord_rx + off + 8, len);
+            msg[len] = 0;
+            off += 8 + (int)len;
+            discord_frame(op, msg);
+        }
+        if (g_discord_sock < 0) return;
+        if (off) { memmove(g_discord_rx, g_discord_rx + off, (size_t)(g_discord_rxlen - off)); g_discord_rxlen -= off; }
+    }
+}
+
+static void discord_init(void)
+{
+    g_discord_retry_at = 0;
+}
+
+static void discord_shutdown(void)
+{
+    discord_close();
+}
+
+static void discord_tick(void)
+{
+    if (!g_discord_on) { discord_close(); g_discord_retry_at = 0; return; }   /* closing clears the status */
+    time_t now = time(NULL);
+    if (g_discord_sock < 0) {
+        if (now < g_discord_retry_at) return;
+        if (!discord_connect()) { g_discord_retry_at = now + 3; return; }
+        return;                                   /* wait for READY on a later tick */
+    }
+    discord_poll();
+    if (g_discord_sock < 0) { g_discord_retry_at = now + 3; return; }
+    if (g_discord_state == 1 && now - g_discord_handshake_at > 5) {
+        discord_close();
+        g_discord_retry_at = now + 3;
+        return;
+    }
+    if (g_discord_state == 2 && now - g_discord_last_set >= 15)
+        discord_send_activity();                  /* periodic refresh */
+}
 
 static int x_error(Display *d, XErrorEvent *e) { (void)d; (void)e; return 0; }     /* windows come and go */
 
@@ -913,6 +1113,7 @@ static Menu *build_menu(Pet *p)
     ITEM(sz, L"Medium", IDM_MEDIUM, g_size == SIZE_MEDIUM);
     ITEM(sz, L"Big", IDM_BIG, g_size == SIZE_BIG);
     SUB(m, L"Size", sz);
+    ITEM(m, L"Discord status", IDM_DISCORD, g_discord_on);
     SEP(m);
     if (p) { swprintf(buf, 128, L"Bye %ls", CHARS[p->who].name); ITEM(m, buf, IDM_BYE_ONE, 0); }
     if (p) ITEM(m, L"Make default", IDM_MAKE_DEFAULT, default_who() == p->who);
@@ -1166,6 +1367,7 @@ int main(int argc, char **argv)
     dpy = XOpenDisplay(NULL);
     if (!dpy) { fprintf(stderr, "Clockwise: cannot open the X display (is DISPLAY set?)\n"); return 1; }
     XSetErrorHandler(x_error);
+    discord_init();
     scr_n = DefaultScreen(dpy); root_win = RootWindow(dpy, scr_n);
     XVisualInfo vi;
     if (!XMatchVisualInfo(dpy, scr_n, 32, TrueColor, &vi)) { fprintf(stderr, "Clockwise: no 32-bit ARGB visual available\n"); return 1; }
@@ -1202,6 +1404,7 @@ int main(int argc, char **argv)
     while (!g_quit) {
         pump_events();
         run_frames();
+        discord_tick();
         double wait = g_next - now_s();
         if (wait > 0 && !XPending(dpy)) {
             fd_set fs; FD_ZERO(&fs); FD_SET(fd, &fs);
@@ -1210,6 +1413,7 @@ int main(int argc, char **argv)
         }
     }
     for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive) despawn(&g_pets[i]);
+    discord_shutdown();
     sound_cleanup();
     XCloseDisplay(dpy);
     return 0;

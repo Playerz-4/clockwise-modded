@@ -1,4 +1,4 @@
-name: Build Clockwise (Windows, Linux, macOS, Android)
+name: Build Clockwise (Windows, Linux, macOS, Android, Haiku)
 
 on:
   push:
@@ -6,20 +6,21 @@ on:
 
 jobs:
   windows:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Install llvm-mingw (x64 and ARM64 compilers)
         run: |
           curl -fsSL https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64.tar.xz | tar -xJ -C ..
           echo "$PWD/../llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64/bin" >> "$GITHUB_PATH"
-      - name: Build x64 and ARM64
+      - name: Build x64 and ARM64 exe
         run: |
+          V=; case "$GITHUB_REF" in refs/tags/v*) V=${GITHUB_REF_NAME#v};; esac
           for arch in x86_64:x64 aarch64:arm64; do
             t=${arch%:*}-w64-mingw32; n=${arch#*:}
             $t-windres res/app.rc -O coff -o app_res.o
-            $t-clang -O2 -s -static src/main.c src/frames_data.c src/puff.c app_res.o -o Clockwise.exe -mwindows \
-              -luser32 -lgdi32 -lshell32 -ldwmapi -lcomdlg32 -lwinmm -lgdiplus -lshcore
+            $t-clang -O2 -s -static ${V:+-DCW_VERSION="\"$V\""} src/main.c src/frames_data.c src/puff.c app_res.o -o Clockwise.exe -mwindows \
+              -luser32 -lgdi32 -lshell32 -ldwmapi -lcomdlg32 -lwinmm -lgdiplus -lshcore -lwininet
             zip -q Clockwise-windows-$n.zip Clockwise.exe CREDITS.txt
             rm Clockwise.exe app_res.o
           done
@@ -27,6 +28,36 @@ jobs:
         with:
           name: Clockwise-Windows
           path: Clockwise-windows-*.zip
+
+  windows-msi:                      # MSI setup wizard built independently from the exe job
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install llvm-mingw (x64 and ARM64 compilers)
+        run: |
+          curl -fsSL https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64.tar.xz | tar -xJ -C ..
+          echo "$PWD/../llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64/bin" >> "$GITHUB_PATH"
+      - name: Install msitools/wixl for MSI building
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq msitools wixl wixl-data
+      - name: Build MSI installers with wixl
+        run: |
+          V=; case "$GITHUB_REF" in refs/tags/v*) V=${GITHUB_REF_NAME#v};; esac
+          for arch in x86_64:x64 aarch64:arm64; do
+            t=${arch%:*}-w64-mingw32; n=${arch#*:}
+            $t-windres res/app.rc -O coff -o app_res.o
+            $t-clang -O2 -s -static ${V:+-DCW_VERSION="\"$V\""} src/main.c src/frames_data.c src/puff.c app_res.o -o src/Clockwise.exe -mwindows \
+              -luser32 -lgdi32 -lshell32 -ldwmapi -lcomdlg32 -lwinmm -lgdiplus -lshcore -lwininet
+            cp src/License.rtf License.rtf
+            wixl --ext ui -D Version="${V:-0.0.1}" -o Clockwise.msi src/app.wxs
+            zip -q Clockwise-windows-installer-$n.zip Clockwise.msi
+            rm -f src/Clockwise.exe Clockwise.msi License.rtf app_res.o
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Clockwise-Windows-MSI
+          path: Clockwise-windows-installer-*.zip
 
   linux:
     runs-on: ubuntu-22.04
@@ -115,16 +146,45 @@ jobs:
         with:
           name: Clockwise-Android
           path: Clockwise-android.apk
+
+  android-emulator:
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Clockwise-Android
       - name: Try it on an emulator
-        timeout-minutes: 20
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           sh android/smoke-test.sh
 
+  haiku:
+    runs-on: ubuntu-latest
+    container: ghcr.io/haiku/cross-compiler:x86_64-r1beta5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Clockwise for Haiku (x86_64-unknown-haiku-g++)
+        run: sh haiku/build-haiku.sh
+      - name: Zip Haiku binary
+        run: |
+          python3 - <<'PY'
+          import zipfile
+          with zipfile.ZipFile('Clockwise-Haiku.zip', 'w', zipfile.ZIP_DEFLATED) as z:
+              z.write('Clockwise')
+              z.write('CREDITS.txt')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Clockwise-Haiku
+          path: Clockwise-Haiku.zip
+
   release:                                    # pushing a v* tag publishes the Releases page
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [windows, linux, macos, web, android]
+    needs: [windows, windows-msi, linux, macos, web, android, android-emulator, haiku]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -146,14 +206,43 @@ jobs:
           |---|---|
           | Windows (Intel/AMD) | Clockwise-windows-x64.zip |
           | Windows on ARM | Clockwise-windows-arm64.zip |
+          | Windows installer (MSI) | Clockwise-windows-installer-x64.zip |
+          | Windows on ARM installer | Clockwise-windows-installer-arm64.zip |
           | Mac (Intel or Apple Silicon) | Clockwise-macos-universal-intel-arm.zip |
           | Linux x64 (Debian, Arch and others) | Clockwise-linux-x64-debian-arch.AppImage |
           | Android phone or tablet (including Samsung DeX) | Clockwise-android.apk |
+          | Haiku | Clockwise-Haiku.zip |
           | Web (WASM) | Clockwise-web-wasm.zip |
           | Source code, all platforms | Clockwise-source.zip |
 
           Android: open the APK and allow installing from that source, then allow "Display over other apps". To update, uninstall the old one first.
           Linux: `chmod +x` the AppImage, then run it. Mac: the app is not notarized, so the first time right-click it and choose Open (or allow it in System Settings, Privacy & Security).
           NOTES
-          gh release create "$GITHUB_REF_NAME" --title "Clockwise (mod) $GITHUB_REF_NAME" --notes-file notes.md \
-            art/Clockwise-windows-*.zip art/Clockwise-macos-*.zip art/Clockwise-linux-*.AppImage art/Clockwise-web-wasm.zip art/Clockwise-android.apk Clockwise-source.zip
+          # Idempotent retries: drop any leftover release for this tag from an earlier attempt.
+          gh release delete "$GITHUB_REF_NAME" --yes 2>/dev/null || true
+          # Create as a draft, upload one asset at a time with retries (uploads.github.com
+          # occasionally 404s on parallel uploads), then publish.
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
+            --title "Clockwise (mod) $GITHUB_REF_NAME" --notes-file notes.md
+          for f in \
+            art/Clockwise-windows-x64.zip \
+            art/Clockwise-windows-arm64.zip \
+            art/Clockwise-windows-installer-x64.zip \
+            art/Clockwise-windows-installer-arm64.zip \
+            art/Clockwise-macos-universal-intel-arm.zip \
+            art/Clockwise-linux-*.AppImage \
+            art/Clockwise-android.apk \
+            art/Clockwise-Haiku.zip \
+            art/Clockwise-web-wasm.zip \
+            Clockwise-source.zip; do
+            ok=0
+            for try in 1 2 3 4 5; do
+              if gh release upload "$GITHUB_REF_NAME" "$f" --clobber; then ok=1; break; fi
+              echo "upload of $f failed (attempt $try), retrying in 5s..."
+              sleep 5
+            done
+            [ "$ok" = 1 ] || { echo "could not upload $f"; exit 1; }
+          done
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest
+          gh release view "$GITHUB_REF_NAME" --json url,isDraft,tagName,assets \
+            --jq '"published " + .url + " with " + (.assets | length | tostring) + " assets"'

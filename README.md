@@ -88,3 +88,7 @@ Every character has one of their own (`src/uniques.h`); there are two-, three- a
 ## Mac: permission that survives updates
 
 `build-macos.sh` signs the app with a requirement that names it by its ID (`com.clockwise.desktop-pets`) instead of by one build's hash, so macOS keeps the Accessibility permission when the app is replaced by a newer build. Versions up to v1.7 did not do this: when moving from one of those, remove the old Clockwise entry in System Settings, Privacy & Security, Accessibility once and allow the new one.
+
+## Haiku, installer, Discord and updates
+
+From [PrinceSingus's fork](https://github.com/PrinceSingus/clockwise-modded): `haiku/` is a Haiku version (build with `sh haiku/build-haiku.sh`; no sound yet), releases carry a Windows MSI installer, Windows asks GitHub at start whether a newer release exists, and Windows, Mac and Linux show a Discord status while Discord is running (untick **Discord status** in a pet's menu to turn it off).

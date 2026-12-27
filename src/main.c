@@ -15,6 +15,7 @@
 #include <commdlg.h>
 #include <mmsystem.h>
 #include <shellscalingapi.h>
+#include <wininet.h>
 #include <stdint.h>
 typedef HWND Window;
 #define CW_CURSOR_GRAB 1
@@ -22,7 +23,13 @@ typedef HWND Window;
 #define CW_ROPE_RASTER 1
 #include "core.h"
 
+/* ------------------------------------------------------------------ Discord Rich Presence */
+#define DISCORD_IPC_MAX 4096
+#ifndef CW_VERSION
+#define CW_VERSION ""      /* release builds: -DCW_VERSION="1.9", from the tag */
+#endif
 #define WM_TRAY (WM_APP + 1)
+#define WM_UPDATE (WM_APP + 2)
 
 /* ------------------------------------------------------------------ the art: built into the exe (resource 100) */
 const unsigned char *cw_z;
@@ -248,6 +255,264 @@ static void plat_bubble_place(Pet *p)
     UpdateLayeredWindow(w->bub, NULL, &dst, &sz, w->b_dc, &sp, 0, &bf, ULW_ALPHA);
 }
 static void plat_bubble_hide(Pet *p) { if (PW(p)) ShowWindow(PW(p)->bub, SW_HIDE); }
+
+/* ------------------------------------------------------------------ Discord Rich Presence IPC */
+/* Discord IPC frame: 4-byte LE opcode, 4-byte LE length, then JSON.
+   Opcodes: 0 handshake, 1 frame, 2 close, 3 ping, 4 pong.
+   Flow: connect to \\.\pipe\discord-ipc-N, send handshake, wait for the READY frame,
+   only then send SET_ACTIVITY. Pings must be answered with pongs. */
+static HANDLE g_discord_pipe = INVALID_HANDLE_VALUE;
+static int g_discord_state;                      /* 0 = offline, 1 = handshake sent, 2 = ready */
+static int g_discord_assets = 1;                 /* use the app's "clockwise" art asset if Discord accepts it */
+static ULONGLONG g_discord_retry_at, g_discord_handshake_at, g_discord_last_set, g_discord_start_ms;
+static unsigned char g_discord_rx[DISCORD_IPC_MAX];
+static int g_discord_rxlen;
+
+static const char *discord_client_id(void)
+{
+    const char *e = getenv("CLOCKWISE_DISCORD_CLIENT_ID");
+    return (e && *e) ? e : "1586507911167737905";
+}
+
+/* Optional trace when CLOCKWISE_DISCORD_LOG is set to a file path: helps diagnose why Discord ignores us. */
+static void discord_log(const char *what, const char *detail)
+{
+    const char *path = getenv("CLOCKWISE_DISCORD_LOG");
+    if (!path || !*path) return;
+    FILE *f = fopen(path, "a");
+    if (!f) return;
+    fprintf(f, "[%llu] %s%s%s\n", (unsigned long long)GetTickCount64(),
+            what, detail ? ": " : "", detail ? detail : "");
+    fclose(f);
+}
+
+static int discord_send(int op, const char *json)
+{
+    if (g_discord_pipe == INVALID_HANDLE_VALUE) return 0;
+    size_t len = strlen(json);
+    unsigned char hdr[8];
+    uint32_t o = (uint32_t)op, l = (uint32_t)len;
+    memcpy(hdr, &o, 4); memcpy(hdr + 4, &l, 4);
+    DWORD written = 0;
+    if (!WriteFile(g_discord_pipe, hdr, 8, &written, NULL) || written != 8) return 0;
+    if (!WriteFile(g_discord_pipe, json, (DWORD)len, &written, NULL) || written != len) return 0;
+    return 1;
+}
+
+static void discord_close(void)
+{
+    if (g_discord_pipe != INVALID_HANDLE_VALUE) CloseHandle(g_discord_pipe);
+    g_discord_pipe = INVALID_HANDLE_VALUE;
+    g_discord_state = 0;
+    g_discord_rxlen = 0;
+}
+
+static void discord_send_activity(void)
+{
+    if (!g_discord_start_ms) {
+        FILETIME ft; GetSystemTimeAsFileTime(&ft);
+        ULARGE_INTEGER u; u.LowPart = ft.dwLowDateTime; u.HighPart = ft.dwHighDateTime;
+        g_discord_start_ms = (u.QuadPart - 116444736000000000ULL) / 10000ULL;   /* unix epoch ms */
+    }
+    char json[DISCORD_IPC_MAX];
+    if (g_discord_assets)
+        snprintf(json, sizeof json,
+            "{\"cmd\":\"SET_ACTIVITY\",\"args\":{\"pid\":%lu,\"activity\":{"
+            "\"state\":\"Playing with desktop pets\",\"details\":\"Clockwise & family\","
+            "\"assets\":{\"large_image\":\"clockwise\",\"large_text\":\"Clockwise\"},"
+            "\"timestamps\":{\"start\":%llu},\"instance\":false}},\"nonce\":\"cw-1\"}",
+            (unsigned long)g_pid, (unsigned long long)g_discord_start_ms);
+    else
+        snprintf(json, sizeof json,
+            "{\"cmd\":\"SET_ACTIVITY\",\"args\":{\"pid\":%lu,\"activity\":{"
+            "\"state\":\"Playing with desktop pets\",\"details\":\"Clockwise & family\","
+            "\"timestamps\":{\"start\":%llu},\"instance\":false}},\"nonce\":\"cw-1\"}",
+            (unsigned long)g_pid, (unsigned long long)g_discord_start_ms);
+    g_discord_last_set = GetTickCount64();
+    if (!discord_send(1, json)) { discord_log("activity send failed", NULL); discord_close(); }
+}
+
+static int discord_connect(void)
+{
+    for (int i = 0; i < 10; i++) {
+        wchar_t path[64];
+        swprintf(path, 64, L"\\\\.\\pipe\\discord-ipc-%d", i);
+        HANDLE p = CreateFileW(path, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
+        if (p == INVALID_HANDLE_VALUE || !p) continue;
+        g_discord_pipe = p;
+        g_discord_rxlen = 0;
+        g_discord_state = 1;
+        char json[128];
+        snprintf(json, sizeof json, "{\"v\":1,\"client_id\":\"%s\"}", discord_client_id());
+        if (!discord_send(0, json)) { discord_close(); continue; }
+        g_discord_handshake_at = GetTickCount64();
+        { char w[24]; snprintf(w, sizeof w, "pipe %d", i); discord_log("connected, handshake sent", w); }
+        return 1;
+    }
+    return 0;
+}
+
+static void discord_frame(uint32_t op, char *msg)
+{
+    if (op == 3) { if (!discord_send(4, msg)) discord_close(); return; }   /* ping -> pong */
+    if (op == 2) { discord_log("closed by Discord", msg); discord_close(); return; }
+    if (op != 1) return;                                                   /* frame (READY / command replies) */
+    if (strstr(msg, "\"READY\"")) {
+        g_discord_state = 2;
+        discord_log("ready", NULL);
+        discord_send_activity();
+        return;
+    }
+    if (g_discord_state == 1) {           /* handshake refused (e.g. invalid client id) or unexpected reply */
+        discord_log("handshake error", msg);
+        discord_close();
+        return;
+    }
+    if (strstr(msg, "\"evt\":\"ERROR\"") || strstr(msg, "\"evt\": \"ERROR\"")) {
+        discord_log("activity error", msg);
+        if (g_discord_assets) { g_discord_assets = 0; discord_send_activity(); }   /* no art asset on the app: text only */
+        return;
+    }
+    /* SET_ACTIVITY replies echo the accepted activity. If our large_image is missing from the echo,
+       the Discord app has no art asset saved under that name (Discord silently drops images it doesn't
+       know) - resend once without assets so the presence still says something useful. */
+    if (g_discord_assets && strstr(msg, "SET_ACTIVITY") && strstr(msg, "\"application_id\"") &&
+        !strstr(msg, "\"large_image\"")) {
+        discord_log("asset dropped by Discord, resending without it", NULL);
+        g_discord_assets = 0;
+        discord_send_activity();
+    }
+}
+
+/* Non-blocking read of Discord's replies: answers pings, catches close/ERROR frames and READY. */
+static void discord_poll(void)
+{
+    while (g_discord_pipe != INVALID_HANDLE_VALUE) {
+        DWORD avail = 0;
+        if (!PeekNamedPipe(g_discord_pipe, NULL, 0, NULL, &avail, NULL)) { discord_close(); return; }
+        if (!avail) break;
+        DWORD room = (DWORD)(sizeof g_discord_rx - (size_t)g_discord_rxlen);
+        if (!room) { discord_close(); return; }
+        DWORD want = avail < room ? avail : room, got = 0;
+        if (!ReadFile(g_discord_pipe, g_discord_rx + g_discord_rxlen, want, &got, NULL) || !got) { discord_close(); return; }
+        g_discord_rxlen += (int)got;
+        int off = 0;
+        while (g_discord_rxlen - off >= 8) {
+            uint32_t op = 0, len = 0;
+            memcpy(&op, g_discord_rx + off, 4);
+            memcpy(&len, g_discord_rx + off + 4, 4);
+            if (len > sizeof g_discord_rx - 8) { discord_close(); return; }
+            if ((uint32_t)(g_discord_rxlen - off - 8) < len) break;
+            char msg[DISCORD_IPC_MAX];
+            memcpy(msg, g_discord_rx + off + 8, len);
+            msg[len] = 0;
+            off += 8 + (int)len;
+            discord_frame(op, msg);
+        }
+        if (g_discord_pipe == INVALID_HANDLE_VALUE) return;
+        if (off) { memmove(g_discord_rx, g_discord_rx + off, (size_t)(g_discord_rxlen - off)); g_discord_rxlen -= off; }
+    }
+}
+
+static void discord_init(void)
+{
+    g_discord_retry_at = 0;
+}
+
+static void discord_shutdown(void)
+{
+    discord_close();
+}
+
+static void discord_tick(void)
+{
+    if (!g_discord_on) { discord_close(); g_discord_retry_at = 0; return; }   /* closing clears the status */
+    ULONGLONG now = GetTickCount64();
+    if (g_discord_pipe == INVALID_HANDLE_VALUE) {
+        if (now < g_discord_retry_at) return;
+        if (!discord_connect()) { g_discord_retry_at = now + 3000; return; }
+        return;                                   /* wait for READY on a later tick */
+    }
+    discord_poll();
+    if (g_discord_pipe == INVALID_HANDLE_VALUE) { g_discord_retry_at = now + 3000; return; }
+    if (g_discord_state == 1 && now - g_discord_handshake_at > 5000) {
+        discord_log("handshake timed out", NULL);
+        discord_close();
+        g_discord_retry_at = now + 3000;
+        return;
+    }
+    if (g_discord_state == 2 && now - g_discord_last_set >= 15000)
+        discord_send_activity();                  /* periodic refresh */
+}
+
+/* ------------------------------------------------------------------ auto updater */
+static char g_update_tag[64];
+
+static int next_ver_num(const char **s)
+{
+    while (**s && (**s < '0' || **s > '9')) (*s)++;
+    int v = 0;
+    while (**s >= '0' && **s <= '9') { v = v * 10 + (**s - '0'); (*s)++; }
+    return v;
+}
+static int version_gt(const char *a, const char *b)
+{
+    for (int i = 0; i < 4; i++) {
+        int x = next_ver_num(&a), y = next_ver_num(&b);
+        if (x != y) return x > y;
+    }
+    return 0;
+}
+
+static int fetch_latest_tag(char *out, size_t cap)
+{
+    out[0] = 0;
+    HINTERNET hs = InternetOpenW(L"Clockwise", INTERNET_OPEN_TYPE_PRECONFIG, NULL, NULL, 0);
+    if (!hs) return 0;
+    DWORD timeout = 8000;
+    InternetSetOptionW(hs, INTERNET_OPTION_CONNECT_TIMEOUT, &timeout, sizeof timeout);
+    InternetSetOptionW(hs, INTERNET_OPTION_RECEIVE_TIMEOUT, &timeout, sizeof timeout);
+    HINTERNET hc = InternetOpenUrlW(hs, L"https://api.github.com/repos/gigachadtrey/clockwise-modded/releases/latest", NULL, 0, INTERNET_FLAG_RELOAD | INTERNET_FLAG_NO_CACHE_WRITE, 0);
+    if (!hc) { InternetCloseHandle(hs); return 0; }
+    char buf[8192];
+    DWORD n = 0, total = 0;
+    while (total < sizeof(buf) - 1 && InternetReadFile(hc, buf + total, (DWORD)(sizeof(buf) - 1 - total), &n) && n > 0) total += n;
+    buf[total] = 0;
+    InternetCloseHandle(hc);
+    InternetCloseHandle(hs);
+    char *p = strstr(buf, "\"tag_name\"");
+    if (!p) return 0;
+    p = strchr(p + 10, '"'); if (!p) return 0;
+    p++;
+    char *e = strchr(p, '"'); if (!e) return 0;
+    size_t len = (size_t)(e - p);
+    if (len >= cap) len = cap - 1;
+    memcpy(out, p, len); out[len] = 0;
+    return out[0] != 0;
+}
+
+static DWORD WINAPI update_thread(LPVOID arg)
+{
+    (void)arg;
+    char tag[64];
+    if (!fetch_latest_tag(tag, sizeof tag)) return 0;
+    wchar_t seen[64] = L"", wtag[64];
+    MultiByteToWideChar(CP_UTF8, 0, tag, -1, wtag, 64);
+    ini_gets(L"General", L"last_update_tag", seen, 64);
+    if (version_gt(tag, CW_VERSION) && wcscmp(seen, wtag)) {     /* newer than this build, and not asked about yet */
+        snprintf(g_update_tag, sizeof g_update_tag, "%s", tag);
+        ini_puts(L"General", L"last_update_tag", wtag);
+        PostMessageW(g_ctl, WM_UPDATE, 1, 0);
+    }
+    return 0;
+}
+
+static void auto_check_update(void)
+{
+    if (!CW_VERSION[0]) return;              /* a local build has no version to compare */
+    HANDLE t = CreateThread(NULL, 0, update_thread, NULL, 0, NULL);
+    if (t) CloseHandle(t);
+}
 static void plat_say(Pet *p, const wchar_t *text, int ticks)
 {
     PetWin *w = PW(p);
@@ -717,6 +982,7 @@ static void show_menu(Pet *p)
     AppendMenuW(sz, MF_STRING | (g_size == SIZE_MEDIUM ? MF_CHECKED : 0), IDM_MEDIUM, L"Medium");
     AppendMenuW(sz, MF_STRING | (g_size == SIZE_BIG ? MF_CHECKED : 0), IDM_BIG, L"Big");
     AppendMenuW(m, MF_POPUP, (UINT_PTR)sz, L"Size");
+    AppendMenuW(m, MF_STRING | (g_discord_on ? MF_CHECKED : 0), IDM_DISCORD, L"Discord status");
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
     if (p) { swprintf(buf, 128, L"Bye %ls", CHARS[p->who].name); AppendMenuW(m, MF_STRING, IDM_BYE_ONE, buf); }
     if (p) AppendMenuW(m, MF_STRING | (default_who() == p->who ? MF_CHECKED : 0), IDM_MAKE_DEFAULT, L"Make default");
@@ -765,6 +1031,8 @@ static void run_frames(void)
     }
     if (now.QuadPart >= g_next) g_next = now.QuadPart + g_frame_q;     /* fell behind (sleep, heavy load): skip, don't spiral */
     busy = 0;
+    /* Update Discord Rich Presence */
+    discord_tick();
 }
 
 /* ------------------------------------------------------------------ input */
@@ -837,6 +1105,15 @@ static LRESULT CALLBACK ctl_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     case WM_TIMER:
         if (wp == TIMER_ID) run_frames();           /* keeps them moving while a menu or a dialog is open */
         return 0;
+    case WM_UPDATE:
+        if (wp && g_update_tag[0]) {
+            wchar_t wtag[64], msg[256];
+            MultiByteToWideChar(CP_UTF8, 0, g_update_tag, -1, wtag, 64);
+            swprintf(msg, 256, L"Clockwise %ls is available! Open the downloads page?", wtag);
+            if (MessageBoxW(NULL, msg, L"Clockwise Update", MB_YESNO | MB_ICONINFORMATION) == IDYES)
+                ShellExecuteW(NULL, L"open", L"https://github.com/gigachadtrey/clockwise-modded/releases/latest", NULL, NULL, SW_SHOW);
+        }
+        return 0;
     case WM_TRAY:
         if (lp == WM_RBUTTONUP || lp == WM_CONTEXTMENU) show_menu(NULL);
         else if (lp == WM_LBUTTONUP)
@@ -906,6 +1183,8 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE prev, LPSTR cmd, int show)
     QueryPerformanceFrequency(&g_qpf);
     g_frame_q = g_qpf.QuadPart / 60;
     LARGE_INTEGER now; QueryPerformanceCounter(&now); g_next = now.QuadPart;
+    discord_init();
+    auto_check_update();
     SetTimer(g_ctl, TIMER_ID, 15, NULL);
 
     MSG msg;
@@ -922,6 +1201,7 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE prev, LPSTR cmd, int show)
         if (!g_quit) run_frames();
     }
     for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive) despawn(&g_pets[i]);
+    discord_shutdown();
     Shell_NotifyIconW(NIM_DELETE, &g_nid);
     timeEndPeriod(1);
     return 0;

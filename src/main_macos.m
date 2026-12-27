@@ -13,12 +13,207 @@
 #import <QuartzCore/QuartzCore.h>
 #include <stdint.h>
 #include <unistd.h>
+#include <errno.h>
+#include <sys/socket.h>
+#include <sys/un.h>
 
 typedef uintptr_t Window;          /* other apps: CGWindowID; our pets: a serial number */
 #define CW_CURSOR_GRAB 1
 #define CW_ROPE 1
 #include "core.h"
 #include "icon_png.h"
+
+/* ------------------------------------------------------------------ Discord Rich Presence IPC */
+/* Discord IPC frame: 4-byte LE opcode, 4-byte LE length, then JSON.
+   Opcodes: 0 handshake, 1 frame, 2 close, 3 ping, 4 pong.
+   Flow: connect to discord-ipc-N, send handshake, wait for the READY frame,
+   only then send SET_ACTIVITY. Pings must be answered with pongs. */
+#define DISCORD_IPC_MAX 4096
+static int g_discord_sock = -1;
+static int g_discord_state;                      /* 0 = offline, 1 = handshake sent, 2 = ready */
+static int g_discord_assets = 1;
+static time_t g_discord_retry_at, g_discord_handshake_at, g_discord_last_set;
+static long long g_discord_start_ms;
+static unsigned char g_discord_rx[DISCORD_IPC_MAX];
+static int g_discord_rxlen;
+#ifdef MSG_NOSIGNAL
+#define CW_SEND_FLAGS MSG_NOSIGNAL
+#else
+#define CW_SEND_FLAGS 0
+#endif
+
+static const char *discord_client_id(void)
+{
+    const char *e = getenv("CLOCKWISE_DISCORD_CLIENT_ID");
+    return (e && *e) ? e : "1586507911167737905";
+}
+
+static int discord_send(int op, const char *json)
+{
+    if (g_discord_sock < 0) return 0;
+    size_t len = strlen(json);
+    unsigned char hdr[8];
+    uint32_t o = (uint32_t)op, l = (uint32_t)len;
+    memcpy(hdr, &o, 4); memcpy(hdr + 4, &l, 4);
+    if (send(g_discord_sock, hdr, 8, CW_SEND_FLAGS) != 8) return 0;
+    if (send(g_discord_sock, json, len, CW_SEND_FLAGS) != (ssize_t)len) return 0;
+    return 1;
+}
+
+static void discord_close(void)
+{
+    if (g_discord_sock >= 0) close(g_discord_sock);
+    g_discord_sock = -1;
+    g_discord_state = 0;
+    g_discord_rxlen = 0;
+}
+
+static void discord_send_activity(void)
+{
+    if (!g_discord_start_ms) g_discord_start_ms = (long long)time(NULL) * 1000LL;
+    char json[768];
+    if (g_discord_assets)
+        snprintf(json, sizeof json,
+            "{\"cmd\":\"SET_ACTIVITY\",\"args\":{\"pid\":%d,\"activity\":{"
+            "\"state\":\"Playing with desktop pets\",\"details\":\"Clockwise & family\","
+            "\"assets\":{\"large_image\":\"clockwise\",\"large_text\":\"Clockwise\"},"
+            "\"timestamps\":{\"start\":%lld},\"instance\":false}},\"nonce\":\"cw-1\"}",
+            (int)getpid(), g_discord_start_ms);
+    else
+        snprintf(json, sizeof json,
+            "{\"cmd\":\"SET_ACTIVITY\",\"args\":{\"pid\":%d,\"activity\":{"
+            "\"state\":\"Playing with desktop pets\",\"details\":\"Clockwise & family\","
+            "\"timestamps\":{\"start\":%lld},\"instance\":false}},\"nonce\":\"cw-1\"}",
+            (int)getpid(), g_discord_start_ms);
+    g_discord_last_set = time(NULL);
+    if (!discord_send(1, json)) discord_close();
+}
+
+static int discord_try_path(const char *path)
+{
+    int fd = socket(AF_UNIX, SOCK_STREAM, 0);
+    if (fd < 0) return 0;
+    int nosig = 1; setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &nosig, sizeof nosig);
+    struct sockaddr_un addr;
+    memset(&addr, 0, sizeof addr);
+    addr.sun_family = AF_UNIX;
+    if (strlen(path) >= sizeof(addr.sun_path)) { close(fd); return 0; }
+    strcpy(addr.sun_path, path);
+    if (connect(fd, (struct sockaddr *)&addr, sizeof addr) != 0) { close(fd); return 0; }
+    g_discord_sock = fd;
+    return 1;
+}
+
+static int discord_connect(void)
+{
+    const char *tmp = getenv("TMPDIR");
+    const char *home = getenv("HOME");
+    for (int i = 0; i < 10; i++) {
+        char path[512];
+        int ok = 0;
+        if (tmp && *tmp) { snprintf(path, sizeof path, "%s/discord-ipc-%d", tmp, i); ok = discord_try_path(path); }
+        if (!ok && tmp && *tmp) { snprintf(path, sizeof path, "%s/.discord/discord-ipc-%d", tmp, i); ok = discord_try_path(path); }
+        if (!ok && home && *home) { snprintf(path, sizeof path, "%s/.discord/ipc-%d", home, i); ok = discord_try_path(path); }
+        if (!ok) { snprintf(path, sizeof path, "/tmp/discord-ipc-%d", i); ok = discord_try_path(path); }
+        if (!ok) continue;
+        g_discord_rxlen = 0;
+        g_discord_state = 1;
+        char json[128];
+        snprintf(json, sizeof json, "{\"v\":1,\"client_id\":\"%s\"}", discord_client_id());
+        if (!discord_send(0, json)) { discord_close(); continue; }
+        g_discord_handshake_at = time(NULL);
+        return 1;
+    }
+    return 0;
+}
+
+static void discord_frame(uint32_t op, char *msg)
+{
+    if (op == 3) { if (!discord_send(4, msg)) discord_close(); return; }   /* ping -> pong */
+    if (op == 2) { discord_close(); return; }                              /* closed by Discord */
+    if (op != 1) return;                                                   /* frame (READY / command replies) */
+    if (strstr(msg, "\"READY\"")) {
+        g_discord_state = 2;
+        discord_send_activity();
+        return;
+    }
+    if (g_discord_state == 1) { discord_close(); return; }                 /* handshake refused */
+    if (strstr(msg, "\"evt\":\"ERROR\"") || strstr(msg, "\"evt\": \"ERROR\"")) {
+        if (g_discord_assets) { g_discord_assets = 0; discord_send_activity(); }   /* no art asset on the app: text only */
+        return;
+    }
+    /* SET_ACTIVITY replies echo the accepted activity. If our large_image is missing from the echo,
+       the Discord app has no art asset saved under that name (Discord silently drops images it doesn't
+       know) - resend once without assets so the presence still says something useful. */
+    if (g_discord_assets && strstr(msg, "SET_ACTIVITY") && strstr(msg, "\"application_id\"") &&
+        !strstr(msg, "\"large_image\"")) {
+        g_discord_assets = 0;
+        discord_send_activity();
+    }
+}
+
+/* Non-blocking read of Discord's replies: answers pings, catches close/ERROR frames and READY. */
+static void discord_poll(void)
+{
+    while (g_discord_sock >= 0) {
+        if (g_discord_rxlen >= (int)sizeof g_discord_rx) { discord_close(); return; }
+        ssize_t n = recv(g_discord_sock, g_discord_rx + g_discord_rxlen,
+                         sizeof g_discord_rx - (size_t)g_discord_rxlen, MSG_DONTWAIT);
+        if (n < 0) {
+            if (errno == EAGAIN || errno == EWOULDBLOCK) break;
+            if (errno == EINTR) continue;
+            discord_close();
+            return;
+        }
+        if (n == 0) { discord_close(); return; }
+        g_discord_rxlen += (int)n;
+        int off = 0;
+        while (g_discord_rxlen - off >= 8) {
+            uint32_t op = 0, len = 0;
+            memcpy(&op, g_discord_rx + off, 4);
+            memcpy(&len, g_discord_rx + off + 4, 4);
+            if (len > sizeof g_discord_rx - 8) { discord_close(); return; }
+            if ((uint32_t)(g_discord_rxlen - off - 8) < len) break;
+            char msg[DISCORD_IPC_MAX];
+            memcpy(msg, g_discord_rx + off + 8, len);
+            msg[len] = 0;
+            off += 8 + (int)len;
+            discord_frame(op, msg);
+        }
+        if (g_discord_sock < 0) return;
+        if (off) { memmove(g_discord_rx, g_discord_rx + off, (size_t)(g_discord_rxlen - off)); g_discord_rxlen -= off; }
+    }
+}
+
+static void discord_init(void)
+{
+    g_discord_retry_at = 0;
+}
+
+static void discord_shutdown(void)
+{
+    discord_close();
+}
+
+static void discord_tick(void)
+{
+    if (!g_discord_on) { discord_close(); g_discord_retry_at = 0; return; }   /* closing clears the status */
+    time_t now = time(NULL);
+    if (g_discord_sock < 0) {
+        if (now < g_discord_retry_at) return;
+        if (!discord_connect()) { g_discord_retry_at = now + 3; return; }
+        return;                                   /* wait for READY on a later tick */
+    }
+    discord_poll();
+    if (g_discord_sock < 0) { g_discord_retry_at = now + 3; return; }
+    if (g_discord_state == 1 && now - g_discord_handshake_at > 5) {
+        discord_close();
+        g_discord_retry_at = now + 3;
+        return;
+    }
+    if (g_discord_state == 2 && now - g_discord_last_set >= 15)
+        discord_send_activity();                  /* periodic refresh */
+}
 
 /* ------------------------------------------------------------------ small helpers */
 static NSString *wstr(const wchar_t *w)
@@ -765,6 +960,7 @@ static NSMenu *build_menu(Pet *p)
     add_item(sz, @"Medium", IDM_MEDIUM, g_size == SIZE_MEDIUM);
     add_item(sz, @"Big", IDM_BIG, g_size == SIZE_BIG);
     add_sub(m, @"Size", sz);
+    add_item(m, @"Discord status", IDM_DISCORD, g_discord_on);
     add_sep(m);
     if (p) add_item(m, [@"Bye " stringByAppendingString:name], IDM_BYE_ONE, 0);
     if (p) add_item(m, @"Make default", IDM_MAKE_DEFAULT, default_who() == p->who);
@@ -897,7 +1093,7 @@ static void wave_all(void)
 @property (strong) NSStatusItem *status;
 @end
 @implementation CWApp
-- (void)tick:(NSTimer *)t { (void)t; run_frames(); }
+- (void)tick:(NSTimer *)t { (void)t; run_frames(); discord_tick(); }
 - (void)statusClicked:(id)sender
 {
     (void)sender;
@@ -964,6 +1160,7 @@ int main(int argc, char **argv)
         spawn(default_who(), NULL);
         status_init(app);
         g_next = CACurrentMediaTime();
+        discord_init();
         NSTimer *timer = [NSTimer timerWithTimeInterval:FRAME_REAL target:app selector:@selector(tick:) userInfo:nil repeats:YES];
         [NSRunLoop.mainRunLoop addTimer:timer forMode:NSRunLoopCommonModes];    /* keeps them moving while a menu or dialog is open */
 #ifdef CLOCKWISE_TESTHOOK
@@ -971,5 +1168,6 @@ int main(int argc, char **argv)
 #endif
         [NSApp run];
     }
+    discord_shutdown();
     return 0;
 }

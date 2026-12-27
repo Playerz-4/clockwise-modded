@@ -22,7 +22,13 @@
 #endif
 #include "frames.h"
 #include "pixels.h"
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "puff.h"
+#ifdef __cplusplus
+}
+#endif
 #include "physics.h"
 #include "sprites.h"
 #include "lines.h"
@@ -69,7 +75,7 @@ static double g_dt = 1.0 / 60.0;     /* simulated seconds per frame (slow motion
 enum { IDM_SAY = 100, IDM_WAVE, IDM_SIT, IDM_FOLLOW, IDM_HEAD, IDM_TINY, IDM_MEDIUM, IDM_BIG,
        IDM_BYE_ONE, IDM_BYE_ALL, IDM_JUMP, IDM_HANG, IDM_EDGE, IDM_ACC_CLEAR, IDM_CUSTOM_LOAD, IDM_CUSTOM_DEL,
        IDM_GUN, IDM_GUNSND, IDM_CLEAN, IDM_REVIVE, IDM_PATCH, IDM_REVIVE_ALL, IDM_CGRAB,
-       IDM_BRING = 200, IDM_SET = 300, IDM_ACT = 400, IDM_ACC = 500, IDM_CSLOT = 600, IDM_CSIZE = 610, IDM_WEAPON = 620, IDM_BYE_OTHERS = 701, IDM_MAKE_DEFAULT = 702,
+       IDM_BRING = 200, IDM_SET = 300, IDM_ACT = 400, IDM_ACC = 500, IDM_CSLOT = 600, IDM_CSIZE = 610, IDM_WEAPON = 620, IDM_BYE_OTHERS = 701, IDM_MAKE_DEFAULT = 702, IDM_DISCORD = 703,
        IDM_WITH = 950 /* + who */, IDM_WITH_N = 990 /* + 2,3,4, or 0 for a lot */ };     /* (700 is the front ends' "bring all") */
 #define IDM_ROPE 850            /* + who: tie / untie that friend to the cursor */
 #define IDM_ROPE_CLEAR 880
@@ -315,6 +321,9 @@ static Pet *evil_wearer(void) { for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i
 /* somebody touched / picked up / told this friend something: whoever wears the head zaps them */
 static void evil_touch(Pet *p) { if (p->alive && !p->evil && !p->popping && p->st != ST_BYE && evil_wearer()) g_zapq |= 1u << p->who; }
 static uint32_t *g_words[SET_COUNT];
+#ifdef __cplusplus
+extern "C"
+#endif
 const unsigned char *cw_blob(int i, unsigned long *len);   /* a character's compressed pixels: art_blobs.c, or main.c's resources */
 static unsigned g_frame;
 static int g_gun, g_weapon, g_gun_sound = 1;
@@ -753,6 +762,7 @@ static void need_frame(Pet *p, int fi, int i)
 static void rot2(double phi, double x, double y, double *ox, double *oy);
 static double half_w(Pet *p) { return FS(p)->half_w * p->s; }
 static double ground_y(Pet *p) { return p->plat ? (double)p->plat_wt : (double)p->work_b; }
+
 static double win_x(Pet *p) { return p->px - CV_W * 0.5 * p->s; }
 static double win_y(Pet *p) { return p->py - CV_GROUND * p->s + p->hop; }
 static double as_x(Pet *p) { return p->fw * 0.5; }               /* feet anchor in sprite pixels */
@@ -3806,8 +3816,10 @@ static void plat_blood_clear(void);
 static int default_who(void) { int w = ini_get(L"General", L"default_pet", 0); return w >= 0 && w < WHO_COUNT ? w : 0; }
 static void hang_with(Pet *p, int other);
 static void hang_group(Pet *p, int count);
+static int g_discord_on = 1;       /* "Discord status" in the menu (front ends that have it define CW_DISCORD) */
 static void handle_cmd(Pet *p, int cmd)
 {
+    if (cmd == IDM_DISCORD) { g_discord_on = !g_discord_on; ini_put(L"General", L"discord", g_discord_on); return; }
     if (p && cmd >= IDM_WITH && cmd < IDM_WITH + WHO_COUNT) { evil_touch(p); hang_with(p, cmd - IDM_WITH); return; }
     if (p && cmd >= IDM_WITH_N && cmd < IDM_WITH_N + 5) { evil_touch(p); hang_group(p, cmd - IDM_WITH_N); return; }
     if (cmd == IDM_MAKE_DEFAULT) { if (p) { ini_put(L"General", L"default_pet", p->who); say(p, L"i'm first now", 45); } return; }
@@ -3960,6 +3972,7 @@ static void core_init(void)
     g_weapon = ini_get(L"Gun", L"weapon", GUN_PISTOL);
     if (g_weapon < 0 || g_weapon >= GUN_COUNT) g_weapon = GUN_PISTOL;
     g_gun_sound = ini_get(L"Gun", L"sound", 1) != 0;
+    g_discord_on = ini_get(L"General", L"discord", 1) != 0;
 #ifdef CW_CURSOR_GRAB
     g_cgrab = ini_get(L"General", L"cursor_grab", 1) != 0;
 #ifdef CW_ROPE
