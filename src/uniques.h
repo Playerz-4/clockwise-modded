@@ -3,7 +3,7 @@
  * up. Props are painted into the pet's own picture (uq_draw, from dressed()), in "grid units" measured from the feet,
  * x forwards and y up. Anything that falls, bounces, swings or hops is integrated with gravity. Included by winplay.h. */
 enum { UQ_NONE, UQ_REWIND, UQ_FAST, UQ_SWEEP, UQ_YOYO, UQ_CAN, UQ_MIRROR, UQ_BOX, UQ_TEA, UQ_DIRT,      /* order = CHARS */
-       UQ_LAPTOP, UQ_SHOTGUN, UQ_SANDWICH, UQ_REBOOT, UQ_VISOR, UQ_CAT, UQ_CASTLE, UQ_TRAIN, UQ_RAM, UQ_FISH, UQ_MINES, UQ_PJSK, UQ_MILK, UQ_IPOD, UQ_BOOK, UQ_BOOM, UQ_GOLD, UQ_SAW, UQ_COCO, UQ_CHEESE, UQ_PARTNER };
+       UQ_LAPTOP, UQ_SHOTGUN, UQ_SANDWICH, UQ_REBOOT, UQ_VISOR, UQ_CAT, UQ_CASTLE, UQ_TRAIN, UQ_RAM, UQ_FISH, UQ_MINES, UQ_PJSK, UQ_MILK, UQ_IPOD, UQ_BOOK, UQ_BOOM, UQ_GOLD, UQ_SAW, UQ_COCO, UQ_CHEESE, UQ_ICE, UQ_VOLLEY, UQ_BOGO, UQ_TV, UQ_PARTNER };
 #ifndef __cplusplus
 _Static_assert(UQ_WINGS == UQ_PARTNER + 1, "UQ_WINGS");
 #endif
@@ -35,6 +35,16 @@ static void pic_fill(Pic *c, double x, double y, double w, double h, uint32_t co
     double a = c->ox + c->dir * x * c->s, b = c->ox + c->dir * (x + w) * c->s;
     int x0 = (int)fmin(a, b), x1 = (int)fmax(a, b), y0 = (int)(c->oy - (y + h) * c->s), y1 = (int)(c->oy - y * c->s);
     for (int yy = y0; yy < y1; yy++) for (int xx = x0; xx < x1; xx++) pic_px(c, xx, yy, col);
+}
+static void pic_tint(Pic *c, double x, double y, double w, double h, uint32_t col)                    /* see-through: over the pet and the empty space round it */
+{
+    double a = c->ox + c->dir * x * c->s, b = c->ox + c->dir * (x + w) * c->s;
+    int x0 = (int)fmax(0, fmin(a, b)), x1 = (int)fmin(c->w, fmax(a, b)), y0 = (int)fmax(0, c->oy - (y + h) * c->s), y1 = (int)fmin(c->h, c->oy - y * c->s);
+    for (int yy = y0; yy < y1; yy++) for (int xx = x0; xx < x1; xx++) {
+        uint32_t *d = &c->px[(size_t)yy * c->w + xx], o = 0;
+        for (int k = 0; k < 32; k += 8) o |= (((*d >> k & 255) + (col >> k & 255)) / 2) << k;       /* half and half (premultiplied) */
+        *d = o;
+    }
 }
 static void pic_box(Pic *c, double x, double y, double w, double h, uint32_t col) { pic_fill(c, x - 1.5, y - 1.5, w + 3, h + 3, INK); pic_fill(c, x, y, w, h, col); }
 /* tiny 3x5 letters, never mirrored; centred on grid x */
@@ -132,8 +142,8 @@ static int start_unique_any(Pet *p)
         say(p, L"hold on", 25); return 1;
     }
     int custom = p->who >= WHO_CUSTOM0;
-    if (p->who < 0 || (p->who >= 17 && p->who != WHO_SINGUS && p->who != WHO_JASON && p->who != WHO_SETH && p->who != WHO_MACE && p->who != WHO_AFFECTION && p->who != WHO_ELENA && p->who != WHO_PINK && p->who != WHO_PLUM && p->who != WHO_SEBITA && p->who != WHO_BAD && p->who != WHO_COCO && p->who != WHO_AIDEN && !custom) /* one per character */ || !uq_free(p)) return 0;
-    int kind = custom ? g_cust[p->who - WHO_CUSTOM0].action : p->who == WHO_DEW ? UQ_MILK : p->who == WHO_PINK ? UQ_IPOD : p->who == WHO_SINGUS ? UQ_RAM : p->who == WHO_JASON ? UQ_MIRROR : p->who == WHO_PLUM ? UQ_BOOM : p->who == WHO_SEBITA ? UQ_GOLD : p->who == WHO_BAD ? UQ_SAW : p->who == WHO_COCO ? UQ_COCO : p->who == WHO_AIDEN ? UQ_CHEESE : p->who == WHO_SETH ? UQ_BOOK : p->who == WHO_MACE ? UQ_CAN : p->who == WHO_AFFECTION ? UQ_SWEEP : p->who == WHO_ELENA ? UQ_FISH + rnd(0, 2) : p->who + 1;
+    if (p->who < 0 || (p->who >= 17 && p->who != WHO_SINGUS && p->who != WHO_JASON && p->who != WHO_SETH && p->who != WHO_MACE && p->who != WHO_AFFECTION && p->who != WHO_ELENA && p->who != WHO_PINK && p->who != WHO_PLUM && p->who != WHO_SEBITA && p->who != WHO_BAD && p->who != WHO_COCO && p->who != WHO_AIDEN && p->who != WHO_CRYOGEN && p->who != WHO_OCTAGON && p->who != WHO_NORMAL && p->who != WHO_GURT && !custom) /* one per character */ || !uq_free(p)) return 0;
+    int kind = custom ? g_cust[p->who - WHO_CUSTOM0].action : p->who == WHO_DEW ? UQ_MILK : p->who == WHO_PINK ? UQ_IPOD : p->who == WHO_SINGUS ? UQ_RAM : p->who == WHO_JASON ? UQ_MIRROR : p->who == WHO_PLUM ? UQ_BOOM : p->who == WHO_SEBITA ? UQ_GOLD : p->who == WHO_BAD ? UQ_SAW : p->who == WHO_COCO ? UQ_COCO : p->who == WHO_AIDEN ? UQ_CHEESE : p->who == WHO_CRYOGEN ? UQ_ICE : p->who == WHO_OCTAGON ? UQ_VOLLEY : p->who == WHO_NORMAL ? UQ_BOGO : p->who == WHO_GURT ? UQ_TV : p->who == WHO_SETH ? UQ_BOOK : p->who == WHO_MACE ? UQ_CAN : p->who == WHO_AFFECTION ? UQ_SWEEP : p->who == WHO_ELENA ? UQ_FISH + rnd(0, 2) : p->who + 1;
     if (kind <= UQ_NONE || kind >= UQ_PARTNER) return 0;
     if (p->who == WHO_YOTTSU && kind == UQ_YOYO && rnd(0, 1) && start_heli(p)) return 1;                                                     /* Yottsu's other one */
     if (kind == UQ_FAST) { if (ga_target(p, 700) < 0 || !start_gang(GX_YAMS, p->who)) return 0; say(p, L"YAM TIME!!", 45); return 1; }          /* Counterclockwise */
@@ -158,10 +168,14 @@ static int start_unique_any(Pet *p)
     if (kind == UQ_REWIND || kind == UQ_FAST) { p->facing = p->px - l > r - p->px ? -1 : 1; g_uqh_n = 0; }
     static const wchar_t *const line[] = { L"watch my hands go round", L"fast forwarddd!!", L"i should tidy up.", L"wanna see a trick?", L"white monster time",
         L"my hair is perfect today.", L"box time :3", L"tea time? \x2665", L"see ya", L"ok let me push this", L"free lunch bro", L"sandwich time, bonjour",
-        L"Rebooting RockOS...", L"visor test~", L"here kitty kitty", 0, L"Tunnelbanan!", L"upgrade time", L"gone fishing", L"minesweeper time", L"one quick song", L"milk break", L"put the song on", L"reading time", 0, L"ooh, shiny", L"time to cut some wood", L"watch this", L"snack time" };
+        L"Rebooting RockOS...", L"visor test~", L"here kitty kitty", 0, L"Tunnelbanan!", L"upgrade time", L"gone fishing", L"minesweeper time", L"one quick song", L"milk break", L"put the song on", L"reading time", 0, L"ooh, shiny", L"time to cut some wood", L"watch this", L"snack time", L"brrr", L"FIRE EVERYTHING", L"sorting time", L"my show is on" };
     if (p->who == WHO_SETH) say(p, L"Scheduled reading. It's in the plan.", 50);
     else if (p->who == WHO_SEBITA) say(p, L"Behold, gentleman.", 50);
     else if (p->who == WHO_BAD) say(p, L"time to do a bad thing", 50);
+    else if (p->who == WHO_GURT) say(p, L"SOUTH PARK IS ON 🥶👌", 50);
+    else if (p->who == WHO_OCTAGON) say(p, L"testing all cannons", 50);
+    else if (p->who == WHO_NORMAL) say(p, L"im going to use bogo sort btw", 50);
+    else if (p->who == WHO_CRYOGEN) say(p, L"minus 196. watch this =3", 50);
     else if (p->who == WHO_AIDEN) say(p, L"yo who left cheese here", 50);
     else if (p->who == WHO_COCO) say(p, L"Hello, these are my friends", 50);
     else if (p->who == WHO_AFFECTION) say(p, L"Oki cleaning time. For science.", 50);
@@ -432,6 +446,26 @@ static int uq_step(Pet *p)
         if (t == 4 * sec) { p->uq_ph = 1; p->uq_a = 0; p->uq_v = 0; say(p, L"now there are two", 55); }
         if (p->uq_ph) { p->frame = F_STAND; p->uq_v += uq_grav(p); p->uq_a += p->uq_v; if (p->uq_a > 38) { p->uq_a = 38; p->uq_v = 0; } }
         return t < 6 * sec;
+    case UQ_VOLLEY:                                     /* three full rounds from every cannon at once; the shells drop and roll */
+        p->frame = t % sec < sec / 6 && t >= sec && t < 4 * sec ? F_SURPRISED : F_STAND;
+        if (t >= sec && t < 4 * sec && t % sec == 0) { p->uq_ph++; for (int i = 0; i < 8; i++) { double a = (i + 0.5) * M_PI / 4; uq_bit(p, 18, uq_headx(p, F_STAND) + 44 * cos(a), uq_heady(p, F_STAND) + 44 * sin(a), 5.5 * cos(a), 5.5 * sin(a) + 1); } }
+        if (t == 4 * sec + sec / 2) say(p, L"all 30 cannons work. hi", 55);
+        return t < 6 * sec;
+    case UQ_TV:                                         /* sits down in front of a little telly and laughs at it */
+        p->frame = (t / 3) % 28 == 0 ? F_SIT_BLINK : F_SIT;
+        if (t == 3 * sec) say(p, L"HAHAHA 💀💀", 45);
+        if (t == 5 * sec + sec / 2) say(p, L"ok next episode ✌️", 50);
+        return t < 7 * sec;
+    case UQ_BOGO:                                       /* shuffles the bars, looks, shuffles again. It is never sorted */
+        p->frame = t < 5 * sec ? XF_ANIM(AN_POINT, 0) : F_STAND;
+        if (t % (sec / 3) == 0 && t < 5 * sec) p->uq_ph++;
+        if (t == 5 * sec) say(p, L"still not sorted. you know what happens", 65);
+        return t < 7 * sec;
+    case UQ_ICE:                                        /* frost climbs up, a solid block, it rattles and bursts */
+        p->frame = t < sec ? XF_ANIM(AN_SHIVER, (t / 3) % 2) : t < 4 * sec ? F_STAND : XF_ANIM(AN_CHEER, (t / 5) % 2);
+        if (t < sec && t % 3 == 0) uq_bit(p, 16, rnd(-34, 34), 120, 0, 0);
+        if (t == 4 * sec) { for (int i = 0; i < UQ_BITS; i++) { p->bit[i].kind = 0; uq_bit(p, 17, rnd(-26, 26), rnd(10, 100), 0.2 * rnd(-24, 24), 0.2 * rnd(4, 30)); } say(p, L"boom. my final verdict is cold", 60); }
+        return t < 6 * sec;
     case UQ_CHEESE:                                     /* sniffs at a wedge of cheese, then eats it bite by bite */
         p->frame = t < sec ? XF_ANIM(AN_HOLD, 0) : p->uq_ph >= 5 ? F_STAND : XF_ANIM(AN_SIP, (t / (sec / 3)) % 2);
         if (t > sec && t % (sec * 3 / 4) == 0 && p->uq_ph < 5) { p->uq_ph++; for (int i = 0; i < 3; i++) uq_bit(p, 15, uq_hx(p, p->frame), uq_hy(p, p->frame), 0.2 * rnd(-6, 8), 0.2 * rnd(0, 8)); if (p->uq_ph == 5) say(p, L"cheese was fire ngl 😭", 55); }
@@ -582,6 +616,40 @@ static void uq_draw(Pet *p, uint32_t *buf, int fr)
         pic_line(&c, 28, 42 - dr * 0.1, 51 - gap, 42 - dr, 3.4, 0xffd9a866u); pic_line(&c, 53 + gap, 42 - dr, 82, 42 - dr * 0.1, 3.4, 0xffd9a866u);
         if (!p->uq_ph) { pic_fill(&c, 50, 42 - 3.4, 4, 6.8, 0xffd9a866u); pic_fill(&c, 51.4, 45.4 - 6.8 * cut, 1.4, 6.8 * cut, INK); }
         for (int i = 0; i < UQ_BITS; i++) if (p->bit[i].kind) { UqBit *b = &p->bit[i]; if (b->kind == 14) pic_blob(&c, b->x, b->y, b->x - b->vx * 0.7, b->y - b->vy * 0.7, 0.8, 0xffffd23cu); else pic_blob(&c, b->x, b->y, b->x, b->y, 1.3, 0xffe8c890u); }
+        break; }
+    case UQ_VOLLEY: {
+        double k = t >= sec && t < 4 * sec ? (t % sec) / (sec / 5.0) : 9;
+        if (k < 1) for (int i = 0; i < 8; i++) { double a = (i + 0.5) * M_PI / 4, x = ex + 46 * cos(a), y = ey + 46 * sin(a); if (y < 8) continue; pic_disc(&c, x, y, 6.5 - 3 * k, 0xffffb428u); pic_blob(&c, x, y, x, y, 3 - k, 0xfffff6c0u); }
+        for (int i = 0; i < UQ_BITS; i++) if (p->bit[i].kind) pic_disc(&c, p->bit[i].x, p->bit[i].y, 2.8, 0xffa179ffu);
+        break; }
+    case UQ_TV: {
+        double x = 46, y = 8; static const uint32_t col[] = { 0xffe8584au, 0xfff29a3cu, 0xff58b46cu, 0xff5a86e0u };
+        for (int d = -1; d <= 1; d += 2) { pic_line(&c, x + 18 + d * 9, y - 1, x + 18 + d * 13, 2, 1.4, 0xff6b4a30u); pic_line(&c, x + 18, y + 31, x + 18 + d * 9, y + 43, 0.6, 0xffc8ccd4u); }
+        pic_box(&c, x, y, 36, 30, 0xff8a5f3cu); pic_box(&c, x + 3, y + 5, 24, 21, (t / (sec * 3 / 2)) % 2 ? 0xffbfe4f8u : 0xfff6dca0u);
+        pic_fill(&c, x + 3, y + 5, 24, 5, 0xfff4f7fau);                              /* snow, and four little round things bobbing about */
+        for (int i = 0; i < 4; i++) { double bx = x + 6.4 + i * 5.7, by = y + 10 + (((t / 4 + i) % 3) == 0 ? 1.6 : 0); pic_blob(&c, bx, by, bx, by + 1, 2.3, col[i]); pic_blob(&c, bx, by + 4.6, bx, by + 4.6, 2, 0xfff3cfa8u); }
+        pic_disc(&c, x + 31.6, y + 22, 1.2, 0xffe6e0d4u); pic_disc(&c, x + 31.6, y + 15, 1.2, 0xffe6e0d4u);
+        break; }
+    case UQ_BOGO: {
+        double by = fmin(ey + er + 10, 146 - 42), bx = -38; int v[9]; for (int i = 0; i < 9; i++) v[i] = i + 1;
+        for (int i = 8; i > 0; i--) { int j = (int)(ms_hash(i, p->uq_ph + 11) % (unsigned)(i + 1)), q = v[i]; v[i] = v[j]; v[j] = q; }
+        int ok = 1; for (int i = 0; i < 8; i++) if (v[i] > v[i + 1]) ok = 0; if (ok) { v[0] = 9; v[8] = 1; }
+        pic_box(&c, bx, by, 76, 40, 0xff14181cu);
+        for (int i = 0; i < 9; i++) pic_fill(&c, bx + 3 + i * 7.9, by + 3, 6.6, v[i] * 3.7, t >= 5 * sec ? 0xffe0505cu : 0xff6cc8f0u);
+        break; }
+    case UQ_ICE: {
+        double top = fmin(ey + er + 14, 132), h = top * clampd((t - sec / 2) / (1.5 * sec), 0, 1), sh = t > 3 * sec ? ((t / 2) % 2 ? 1.6 : -1.6) : 0, w = 35;
+        if (t < 4 * sec && h > 3) {
+            pic_tint(&c, sh - w, 0, 2 * w, h, 0xff8fd8f8u);
+            pic_blob(&c, sh - w, 1, sh - w, h, 1.3, INK); pic_blob(&c, sh + w, 1, sh + w, h, 1.3, INK); pic_blob(&c, sh - w, h, sh + w, h, 1.3, INK); pic_blob(&c, sh - w, 1, sh + w, 1, 1.3, INK);
+            if (h > 30) { pic_blob(&c, sh - w + 5, h - 6, sh - w + 5, h - 22, 1.3, 0xffffffffu); pic_blob(&c, sh - w + 10, h - 6, sh - w + 10, h - 12, 1.1, 0xffffffffu); }
+            if (t > 3 * sec) { pic_blob(&c, sh + 4, h, sh - 4, h - 22, 0.8, 0xffffffffu); pic_blob(&c, sh - 4, h - 22, sh + 12, h - 44, 0.8, 0xffffffffu); pic_blob(&c, sh + 12, h - 44, sh + 2, h - 66, 0.8, 0xffffffffu); pic_blob(&c, sh + 12, h - 44, sh + w, h - 52, 0.8, 0xffffffffu); }
+        }
+        for (int i = 0; i < UQ_BITS; i++) if (p->bit[i].kind) {
+            UqBit *b = &p->bit[i];
+            if (b->kind == 17) pic_line(&c, b->x - 2, b->y - 1, b->x + 2, b->y + 1.5, 2.2, i % 2 ? 0xffb8e8fcu : 0xff8fd8f8u);
+            else for (int k = 0; k < 3; k++) { double a = k * M_PI / 3 + 0.3; pic_blob(&c, b->x - 3 * cos(a), b->y - 3 * sin(a), b->x + 3 * cos(a), b->y + 3 * sin(a), 0.7, 0xffe4f6ffu); }
+        }
         break; }
     case UQ_CHEESE: {
         double w = 24 - p->uq_ph * 4.8;

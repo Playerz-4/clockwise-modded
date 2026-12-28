@@ -1232,7 +1232,7 @@ static const wchar_t *SG_PATCH[] = { L"thanks", L"ok better", L"patched", L"good
 
 /* ============================================================ conversations
  * a starts, b answers; `who` says who speaks each line ('a' or 'b'). Any pair can also be started by b (roles swap). */
-enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_JASON, WHO_SETH, WHO_MACE, WHO_AFFECTION, WHO_ELENA, WHO_PINK, WHO_PLUM, WHO_SEBITA, WHO_BAD, WHO_COCO, WHO_AIDEN, WHO_CUSTOM0,
+enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_JASON, WHO_SETH, WHO_MACE, WHO_AFFECTION, WHO_ELENA, WHO_PINK, WHO_PLUM, WHO_SEBITA, WHO_BAD, WHO_COCO, WHO_AIDEN, WHO_CRYOGEN, WHO_OCTAGON, WHO_NORMAL, WHO_GURT, WHO_CUSTOM0,
        WHO_COUNT = WHO_CUSTOM0 + CW_CUSTOM };      /* the last ones are the user's own characters (custom.h) */
 typedef struct { int a, b; const char *who; const wchar_t *l[6]; } Convo;
 
@@ -1507,6 +1507,21 @@ static const Convo CONVOS[] = {
     { WHO_AIDEN, WHO_PINK, "abab", { L"why are you looking at my ears", L"I'm a cat 😼", L"wait what", L"5 vbucks and I'll forget I saw you 👌" } },
     { WHO_AIDEN, WHO_COCO, "aba", { L"bro has no face 😭", L"I am tuff", L"ok valid" } },
     { WHO_AIDEN, WHO_CLOCKWISE, "aba", { L"what time is it", L"c,heese o'clock!", L"say less" } },
+    { WHO_CRYOGEN, WHO_CIRCUIT, "aba", { L"is that the original circuit", L"bro what do you mean original", L"just checking =3" } },
+    { WHO_CRYOGEN, WHO_PINK, "abab", { L"Meow =3", L"Meow 😼", L"Meow.", L"ok that will be 5 vbucks 👌" } },
+    { WHO_CRYOGEN, WHO_PLAYERZ, "aba", { L"nice blocks. 2016?", L"Hm, Older", L"respect" } },
+    { WHO_CRYOGEN, WHO_AIDEN, "abab", { L"a mouse", L"bro why are you looking at me like that 😭", L"no reason =3", L"GNG" } },
+    { WHO_CRYOGEN, WHO_ROCK, "abab", { L"finally someone dressed for this", L"RockOS runs great in the cold!", L"does it run great anywhere else", L"Soon!" } },
+    { WHO_OCTAGON, WHO_ROCK, "abab", { L"octagonos is better than rockos", L"RockOS is actually released!", L"octagonos has eight sides", L"...I'll add sides in 1.11" } },
+    { WHO_OCTAGON, WHO_BURRITO, "aba", { L"hi fellow floating thing", L"burrito!", L"understood" } },
+    { WHO_OCTAGON, WHO_NORMAL, "abab", { L"i can install macos on a vm", L"i use windows 11 btw", L"i can install that on a vm too", L"thats normal" } },
+    { WHO_NORMAL, WHO_CRYOGEN, "aba", { L"An ice core is a core sample", L"are you talking about me", L"typically removed from an ice sheet" } },
+    { WHO_NORMAL, WHO_COCO, "abab", { L"im normal btw", L"I am coconut", L"thats also normal", L"Thank you" } },
+    { WHO_NORMAL, WHO_TREY, "aba", { L"can i sort your github repos", L"with what", L"bogo sort" } },
+    { WHO_GURT, WHO_TREY, "abab", { L"yo", L"yo gurt", L"south park tonight?", L"bro its 2 pm" } },
+    { WHO_GURT, WHO_PINK, "abab", { L"another cat 🥶👌", L"5 vbucks to talk to me", L"wtf bro", L"ok 3 vbucks 😿" } },
+    { WHO_GURT, WHO_CRYOGEN, "aba", { L"Is that true", L"I haven't said anything", L"Are you sure" } },
+    { WHO_GURT, WHO_NORMAL, "aba", { L"what's on tv", L"RTP1 btw", L"is that the south park channel" } },
     { WHO_PINK, WHO_CICI, "aba", { L"Cat ears vs fox ears GO 😼", L"fox wins!! :3", L"Rigged 😭😭" } },
 };
 /* Burrito character lines - added for CHAR_LINES(BU) expansion */
@@ -1985,6 +2000,134 @@ static const wchar_t *AI_MOURN[] = { L"NAH GET UP BRO 😭", L"this isnt funny g
 static const wchar_t *AI_REVIVE[] = { L"im so back", L"light work", L"wait i died??" };
 static const wchar_t *AI_PATCH[] = { L"ty gng", L"W bro ✌️", L"locked in again" };
 
+/* ============================================================ Cryogen: a very cold snow leopard, gives final verdicts, threatens bans, takes it back */
+static const wchar_t *CG_IDLE[] = { L"Meow =3", L"my final verdict is yes", L"boom", L"this desktop is kinda tuff but eh", L"I'm not even cold", L"Ok buddy", L"that sounds kinda distorted", L"you're doing EVERYTHING atp", L"honestly? was too complex", L"I'm joking. unless", L"Frutiger Aero desktop when", L"does anyone else hear a fan", L"actually I'm boutta take a nap", L"cough cough", L"oh god you'd have to replicate everything", L"2016 was a good year for blocks", L"I could freeze that. just saying", L"that's kinda simplified", L"the ears are load bearing", L"Hi guys" };
+static const wchar_t *CG_CLICK[] = { L"Yeah", L"ahem", L"Yes?", L"Meow?" };
+static const wchar_t *CG_DRAG[] = { L"put me down or you're banned", L"where are we going big boi", L"NOT by the ears", L"Ok buddy" };
+static const wchar_t *CG_THROWN[] = { L"OH GOD", L"YOU'RE BANNED", L"aren't YOU the one who should be thrown", L"MEOWWW" };
+static const wchar_t *CG_LAND[] = { L"boom", L"ow. cold floor", L"my final verdict: ow" };
+static const wchar_t *CG_GETUP[] = { L"I'm good", L"always on my feet =3", L"we don't talk about that" };
+static const wchar_t *CG_WAKE[] = { L"huh", L"ahem. I was awake", L"Hi guys" };
+static const wchar_t *CG_PET[] = { L"Meow =3", L"purr. I'm joking. unless", L"ok that's kinda tuff" };
+static const wchar_t *CG_WAVE[] = { L"Hi guys", L"Hi =3", L"Yo" };
+static const wchar_t *CG_HI[] = { L"Hi guys", L"ahem. I have arrived", L"it got colder in here, that's me" };
+static const wchar_t *CG_BYE[] = { L"ok bye guys", L"off to the freezer =3", L"I'm out" };
+static const wchar_t *CG_ZZZ[] = { L"zzz... meow...", L"zzz... minus 196...", L"zz... final verdict..." };
+static const wchar_t *CG_WINDOW[] = { L"nice window. 2016 vibes", L"this one's mine now", L"cat on a ledge =3" };
+static const wchar_t *CG_RIDE[] = { L"you're moving EVERYTHING atp", L"weee =3", L"who's driving this" };
+static const wchar_t *CG_STARE[] = { L"what", L"is it the hair", L"you can't see my eyes either" };
+static const wchar_t *CG_HOP[] = { L"boing =3", L"boom", L"hop" };
+static const wchar_t *CG_MORNING[] = { L"it's morning??? already", L"good morning guys" };
+static const wchar_t *CG_NIGHT[] = { L"why are we up at 3 AM", L"night is when the cats run" };
+static const wchar_t *CG_COMFORT[] = { L"you good?", L"I got ice for that", L"that looked cold. and I'd know" };
+static const wchar_t *CG_TAG[] = { L"tag. you're frozen", L"got you =3", L"run big boi" };
+static const wchar_t *CG_CATCH[] = { L"caught. final verdict", L"too slow buddy" };
+static const wchar_t *CG_TAGEND[] = { L"ok I'm done", L"good game guys" };
+static const wchar_t *CG_KNOCK[] = { L"excuse me???", L"watch it buddy", L"ow. banned" };
+static const wchar_t *CG_HUG[] = { L"hug. I'm cold though", L"come here =3" };
+static const wchar_t *CG_HUGBACK[] = { L"oh. warm", L"ok this is nice actually" };
+static const wchar_t *CG_SHOT[] = { L"you're so banned", L"tell them... meow", L"oh god" };
+static const wchar_t *CG_SCARED[] = { L"WAIT WAIT I'M JOKING", L"PUT IT DOWN OR YOU'RE BANNED", L"OH GOD" };
+static const wchar_t *CG_MOURN[] = { L"get up big boi", L"this isn't funny", L"...I can keep them on ice" };
+static const wchar_t *CG_REVIVE[] = { L"boom. I'm back", L"defrosted =3", L"eight lives left" };
+static const wchar_t *CG_PATCH[] = { L"thanks buddy", L"good as new =3", L"Yeah that's better" };
+
+/* ============================================================ Elite Octagon: a hovering purple fortress that wants to ship its own OS */
+static const wchar_t *OC_IDLE[] = { L"hi", L"octagonos real release never or when i get claude code trust", L"i can install macos on a vm", L"android is cool because it runs on pc", L"eight sides btw", L"octagonos beta 0.0.1 is just the logo", L"i have like 30 cannons and i use none of them", L"vm inside a vm inside a vm", L"i am technically a boat", L"does this pc have virtualization on", L"octagonos will have eight taskbars", L"i dont have legs i have hover", L"booting android on a toaster next", L"circles are just octagons who gave up", L"my kernel panicked but i didnt", L"hi again" };
+static const wchar_t *OC_CLICK[] = { L"hi", L"what", L"that was a turret" };
+static const wchar_t *OC_DRAG[] = { L"wrong way", L"i have engines you know", L"towing the octagon" };
+static const wchar_t *OC_THROWN[] = { L"ABANDON SHIP", L"OCTAGON DOWN", L"i did not install wings" };
+static const wchar_t *OC_LAND[] = { L"thud", L"one side dented. seven left", L"crash dump saved" };
+static const wchar_t *OC_GETUP[] = { L"rebooting", L"hovering again" };
+static const wchar_t *OC_WAKE[] = { L"resumed from sleep", L"hi" };
+static const wchar_t *OC_PET[] = { L"dont touch the cannons", L"ok thats nice", L"hi :)" };
+static const wchar_t *OC_WAVE[] = { L"hi", L"hi (in octagon)" };
+static const wchar_t *OC_HI[] = { L"hi", L"elite octagon online" };
+static const wchar_t *OC_BYE[] = { L"shutting down", L"bye" };
+static const wchar_t *OC_ZZZ[] = { L"zzz... compiling...", L"zzz... vm paused..." };
+static const wchar_t *OC_WINDOW[] = { L"docked", L"i could install an os on this window", L"good parking spot" };
+static const wchar_t *OC_RIDE[] = { L"moving platform", L"this is just like a vm migration" };
+static const wchar_t *OC_STARE[] = { L"what", L"yes i am an octagon" };
+static const wchar_t *OC_HOP[] = { L"boost", L"hop (no legs)" };
+static const wchar_t *OC_MORNING[] = { L"morning update installed", L"hi good morning" };
+static const wchar_t *OC_NIGHT[] = { L"night mode", L"still compiling octagonos" };
+static const wchar_t *OC_COMFORT[] = { L"you ok", L"have you tried rebooting" };
+static const wchar_t *OC_TAG[] = { L"target locked", L"tagged" };
+static const wchar_t *OC_CATCH[] = { L"caught you with zero legs" };
+static const wchar_t *OC_TAGEND[] = { L"ceasefire", L"gg" };
+static const wchar_t *OC_KNOCK[] = { L"hull breach", L"hey" };
+static const wchar_t *OC_HUG[] = { L"docking", L"hug. mind the turrets" };
+static const wchar_t *OC_HUGBACK[] = { L"docked", L"aw" };
+static const wchar_t *OC_SHOT[] = { L"they shot the octagon", L"blue screen..." };
+static const wchar_t *OC_SCARED[] = { L"SHIELDS UP", L"I DONT HAVE SHIELDS" };
+static const wchar_t *OC_MOURN[] = { L"reboot them", L"no backup??" };
+static const wchar_t *OC_REVIVE[] = { L"restored from snapshot", L"hi im back" };
+static const wchar_t *OC_PATCH[] = { L"patched", L"update complete" };
+
+/* ============================================================ The Normal Guy: normal btw */
+static const wchar_t *NG_IDLE[] = { L"im a wikipedia editor btw", L"if you use bogo sort for no reason on a 13-1000 element sorting you know what happens", L"i use windows 11 btw", L"i use soundcore Q20i headphones btw", L"if you are in Portugal and watch a tv channel WATCH RTP1 ITS GOOD", L"An ice core is a core sample that is typically removed from an ice sheet or a high mountain glacier.", L"im normal btw", L"[citation needed]", L"this desktop is a stub. you can help by expanding it", L"i have 2 arms and 2 legs. normal", L"i reverted 3 edits today btw", L"sorting algorithms are cool btw", L"i read the talk page. it was bad", L"my nose is an L btw", L"A circle is a shape consisting of all points at a given distance from a centre." };
+static const wchar_t *NG_CLICK[] = { L"hi", L"yes?", L"normal click btw" };
+static const wchar_t *NG_DRAG[] = { L"this is not normal", L"where are we going", L"please cite where we are going" };
+static const wchar_t *NG_THROWN[] = { L"THIS IS NOT NORMAL", L"AAAA btw", L"REVERT THIS EDIT" };
+static const wchar_t *NG_LAND[] = { L"ow btw", L"A fall is when you go down." };
+static const wchar_t *NG_GETUP[] = { L"im normal again", L"fixed" };
+static const wchar_t *NG_WAKE[] = { L"i was asleep btw", L"good. awake" };
+static const wchar_t *NG_PET[] = { L"thats nice btw", L"a normal amount of pats" };
+static const wchar_t *NG_WAVE[] = { L"hi", L"hello btw" };
+static const wchar_t *NG_HI[] = { L"hi im the normal guy", L"im here btw" };
+static const wchar_t *NG_BYE[] = { L"bye btw", L"i have to go edit wikipedia" };
+static const wchar_t *NG_ZZZ[] = { L"zzz... btw...", L"zzz... ice core..." };
+static const wchar_t *NG_WINDOW[] = { L"im on a window btw", L"A window is an opening in a wall." };
+static const wchar_t *NG_RIDE[] = { L"the window is moving btw", L"this is normal" };
+static const wchar_t *NG_STARE[] = { L"what", L"am i not normal" };
+static const wchar_t *NG_HOP[] = { L"hop btw", L"normal jump" };
+static const wchar_t *NG_MORNING[] = { L"good morning btw", L"RTP1 has the news on" };
+static const wchar_t *NG_NIGHT[] = { L"its night btw", L"one more edit then sleep" };
+static const wchar_t *NG_COMFORT[] = { L"are you ok", L"that was not normal" };
+static const wchar_t *NG_TAG[] = { L"youre it btw", L"tag" };
+static const wchar_t *NG_CATCH[] = { L"caught you btw" };
+static const wchar_t *NG_TAGEND[] = { L"good normal game", L"done btw" };
+static const wchar_t *NG_KNOCK[] = { L"hey", L"that was vandalism" };
+static const wchar_t *NG_HUG[] = { L"normal hug", L"hug btw" };
+static const wchar_t *NG_HUGBACK[] = { L"thank you", L"thats a good hug btw" };
+static const wchar_t *NG_SHOT[] = { L"i got shot btw", L"move my article to the past tense" };
+static const wchar_t *NG_SCARED[] = { L"THIS IS NOT NORMAL", L"PLEASE STOP BTW" };
+static const wchar_t *NG_MOURN[] = { L"they were normal", L"i will write the article" };
+static const wchar_t *NG_REVIVE[] = { L"im alive btw", L"edit reverted" };
+static const wchar_t *NG_PATCH[] = { L"thanks btw", L"good as normal" };
+
+/* ============================================================ Gurt: a cat in glasses and a tie who would rather be watching South Park */
+static const wchar_t *GU_IDLE[] = { L"ts is so didy🥶👌🫲💀", L"new south park episode when", L"Is that true", L"Are you sure", L"does it work on Android🥶👌", L"do you see what I mean", L"Idk", L"I forgot how I got here", L"give me nitor 😔✌️", L"south park is peak television 🥶", L"wtf bro", L"season 6 cleared btw 👌", L"Still life", L"it looks more like real time video", L"I have seen every episode twice", L"Also", L"the ting goes 💨 skidiki 💨💨", L"my glasses are prescription 🤓", L"ts tuff 🥶👌" };
+static const wchar_t *GU_CLICK[] = { L"Ok", L"How do you know", L"what", L"Yes" };
+static const wchar_t *GU_DRAG[] = { L"wtf bro", L"put me down ts didy 💀", L"not the tie 😔" };
+static const wchar_t *GU_THROWN[] = { L"WTF BRO 💀", L"OH MY GOD THEY THREW GURT", L"AAAH 💨💨" };
+static const wchar_t *GU_LAND[] = { L"Ow", L"my glasses 😔", L"ow 💀" };
+static const wchar_t *GU_GETUP[] = { L"Ok", L"glasses still on 👌", L"I'm good" };
+static const wchar_t *GU_WAKE[] = { L"Is it on yet", L"huh" };
+static const wchar_t *GU_PET[] = { L"Ok ts nice 👌", L"purr 🥶", L"fix the tie while you're there" };
+static const wchar_t *GU_WAVE[] = { L"yo ✌️", L"hi 👌" };
+static const wchar_t *GU_HI[] = { L"yo", L"Gurt: yo ✌️", L"I'm here did it start" };
+static const wchar_t *GU_BYE[] = { L"ok bye ✌️", L"episode's starting gotta go" };
+static const wchar_t *GU_ZZZ[] = { L"zzz... season 28...", L"zzz 💨" };
+static const wchar_t *GU_WINDOW[] = { L"good seat 👌", L"can I watch south park from here" };
+static const wchar_t *GU_RIDE[] = { L"wtf bro 💨💨", L"ts moving" };
+static const wchar_t *GU_STARE[] = { L"do you see what I mean", L"is it the tie" };
+static const wchar_t *GU_HOP[] = { L"💨", L"hop 👌" };
+static const wchar_t *GU_MORNING[] = { L"morning ✌️", L"reruns are on" };
+static const wchar_t *GU_NIGHT[] = { L"one more episode 😔✌️", L"why are we up bro" };
+static const wchar_t *GU_COMFORT[] = { L"are you sure you're ok", L"wtf bro you good" };
+static const wchar_t *GU_TAG[] = { L"tag 👌", L"got you 💀" };
+static const wchar_t *GU_CATCH[] = { L"caught 🥶👌" };
+static const wchar_t *GU_TAGEND[] = { L"ok gg ✌️", L"I'm out of breath 💨" };
+static const wchar_t *GU_KNOCK[] = { L"wtf bro", L"Ow 💀" };
+static const wchar_t *GU_HUG[] = { L"bring it in 👌", L"hug ✌️" };
+static const wchar_t *GU_HUGBACK[] = { L"ok ts nice", L"aw 😔👌" };
+static const wchar_t *GU_SHOT[] = { L"OH MY GOD", L"tell them to finish the season 😔✌️" };
+static const wchar_t *GU_SCARED[] = { L"ARE YOU SURE 💀💀", L"BRO WTF BRO" };
+static const wchar_t *GU_MOURN[] = { L"oh my god bro 💀", L"wake up it's on 😔" };
+static const wchar_t *GU_REVIVE[] = { L"back like it's next episode 👌", L"yo ✌️" };
+static const wchar_t *GU_PATCH[] = { L"ty 👌", L"good as new 🥶" };
+
 /* what someone shouts when you throw a family member: REACT[watcher][thrown];
    what they cry out when someone goes down: DOWN[watcher][victim] */
 static const wchar_t *REACT[WHO_COUNT][WHO_COUNT] = {
@@ -2062,5 +2205,9 @@ static const wchar_t *const LONELY[WHO_COUNT][4] = {
     /* sebita     */ { L"A gathering of one. Hoo.", L"bro where is everybody", L"Hello gentleman? ...Gentleman?", L"Solitude is not very golden." },
     /* bad things guy */ { L"nobody left to do bad things to", L"its so quiet. i can hear the saw think", L"bring me someone", L"just my face and me" },
     /* coconut    */ { L"I am one coconut", L"Hello? Hello.", L"I am a lonely coconut. Still tuff.", L"Please bring a friend or a coconut" },
-    /* aiden      */ { L"where is everyone gng", L"chat is dead 😭", L"just me and the cheese fr", L"bro bring someone im bored" }
+    /* aiden      */ { L"where is everyone gng", L"chat is dead 😭", L"just me and the cheese fr", L"bro bring someone im bored" },
+    /* cryogen    */ { L"Hi guys? ...guys?", L"it's kinda cold in here. oh wait that's me", L"bring someone or you're banned", L"talking to myself atp =3" },
+    /* octagon    */ { L"hi. hi? hi.", L"no other shapes detected", L"network: 1 device", L"running a vm of a friend" },
+    /* normal guy */ { L"nobody is here btw", L"Loneliness is an unpleasant emotional response.", L"its a normal amount of quiet", L"i will edit an article about it" },
+    /* gurt       */ { L"nobody to watch it with 😔", L"yo? anyone", L"it's just me and the reruns ✌️", L"ts is so lonely 💀" }
 };

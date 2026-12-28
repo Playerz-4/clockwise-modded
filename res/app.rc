@@ -26,6 +26,10 @@
 123 RCDATA "art/coconut.bin"
 124 RCDATA "art/aiden.bin"
 125 RCDATA "art/brandon.bin"
+126 RCDATA "art/cryogen.bin"
+127 RCDATA "art/octagon.bin"
+128 RCDATA "art/normalguy.bin"
+129 RCDATA "art/gurt.bin"
 1 24 "app.manifest"
 1 VERSIONINFO
 FILEVERSION 1,0,0,0
