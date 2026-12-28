@@ -122,7 +122,7 @@ enum { ST_STAND, ST_WALK, ST_SIT, ST_FALL, ST_LAND, ST_DRAG, ST_WAVE, ST_SURPRIS
        ST_CROUCH, ST_BYE, ST_RAGDOLL, ST_GETUP, ST_WHANG, ST_EDGE, ST_TALK, ST_HUG, ST_CHASE, ST_FLEE, ST_CARRY, ST_EVENT, ST_BRIDGE };
 /* extra poses built at run time from the ragdoll part layers (so every character gets them): arms up, and a run
    with one arm raised. They keep the head and torso of the standing pose, so head / joint tables are the standing ones. */
-enum { AN_CLAP, AN_CHEER, AN_BALANCE, AN_JACKS, AN_POINT, AN_DAB, AN_FLEX, AN_KICK, AN_PUNCH, AN_SHRUG, AN_GUITAR, AN_MARCH, AN_STRETCH, AN_DISCO, AN_SNEEZE, AN_SHIVER, AN_PULL, AN_SWING, AN_HOLD, AN_SIP, AN_BROOM, AN_COUNT };
+enum { AN_CLAP, AN_CHEER, AN_BALANCE, AN_JACKS, AN_POINT, AN_DAB, AN_FLEX, AN_KICK, AN_PUNCH, AN_SHRUG, AN_GUITAR, AN_MARCH, AN_STRETCH, AN_DISCO, AN_SNEEZE, AN_SHIVER, AN_PULL, AN_SWING, AN_HOLD, AN_SIP, AN_BROOM, AN_BOP, AN_BOP2, AN_COUNT };
 #define AN_IDLE AN_SNEEZE            /* the ones before this are also done just for fun */
 #define XF_COUNT (23 + AN_COUNT * 2)
 #define NF (F_COUNT + XF_COUNT)
@@ -787,6 +787,60 @@ static void compose_pose(Pet *p, int fi, int xf, double a_far, double a_near, do
     cw_rim(out, fw, fh);
     p->frm[fi][F_COUNT + xf] = out;
 }
+/* a pose with elbows, knees, a leaning body and a nodding head: every layer gets its own 2x3 map (sprite -> picture), and an arm or
+   leg is drawn as two halves that share the joint. Degrees; a limb: positive = forward, the lower half turns relative to the upper. */
+typedef struct { double lean, nod, arm_up[2], arm_lo[2], leg_up[2], leg_lo[2]; } BentPose;      /* far, near */
+typedef struct { double c, s, x, y; } Xf;                         /* rotation, then shift */
+static Xf xf_turn(Xf m, double th, double jx, double jy)          /* m, after turning by th about (jx, jy) */
+{
+    Xf r; double c = cos(th), s = sin(th), tx = jx - c * jx + s * jy, ty = jy - s * jx - c * jy;
+    r.c = m.c * c - m.s * s; r.s = m.s * c + m.c * s; r.x = m.c * tx - m.s * ty + m.x; r.y = m.s * tx + m.c * ty + m.y;
+    return r;
+}
+/* only the part of the layer between k0 and k1 along (ux, uy) from (jx, jy) */
+static void xf_draw(uint32_t *out, int fw, int fh, const uint32_t *src, Xf m, double jx, double jy, double ux, double uy, double k0, double k1)
+{
+    for (int y = 0; y < fh; y++) for (int x = 0; x < fw; x++) {
+        double vx = x + 0.5 - m.x, vy = y + 0.5 - m.y, sx = m.c * vx + m.s * vy, sy = -m.s * vx + m.c * vy, k = (sx - jx) * ux + (sy - jy) * uy;
+        double cut = fmin(1, fmin(k - k0, k1 - k) + 0.5); if (cut <= 0) continue;
+        sx -= 0.5; sy -= 0.5; int x0 = (int)floor(sx), y0 = (int)floor(sy); if (x0 < -1 || y0 < -1 || x0 >= fw || y0 >= fh) continue;
+        double ax = sx - x0, ay = sy - y0, ch[4] = { 0, 0, 0, 0 };
+        for (int q = 0; q < 4; q++) {
+            int xx = x0 + (q & 1), yy = y0 + (q >> 1); if (xx < 0 || xx >= fw || yy < 0 || yy >= fh) continue;
+            double w = ((q & 1) ? ax : 1 - ax) * ((q >> 1) ? ay : 1 - ay) * cut; uint32_t u = src[(size_t)yy * fw + xx];
+            for (int j = 0; j < 4; j++) ch[j] += w * (u >> (24 - 8 * j) & 255);
+        }
+        unsigned sa = (unsigned)(ch[0] + 0.5), v = 0; if (!sa) continue;
+        uint32_t o = out[(size_t)y * fw + x];
+        for (int j = 0; j < 4; j++) { unsigned q = (unsigned)(ch[j] + 0.5) + ((o >> (24 - 8 * j) & 255) * (255 - sa) + 127) / 255; v = v << 8 | (q > 255 ? 255 : q); }
+        out[(size_t)y * fw + x] = v;
+    }
+}
+static void compose_bent(Pet *p, int fi, int xf, const BentPose *b)
+{
+    int fw = p->fw, fh = p->fh, f = 4 + fi; double d = fi ? 1 : -1, R = M_PI / 180;
+    if (!p->lay[f][L_TORSO] || FS(p)->rigid) { compose_pose(p, fi, xf, 0, 0, 0, 0); return; }      /* all in one piece: the hop alone has to do */
+    uint32_t *out = (uint32_t *)calloc((size_t)fw * fh, 4);
+    double (*J)[2] = p->jnt[f], hx = (J[LJ_HIP_FAR][0] + J[LJ_HIP_NEAR][0]) / 2, hy = (J[LJ_HIP_FAR][1] + J[LJ_HIP_NEAR][1]) / 2;
+    Xf id = { 1, 0, 0, 0 }, body = xf_turn(id, d * b->lean * R, hx, hy);
+    static const int order[6] = { L_ARM_FAR, L_LEG_FAR, L_LEG_NEAR, L_TORSO, L_HEAD, L_ARM_NEAR };
+    for (int n = 0; n < 6; n++) {
+        int l = order[n]; const uint32_t *src = p->lay[f][l]; if (!src) continue;
+        if (l == L_TORSO) { xf_draw(out, fw, fh, src, body, 0, 0, 0, 0, -1e9, 1e9); continue; }
+        if (l == L_HEAD) { xf_draw(out, fw, fh, src, xf_turn(body, d * b->nod * R, J[LJ_NECK][0], J[LJ_NECK][1]), 0, 0, 0, 0, -1e9, 1e9); continue; }
+        int k = l - L_ARM_FAR, arm = k < 2; double a_up = arm ? b->arm_up[k] : b->leg_up[k - 2], a_lo = arm ? b->arm_lo[k] : b->leg_lo[k - 2], jx = J[limb_joint(l)][0], jy = J[limb_joint(l)][1], best = -1, tx = jx, ty = jy + 1;
+        for (int y = 0; y < fh; y++) for (int x = 0; x < fw; x++) if ((src[(size_t)y * fw + x] >> 24) > 110) { double dd = hypot(x - jx, y - jy); if (dd > best) { best = dd; tx = x; ty = y; } }
+        if (!arm) { tx = jx; ty = jy + best; }                       /* a leg hangs straight; its farthest point is the toe */
+        double len = hypot(tx - jx, ty - jy), ux = (tx - jx) / len, uy = (ty - jy) / len, m = len * (arm ? 0.5 : 0.47), lap = 1.3 * p->s;
+        /* arms hang from the leaning body, but their angle is measured from straight down */
+        Xf up = xf_turn(arm ? body : id, -d * (a_up + (arm ? b->lean : 0)) * R, jx, jy), lo = xf_turn(up, -d * a_lo * R, jx + ux * m, jy + uy * m);
+        if (arm) { xf_draw(out, fw, fh, src, up, jx, jy, ux, uy, -1e9, m + lap); xf_draw(out, fw, fh, src, lo, jx, jy, ux, uy, m - lap, 1e9); }
+        else     { xf_draw(out, fw, fh, src, lo, jx, jy, ux, uy, m - lap, 1e9); xf_draw(out, fw, fh, src, up, jx, jy, ux, uy, -1e9, m + lap); }
+        if (l == L_ARM_NEAR) { p->xhand[fi][xf][0] = lo.c * tx - lo.s * ty + lo.x; p->xhand[fi][xf][1] = lo.s * tx + lo.c * ty + lo.y; }
+    }
+    cw_rim(out, fw, fh);
+    p->frm[fi][F_COUNT + xf] = out;
+}
 static void build_extra_frames(Pet *p)          /* forget them all: need_frame draws each one when it is first wanted */
 {
     for (int f = 0; f < 2; f++)
@@ -810,11 +864,16 @@ static void need_frame(Pet *p, int fi, int i)
             { { 72, 88, -18, 26 }, { 46, 62, -28, 38 } },
             { { 176, 184, -30, -14 }, { 176, 184, 32, 48 } },
             { { 0, 48, 0, 0 }, { 0, 70, 0, 0 } },           { { 0, 104, 0, 0 }, { 0, 118, 0, 0 } },           /* hold, sip */
-            { { 30, 40, -10, 12 }, { 55, 66, -10, 12 } } };                                       /* broom */                                        /* hanging by the hands */                                             /* pull */
+            { { 30, 40, -10, 12 }, { 55, 66, -10, 12 } } }; /* (AN_BOP and AN_BOP2 have joints: see bop) */
+        static const BentPose bop[4] = {      /* duck with a knee up, up with the hands at the chest, duck on the other leg, up with a fist out */
+            { 30, 26, { -30, -38 }, { 25, 30 }, { 14, 74 }, { -38, -62 } },  { -7, -15, { 22, 14 }, { 100, 112 }, { -34, 40 }, { -4, -8 } },
+            { 30, 26, { 40, 34 }, { 70, 78 }, { 74, 14 }, { -62, -38 } },    { -7, -15, { 20, 46 }, { 95, 52 }, { 24, -20 }, { -6, -4 } } };
+                                      /* broom */                                        /* hanging by the hands */                                             /* pull */
     if (x == 0) compose_pose(p, fi, x, 165, 205, -26, 20);                              /* leap: reaching up, legs trailing */
     else if (x < 7) { double ph = 2 * M_PI * (x - 1) / 6; compose_pose(p, fi, x, 14 + 30 * sin(ph), 205 + 6 * sin(2 * ph), 30 * sin(ph), -30 * sin(ph)); }   /* one hand held up high */
     else if (x < 15) compose_pose(p, fi, x, cg[x - 7][0], cg[x - 7][1], cg[x - 7][2], cg[x - 7][3]);
     else if (x < 23) { double ph = 2 * M_PI * (x - 15) / 8; compose_pose(p, fi, x, -62 * sin(ph) + 18, 62 * sin(ph) + 18, 52 * sin(ph), -52 * sin(ph)); }   /* sprint */
+    else if (x >= 23 + AN_BOP * 2) compose_bent(p, fi, x, &bop[x - 23 - AN_BOP * 2]);
     else { int k = (x - 23) / 2, q = (x - 23) % 2; compose_pose(p, fi, x, an[k][q][0], an[k][q][1], an[k][q][2], an[k][q][3]); }
     uint32_t *fr = p->frm[fi][i];
     double lowest = 0;

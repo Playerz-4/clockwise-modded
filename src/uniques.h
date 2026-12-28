@@ -3,7 +3,7 @@
  * up. Props are painted into the pet's own picture (uq_draw, from dressed()), in "grid units" measured from the feet,
  * x forwards and y up. Anything that falls, bounces, swings or hops is integrated with gravity. Included by winplay.h. */
 enum { UQ_NONE, UQ_REWIND, UQ_FAST, UQ_SWEEP, UQ_YOYO, UQ_CAN, UQ_MIRROR, UQ_BOX, UQ_TEA, UQ_DIRT,      /* order = CHARS */
-       UQ_LAPTOP, UQ_SHOTGUN, UQ_SANDWICH, UQ_REBOOT, UQ_VISOR, UQ_CAT, UQ_CASTLE, UQ_TRAIN, UQ_RAM, UQ_FISH, UQ_MINES, UQ_PJSK, UQ_MILK, UQ_IPOD, UQ_BOOK, UQ_BOOM, UQ_GOLD, UQ_SAW, UQ_COCO, UQ_CHEESE, UQ_ICE, UQ_VOLLEY, UQ_BOGO, UQ_TV, UQ_PARTNER };
+       UQ_LAPTOP, UQ_SHOTGUN, UQ_SANDWICH, UQ_REBOOT, UQ_VISOR, UQ_CAT, UQ_CASTLE, UQ_TRAIN, UQ_RAM, UQ_FISH, UQ_MINES, UQ_PJSK, UQ_MILK, UQ_IPOD, UQ_BOOK, UQ_BOOM, UQ_GOLD, UQ_SAW, UQ_COCO, UQ_CHEESE, UQ_ICE, UQ_VOLLEY, UQ_BOGO, UQ_TV, UQ_BOP, UQ_PARTNER };
 #ifndef __cplusplus
 _Static_assert(UQ_WINGS == UQ_PARTNER + 1, "UQ_WINGS");
 #endif
@@ -148,6 +148,7 @@ static int start_unique_any(Pet *p)
     if (p->who == WHO_YOTTSU && kind == UQ_YOYO && rnd(0, 1) && start_heli(p)) return 1;                                                     /* Yottsu's other one */
     if (kind == UQ_FAST) { if (ga_target(p, 700) < 0 || !start_gang(GX_YAMS, p->who)) return 0; say(p, L"YAM TIME!!", 45); return 1; }          /* Counterclockwise */
     if (kind == UQ_REBOOT) { if (ga_target(p, 700) < 0 || !start_gang(GX_LAPTOP, p->who)) return 0; say(p, L"booting RockOS...", 45); return 1; }
+    if (p->who == WHO_CIRCUIT && rnd(0, 1)) { uq_begin(p, UQ_BOP); say(p, L"yo watch this", 45); return 1; }                        /* Circuit's other one */
     if (kind == UQ_SHOTGUN && ga_target(p, 700) >= 0 && start_gang(GX_SHOT, p->who)) { say(p, L"free lunch bro", 45); return 1; }
     if (!custom && kind == UQ_VISOR && rnd(0, 1) && start_fly(p)) return 1;                                                    /* Kai's other one */
     if (!custom && kind == UQ_LAPTOP && rnd(0, 1) && start_headhop(p)) return 1;                                               /* Trey's */
@@ -168,7 +169,7 @@ static int start_unique_any(Pet *p)
     if (kind == UQ_REWIND || kind == UQ_FAST) { p->facing = p->px - l > r - p->px ? -1 : 1; g_uqh_n = 0; }
     static const wchar_t *const line[] = { L"watch my hands go round", L"fast forwarddd!!", L"i should tidy up.", L"wanna see a trick?", L"white monster time",
         L"my hair is perfect today.", L"box time :3", L"tea time? \x2665", L"see ya", L"ok let me push this", L"free lunch bro", L"sandwich time, bonjour",
-        L"Rebooting RockOS...", L"visor test~", L"here kitty kitty", 0, L"Tunnelbanan!", L"upgrade time", L"gone fishing", L"minesweeper time", L"one quick song", L"milk break", L"put the song on", L"reading time", 0, L"ooh, shiny", L"time to cut some wood", L"watch this", L"snack time", L"brrr", L"FIRE EVERYTHING", L"sorting time", L"my show is on" };
+        L"Rebooting RockOS...", L"visor test~", L"here kitty kitty", 0, L"Tunnelbanan!", L"upgrade time", L"gone fishing", L"minesweeper time", L"one quick song", L"milk break", L"put the song on", L"reading time", 0, L"ooh, shiny", L"time to cut some wood", L"watch this", L"snack time", L"brrr", L"FIRE EVERYTHING", L"sorting time", L"my show is on", L"watch this" };
     if (p->who == WHO_SETH) say(p, L"Scheduled reading. It's in the plan.", 50);
     else if (p->who == WHO_SEBITA) say(p, L"Behold, gentleman.", 50);
     else if (p->who == WHO_BAD) say(p, L"time to do a bad thing", 50);
@@ -451,6 +452,12 @@ static int uq_step(Pet *p)
         if (t >= sec && t < 4 * sec && t % sec == 0) { p->uq_ph++; for (int i = 0; i < 8; i++) { double a = (i + 0.5) * M_PI / 4; uq_bit(p, 18, uq_headx(p, F_STAND) + 44 * cos(a), uq_heady(p, F_STAND) + 44 * sin(a), 5.5 * cos(a), 5.5 * sin(a) + 1); } }
         if (t == 4 * sec + sec / 2) say(p, L"all 30 cannons work. hi", 55);
         return t < 6 * sec;
+    case UQ_BOP: {                                      /* four beats a second: duck, up, duck on the other leg, up */
+        int beat = t * 4 / sec, q = beat % 4; double u = fmod(t * 4.0 / sec, 1);
+        p->frame = q < 2 ? XF_ANIM(AN_BOP, q) : XF_ANIM(AN_BOP2, q - 2);
+        p->hop = q % 2 ? 0 : -4 * u * (1 - u) * 7 * s;
+        if (t == 4 * sec) say(p, p->who == WHO_CIRCUIT ? L"lowkey kinda cold with it" : L"woooo!", 50);
+        return t < 7 * sec; }
     case UQ_TV:                                         /* sits down in front of a little telly and laughs at it */
         p->frame = (t / 3) % 28 == 0 ? F_SIT_BLINK : F_SIT;
         if (t == 3 * sec) say(p, L"HAHAHA 💀💀", 45);
@@ -622,6 +629,9 @@ static void uq_draw(Pet *p, uint32_t *buf, int fr)
         if (k < 1) for (int i = 0; i < 8; i++) { double a = (i + 0.5) * M_PI / 4, x = ex + 46 * cos(a), y = ey + 46 * sin(a); if (y < 8) continue; pic_disc(&c, x, y, 6.5 - 3 * k, 0xffffb428u); pic_blob(&c, x, y, x, y, 3 - k, 0xfffff6c0u); }
         for (int i = 0; i < UQ_BITS; i++) if (p->bit[i].kind) pic_disc(&c, p->bit[i].x, p->bit[i].y, 2.8, 0xffa179ffu);
         break; }
+    case UQ_BOP:
+        for (int i = 0; i < 2; i++) { double k = fmod(t * 0.9 + i * 19, 38), x = ex + (i ? 34 : -34) + 4 * sin(k * 0.25), y = fmin(ey + 4, 100) + k * 0.8; uint32_t nc = i ? 0xffffcf4au : 0xff6fd2ffu; pic_disc(&c, x, y, 2.2, nc); pic_blob(&c, x + 1.9, y, x + 1.9, y + 8, 0.7, nc); pic_blob(&c, x + 1.9, y + 8, x + 5, y + 6, 0.8, nc); }
+        break;
     case UQ_TV: {
         double x = 46, y = 8; static const uint32_t col[] = { 0xffe8584au, 0xfff29a3cu, 0xff58b46cu, 0xff5a86e0u };
         for (int d = -1; d <= 1; d += 2) { pic_line(&c, x + 18 + d * 9, y - 1, x + 18 + d * 13, 2, 1.4, 0xff6b4a30u); pic_line(&c, x + 18, y + 31, x + 18 + d * 9, y + 43, 0.6, 0xffc8ccd4u); }
