@@ -12,4 +12,5 @@
     X(7, MAXI, "res/art/maxi.bin", 961327, 665472) \
     X(8, AADEN, "res/art/aaden.bin", 914476, 605470) \
     X(9, SINGUS, "res/art/singus.bin", 937137, 660974) \
-    X(10, BURRITO, "res/art/burrito.bin", 291129, 350704)
+    X(10, BURRITO, "res/art/burrito.bin", 291129, 350704) \
+    X(11, JASON, "res/art/jason.bin", 1309299, 783201)

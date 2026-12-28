@@ -12,6 +12,7 @@
 109 RCDATA "art/aaden.bin"
 110 RCDATA "art/singus.bin"
 111 RCDATA "art/burrito.bin"
+112 RCDATA "art/jason.bin"
 1 24 "app.manifest"
 1 VERSIONINFO
 FILEVERSION 1,0,0,0

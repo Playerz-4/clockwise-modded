@@ -50,6 +50,7 @@ enum {
     SET_AADEN,
     SET_SINGUS,
     SET_BURRITO,
+    SET_JASON,
     SET_PLAYERZ,
     SET_DEW,
     SET_KAI,

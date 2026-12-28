@@ -1232,7 +1232,7 @@ static const wchar_t *SG_PATCH[] = { L"thanks", L"ok better", L"patched", L"good
 
 /* ============================================================ conversations
  * a starts, b answers; `who` says who speaks each line ('a' or 'b'). Any pair can also be started by b (roles swap). */
-enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_CUSTOM0,
+enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_JASON, WHO_CUSTOM0,
        WHO_COUNT = WHO_CUSTOM0 + CW_CUSTOM };      /* the last ones are the user's own characters (custom.h) */
 typedef struct { int a, b; const char *who; const wchar_t *l[6]; } Convo;
 
@@ -1604,6 +1604,38 @@ static const wchar_t *BU_PATCH[] = {
 
 #define CONVO_COUNT (int)(sizeof(CONVOS) / sizeof(CONVOS[0]))
 
+/* ============================================================ Jason Duval */
+static const wchar_t *JD_IDLE[] = { L"weapon party. you in?", L"these shades stay on", L"you like the shirt?", L"the song in my ear is crazy", L"jason duval, reporting", L"just standing here looking good", L"my hair is doing its thing" };
+static const wchar_t *JD_CLICK[] = { L"yo", L"what", L"careful with the chain", L"you rang?" };
+static const wchar_t *JD_DRAG[] = { L"yo yo yo", L"put me down bro", L"my shades!!" };
+static const wchar_t *JD_THROWN[] = { L"WEAPON PARTYYY", L"not the airpods!!", L"BRO" };
+static const wchar_t *JD_LAND[] = { L"ow. still cool", L"shades survived", L"stuck it" };
+static const wchar_t *JD_GETUP[] = { L"im good", L"you saw nothing", L"fixing the hair" };
+static const wchar_t *JD_WAKE[] = { L"was i sleeping? no", L"huh what", L"i had the shades on, you cant prove it" };
+static const wchar_t *JD_PET[] = { L"ayy", L"not the hair... ok a little", L"thats nice ngl" };
+static const wchar_t *JD_WAVE[] = { L"yo!", L"sup" };
+static const wchar_t *JD_HI[] = { L"jason duval has arrived", L"party starts now" };
+static const wchar_t *JD_BYE[] = { L"later", L"party moved, gotta go" };
+static const wchar_t *JD_ZZZ[] = { L"zzz", L"zz... party... zz" };
+static const wchar_t *JD_WINDOW[] = { L"nice view up here", L"my window now" };
+static const wchar_t *JD_RIDE[] = { L"wheeee", L"drive faster" };
+static const wchar_t *JD_STARE[] = { L"you looking at the shirt?", L"take a picture", L"i know, i know" };
+static const wchar_t *JD_HOP[] = { L"hup", L"boing" };
+static const wchar_t *JD_MORNING[] = { L"morning. shades already on", L"gm" };
+static const wchar_t *JD_NIGHT[] = { L"its late. party anyway", L"shades at night, so what" };
+static const wchar_t *JD_COMFORT[] = { L"you good? i got you", L"walk it off, legend" };
+static const wchar_t *JD_TAG[] = { L"tag, youre it", L"got you" };
+static const wchar_t *JD_CATCH[] = { L"caught!", L"too slow" };
+static const wchar_t *JD_TAGEND[] = { L"gg", L"i let you win" };
+static const wchar_t *JD_KNOCK[] = { L"watch it", L"yo my chain" };
+static const wchar_t *JD_HUG[] = { L"bring it in", L"party hug" };
+static const wchar_t *JD_HUGBACK[] = { L"ayy ok", L"love you too bro" };
+static const wchar_t *JD_SHOT[] = { L"not the shirt!!", L"OW" };
+static const wchar_t *JD_SCARED[] = { L"wrong kind of weapon party", L"put that down bro", L"hold on hold on" };
+static const wchar_t *JD_MOURN[] = { L"nah. get up", L"party is over..." };
+static const wchar_t *JD_REVIVE[] = { L"im back", L"did the shades make it?" };
+static const wchar_t *JD_PATCH[] = { L"good as new", L"thanks doc" };
+
 /* what someone shouts when you throw a family member: REACT[watcher][thrown];
    what they cry out when someone goes down: DOWN[watcher][victim] */
 static const wchar_t *REACT[WHO_COUNT][WHO_COUNT] = {
@@ -1670,4 +1702,6 @@ static const wchar_t *const LONELY[WHO_COUNT][4] = {
     /* maxi       */ { L"Hallå? Where is everyone?", L"Oj, it's so quiet", L"Nobody to talk trains with", L"Hej? Anyone?" },
     /* aaden      */ { L"where are all my friends at", L"bro where is everyone", L"guys? get jumpline on itch.io? guys?", L"nobody here to hear about jumpline" },
     /* singus     */ { L"where is everyone", L"the gc is dead", L"ok. just me then", L"anyone have suggestions... no?" },
+    /* burrito    */ { L"burrito alone", L"just me and the void", L"hello??", L"nobody to orbit" },
+    /* jason      */ { L"party of one i guess", L"nobody to show the shirt to", L"its quiet. too quiet", L"bring someone, i look too good to be alone" }
 };

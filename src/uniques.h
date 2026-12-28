@@ -125,8 +125,8 @@ static int start_unique_any(Pet *p)
         say(p, L"hold on", 25); return 1;
     }
     int custom = p->who >= WHO_CUSTOM0;
-    if (p->who < 0 || (p->who >= 17 && p->who != WHO_SINGUS && !custom) /* one per character */ || !uq_free(p)) return 0;
-    int kind = custom ? g_cust[p->who - WHO_CUSTOM0].action : p->who == WHO_SINGUS ? UQ_RAM : p->who + 1;
+    if (p->who < 0 || (p->who >= 17 && p->who != WHO_SINGUS && p->who != WHO_JASON && !custom) /* one per character */ || !uq_free(p)) return 0;
+    int kind = custom ? g_cust[p->who - WHO_CUSTOM0].action : p->who == WHO_SINGUS ? UQ_RAM : p->who == WHO_JASON ? UQ_MIRROR : p->who + 1;
     if (kind <= UQ_NONE || kind >= UQ_PARTNER) return 0;
     if (!custom && kind == UQ_YOYO && rnd(0, 1) && start_heli(p)) return 1;                                                     /* Yottsu's other one */
     if (kind == UQ_FAST) { if (ga_target(p, 700) < 0 || !start_gang(GX_YAMS, p->who)) return 0; say(p, L"YAM TIME!!", 45); return 1; }          /* Counterclockwise */
