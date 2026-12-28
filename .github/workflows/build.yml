@@ -242,6 +242,13 @@ jobs:
           **Desktop pets for Windows, Mac, Linux, Android, Haiku and the web.**
           Clockwise is by Cici. This is a mod of it.
 
+          **New in this version**
+          - Five new friends: Jason Duval, Seth, Mace, Affection and Elena
+          - Trey has been redrawn
+          - Custom characters: pick a size (50% to 200%), leave out limbs, or choose no special ability
+          - Gun mode no longer opens the pet menu
+          - Android: fixed pets flying off screen with the rope
+
           **Downloads** (under Assets below)
           - Windows: `windows-x64.zip`
           - Mac: `macos-universal-intel-arm.zip`
