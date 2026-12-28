@@ -1,0 +1,33 @@
+name: Pets over fullscreen games (Windows)
+on:
+  workflow_dispatch:
+  push:
+    paths: [src/main.c, tests/fullscreen_windows.ps1, .github/workflows/windows-fullscreen.yml]
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Clockwise.exe
+        shell: bash
+        run: |
+          sh tools/win_res.sh windres app.rc "" app_res.o
+          gcc -O1 -w -static src/main.c src/frames_data.c src/puff.c app_res.o -o new.exe -mwindows \
+            -luser32 -lgdi32 -lshell32 -ldwmapi -lcomdlg32 -lwinmm -lgdiplus -lshcore -lwininet -lws2_32
+      - name: v2.4, for comparison
+        continue-on-error: true
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v2.4 -p Clockwise-windows-x64.zip; Expand-Archive Clockwise-windows-x64.zip old
+          powershell -ExecutionPolicy Bypass -File tests/fullscreen_windows.ps1 -Exe old\Clockwise.exe -Name v2.4
+      - name: This version
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File tests/fullscreen_windows.ps1 -Exe .\new.exe -Name new
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fullscreen-pictures
+          path: fullscreen-*.png

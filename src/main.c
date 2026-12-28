@@ -1058,6 +1058,29 @@ static void show_menu(Pet *p)
 static LARGE_INTEGER g_qpf;
 static long long g_next, g_frame_q;
 static double g_acc_tick;
+static void raise_window(HWND h) { if (h && IsWindow(h)) SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); }
+/* blood and ropes first, then the pets, so the pets end up in front of them */
+static void raise_all(void)
+{
+    for (int i = 0; i < MAX_GORE; i++) if (g_gore[i].used) raise_window(g_gore[i].wnd);
+    if (g_rope_wnd && IsWindowVisible(g_rope_wnd)) raise_window(g_rope_wnd);
+    for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive && g_pets[i].pdat) raise_window(PW(&g_pets[i])->wnd);
+}
+/* Many games make their fullscreen window always-on-top too, and the last one to ask is in front. While the app being used covers a whole
+   screen, look whether any pet has ended up behind it and put them back at once. (A game that owns the screen exclusively cannot be covered.) */
+static int behind_fullscreen(void)
+{
+    HWND f = GetForegroundWindow(); DWORD pid = 0; RECT r; wchar_t cls[64] = L"";
+    if (!f) return 0;
+    GetWindowThreadProcessId(f, &pid); GetClassNameW(f, cls, 64);
+    if (pid == g_pid || !wcscmp(cls, L"Progman") || !wcscmp(cls, L"WorkerW") || !GetWindowRect(f, &r)) return 0;
+    MONITORINFO mi; mi.cbSize = sizeof mi;
+    if (!GetMonitorInfoW(MonitorFromWindow(f, MONITOR_DEFAULTTONEAREST), &mi)) return 0;
+    if (r.left > mi.rcMonitor.left || r.top > mi.rcMonitor.top || r.right < mi.rcMonitor.right || r.bottom < mi.rcMonitor.bottom) return 0;
+    int guard = 0;
+    for (HWND h = GetWindow(f, GW_HWNDNEXT); h && guard++ < 2000; h = GetWindow(h, GW_HWNDNEXT)) if (pet_of(h)) return 1;
+    return 0;
+}
 static void run_frames(void)
 {
     static int busy;
@@ -1079,9 +1102,7 @@ static void run_frames(void)
                 if (!g_gun || GetCapture() != g_fire_wnd) stop_firing();     /* button-up / lost capture also stop it */
                 else if (WEAPONS[g_weapon].rate && ++g_fire_t % WEAPONS[g_weapon].rate == 0) fire();
             }
-            if (g_tick % 70 == 0)                    /* stay on top of other always-on-top windows */
-                for (int i = 0; i < WHO_COUNT; i++)
-                    if (g_pets[i].alive && g_pets[i].pdat) SetWindowPos(PW(&g_pets[i])->wnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            if (g_tick % 70 == 0 || (refreshed && behind_fullscreen())) raise_all();      /* stay on top of other always-on-top windows */
         }
     }
     if (now.QuadPart >= g_next) g_next = now.QuadPart + g_frame_q;     /* fell behind (sleep, heavy load): skip, don't spiral */
