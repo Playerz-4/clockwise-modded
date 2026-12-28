@@ -37,6 +37,8 @@ pub struct App {
     pub link: net::Link,
     /// the engine's last answer to "state"
     pub state: Value,
+    /// how often we have been called to the front (the menu bar or tray icon); None until the first answer
+    front: Option<i64>,
     pub tab: Tab,
     pub faces: HashMap<i64, TextureHandle>,
     faces_for: String,
@@ -98,6 +100,12 @@ impl App {
                     None => self.toast("Could not open that character for editing."),
                 }
             } else {
+                let front = v["front"].as_i64();
+                if self.front.is_some() && front > self.front {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                }
+                self.front = front;
                 self.state = v;
                 if req.starts_with("save ") {
                     self.saved();
@@ -312,6 +320,7 @@ fn main() -> eframe::Result {
             Ok(Box::new(App {
                 link,
                 state: Value::Null,
+                front: None,
                 tab: Tab::Friends,
                 faces: HashMap::new(),
                 faces_for: String::new(),

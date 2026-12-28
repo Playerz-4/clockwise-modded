@@ -1069,7 +1069,10 @@ static NSTask *g_egui;
 static int open_egui(void)
 {
     if (g_egui.running) {
-        [[NSRunningApplication runningApplicationWithProcessIdentifier:g_egui.processIdentifier] activateWithOptions:NSApplicationActivateAllWindows];
+        NSRunningApplication *app = [NSRunningApplication runningApplicationWithProcessIdentifier:g_egui.processIdentifier];
+        g_ui_front++;                               /* it also raises (and un-minimises) itself when it reads this */
+        if (@available(macOS 14.0, *)) [NSApp yieldActivationToApplication:app];
+        [app unhide]; [app activateWithOptions:NSApplicationActivateAllWindows];
         return 1;
     }
     NSURL *exe = [NSBundle.mainBundle.executableURL.URLByDeletingLastPathComponent URLByAppendingPathComponent:@"ClockwiseStudio"];
@@ -1225,8 +1228,8 @@ static void wave_all(void)
     (void)sender;
     NSEvent *e = NSApp.currentEvent;
     if (e.type == NSEventTypeRightMouseUp || (e.modifierFlags & NSEventModifierFlagControl)) queue_menu(-1);
-    else if (!alive_count()) queue_menu(-1);
-    else wave_all();
+    else if (e.modifierFlags & NSEventModifierFlagOption) wave_all();
+    else open_studio();
 }
 - (BOOL)applicationShouldHandleReopen:(NSApplication *)a hasVisibleWindows:(BOOL)v { (void)a; (void)v; open_studio(); return NO; }
 - (void)applicationWillTerminate:(NSNotification *)n { (void)n; if (g_egui.running) [g_egui terminate]; [NSUserDefaults.standardUserDefaults synchronize]; }
@@ -1245,7 +1248,7 @@ static void status_init(CWApp *app)
     app.status.button.target = app;
     app.status.button.action = @selector(statusClicked:);
     [app.status.button sendActionOn:NSEventMaskLeftMouseUp | NSEventMaskRightMouseUp];
-    app.status.button.toolTip = @"Clockwise & family: click to wave, right-click for friends or to say bye";
+    app.status.button.toolTip = @"Clockwise & family: click to open, right-click for friends or to say bye";
 }
 
 #ifdef CLOCKWISE_TESTHOOK

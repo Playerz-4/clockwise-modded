@@ -73,6 +73,7 @@ typedef struct {
     int leg_ik[2]; V ank[2]; double th[2], sh[2], foot[2];
     double rot, pivy; int heart, wave;
 } Pose;
+static int sitting(const Pose *P) { return !P->leg_ik[0] && P->th[0] > 1.3; }
 typedef struct { V neck, sh[2], el[2], wr[2], glove[2], hipj[2], knee[2], ank[2], hc; double hang; V axis, perp; } Skel;
 static const double TORSO = 33, UARM = 14.5, FARM = 12.5, THIGH = 21.6, SHIN = 21.6, HK = 1.0;
 
@@ -144,7 +145,7 @@ static V mix(V a, V b, double t) { V r = { a.x + (b.x - a.x) * t, a.y + (b.y - a
 static void draw_back(const Pose *P, const Skel *s)              /* the long hair behind, on the body's layer */
 {
     if (ONLY >= 0 && ONLY != P_TORSO) return;
-    in_head(s); double k = P->hip.y > 125 ? 0.72 : 1;
+    in_head(s); double k = sitting(P) ? 0.72 : 1;
     m(-9, -9); q(-13, 6, -11, 16); q(-13, 21, -17, 25); q(-11, 25, -7, 20); l(6, 22); q(12, 40 * k, 13, 56 * k); q(17, 62 * k, 23, 58.6 * k); q(20, 56 * k, 20.6, 52 * k); q(23.6, 53.6 * k, 26.4, 51.4 * k); q(23, 48.6 * k, 24.4, 44 * k); q(29, 33 * k, 23, 22); q(15, 11, 13.4, -2); q(11, -11, 0, -12); shape(C_HAIR, OL);
     m(14, 34 * k); q(20, 37 * k, 25.2, 38 * k); q(22.6, 45 * k, 23, 48 * k); q(20.4, 50 * k, 20, 55 * k); q(16, 59 * k, 13.4, 55 * k); q(13, 44 * k, 14, 34 * k); clipped(C_HAIR2);
     wave(11, 10, 19, 24, 20, 36 * k, 1.1, C_HAIR2); wave(8, 14, 13.6, 28, 14.6, 46 * k, 1.1, C_HAIR2); wave(13, 4, 20, 18, 23, 28 * k, 1.1, C_HAIR3); wave(-9, 12, -10.6, 18, -13.6, 22.6, 0.9, C_HAIR2);
@@ -191,7 +192,7 @@ static void draw_head(const Pose *P, const Skel *s)
 static void draw_torso(const Pose *P, const Skel *s)
 {
     if (ONLY >= 0 && ONLY != P_TORSO) return;
-    in_body(P); int sit = P->hip.y > 125; double h = sit ? 6 : 13, lx = sit ? -19 : -15, rx = sit ? 12 : 15.4;
+    in_body(P); int sit = sitting(P); double h = sit ? 6 : 13, lx = sit ? -19 : -15, rx = sit ? 12 : 15.4;
     m(-2.6, -39); l(2.6, -39); l(3.4, -31); l(-3.4, -31); shape(C_SKIN2, OL);
     /* pleated skirt */
     m(-9.8, -6); l(10.2, -6); q(13, 2, rx, h - 2); l(rx * 0.72, h + 0.6); l(rx * 0.45, h - 1); l(rx * 0.12, h + 1.4); l(lx * 0.2, h - 0.8); l(lx * 0.5, h + 1); l(lx * 0.76, h - 1); l(lx, h - 0.4); q(-12, 2, -9.8, -6); shape(C_SKRT, OL);
@@ -370,6 +371,7 @@ static int store(const uint32_t *im)
     return start;
 }
 static short S10(double v) { return (short)lround(v * 10); }
+#include "fit_pose.h"
 int main(int argc, char **argv)
 {
     @autoreleasepool {
@@ -380,7 +382,7 @@ int main(int argc, char **argv)
         if (argc > 2) sheet = calloc((size_t)PW_ * cols * PH_ * 4, 4);
         for (int fi = 0; fi < 2; fi++)
             for (int f = 0; f < FCOUNT; f++) {
-                Pose P; frame_pose(f, &P);
+                Pose P; frame_pose(f, &P); fit_pose(f, &P);
                 uint32_t *im = render(&P, -1, fi); halo(im); off[fi][f] = store(im);
                 if (sheet) for (int y = 0; y < PH_; y++) for (int x = 0; x < PW_; x++) { uint32_t v = im[y * PW_ + x]; if (v >> 24) sheet[(size_t)(((fi * 2 + f / cols) * PH_ + y) * PW_ * cols) + (f % cols) * PW_ + x] = v; }
                 free(im);
@@ -391,7 +393,7 @@ int main(int argc, char **argv)
         /* ragdoll parts for the falling, sitting and standing layouts */
         static const int rowpose[3] = { F_FALL0, F_SIT, F_STAND };
         for (int row = 0; row < 3; row++) for (int fi = 0; fi < 2; fi++) {
-            Pose P; frame_pose(rowpose[row], &P); Skel s; skel(&P, &s);
+            Pose P; frame_pose(rowpose[row], &P); fit_pose(rowpose[row], &P); Skel s; skel(&P, &s);
             for (int l = 0; l < P_COUNT; l++) { uint32_t *im = render(&P, l, fi); loff[row * 2 + fi][l] = store(im); free(im); }
             V pts[5] = { s.neck, s.sh[0], s.sh[1], s.hipj[0], s.hipj[1] };
             for (int j = 0; j < 5; j++) { double x = fi ? GW - pts[j].x : pts[j].x; lj[row * 2 + fi][j][0] = S10(x); lj[row * 2 + fi][j][1] = S10(pts[j].y); }

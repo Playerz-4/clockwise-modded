@@ -58,7 +58,8 @@ static const struct { int id; const char *name; } UI_ACTIONS[] = {
     { UQ_DIRT, "Disappear and come back" }, { UQ_LAPTOP, "Push code on a laptop" }, { UQ_SHOTGUN, "Free lunch (shotgun)" },
     { UQ_SANDWICH, "Make a sandwich" }, { UQ_REBOOT, "Reboot the laptop" }, { UQ_VISOR, "Visor test" }, { UQ_CAT, "Cat tree" },
     { UQ_CASTLE, "Build a castle (needs a friend)" }, { UQ_TRAIN, "Ride the train" }, { UQ_RAM, "RAM upgrade" },
-    { UQ_FISH, "Go fishing" }, { UQ_MINES, "Play minesweeper" }, { UQ_PJSK, "Rhythm game (may throw the tablet)" }, { UQ_MILK, "Drink a whole milk carton" }, { UQ_IPOD, "Dance to an iPod" } };
+    { UQ_FISH, "Go fishing" }, { UQ_MINES, "Play minesweeper" }, { UQ_PJSK, "Rhythm game (may throw the tablet)" }, { UQ_MILK, "Drink a whole milk carton" }, { UQ_IPOD, "Dance to an iPod" },
+    { UQ_BOOK, "Read a book (may throw it)" }, { UQ_BOOM, "Explode" }, { UQ_GOLD, "Admire some gold" }, { UQ_SAW, "Saw a plank" }, { UQ_COCO, "Juggle coconuts" }, { UQ_CHEESE, "Eat some cheese" } };
 
 static void ui_b64(UiStr *u, const unsigned char *d, size_t n)
 {
@@ -114,9 +115,11 @@ static void ui_faces(UiStr *u)
     free(src);
 }
 
+static int g_ui_front;      /* goes up each time the open settings window should come to the front */
 static void ui_state(UiStr *u)
 {
-    ui_add(u, "{\"size\":%d,\"gun\":%d,\"gunSound\":%d,\"weapon\":%d,\"winmove\":%d,\"discord\":%d,\"launch\":%d,",
+    ui_add(u, "{\"front\":%d,", g_ui_front);
+    ui_add(u, "\"size\":%d,\"gun\":%d,\"gunSound\":%d,\"weapon\":%d,\"winmove\":%d,\"discord\":%d,\"launch\":%d,",
            g_size == SIZE_TINY ? 0 : g_size == SIZE_MEDIUM ? 1 : 2, g_gun, g_gun_sound, g_weapon, g_winmove,
 #ifdef CW_DISCORD
            g_discord_on,

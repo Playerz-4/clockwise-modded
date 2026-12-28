@@ -57,5 +57,5 @@ codesign --force -s - -i "$APPID" -r="designated => identifier \"$APPID\"" "$APP
 
 echo "Done: $APP"
 file "$APP/Contents/MacOS/Clockwise"
-echo "Run:  open $APP        (menu-bar icon: left-click = wave, right-click = menu)"
+echo "Run:  open $APP        (menu-bar icon: click = open the window, right-click = menu)"
 echo "      $APP/Contents/MacOS/Clockwise [tiny|medium|big] [--scale=F]"

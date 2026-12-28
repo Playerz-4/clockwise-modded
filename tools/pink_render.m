@@ -66,6 +66,7 @@ typedef struct {
     int leg_ik[2]; V ank[2]; double th[2], sh[2], foot[2];
     double rot, pivy; int heart, wave;
 } Pose;
+static int sitting(const Pose *P) { return !P->leg_ik[0] && P->th[0] > 1.3; }
 typedef struct { V neck, sh[2], el[2], wr[2], glove[2], hipj[2], knee[2], ank[2], hc; double hang; V axis, perp; } Skel;
 static const double TORSO = 35, UARM = 14, FARM = 11, THIGH = 20.5, SHIN = 20.5, HK = 1.24;
 
@@ -229,7 +230,7 @@ static void draw_torso(const Pose *P, const Skel *s)
 {
     if (ONLY >= 0 && ONLY != P_TORSO) return;
     CGContextSaveGState(C); CGContextTranslateCTM(C, P->hip.x, P->hip.y); CGContextRotateCTM(C, -P->lean);
-    int sit = P->hip.y > 125; double hem = sit ? 3.5 : 7, l = sit ? -26 : -23, r = sit ? 17 : 23, m = (l + r) / 2;
+    int sit = sitting(P); double hem = sit ? 3.5 : 7, l = sit ? -26 : -23, r = sit ? 17 : 23, m = (l + r) / 2;
     /* the puffed skirt: raspberry frill, pink skirt, pale scalloped apron on top */
     scal(l + 1, r - 1, hem + 0.6, 8, 3.2, C_RASP);
     CGContextBeginPath(C); CGContextMoveToPoint(C, -10.6, -16); CGContextAddQuadCurveToPoint(C, l - 1, -9, l, hem); CGContextAddLineToPoint(C, r, hem); CGContextAddQuadCurveToPoint(C, r + 1, -9, 11, -16); CGContextClosePath(C);
@@ -420,6 +421,7 @@ static int store(const uint32_t *im)
     return start;
 }
 static short S10(double v) { return (short)lround(v * 10); }
+#include "fit_pose.h"
 int main(int argc, char **argv)
 {
     @autoreleasepool {
@@ -430,7 +432,7 @@ int main(int argc, char **argv)
         if (argc > 2) sheet = calloc((size_t)PW_ * cols * PH_ * 4, 4);
         for (int fi = 0; fi < 2; fi++)
             for (int f = 0; f < FCOUNT; f++) {
-                Pose P; frame_pose(f, &P);
+                Pose P; frame_pose(f, &P); fit_pose(f, &P);
                 uint32_t *im = render(&P, -1, fi); halo(im); off[fi][f] = store(im);
                 if (sheet) for (int y = 0; y < PH_; y++) for (int x = 0; x < PW_; x++) { uint32_t v = im[y * PW_ + x]; if (v >> 24) sheet[(size_t)(((fi * 2 + f / cols) * PH_ + y) * PW_ * cols) + (f % cols) * PW_ + x] = v; }
                 free(im);
@@ -441,7 +443,7 @@ int main(int argc, char **argv)
         /* ragdoll parts for the falling, sitting and standing layouts */
         static const int rowpose[3] = { F_FALL0, F_SIT, F_STAND };
         for (int row = 0; row < 3; row++) for (int fi = 0; fi < 2; fi++) {
-            Pose P; frame_pose(rowpose[row], &P); Skel s; skel(&P, &s);
+            Pose P; frame_pose(rowpose[row], &P); fit_pose(rowpose[row], &P); Skel s; skel(&P, &s);
             for (int l = 0; l < P_COUNT; l++) { uint32_t *im = render(&P, l, fi); loff[row * 2 + fi][l] = store(im); free(im); }
             V pts[5] = { s.neck, s.sh[0], s.sh[1], s.hipj[0], s.hipj[1] };
             for (int j = 0; j < 5; j++) { double x = fi ? GW - pts[j].x : pts[j].x; lj[row * 2 + fi][j][0] = S10(x); lj[row * 2 + fi][j][1] = S10(pts[j].y); }

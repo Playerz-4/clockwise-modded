@@ -1250,7 +1250,7 @@ static int plat_custom_file(int slot, char *path, int cap)
 static int open_egui(const char *url)
 {
     static pid_t running;
-    if (running > 0 && waitpid(running, NULL, WNOHANG) == 0) return 1;
+    if (running > 0 && waitpid(running, NULL, WNOHANG) == 0) { g_ui_front++; return 1; }      /* it raises itself when it reads this */
     char exe[1024];
     ssize_t n = readlink("/proc/self/exe", exe, sizeof exe - 32);
     if (n <= 0) return 0;

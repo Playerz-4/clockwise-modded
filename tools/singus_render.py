@@ -8,6 +8,7 @@ layer tables).  Run from the project root:
 Then:
     python tools/pack.py
 """
+# Note: the art in the app now comes from tools/singus_render.m, whose sitting pose and tools/fit_pose.h are not ported here.
 import math
 import sys
 

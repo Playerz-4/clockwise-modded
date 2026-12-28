@@ -23,7 +23,7 @@ impl Link {
         std::thread::spawn(move || {
             let mut heard = Instant::now();
             loop {
-                let req = match req_rx.recv_timeout(Duration::from_secs(2)) {
+                let req = match req_rx.recv_timeout(Duration::from_millis(700)) {
                     Ok(r) => r,
                     Err(RecvTimeoutError::Timeout) => "state".to_owned(),
                     Err(RecvTimeoutError::Disconnected) => return,

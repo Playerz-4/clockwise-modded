@@ -142,7 +142,8 @@ static int open_egui(const wchar_t *url)
     static HANDLE running;
     if (running && WaitForSingleObject(running, 0) == WAIT_TIMEOUT) {
         HWND h = FindWindowW(NULL, L"Clockwise Settings");
-        if (h) { ShowWindow(h, SW_RESTORE); SetForegroundWindow(h); }
+        g_ui_front++;
+        if (h) { if (IsIconic(h)) ShowWindow(h, SW_RESTORE); SetForegroundWindow(h); }
         return 1;
     }
     wchar_t exe[MAX_PATH];
@@ -1150,7 +1151,7 @@ static void tray_add(void)
     g_nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
     g_nid.uCallbackMessage = WM_TRAY;
     g_nid.hIcon = (HICON)LoadImageW(g_inst, MAKEINTRESOURCEW(1), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), 0);
-    wcscpy(g_nid.szTip, L"Clockwise & family - right-click for friends or to say bye");
+    wcscpy(g_nid.szTip, L"Clockwise & family - click to open, right-click for friends");
     Shell_NotifyIconW(NIM_ADD, &g_nid);
 }
 
@@ -1171,9 +1172,7 @@ static LRESULT CALLBACK ctl_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         return 0;
     case WM_TRAY:
         if (lp == WM_RBUTTONUP || lp == WM_CONTEXTMENU) show_menu(NULL);
-        else if (lp == WM_LBUTTONUP)
-            for (int i = 0; i < WHO_COUNT; i++)
-                if (g_pets[i].alive && on_ground(&g_pets[i])) { end_inter(&g_pets[i]); set_state(&g_pets[i], ST_WAVE, 54); }
+        else if (lp == WM_LBUTTONUP) open_studio();
         return 0;
     case WM_QUERYENDSESSION:
         return TRUE;

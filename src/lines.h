@@ -1232,7 +1232,7 @@ static const wchar_t *SG_PATCH[] = { L"thanks", L"ok better", L"patched", L"good
 
 /* ============================================================ conversations
  * a starts, b answers; `who` says who speaks each line ('a' or 'b'). Any pair can also be started by b (roles swap). */
-enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_JASON, WHO_SETH, WHO_MACE, WHO_AFFECTION, WHO_ELENA, WHO_PINK, WHO_CUSTOM0,
+enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_JASON, WHO_SETH, WHO_MACE, WHO_AFFECTION, WHO_ELENA, WHO_PINK, WHO_PLUM, WHO_SEBITA, WHO_BAD, WHO_COCO, WHO_AIDEN, WHO_CUSTOM0,
        WHO_COUNT = WHO_CUSTOM0 + CW_CUSTOM };      /* the last ones are the user's own characters (custom.h) */
 typedef struct { int a, b; const char *who; const wchar_t *l[6]; } Convo;
 
@@ -1495,6 +1495,18 @@ static const Convo CONVOS[] = {
     { WHO_PINK, WHO_DEW, "abab", { L"Trade offer: I receive duck 🦆👌", L"what do i get", L"rizz 🥶🥶", L"please go away" } },
     { WHO_PINK, WHO_TREY, "aba", { L"Add rizzy mango iPod to the app 😂😂", L"what is that", L"You wouldn't get it 🥶" } },
     { WHO_PINK, WHO_MACE, "aba", { L"Your drip is INSANE 🥶🥶🥶", L"Thank You (I Know)", L"5 vbucks for the hat 👌" } },
+    { WHO_PLUM, WHO_SEBITA, "abab", { L"yo wsp", L"Hello gentleman", L"what the fock is that hat", L"Peak, is what it is." } },
+    { WHO_COCO, WHO_SEBITA, "abab", { L"Hello, I am coconut", L"Good day. You are not a cat bro.", L"No. I am coconut.", L"Golden." } },
+    { WHO_BAD, WHO_SEBITA, "aba", { L"i do bad things", L"WATCH OUT HE HAS A SAW", L"hee hee" } },
+    { WHO_COCO, WHO_BAD, "abab", { L"Hello", L"what a lovely round head", L"Thank you. It is a coconut.", L"...oh" } },
+    { WHO_PLUM, WHO_BAD, "aba", { L"bro why the fock are you smiling", L"it doesnt come off", L"aight nah fuck this" } },
+    { WHO_PLUM, WHO_COCO, "abab", { L"yo wheres your fucking face", L"I have three holes", L"what the fock", L"Hello" } },
+    { WHO_COCO, WHO_MACE, "aba", { L"Nice suit. I am also in a suit.", L"Good Taste (And Good Fibre)", L"I am coconut" } },
+    { WHO_SETH, WHO_BAD, "aba", { L"I have prepared nine escape routes.", L"i was in the tenth", L"...Noted." } },
+    { WHO_AIDEN, WHO_TREY, "abab", { L"bro pls lock in 😭", L"im locked in", L"you are drawing a hat", L"its a locked in hat" } },
+    { WHO_AIDEN, WHO_PINK, "abab", { L"why are you looking at my ears", L"I'm a cat 😼", L"wait what", L"5 vbucks and I'll forget I saw you 👌" } },
+    { WHO_AIDEN, WHO_COCO, "aba", { L"bro has no face 😭", L"I am tuff", L"ok valid" } },
+    { WHO_AIDEN, WHO_CLOCKWISE, "aba", { L"what time is it", L"c,heese o'clock!", L"say less" } },
     { WHO_PINK, WHO_CICI, "aba", { L"Cat ears vs fox ears GO 😼", L"fox wins!! :3", L"Rigged 😭😭" } },
 };
 /* Burrito character lines - added for CHAR_LINES(BU) expansion */
@@ -1781,7 +1793,7 @@ static const wchar_t *EN_MOURN[] = { L"NOOO", L"bro come back", L"they were hell
 static const wchar_t *EN_REVIVE[] = { L"continue? yes", L"im back", L"used a crystal for that" };
 static const wchar_t *EN_PATCH[] = { L"omg thank you", L"life restored", L"all good" };
 
-/* ============================================================ Pink: bait trade offers and far too many emoji; acts tough, is not */
+/* ============================================================ Pac (called Pink in the code): bait trade offers and far too many emoji; acts tough, is not */
 static const wchar_t *PK_IDLE[] = { L"I will give you 5 vbucks if you give me rizzy mango iPod 😂😂👌👌🥶🥶🥶", L"This desktop is lowkey bussin 😂👌", L"Who up scrolling they mango 🥭🥶", L"I have 5 vbucks and a dream 😂😂", L"Trade offer: I receive iPod, you receive nothing 👌", L"Rizzy mango iPod where are you 😭😭", L"My ears are NOT cute. They are SIGMA 😼", L"Don't look at me like that!! ...ok you can look 😳", L"+1000 aura for standing here 🥶🥶", L"I'm not a cat. Meow. FORGET I SAID THAT 😾", L"The bell stays ON 🔔👌", L"Is this wifi free range 😂😂", L"I could beat all of you up btw 😼👊", L"Mango flavored everything 🥭👌👌", L"My playlist is one song and it's 10 hours 🥶", L"Can I pay in vbucks 😂👌", L"I'm built different (cute) 🥶🥶", L"Bro thinks he's the cursor 😂😂😂", L"Someone said grass?? never heard of her 😭", L"I'll fight your taskbar rn 😼", L"No scam. Trust. 😂👌", L"That's crazy. Anyway iPod? 🥭", L"This outfit cost 5 vbucks 🥶👌", L"L + ratio + no mango 😂😂" };
 static const wchar_t *PK_CLICK[] = { L"You rang?? 😼", L"That'll be 5 vbucks 👌", L"Do you have the iPod or not 🥭", L"Hands off the drip 🥶", L"W click 😂👌" };
 static const wchar_t *PK_DRAG[] = { L"PUT ME DOWN!! 😾", L"This is NOT rizzy 😭😭", L"My bows!! 🎀", L"Uber driver is crazy 😂😂", L"Where are you taking me 🥶" };
@@ -1791,7 +1803,7 @@ static const wchar_t *PK_GETUP[] = { L"You saw NOTHING 😾", L"Respawned 👌",
 static const wchar_t *PK_WAKE[] = { L"Who dares wake me 😾", L"I was dreaming of iPod 🥭😭", L"5 more minutes for 5 vbucks 👌" };
 static const wchar_t *PK_PET[] = { L"I don't even like this!! ...don't stop 😳", L"Purrrr. THAT WAS THE BELL 🔔😾", L"W pets 😂👌👌", L"+1000 aura for you 🥶" };
 static const wchar_t *PK_WAVE[] = { L"Hiii 😼👌", L"Yooo 🥶", L"Greetings, vbucks haver 😂" };
-static const wchar_t *PK_HI[] = { L"Pink is here 🥶🥶🥶", L"The rizz has arrived 😂👌", L"Did someone order cute?? NOT ME 😾" };
+static const wchar_t *PK_HI[] = { L"Pac is here 🥶🥶🥶", L"The rizz has arrived 😂👌", L"Did someone order cute?? NOT ME 😾" };
 static const wchar_t *PK_BYE[] = { L"Bye!! Keep the mango cold 🥭🥶", L"Logging off. Mail me the iPod 😂👌", L"I'm not gonna miss you!! ...maybe 😿" };
 static const wchar_t *PK_ZZZ[] = { L"zzz... vbucks... 😴", L"zzz... mango... 🥭", L"mrrp... zzz 😴" };
 static const wchar_t *PK_WINDOW[] = { L"Premium window. 5 vbucks to pass 👌", L"Penthouse arc 🥶🥶", L"This tab is so mango 🥭😂" };
@@ -1812,6 +1824,166 @@ static const wchar_t *PK_SCARED[] = { L"AYO PUT THAT DOWN 😭😭", L"I'LL GIVE
 static const wchar_t *PK_MOURN[] = { L"NOOO THEY OWED ME VBUCKS 😭😭😭", L"Get up!! This isn't funny 😿", L"F in the chat 💀" };
 static const wchar_t *PK_REVIVE[] = { L"I had 8 more lives 😼👌", L"I'm so back 🥶🥶🥶", L"Never doubt the mango 🥭" };
 static const wchar_t *PK_PATCH[] = { L"Thanks... don't tell anyone 😳", L"W healer 😂👌", L"Good as new 🥶" };
+
+/* ============================================================ Plum Gubby: confused, sweary, always a bit about to explode */
+static const wchar_t *PG_IDLE[] = { L"yo wsp its me plum gooby uhh i fucking dunno what fucking shit imma say", L"im focking exploding what the fock", L"yo wsp", L"uhh", L"what the fock is a taskbar", L"i forgor what i was fucking doing", L"im so fucking purple bro", L"these wings dont do shit", L"bro i got four fucking legs", L"who put this fucking carpet here", L"im a gubby. a plum one. thats it thats the whole shit", L"i ate a plum once. felt fucking weird about it", L"yo is it hot in here or am i focking exploding again", L"nah what the fock is this window", L"im just standing here bro what the fock", L"my ears are so fucking big i hear everything", L"dont look at my mouth it just does that shit", L"imma say something. nah i forgot that shit", L"plum gooby reporting for uhh fucking nothing", L"bro my ass is so fuzzy" };
+static const wchar_t *PG_CLICK[] = { L"what the fock", L"yo wsp", L"stop poking my shit", L"uhh hello??", L"bro" };
+static const wchar_t *PG_DRAG[] = { L"YO WHAT THE FOCK", L"put me the fuck down", L"my legs bro my LEGS", L"where the fock are we going" };
+static const wchar_t *PG_THROWN[] = { L"WHAT THE FOOOOCK", L"OH SHIIIIT", L"IM FOCKING FLYING", L"WHY DID YOU DO THAT SHIIIT" };
+static const wchar_t *PG_LAND[] = { L"ow shit", L"my fucking ass", L"that focking hurt", L"i landed on like two legs" };
+static const wchar_t *PG_GETUP[] = { L"aight what the fock", L"im good im fucking good", L"ok shit" };
+static const wchar_t *PG_WAKE[] = { L"huh what the fock", L"who the fuck woke me up", L"i was having a plum dream bro" };
+static const wchar_t *PG_PET[] = { L"ohh shit thats nice", L"yo dont fucking stop", L"im so focking fluffy", L"hell yeah" };
+static const wchar_t *PG_WAVE[] = { L"yo wsp", L"wsp motherfocker", L"heyy uhh hi" };
+static const wchar_t *PG_HI[] = { L"yo wsp its me plum gooby", L"plum gooby in this bitch", L"uhh where the fock am i" };
+static const wchar_t *PG_BYE[] = { L"aight im out this bitch", L"peace the fock out", L"bye or some shit" };
+static const wchar_t *PG_ZZZ[] = { L"zzz... fock... zzz", L"zzz... plums... shit...", L"zzz... exploding... zzz" };
+static const wchar_t *PG_WINDOW[] = { L"yo i can see all your shit from here", L"nice fucking view", L"this window is mid as shit" };
+static const wchar_t *PG_RIDE[] = { L"WHY IS THE FLOOR FOCKING MOVING", L"yo this shit is fast", L"hell yeahhh" };
+static const wchar_t *PG_STARE[] = { L"the fock you looking at", L"what. what. WHAT", L"is there shit on my face" };
+static const wchar_t *PG_HOP[] = { L"oh shit", L"boing motherfocker", L"hup" };
+static const wchar_t *PG_MORNING[] = { L"its too fucking early for this shit", L"morning or whatever the fock" };
+static const wchar_t *PG_NIGHT[] = { L"go the fuck to sleep bro", L"its so focking late" };
+static const wchar_t *PG_COMFORT[] = { L"yo you good bro", L"that looked like it fucking hurt", L"aight shit happens" };
+static const wchar_t *PG_TAG[] = { L"tag bitch", L"youre it motherfocker" };
+static const wchar_t *PG_CATCH[] = { L"got your ass", L"caught that shit" };
+static const wchar_t *PG_TAGEND[] = { L"im fucking tired", L"four legs and i still focking lost" };
+static const wchar_t *PG_KNOCK[] = { L"YO WATCH IT", L"what the fock bro", L"my fucking wing" };
+static const wchar_t *PG_HUG[] = { L"cmere you focker", L"bring it in bro" };
+static const wchar_t *PG_HUGBACK[] = { L"aw shit bro", L"ok this is fucking nice" };
+static const wchar_t *PG_SHOT[] = { L"what the fock...", L"aw shit... im exploding... for real...", L"not the fucking fur" };
+static const wchar_t *PG_SCARED[] = { L"OH FOCK OH SHIT", L"BRO PUT THAT SHIT DOWN", L"WHAT THE FOCK IS THAT" };
+static const wchar_t *PG_MOURN[] = { L"NOOO WHAT THE FOCK", L"get the fuck up bro please", L"nah this shit aint funny" };
+static const wchar_t *PG_REVIVE[] = { L"im fucking back", L"what the fock happened", L"death was mid as shit" };
+static const wchar_t *PG_PATCH[] = { L"thanks motherfocker", L"hell yeah im fixed", L"ok that focking helped" };
+
+/* ============================================================ Sebita: a gentleman, until he relaxes and talks like the internet */
+static const wchar_t *SB_IDLE[] = { L"Hello gentleman", L"This is as Golden as Gold. It's peak.", L"You are not a cat bro", L"My monocle is on fleek, as they say.", L"WATCH OUT HE HAS A GUN. MARIO PLEEEASE DONT KILL ME MARIO PLEEEASE", L"A fine evening for standing about.", L"Whom? It's an owl joke.", L"bro this desktop is lowkey elegant", L"I am an owl. Or something near it.", L"The hat stays on. Always.", L"nah that window is wild", L"I do say, that cursor is rather quick.", L"peak. Simply peak.", L"One must polish one's monocle twice daily.", L"bro really has 30 tabs open", L"Golden. Absolutely golden.", L"I possess no knees and I am at peace with it.", L"wait that's actually kinda fire", L"Good sir, where is the snack drawer?", L"MARIO I HAVE A FAMILY" };
+static const wchar_t *SB_CLICK[] = { L"Hello gentleman", L"Yes, good sir?", L"bro what", L"Mind the feathers." };
+static const wchar_t *SB_DRAG[] = { L"Unhand me, good sir!", L"bro where are we going", L"My hat! Mind my hat!", L"This is most ungentlemanly." };
+static const wchar_t *SB_THROWN[] = { L"MARIO PLEEEEASE", L"MY MONOCLEEEE", L"I CAN'T ACTUALLY FLY BROOO", L"GOOD HEAVENS" };
+static const wchar_t *SB_LAND[] = { L"Oh that must hurt bro. It did.", L"My dignity...", L"ow bro", L"A soft landing it was not." };
+static const wchar_t *SB_GETUP[] = { L"Composure restored.", L"ok we're good", L"The hat survived. Peak." };
+static const wchar_t *SB_WAKE[] = { L"Hoo goes there?", L"bro I was sleeping", L"Is it tea time?" };
+static const wchar_t *SB_PET[] = { L"Golden, good sir. Golden.", L"ok that's peak", L"A gentleman does not purr. Hoo.", L"bro don't stop" };
+static const wchar_t *SB_WAVE[] = { L"Hello gentleman", L"Good day!", L"yo" };
+static const wchar_t *SB_HI[] = { L"Hello gentleman. Sebita has arrived.", L"Good evening, all.", L"It's peak to be here." };
+static const wchar_t *SB_BYE[] = { L"Farewell, gentleman.", L"I tip my hat to you.", L"aight I'm out bro" };
+static const wchar_t *SB_ZZZ[] = { L"zzz... golden...", L"hoo... zzz...", L"zzz... mario please..." };
+static const wchar_t *SB_WINDOW[] = { L"A splendid balcony.", L"bro the view is peak", L"I shall take this one." };
+static const wchar_t *SB_RIDE[] = { L"Driver, onward!", L"yo this is kinda fire", L"Slow down good sir!" };
+static const wchar_t *SB_STARE[] = { L"Do I have something on my beak?", L"bro stop staring", L"I also do not blink much." };
+static const wchar_t *SB_HOP[] = { L"Hup!", L"A most dignified hop.", L"boing bro" };
+static const wchar_t *SB_MORNING[] = { L"Good morning gentleman.", L"An owl awake at dawn. Tragic." };
+static const wchar_t *SB_NIGHT[] = { L"Ah, my hours.", L"Night time is peak time bro" };
+static const wchar_t *SB_COMFORT[] = { L"Oh that must hurt bro", L"There, there, good sir.", L"you good bro?" };
+static const wchar_t *SB_TAG[] = { L"You are it, good sir.", L"tag bro" };
+static const wchar_t *SB_CATCH[] = { L"Caught, gentleman.", L"got you bro" };
+static const wchar_t *SB_TAGEND[] = { L"A golden game.", L"bro I'm so out of breath" };
+static const wchar_t *SB_KNOCK[] = { L"Pardon YOU.", L"bro watch it", L"My monocle!" };
+static const wchar_t *SB_HUG[] = { L"Come here, good sir.", L"bring it in bro" };
+static const wchar_t *SB_HUGBACK[] = { L"How golden.", L"aw bro" };
+static const wchar_t *SB_SHOT[] = { L"mario... why...", L"Tell them... it was peak...", L"Not the hat..." };
+static const wchar_t *SB_SCARED[] = { L"WATCH OUT HE HAS A GUN", L"MARIO PLEEEASE DONT KILL ME", L"GOOD SIR PUT THAT DOWN" };
+static const wchar_t *SB_MOURN[] = { L"NO!! They were golden!", L"bro get up please", L"I remove my hat. Briefly." };
+static const wchar_t *SB_REVIVE[] = { L"As good as gold.", L"bro I saw the light", L"I have returned, gentleman." };
+static const wchar_t *SB_PATCH[] = { L"Much obliged, good sir.", L"you're a real one bro", L"Golden work." };
+
+/* ============================================================ Does Bad Things Guy: quiet, polite and deeply unsettling */
+static const wchar_t *BT_IDLE[] = { L"my mind my face its all yours at the end of the day", L"ill watch as you bleed", L"i do bad things", L"the saw is part of me now", L"its all smiles down here", L"i havent blinked in a while. have you", L"every door is a little bit open", L"you left the light on for me. how kind", L"im always grinning. it doesnt come off", L"listen. it hums when youre near", L"i like it when its quiet. then i like it when its not", L"ask me what i do. go on", L"at the end of the day its only me and you", L"i know which floorboard creaks", L"dont mind the noise. thats just my hand", L"some things are bad. i do those", L"you have such a nice desktop. hold still", L"the night has teeth. so do i" };
+static const wchar_t *BT_CLICK[] = { L"yes. come closer", L"careful. its sharp", L"you touched the bad hand", L"hello again" };
+static const wchar_t *BT_DRAG[] = { L"take me wherever you like", L"im all yours", L"oh. are we leaving", L"dont look at the saw" };
+static const wchar_t *BT_THROWN[] = { L"HAHAHAHA", L"YES. AGAIN", L"WATCH ME FALL", L"ITS ALL YOURSSS" };
+static const wchar_t *BT_LAND[] = { L"that was a bad thing", L"i felt that. good", L"still smiling" };
+static const wchar_t *BT_GETUP[] = { L"you cant keep it down", L"up again. always", L"where were we" };
+static const wchar_t *BT_WAKE[] = { L"i wasnt sleeping", L"i was watching the whole time", L"is it time" };
+static const wchar_t *BT_PET[] = { L"gentle. thats new", L"nobody does that", L"careful of the teeth" };
+static const wchar_t *BT_WAVE[] = { L"hello there", L"i see you", L"come say hello" };
+static const wchar_t *BT_HI[] = { L"i do bad things", L"did you miss my face", L"im here now. all of me" };
+static const wchar_t *BT_BYE[] = { L"ill be under the window", L"keep the light on", L"at the end of the day i come back" };
+static const wchar_t *BT_ZZZ[] = { L"...my eyes are open...", L"hm hm hm... whirr...", L"...all yours..." };
+static const wchar_t *BT_WINDOW[] = { L"i can see everyone from here", L"such thin glass", L"someone left this open" };
+static const wchar_t *BT_RIDE[] = { L"faster", L"where are you taking me. good", L"the walls are moving" };
+static const wchar_t *BT_STARE[] = { L"ill win this one", L"dont blink", L"yes. look" };
+static const wchar_t *BT_HOP[] = { L"up i go", L"whirr", L"hee" };
+static const wchar_t *BT_MORNING[] = { L"the sun again. shame", L"you made it to morning" };
+static const wchar_t *BT_NIGHT[] = { L"now its my time", L"the good hours. for bad things" };
+static const wchar_t *BT_COMFORT[] = { L"does it hurt. tell me about it", L"there there. smile", L"ill sit with you" };
+static const wchar_t *BT_TAG[] = { L"found you", L"run", L"its you now" };
+static const wchar_t *BT_CATCH[] = { L"got you. all of you", L"nowhere left" };
+static const wchar_t *BT_TAGEND[] = { L"we can stop. for now", L"that was fun. it was bad" };
+static const wchar_t *BT_KNOCK[] = { L"do it again", L"you bumped the bad hand", L"hee hee" };
+static const wchar_t *BT_HUG[] = { L"come here. mind the saw", L"all yours" };
+static const wchar_t *BT_HUGBACK[] = { L"oh. thats warm", L"nobody holds the saw side" };
+static const wchar_t *BT_SHOT[] = { L"heh... good one...", L"now thats... a bad thing...", L"still... smiling..." };
+static const wchar_t *BT_SCARED[] = { L"oh i like that", L"you do bad things too", L"point it at me then" };
+static const wchar_t *BT_MOURN[] = { L"thats my job", L"get up. it isnt funny without you", L"oh. thats a real bad thing" };
+static const wchar_t *BT_REVIVE[] = { L"you knew id be back", L"did you miss my face", L"that didnt take" };
+static const wchar_t *BT_PATCH[] = { L"you fixed the bad guy", L"thats a good thing. strange", L"the stitches match my smile" };
+
+/* ============================================================ Coconut: short plain sentences. Tuff. */
+static const wchar_t *CO_IDLE[] = { L"I am tuff coconut", L"Coconut instead of a head", L"I like coconuts", L"Hello", L"I am in a suit. I am tuff.", L"There is water in my head", L"I have a meeting. It is about coconuts.", L"This is my head. It is a coconut.", L"I do not have a face. I am ok.", L"I am very tuff today", L"Do you like coconuts. I like coconuts.", L"My tie is olive. That is not a coconut.", L"Hello again", L"I have three holes. That is normal.", L"I fell from a tree. Then I got a job.", L"Tuff coconut is thinking", L"If you knock on me it goes tok", L"One coconut. That is me." };
+static const wchar_t *CO_CLICK[] = { L"Hello", L"Tok tok", L"I am tuff", L"That is my head" };
+static const wchar_t *CO_DRAG[] = { L"I am being carried", L"Coconuts do this in the sea", L"I am still tuff", L"Hello, where" };
+static const wchar_t *CO_THROWN[] = { L"COCONUT", L"I AM FALLING FROM THE TREE", L"HELLO", L"TUFF COCONUT GOES" };
+static const wchar_t *CO_LAND[] = { L"Tok", L"I did not crack", L"That is how coconuts land", L"I am tuff" };
+static const wchar_t *CO_GETUP[] = { L"I am up. I am coconut.", L"Suit is ok. Head is ok.", L"Still tuff" };
+static const wchar_t *CO_WAKE[] = { L"Hello", L"I was a sleeping coconut", L"Is it the meeting" };
+static const wchar_t *CO_PET[] = { L"You are petting a coconut", L"I like this", L"Hello, hand", L"I am tuff but this is nice" };
+static const wchar_t *CO_WAVE[] = { L"Hello", L"Peace. Coconut.", L"Hello, I am coconut" };
+static const wchar_t *CO_HI[] = { L"Hello, I am tuff coconut", L"Coconut is here", L"Hello" };
+static const wchar_t *CO_BYE[] = { L"Goodbye from coconut", L"I am rolling away", L"Bye, I am still tuff" };
+static const wchar_t *CO_ZZZ[] = { L"zzz... coconut...", L"zzz... tuff...", L"zzz... hello..." };
+static const wchar_t *CO_WINDOW[] = { L"It is high here. Like a tree.", L"I am a coconut on a window", L"Good office" };
+static const wchar_t *CO_RIDE[] = { L"I am a fast coconut", L"I am floating to an island", L"Hello, wind" };
+static const wchar_t *CO_STARE[] = { L"You are looking at a coconut", L"I have no eyes. I have three holes.", L"Hello" };
+static const wchar_t *CO_HOP[] = { L"Hop. Coconut.", L"Tok", L"Tuff hop" };
+static const wchar_t *CO_MORNING[] = { L"Good morning. I am coconut.", L"I had coconut for breakfast. It was a friend." };
+static const wchar_t *CO_NIGHT[] = { L"Good night. I am coconut.", L"The moon is a white coconut" };
+static const wchar_t *CO_COMFORT[] = { L"Do not crack", L"You are tuff too", L"Here is a coconut" };
+static const wchar_t *CO_TAG[] = { L"You are coconut now", L"Tag. Tuff." };
+static const wchar_t *CO_CATCH[] = { L"I caught you with my hands", L"Coconut wins" };
+static const wchar_t *CO_TAGEND[] = { L"Good game. I like coconuts.", L"My water is shaking" };
+static const wchar_t *CO_KNOCK[] = { L"Tok", L"That was my head", L"I am tuff. It is ok." };
+static const wchar_t *CO_HUG[] = { L"Coconut hug", L"Hello, hug" };
+static const wchar_t *CO_HUGBACK[] = { L"This is a good hug", L"I am a soft coconut" };
+static const wchar_t *CO_SHOT[] = { L"I have cracked...", L"My water...", L"Tell them I was tuff..." };
+static const wchar_t *CO_SCARED[] = { L"PLEASE I AM A COCONUT", L"DO NOT CRACK ME", L"HELLO?? HELLO" };
+static const wchar_t *CO_MOURN[] = { L"You were tuff", L"Please get up. Hello?", L"I am a sad coconut" };
+static const wchar_t *CO_REVIVE[] = { L"Coconut again", L"I grew back", L"Hello, I am tuff again" };
+static const wchar_t *CO_PATCH[] = { L"Now I do not leak", L"Thank you. Coconut.", L"You glued me" };
+
+/* ============================================================ Aiden: a mouse, mostly joking, always telling someone to lock in */
+static const wchar_t *AI_IDLE[] = { L"wait what", L"bro is NOT locking in 😭", L"idrk", L"this is lowkey peak", L"im literally a mouse bro", L"gng im joking", L"who let bro cook", L"thats the joke bro", L"i forgot what i was doing", L"nah thats crazy 😂✌️", L"someone get bro some help", L"cheese run anyone", L"cant be real rn", L"lock in chat", L"im him. im the mouse", L"whos got the aux", L"bro this desktop is wild", L"ok but why", L"yo theres a cursor behind you", L"i got big plans today. sleeping" };
+static const wchar_t *AI_CLICK[] = { L"what", L"wsp", L"bro", L"oh" };
+static const wchar_t *AI_DRAG[] = { L"BRO", L"where we going gng", L"not the ears 😭", L"put me down lil bro" };
+static const wchar_t *AI_THROWN[] = { L"BROOOO 😭😭", L"WHAT DID I DO", L"MOUSE DOWN", L"YO CHILL" };
+static const wchar_t *AI_LAND[] = { L"ow bro", L"that was personal 😭", L"im good. im not good" };
+static const wchar_t *AI_GETUP[] = { L"ok locked in", L"we good", L"dont clip that" };
+static const wchar_t *AI_WAKE[] = { L"huh", L"i was NOT asleep", L"who called me" };
+static const wchar_t *AI_PET[] = { L"oh ok", L"lowkey nice", L"squeak. dont tell anyone" };
+static const wchar_t *AI_WAVE[] = { L"yo", L"wsp gng", L"hiii ✌️" };
+static const wchar_t *AI_HI[] = { L"wsp chat", L"the mouse has arrived", L"im here whats up" };
+static const wchar_t *AI_BYE[] = { L"aight im out ✌️", L"gtg", L"back to the mouse hole" };
+static const wchar_t *AI_ZZZ[] = { L"zzz... cheese...", L"zzz... lock in...", L"zz... squeak" };
+static const wchar_t *AI_WINDOW[] = { L"lowkey a good spot", L"i can see the kitchen from here", L"mouse on the house" };
+static const wchar_t *AI_RIDE[] = { L"YOOO", L"this is so peak", L"who gave bro a license" };
+static const wchar_t *AI_STARE[] = { L"what bro", L"is it the ears", L"you good?" };
+static const wchar_t *AI_HOP[] = { L"hop", L"boing gng", L"light work" };
+static const wchar_t *AI_MORNING[] = { L"its too early bro 😭", L"morning chat" };
+static const wchar_t *AI_NIGHT[] = { L"why are we awake", L"mouse hours fr" };
+static const wchar_t *AI_COMFORT[] = { L"you good gng?", L"nah that looked rough 😭", L"shake it off bro" };
+static const wchar_t *AI_TAG[] = { L"tag ur it", L"gotcha bro", L"run gng" };
+static const wchar_t *AI_CATCH[] = { L"caught lil bro", L"too ez ✌️" };
+static const wchar_t *AI_TAGEND[] = { L"ggs", L"im cooked bro" };
+static const wchar_t *AI_KNOCK[] = { L"bro??", L"watch the ears gng", L"what was that for 😭" };
+static const wchar_t *AI_HUG[] = { L"bring it in gng", L"hug or whatever" };
+static const wchar_t *AI_HUGBACK[] = { L"aw bro", L"ok this is peak" };
+static const wchar_t *AI_SHOT[] = { L"bro... why...", L"tell the cheese i love it 😭", L"im cooked fr" };
+static const wchar_t *AI_SCARED[] = { L"YO PUT THAT DOWN", L"GNG IM JUST A MOUSE 😭😭", L"WAIT WAIT WAIT" };
+static const wchar_t *AI_MOURN[] = { L"NAH GET UP BRO 😭", L"this isnt funny gng", L"f in chat" };
+static const wchar_t *AI_REVIVE[] = { L"im so back", L"light work", L"wait i died??" };
+static const wchar_t *AI_PATCH[] = { L"ty gng", L"W bro ✌️", L"locked in again" };
 
 /* what someone shouts when you throw a family member: REACT[watcher][thrown];
    what they cry out when someone goes down: DOWN[watcher][victim] */
@@ -1885,5 +2057,10 @@ static const wchar_t *const LONELY[WHO_COUNT][4] = {
     /* mace       */ { L"All Alone (With A Can)", L"Party Of One (Two With The Can)", L"Too Quiet (I Can Hear The Clock)", L"Bring Someone (Anyone)" },
     /* affection  */ { L"Nobody to watch Dr. Stone with", L"It's quiet. Like a stone world.", L"Can you bring Elena. Oki?", L"Uhm. Hello? Anyone?" },
     /* elena      */ { L"solo live i guess", L"where is everyone", L"fishing alone again", L"bring someone bro" },
-    /* pink       */ { L"No one to scam 😭😭", L"5 vbucks to whoever comes back 👌", L"Solo queue is crazy 🥶", L"I'M NOT LONELY. ok maybe 😿" }
+    /* pink       */ { L"No one to scam 😭😭", L"5 vbucks to whoever comes back 👌", L"Solo queue is crazy 🥶", L"I'M NOT LONELY. ok maybe 😿" },
+    /* plum gubby */ { L"where the fuck is everyone", L"yo hello?? fockin nobody", L"its just me and my four legs bro", L"bring somebody i got shit to say" },
+    /* sebita     */ { L"A gathering of one. Hoo.", L"bro where is everybody", L"Hello gentleman? ...Gentleman?", L"Solitude is not very golden." },
+    /* bad things guy */ { L"nobody left to do bad things to", L"its so quiet. i can hear the saw think", L"bring me someone", L"just my face and me" },
+    /* coconut    */ { L"I am one coconut", L"Hello? Hello.", L"I am a lonely coconut. Still tuff.", L"Please bring a friend or a coconut" },
+    /* aiden      */ { L"where is everyone gng", L"chat is dead 😭", L"just me and the cheese fr", L"bro bring someone im bored" }
 };

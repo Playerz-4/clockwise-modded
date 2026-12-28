@@ -20,6 +20,11 @@
 117 RCDATA "art/cici.bin"
 118 RCDATA "art/gabrielle.bin"
 119 RCDATA "art/pink.bin"
+120 RCDATA "art/plumgubby.bin"
+121 RCDATA "art/sebita.bin"
+122 RCDATA "art/badthings.bin"
+123 RCDATA "art/coconut.bin"
+124 RCDATA "art/aiden.bin"
 1 24 "app.manifest"
 1 VERSIONINFO
 FILEVERSION 1,0,0,0

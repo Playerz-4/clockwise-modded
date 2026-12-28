@@ -236,7 +236,7 @@ static void frame_pose(int f, Pose *p)
     if (f == F_SIT || f == F_SIT_BLINK || f == F_SLEEP) {
         p->hip = (V){ 68, 136 }; p->lean = D2R(5); p->hdy = 0.5;
         p->arm[0][0] = D2R(40); p->arm[0][1] = D2R(70); p->arm[1][0] = D2R(34); p->arm[1][1] = D2R(60);
-        for (int i = 0; i < 2; i++) { p->leg_ik[i] = 0; p->th[i] = D2R(i ? 80 : 84); p->sh[i] = D2R(i ? 8 : 4); p->foot[i] = D2R(-80); }
+        for (int i = 0; i < 2; i++) { p->leg_ik[i] = 0; p->th[i] = D2R(i ? 80 : 84); p->sh[i] = D2R(i ? 84 : 88); p->foot[i] = D2R(78); }
         if (f == F_SLEEP) { p->htilt = D2R(14); p->hdy = 3; p->expr = 4; p->lean = D2R(8); }
     }
     if (f == F_FALL0 || f == F_FALL1) {
@@ -325,6 +325,7 @@ static int store(const uint32_t *im)
     return start;
 }
 static short S10(double v) { return (short)lround(v * 10); }
+#include "fit_pose.h"
 int main(int argc, char **argv)
 {
     @autoreleasepool {
@@ -335,7 +336,7 @@ int main(int argc, char **argv)
         if (argc > 2) sheet = calloc((size_t)PW_ * cols * PH_ * 4, 4);
         for (int fi = 0; fi < 2; fi++)
             for (int f = 0; f < FCOUNT; f++) {
-                Pose P; frame_pose(f, &P);
+                Pose P; frame_pose(f, &P); fit_pose(f, &P);
                 uint32_t *im = render(&P, -1, fi); halo(im); off[fi][f] = store(im);
                 if (sheet) for (int y = 0; y < PH_; y++) for (int x = 0; x < PW_; x++) { uint32_t v = im[y * PW_ + x]; if (v >> 24) sheet[(size_t)(((fi * 2 + f / cols) * PH_ + y) * PW_ * cols) + (f % cols) * PW_ + x] = v; }
                 free(im);
@@ -346,7 +347,7 @@ int main(int argc, char **argv)
         /* ragdoll parts for the falling, sitting and standing layouts */
         static const int rowpose[3] = { F_FALL0, F_SIT, F_STAND };
         for (int row = 0; row < 3; row++) for (int fi = 0; fi < 2; fi++) {
-            Pose P; frame_pose(rowpose[row], &P); Skel s; skel(&P, &s);
+            Pose P; frame_pose(rowpose[row], &P); fit_pose(rowpose[row], &P); Skel s; skel(&P, &s);
             for (int l = 0; l < P_COUNT; l++) { uint32_t *im = render(&P, l, fi); loff[row * 2 + fi][l] = store(im); free(im); }
             V pts[5] = { s.neck, s.sh[0], s.sh[1], s.hipj[0], s.hipj[1] };
             for (int j = 0; j < 5; j++) { double x = fi ? GW - pts[j].x : pts[j].x; lj[row * 2 + fi][j][0] = S10(x); lj[row * 2 + fi][j][1] = S10(pts[j].y); }

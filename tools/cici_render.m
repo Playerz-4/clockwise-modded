@@ -67,6 +67,7 @@ typedef struct {
     int leg_ik[2]; V ank[2]; double th[2], sh[2], foot[2];
     double rot, pivy; int heart, wave;
 } Pose;
+static int sitting(const Pose *P) { return !P->leg_ik[0] && P->th[0] > 1.3; }
 typedef struct { V neck, sh[2], el[2], wr[2], glove[2], hipj[2], knee[2], ank[2], hc; double hang; V axis, perp; } Skel;
 static const double TORSO = 33, UARM = 15, FARM = 13, THIGH = 21.6, SHIN = 21.6, HK = 1.0;
 
@@ -139,7 +140,7 @@ static void draw_back(const Pose *P, const Skel *s)              /* the tail, on
 {
     if (ONLY >= 0 && ONLY != P_TORSO) return;
     in_body(P);
-    if (P->hip.y > 125) { CGContextTranslateCTM(C, 5, -4); CGContextRotateCTM(C, D2R(-62)); CGContextScaleCTM(C, 0.8, 0.8); }
+    if (sitting(P)) { CGContextTranslateCTM(C, 5, -4); CGContextRotateCTM(C, D2R(-62)); CGContextScaleCTM(C, 0.8, 0.8); }
     /* white brush with flicks of fur, then the orange half laid over it, then the dark tip */
     m(4, -8); q(15, -7, 21, 3); l(30, 0); q(27, 5, 24.6, 8); l(33, 8); q(30, 12, 28, 14); q(33, 23, 29, 32); l(34.6, 34); q(29, 39, 24, 39); q(17, 43, 10, 40.6); l(13, 37); q(5, 38, 0, 33); l(5.4, 31); q(9, 20, 3, 8); shape(C_FUR, OL);
     m(9, 40); q(3, 41, -5, 47); q(-1, 34, 3, 32.6); q(5, 37, 9, 40); shape(C_BRN, OL);
@@ -197,7 +198,7 @@ static void draw_head(const Pose *P, const Skel *s)
 static void draw_torso(const Pose *P, const Skel *s)
 {
     if (ONLY >= 0 && ONLY != P_TORSO) return;
-    in_body(P); double k = P->hip.y > 125 ? 0.35 : 1;
+    in_body(P); double k = sitting(P) ? 0.35 : 1;
     /* neck and chest fur, ruffled at the shoulders */
     m(-3, -39); l(3.4, -39); l(3.8, -34); l(10, -35.4); l(7.6, -32.8); l(13.4, -30.4); l(12, -22); l(-10, -26); l(-12.6, -32.6); l(-8, -33); l(-9.6, -36); l(-3.4, -34); shape(C_CREAM, OL);
     ink(-2, -37.4, -1.6, -34.6, -2.6, -33, 0.8); ink(2.2, -37.4, 1.8, -34.6, 2.6, -33, 0.8); ink(-6.4, -31.4, -2, -30.6, 0, -28.6, 0.9); ink(0.4, -28.6, 3, -30.8, 7, -30.6, 0.9);
@@ -375,6 +376,7 @@ static int store(const uint32_t *im)
     return start;
 }
 static short S10(double v) { return (short)lround(v * 10); }
+#include "fit_pose.h"
 int main(int argc, char **argv)
 {
     @autoreleasepool {
@@ -385,7 +387,7 @@ int main(int argc, char **argv)
         if (argc > 2) sheet = calloc((size_t)PW_ * cols * PH_ * 4, 4);
         for (int fi = 0; fi < 2; fi++)
             for (int f = 0; f < FCOUNT; f++) {
-                Pose P; frame_pose(f, &P);
+                Pose P; frame_pose(f, &P); fit_pose(f, &P);
                 uint32_t *im = render(&P, -1, fi); halo(im); off[fi][f] = store(im);
                 if (sheet) for (int y = 0; y < PH_; y++) for (int x = 0; x < PW_; x++) { uint32_t v = im[y * PW_ + x]; if (v >> 24) sheet[(size_t)(((fi * 2 + f / cols) * PH_ + y) * PW_ * cols) + (f % cols) * PW_ + x] = v; }
                 free(im);
@@ -396,7 +398,7 @@ int main(int argc, char **argv)
         /* ragdoll parts for the falling, sitting and standing layouts */
         static const int rowpose[3] = { F_FALL0, F_SIT, F_STAND };
         for (int row = 0; row < 3; row++) for (int fi = 0; fi < 2; fi++) {
-            Pose P; frame_pose(rowpose[row], &P); Skel s; skel(&P, &s);
+            Pose P; frame_pose(rowpose[row], &P); fit_pose(rowpose[row], &P); Skel s; skel(&P, &s);
             for (int l = 0; l < P_COUNT; l++) { uint32_t *im = render(&P, l, fi); loff[row * 2 + fi][l] = store(im); free(im); }
             V pts[5] = { s.neck, s.sh[0], s.sh[1], s.hipj[0], s.hipj[1] };
             for (int j = 0; j < 5; j++) { double x = fi ? GW - pts[j].x : pts[j].x; lj[row * 2 + fi][j][0] = S10(x); lj[row * 2 + fi][j][1] = S10(pts[j].y); }

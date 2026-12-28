@@ -1,6 +1,6 @@
-/* circuit_render: draws Circuit (black jacket with gold bandoliers, a black visor, a bandaged arm) in the
-   same flat, outlined style as the rest of the family, in every pose the game has, and writes src/circuit_data.h
-   (run-length frames, ragdoll parts and joint tables in the format of frames_data.c).
+/* circuit_render: draws Circuit from their own drawing: messy dark brown hair, a black visor with two angry white eyes scribbled on it, a black
+   uniform with a stand-up collar, crossed gold ammo belts, a gold pouch belt, one bandaged forearm and heeled black boots.
+   Same skeleton, poses and output as the other tools/_render.m files; writes src/circuit_data.h.
      clang -fobjc-arc -framework Cocoa tools/circuit_render.m -o /tmp/circuit_render && /tmp/circuit_render src/circuit_data.h [sheet.png] */
 #import <Cocoa/Cocoa.h>
 
@@ -18,23 +18,27 @@ typedef struct { double x, y; } V;
 #define D2R(a) ((a) * M_PI / 180.0)
 
 /* ---------------------------------------------------------------- palette */
-#define C_OUT   0x07070b
-#define C_SKIN  0x5b3720
-#define C_SKIN2 0x472a18
-#define C_BLACK 0x1a1a1a
-#define C_BLK2  0x2e2e2e
-#define C_GOLD  0xd4b25a
-#define C_GOLD2 0x9c7d33
-#define C_HAIR  0x2b1d15
-#define C_HAIR2 0x3d2a1e
-#define C_VISOR 0x0a0a0a
-#define C_SHOE  0x111111
-#define C_BAND  0xf2f2f2
-#define C_NEON  0xe0405f
+#define C_OUT   0x09090a
+#define C_SKIN  0x6b4229
+#define C_SKIN2 0x4c2d1b
+#define C_SKIN3 0x85563a
+#define C_HAIR  0x35251f
+#define C_HAIR2 0x21150f
+#define C_HAIR3 0x523a30
+#define C_BLACK 0x2c2c30
+#define C_BLK2  0x1e1e21
+#define C_BLK3  0x4a4a51
+#define C_VISOR 0x0b0b0d
+#define C_GOLD  0xdcb759
+#define C_GOLD2 0xa9823a
+#define C_GOLD3 0xf6e19a
+#define C_WHITE 0xf6f6f6
+#define C_SHOE  0x1c1c1f
+#define C_SHOE2 0x5a5a63
 static const double OL = 1.15;
 
 static CGContextRef C;
-static int ONLY = -1;
+static int ONLY = -1, FLIP;            /* FLIP: this picture is mirrored afterwards, so lettering is drawn backwards */
 static void fillc(uint32_t c) { CGContextSetRGBFillColor(C, ((c >> 16) & 255) / 255.0, ((c >> 8) & 255) / 255.0, (c & 255) / 255.0, 1); }
 static void strokec(uint32_t c) { CGContextSetRGBStrokeColor(C, ((c >> 16) & 255) / 255.0, ((c >> 8) & 255) / 255.0, (c & 255) / 255.0, 1); }
 static void path_poly(const V *p, int n) { CGContextBeginPath(C); CGContextMoveToPoint(C, p[0].x, p[0].y); for (int i = 1; i < n; i++) CGContextAddLineToPoint(C, p[i].x, p[i].y); CGContextClosePath(C); }
@@ -65,7 +69,7 @@ typedef struct {
     double rot, pivy; int heart, wave;
 } Pose;
 typedef struct { V neck, sh[2], el[2], wr[2], glove[2], hipj[2], knee[2], ank[2], hc; double hang; V axis, perp; } Skel;
-static const double TORSO = 38, UARM = 16, FARM = 14, THIGH = 20.5, SHIN = 20.5, HK = 1.14;
+static const double TORSO = 35, UARM = 14, FARM = 11, THIGH = 20.5, SHIN = 20.5, HK = 1.24;
 
 static void ik(V hip, V t, V *knee)
 {
@@ -81,13 +85,13 @@ static void skel(const Pose *p, Skel *s)
     s->axis = (V){ -sn, -c }; s->perp = (V){ c, -sn };
     s->neck = vadd(p->hip, s->axis, TORSO);
     V base = vadd(s->neck, s->axis, -7);
-    s->sh[0] = vadd(base, s->perp, 5); s->sh[1] = vadd(base, s->perp, -4.0);
+    s->sh[0] = vadd(base, s->perp, -14); s->sh[1] = vadd(base, s->perp, 14.8);
     for (int i = 0; i < 2; i++) {
         s->el[i] = vadd(s->sh[i], dirv(p->arm[i][0]), UARM);
         s->wr[i] = vadd(s->el[i], dirv(p->arm[i][1]), FARM);
-        s->glove[i] = vadd(s->wr[i], dirv(p->arm[i][1]), 6.5);
+        s->glove[i] = vadd(s->wr[i], dirv(p->arm[i][1]), 4.5);
     }
-    s->hipj[0] = vadd(p->hip, s->perp, 3.4); s->hipj[1] = vadd(p->hip, s->perp, -3.4);
+    s->hipj[0] = vadd(p->hip, s->perp, -6.6); s->hipj[1] = vadd(p->hip, s->perp, 6.6);
     for (int i = 0; i < 2; i++) {
         if (p->leg_ik[i]) { ik(s->hipj[i], p->ank[i], &s->knee[i]); s->ank[i] = p->ank[i]; }
         else { s->knee[i] = vadd(s->hipj[i], dirv(p->th[i]), THIGH); s->ank[i] = vadd(s->knee[i], dirv(p->sh[i]), SHIN); }
@@ -99,114 +103,175 @@ static void skel(const Pose *p, Skel *s)
 static V HL(const Skel *s, double lx, double ly) { lx *= HK; ly *= HK; double c = cos(s->hang), sn = sin(s->hang); V r = { s->hc.x + c * lx + sn * ly, s->hc.y - sn * lx + c * ly }; return r; }
 
 /* ---------------------------------------------------------------- parts */
+
+/* a Roblox limb: a block from a to b with slightly rounded corners */
+static void block(V a, V b, double w, double r, uint32_t col, double ol)
+{
+    double L = hypot(b.x - a.x, b.y - a.y);
+    CGContextSaveGState(C); CGContextTranslateCTM(C, a.x, a.y); CGContextRotateCTM(C, atan2(b.y - a.y, b.x - a.x));
+    CGPathRef p = CGPathCreateWithRoundedRect(CGRectMake(0, -w / 2, L, w), fmin(r, L / 2.01), r, NULL);
+    if (ol > 0) { CGContextAddPath(C, p); CGContextSetLineWidth(C, 2 * ol); strokec(C_OUT); CGContextStrokePath(C); }
+    CGContextAddPath(C, p); fillc(col); CGContextFillPath(C);
+    CGPathRelease(p); CGContextRestoreGState(C);
+}
+/* locks of hair: root, tip, width at the root, bend. Outlines go down first so they melt into one head of hair */
+typedef struct { double x, y, tx, ty, w, bend; uint32_t col; } Lock;
+static void lock_path(const Lock *l)
+{
+    double dx = l->tx - l->x, dy = l->ty - l->y, d = hypot(dx, dy), nx = -dy / d, ny = dx / d, h = l->w / 2;
+    double mx = l->x + dx * 0.55 + nx * l->bend, my = l->y + dy * 0.55 + ny * l->bend;
+    CGContextBeginPath(C); CGContextMoveToPoint(C, l->x + nx * h, l->y + ny * h);
+    CGContextAddQuadCurveToPoint(C, mx + nx * h * 0.95, my + ny * h * 0.95, l->tx, l->ty);
+    CGContextAddQuadCurveToPoint(C, mx - nx * h * 0.95, my - ny * h * 0.95, l->x - nx * h, l->y - ny * h);
+    CGContextClosePath(C);
+}
+static void locks(const Lock *l, int n, double ol)
+{
+    CGContextSetLineJoin(C, kCGLineJoinRound); strokec(C_OUT); CGContextSetLineWidth(C, 2 * ol);
+    for (int i = 0; i < n; i++) { lock_path(&l[i]); CGContextStrokePath(C); CGContextStrokeEllipseInRect(C, CGRectMake(l[i].x - l[i].w / 2, l[i].y - l[i].w / 2, l[i].w, l[i].w)); }
+    for (int i = 0; i < n; i++) { lock_path(&l[i]); fillc(l[i].col); CGContextFillPath(C); CGContextFillEllipseInRect(C, CGRectMake(l[i].x - l[i].w / 2, l[i].y - l[i].w / 2, l[i].w, l[i].w)); }
+}
+static void strand(double x0, double y0, double cx, double cy, double x1, double y1, double w, uint32_t col)
+{
+    CGContextBeginPath(C); CGContextMoveToPoint(C, x0, y0); CGContextAddQuadCurveToPoint(C, cx, cy, x1, y1);
+    CGContextSetLineCap(C, kCGLineCapRound); CGContextSetLineWidth(C, w); strokec(col); CGContextStrokePath(C);
+}
+static void curl(double x, double y, double r, int up)     /* a closed eye: a curved lash line */
+{ strand(x - r, y + (up ? 1.2 : -0.6), x, y + (up ? -2.4 : 2.6), x + r, y + (up ? 1.2 : -0.6), 1.35, C_OUT); }
+static void face(uint32_t blush)
+{
+    CGPathRef rr = CGPathCreateWithRoundedRect(CGRectMake(-11.6, -12, 23.2, 24.6), 8, 8, NULL);
+    CGContextAddPath(C, rr); CGContextSetLineWidth(C, 1.9); strokec(C_OUT); CGContextStrokePath(C);
+    CGContextAddPath(C, rr); fillc(C_SKIN); CGContextFillPath(C);
+    CGContextSaveGState(C); CGContextAddPath(C, rr); CGContextClip(C);
+    fillc(C_SKIN2); CGContextSetAlpha(C, 0.5); CGContextFillRect(C, CGRectMake(9, -12, 4, 26)); CGContextFillRect(C, CGRectMake(-12, 11.2, 24, 3));
+    CGContextSetAlpha(C, 0.55); fillc(blush); CGContextFillEllipseInRect(C, CGRectMake(-11, 3, 5.4, 3.2)); CGContextFillEllipseInRect(C, CGRectMake(3.6, 3, 5.4, 3.2)); CGContextSetAlpha(C, 1);
+    CGContextRestoreGState(C); CGPathRelease(rr);
+}
+static void in_head(const Skel *s) { CGContextSaveGState(C); CGContextTranslateCTM(C, s->hc.x, s->hc.y); CGContextRotateCTM(C, -s->hang); CGContextScaleCTM(C, HK, HK); }
+static void blob(const double (*p)[2], int n, uint32_t c, double o)          /* smooth closed shape through the points */
+{
+    for (int pass = o > 0 ? 0 : 1; pass < 2; pass++) {
+        CGContextBeginPath(C); CGContextMoveToPoint(C, p[0][0], p[0][1]);
+        for (int i = 0; i < n; i++) {
+            const double *a = p[(i + n - 1) % n], *b = p[i], *d = p[(i + 1) % n], *e = p[(i + 2) % n];
+            CGContextAddCurveToPoint(C, b[0] + (d[0] - a[0]) / 6, b[1] + (d[1] - a[1]) / 6, d[0] - (e[0] - b[0]) / 6, d[1] - (e[1] - b[1]) / 6, d[0], d[1]);
+        }
+        CGContextClosePath(C); CGContextSetLineJoin(C, kCGLineJoinRound);
+        if (!pass) { CGContextSetLineWidth(C, 2 * o); strokec(C_OUT); CGContextStrokePath(C); } else { fillc(c); CGContextFillPath(C); }
+    }
+}
+static void oval(double x, double y, double rx, double ry, uint32_t c, double o)
+{
+    if (o > 0) { fillc(C_OUT); CGContextFillEllipseInRect(C, CGRectMake(x - rx - o, y - ry - o, 2 * (rx + o), 2 * (ry + o))); }
+    fillc(c); CGContextFillEllipseInRect(C, CGRectMake(x - rx, y - ry, 2 * rx, 2 * ry));
+}
+static void at(V p, double ang) { CGContextSaveGState(C); CGContextTranslateCTM(C, p.x, p.y); CGContextRotateCTM(C, -ang); }
+static void draw_back(const Pose *P, const Skel *s) { (void)P; (void)s; }
 static void draw_head(const Pose *P, const Skel *s)
 {
     if (ONLY >= 0 && ONLY != P_HEAD) return;
-    /* messy back hair */
-    V back[7] = { HL(s, 1, -14), HL(s, 12, -14), HL(s, 18, -6), HL(s, 17, 8), HL(s, 13, 16), HL(s, 5, 13), HL(s, 0, 2) };
-    poly(back, 7, C_HAIR, OL);
-    V lock[4] = { HL(s, 7, 6), HL(s, 16, 7), HL(s, 14, 16), HL(s, 8, 12) }; poly(lock, 4, C_HAIR2, 0.7);
-    /* head */
-    CGContextSaveGState(C);
-    CGContextTranslateCTM(C, s->hc.x, s->hc.y); CGContextRotateCTM(C, -s->hang); CGContextScaleCTM(C, HK, HK);
-    CGContextBeginPath(C); CGPathRef rr = CGPathCreateWithRoundedRect(CGRectMake(-13, -12.5, 26, 25.5), 5.5, 5.5, NULL); CGContextAddPath(C, rr);
-    CGContextSetLineJoin(C, kCGLineJoinRound); CGContextSetLineWidth(C, 2 * OL); strokec(C_OUT); fillc(C_SKIN); CGContextDrawPath(C, kCGPathFillStroke);
-    CGPathRelease(rr);
-    CGContextRestoreGState(C);
-    V ear = HL(s, 5.5, 3); circle(ear, 2.4, C_SKIN2);
-    /* fringe and tufts over the forehead */
-    for (int i = 0; i < 3; i++) {
-        double x0 = -9 + i * 8;
-        V tf[3] = { HL(s, x0, -12), HL(s, x0 + 6, -12), HL(s, x0 + 2 + (i - 1) * 3, -20 + i * 1.2) };
-        poly(tf, 3, C_HAIR, 0.8);
-    }
-    V fr[8] = { HL(s, -14.2, -4.5), HL(s, -12, -11.5), HL(s, -6, -14.8), HL(s, 2, -15.8), HL(s, 10, -13), HL(s, 11, -6), HL(s, 2, -6.5), HL(s, -7, -5.5) };
-    poly(fr, 8, C_HAIR, 0.8);
-    V st[3] = { HL(s, -13, -6), HL(s, -9, -5), HL(s, -11.5, -1.5) }; fillc(C_HAIR); path_poly(st, 3); CGContextFillPath(C);
-    /* black visor with white scribbles */
-    V vz[4] = { HL(s, -15.5, -4.4), HL(s, 9.5, -4.4), HL(s, 9.5, 4.2), HL(s, -15.5, 4.2) }; poly(vz, 4, C_VISOR, 0.9);
-    line(HL(s, -12.5, 0.4), HL(s, -6.5, -1.6), 1.1, C_BAND); line(HL(s, -9.6, -2.8), HL(s, -9.6, 2.6), 1.1, C_BAND);
-    line(HL(s, -4.5, -0.4), HL(s, -1.2, 2.2), 1.1, C_BAND); line(HL(s, -4.5, -0.4), HL(s, -3.4, -2.2), 1.1, C_BAND);
-    /* mouth */
-    CGContextSaveGState(C); CGContextTranslateCTM(C, s->hc.x, s->hc.y); CGContextRotateCTM(C, -s->hang); CGContextScaleCTM(C, HK, HK);
-    strokec(0x1d0f08); CGContextSetLineWidth(C, 1.5); CGContextSetLineCap(C, kCGLineCapRound);
-    CGContextBeginPath(C);
-    switch (P->expr) {
-        case 1: CGContextAddEllipseInRect(C, CGRectMake(-10.5, 7.2, 4.4, 5)); fillc(0x1d0f08); CGContextFillPath(C); break;
-        case 2: CGContextMoveToPoint(C, -11, 9.5); CGContextAddLineToPoint(C, -5, 9.5); CGContextStrokePath(C); break;
-        case 3: CGContextMoveToPoint(C, -11, 10); CGContextAddQuadCurveToPoint(C, -8, 8, -5, 10); CGContextStrokePath(C); break;
-        case 4: CGContextMoveToPoint(C, -10, 9.5); CGContextAddLineToPoint(C, -6, 9.5); CGContextStrokePath(C); break;
-        case 5: CGContextMoveToPoint(C, -12, 7.6); CGContextAddQuadCurveToPoint(C, -8, 13.5, -3.5, 7.6); CGContextStrokePath(C);
-                fillc(0xc2573f); CGContextSetAlpha(C, 0.55); CGContextFillEllipseInRect(C, CGRectMake(-4, 4.5, 5.5, 3.5)); CGContextSetAlpha(C, 1); break;
-        default: CGContextMoveToPoint(C, -10, 8.6); CGContextAddLineToPoint(C, -6, 8.6); CGContextStrokePath(C);
+    in_head(s);
+    int e = P->expr;
+    /* the hair behind: ragged ends at the neck */
+    static const V bk[] = { { -10, 0 }, { -13.6, 9 }, { -10, 8.4 }, { -11.6, 14 }, { -6.4, 11.6 }, { -5, 16 }, { 0, 12 }, { 6, 16.4 }, { 7.4, 12 }, { 13, 15 }, { 11.8, 10 }, { 16, 9.6 }, { 12, 0 } }; poly(bk, 13, C_HAIR2, 0.95);
+    static const double fc[][2] = { { -10.6, -4 }, { 0, -8 }, { 10.6, -4 }, { 10.4, 5 }, { 6, 11.6 }, { 0, 13.6 }, { -6, 11.6 }, { -10.4, 5 } }; blob(fc, 8, C_SKIN, 0.95);
+    static const double sd[][2] = { { 10, 1 }, { 9.6, 6 }, { 5.6, 11 }, { 0, 12.8 }, { 4.6, 8 }, { 7, 4 } }; blob(sd, 6, C_SKIN2, 0);
+    if (e == 1) oval(-1.4, 10, 1.8, 2, 0x2a0f0c, 0.5);
+    else if (e == 5) strand(-4, 9, -1.4, 11, 1.4, 9, 1.1, C_OUT);
+    else if (e == 2 || e == 3) strand(-3.8, 10.6, -1.4, 9, 1.2, 10.6, 1.1, C_OUT);
+    else line((V){ -3, 10 }, (V){ 0.6, 9.9 }, 1.1, C_OUT);
+    /* the hair: a big soft mop with flicks */
+    static const V hr[] = { { -12.4, 0 }, { -14.6, 6.4 }, { -15.6, 1.6 }, { -18.4, 4 }, { -17, -3 }, { -20.6, -5.4 }, { -21, -9.6 }, { -17.4, -8.8 }, { -14.8, -14.4 }, { -9.6, -18 }, { -5, -18.4 }, { -6.4, -23 }, { -1, -19.4 }, { 5, -20 }, { 10.4, -17.4 }, { 14.4, -12 }, { 19, -13 }, { 16.4, -9 }, { 18, -5 }, { 14.4, -4 }, { 12.6, 0 } };
+    poly(hr, 21, C_HAIR, 0.95);
+    static const double hm[][2] = { { -15.4, -7 }, { -12, -13.6 }, { -4, -17.6 }, { 5, -17.8 }, { 11.4, -13.6 }, { 13.4, -7 }, { 0, -5 } }; blob(hm, 7, C_HAIR, 0);
+    strand(-13, -9, -10, -14, -4, -15.6, 1.4, C_HAIR3); strand(-8, -8.6, -4, -12.4, 2, -13.4, 1.2, C_HAIR3); strand(3, -16, 8.4, -14.4, 11, -10, 1.3, C_HAIR3); strand(-17, -7, -15.6, -4, -15, 0, 1.0, C_HAIR2); strand(5, -12, 9, -10.6, 11, -8, 1.0, C_HAIR2);
+    /* the visor, wider than the face */
+    static const V vs[] = { { -14.8, -6.4 }, { -5, -8.4 }, { 5, -8.4 }, { 14.8, -6.4 }, { 13.4, 5.8 }, { 5, 4.6 }, { -5, 4.6 }, { -13.6, 5.8 } }; poly(vs, 8, C_VISOR, 0.9);
+    strand(-13.4, -5.4, 0, -8, 13.4, -5.4, 0.8, 0x3a3a42); line((V){ 11.6, -4 }, (V){ 10.8, 3.4 }, 1.1, 0x24242a);
+    /* two eyes scribbled in white */
+    if (e == 4 || e == 6) { strand(-10.4, 0.4, -7, 2.2, -3.4, 0.4, 1.3, C_WHITE); strand(3, 0.4, 6.4, 2.2, 10, 0.4, 1.3, C_WHITE); }
+    else if (e == 5) { strand(-10.4, 1.4, -7, -4.6, -3.4, 1.4, 1.4, C_WHITE); strand(3, 1.4, 6.4, -4.6, 10, 1.4, 1.4, C_WHITE); }
+    else {
+        double y = e == 1 ? -1.2 : 0;
+        strand(-11.2, -1 + y, -7, -3 + y, -2.2, -2.6 + y, 1.3, C_WHITE); line((V){ -4.6, -5.4 + y }, (V){ -2, -2.6 + y }, 1.3, C_WHITE);
+        strand(11.2, -1 + y, 7, -3 + y, 1, -2.4 + y, 1.3, C_WHITE); line((V){ 3.6, -5.2 + y }, (V){ 1, -2.4 + y }, 1.3, C_WHITE);
+        for (int k = 0; k < 2; k++) { double x = k ? 5.2 : -4.2, h = e == 1 ? 5.4 : k ? 3.6 : 5; strand(x - 1.3, -2.4 + y, x - 1.1, -2 + y + h, x, -2 + y + h, 1.1, C_WHITE); strand(x + 1.3, -2.4 + y, x + 1.1, -2 + y + h, x, -2 + y + h, 1.1, C_WHITE); }
     }
     CGContextRestoreGState(C);
 }
-static V AX(const Pose *P, const Skel *s, double along, double side) { return vadd(vadd(P->hip, s->axis, along), s->perp, side); }
+static void ammo(V a, V b, double w, int n)                              /* a belt of rounds from a to b */
+{
+    double dx = b.x - a.x, dy = b.y - a.y, l = hypot(dx, dy); V d = { dx / l, dy / l }, q = { -d.y, d.x };
+    V p[] = { vadd(a, q, w / 2), vadd(b, q, w / 2), vadd(b, q, -w / 2), vadd(a, q, -w / 2) }; poly(p, 4, C_GOLD, 0.7);
+    line(vadd(vadd(a, d, 0.6), q, w / 2 - 0.7), vadd(vadd(b, d, -0.6), q, w / 2 - 0.7), 0.7, C_GOLD3);
+    for (int k = 1; k < n; k++) { V m = vadd(a, d, l * k / n); line(vadd(m, q, -w * 0.28), vadd(m, q, w * 0.28), 0.75, 0x2a1f0c); }
+}
 static void draw_torso(const Pose *P, const Skel *s)
 {
     if (ONLY >= 0 && ONLY != P_TORSO) return;
-    V pb = vadd(P->hip, s->axis, -4.5);
-    V t[6] = { vadd(pb, s->perp, 13.5), vadd(pb, s->perp, -13.5), vadd(vadd(s->neck, s->axis, -1.5), s->perp, -15), vadd(s->neck, s->perp, -8), vadd(s->neck, s->perp, 8), vadd(vadd(s->neck, s->axis, -1.5), s->perp, 15) };
-    poly(t, 6, C_BLACK, OL);
-    /* stand collar */
-    V cl[4] = { vadd(s->neck, s->perp, -7.5), vadd(s->neck, s->perp, 7.5), vadd(vadd(s->neck, s->axis, 3), s->perp, 6), vadd(vadd(s->neck, s->axis, 3), s->perp, -6) };
-    poly(cl, 4, C_BLK2, 0.8);
-    /* gold epaulettes */
-    line(vadd(vadd(s->neck, s->axis, -2.5), s->perp, 8.5), vadd(vadd(s->neck, s->axis, -2.5), s->perp, 14), 3.2, C_GOLD);
-    line(vadd(vadd(s->neck, s->axis, -2.5), s->perp, -8.5), vadd(vadd(s->neck, s->axis, -2.5), s->perp, -14), 3.2, C_GOLD);
-    /* two crossed gold bandoliers with dark ticks */
-    V a1 = vadd(vadd(s->neck, s->axis, -3), s->perp, -8), b1 = AX(P, s, 9, 11);
-    V a2 = vadd(vadd(s->neck, s->axis, -3), s->perp, 8), b2 = AX(P, s, 9, -11);
-    V pairs[2][2] = { { a1, b1 }, { a2, b2 } };
-    for (int k = 0; k < 2; k++) {
-        capsule(pairs[k][0], pairs[k][1], 5.2, C_GOLD);
-        V d = { pairs[k][1].x - pairs[k][0].x, pairs[k][1].y - pairs[k][0].y }; double L = hypot(d.x, d.y); d.x /= L; d.y /= L;
-        V pp = { -d.y, d.x };
-        for (double u = 3; u < L - 2; u += 3.4) { V c = vadd(pairs[k][0], d, u); line(vadd(c, pp, -1.8), vadd(c, pp, 1.8), 0.8, C_GOLD2); }
-    }
-    /* gold belt with two pouches, and the gold piece below it */
-    V bl[4] = { AX(P, s, 11.5, 13), AX(P, s, 11.5, -13), AX(P, s, 4.5, -13), AX(P, s, 4.5, 13) }; poly(bl, 4, C_GOLD, 0.9);
-    V p1[4] = { AX(P, s, 10, -9), AX(P, s, 10, -3.5), AX(P, s, 5.5, -3.5), AX(P, s, 5.5, -9) }; poly(p1, 4, C_GOLD2, 0.6);
-    V p2[4] = { AX(P, s, 10, 3.5), AX(P, s, 10, 9), AX(P, s, 5.5, 9), AX(P, s, 5.5, 3.5) }; poly(p2, 4, C_GOLD2, 0.6);
-    V br[3] = { AX(P, s, 4.5, -10), AX(P, s, 4.5, 10), AX(P, s, -8, 0) }; poly(br, 3, C_GOLD, 0.9);
-    circle(AX(P, s, 1, -13.5), 0.9, C_GOLD); circle(AX(P, s, 1, 13.5), 0.9, C_GOLD);
+    at(P->hip, P->lean);
+    static const V hp[] = { { -10.4, -8 }, { 10.8, -8 }, { 12, 4 }, { -11.6, 4 } }; poly(hp, 4, C_BLACK, OL);
+    static const V bd[] = { { -13.4, -34.6 }, { -5, -36.4 }, { 5.4, -36.4 }, { 14, -34.6 }, { 11.6, -18 }, { 11.4, -6 }, { -11, -6 }, { -11.2, -18 } }; poly(bd, 8, C_BLACK, OL);
+    static const V sd[] = { { 13.2, -31 }, { 11, -18 }, { 10.8, -7 }, { 5.6, -7 }, { 7.6, -18 } }; path_poly(sd, 5); fillc(C_BLK2); CGContextFillPath(C);
+    line((V){ 0.2, -34 }, (V){ 0.2, -9 }, 1.5, C_GOLD); line((V){ 0.2, -34 }, (V){ 0.2, -9 }, 0.4, C_GOLD2);
+    ammo((V){ 10.8, -33 }, (V){ 5.6, -8 }, 3.6, 10); ammo((V){ -9.6, -33.4 }, (V){ 10.6, -11.6 }, 4.2, 11); ammo((V){ 7.6, -33.6 }, (V){ -10, -11.6 }, 4.2, 11);
+    /* gold on the shoulders */
+    block((V){ -12.4, -34.4 }, (V){ -6.4, -35.6 }, 2.6, 1, C_GOLD, 0.7); block((V){ 13, -34.4 }, (V){ 7, -35.6 }, 2.6, 1, C_GOLD, 0.7);
+    /* pointed gold front, studs, pouch belt */
+    static const V cp[] = { { -6.4, -4 }, { 6.6, -4 }, { 1.8, 6 }, { -1.6, 6 } }; poly(cp, 4, C_GOLD, 0.7);
+    for (int k = 0; k < 2; k++) { double d = k ? 1 : -1; oval(d * 9 + 0.2, -0.6, 0.9, 0.9, C_GOLD, 0.35); oval(d * 6.4 + 0.2, 2, 0.8, 0.8, C_GOLD, 0.35); }
+    static const V be[] = { { -11.6, -10 }, { 12, -10 }, { 12, -2.8 }, { -11.6, -2.8 } }; poly(be, 4, C_GOLD, OL);
+    line((V){ -11, -9.2 }, (V){ 11.4, -9.2 }, 0.8, C_GOLD3); block((V){ 0.2, -8.6 }, (V){ 0.2, -4.2 }, 4.6, 0.5, C_GOLD, 0.6); line((V){ -1, -4.6 }, (V){ 1.4, -8.2 }, 0.8, C_GOLD3);
+    for (int k = 0; k < 2; k++) { double x = k ? 7.4 : -7; block((V){ x, -7.6 }, (V){ x, -4.6 }, 4.8, 0.7, C_GOLD2, 0.6); line((V){ x - 2.2, -6.8 }, (V){ x + 2.2, -6.8 }, 0.7, C_OUT); for (int m = -1; m <= 1; m++) line((V){ x + m * 1.3, -6 }, (V){ x + m * 1.3, -4.4 }, 0.6, C_OUT); }
+    /* stand-up collar, open at the throat */
+    block((V){ 0.2, -40 }, (V){ 0.2, -35 }, 7.4, 1, C_SKIN2, OL);
+    static const V c1[] = { { -6.4, -39.6 }, { -1.6, -37.4 }, { -0.8, -33.6 }, { -6.2, -35 } }, c2[] = { { 6.8, -39.6 }, { 2, -37.4 }, { 1.2, -33.6 }, { 6.6, -35 } }; poly(c1, 4, C_BLACK, OL); poly(c2, 4, C_BLACK, OL);
+    CGContextRestoreGState(C);
 }
 static void draw_arm(const Pose *P, const Skel *s, int i)
 {
     if (ONLY >= 0 && ONLY != P_ARMF + i) return;
-    V fd0 = dirv(P->arm[i][0]), pp0 = { fd0.y, -fd0.x };
-    capsule(s->sh[i], s->el[i], 12.6, C_BLACK);
-    V mid = { (s->sh[i].x * 2 + s->el[i].x) / 3, (s->sh[i].y * 2 + s->el[i].y) / 3 };
-    line(vadd(mid, pp0, -5.4), vadd(mid, pp0, 5.4), 2.8, C_GOLD);                           /* gold band on the sleeve */
-    capsule(s->el[i], s->wr[i], 11.6, C_BLACK);
-    V g = s->glove[i], fd = dirv(P->arm[i][1]), pp = { fd.y, -fd.x };
-    circle(g, 5.6, C_SKIN);
-    if (i == 0) {                                                                            /* the bandaged forearm and hand */
-        capsule(vadd(s->wr[i], fd, -7), vadd(s->wr[i], fd, 7.5), 9.4, C_BAND);
-        for (double u = -5; u <= 7; u += 3.2) line(vadd(vadd(s->wr[i], fd, u), pp, -4), vadd(vadd(s->wr[i], fd, u + 2), pp, 4), 0.8, C_VISOR);
-    }
+    V u = dirv(P->arm[i][0]), f = dirv(P->arm[i][1]), q = { f.y, -f.x }, w = { u.y, -u.x };
+    uint32_t c = i ? C_BLACK : C_BLK2, h = i ? C_SKIN : C_SKIN2; V g = vadd(s->glove[i], f, 0.4);
+    capsule(vadd(g, f, 0), vadd(vadd(g, f, 3.6), q, -0.6), 4.4, h); circle(g, 3.7, h); capsule(vadd(g, q, 1.8), vadd(vadd(g, f, 2), q, 3.4), 2, h); line(vadd(vadd(g, f, 1), q, -0.6), vadd(vadd(g, f, 5), q, -0.8), 0.7, C_OUT);
+    if (!i) {                                                             /* the bandaged one: the sleeve is torn off at the elbow */
+        block(vadd(s->el[i], f, -1), vadd(s->glove[i], f, -1.6), 6.8, 1.4, C_WHITE, OL);
+        for (int k = 0; k < 4; k++) { V m = vadd(s->el[i], f, 3.4 + k * 2.7); line(vadd(m, q, -2.8), vadd(vadd(m, f, k & 1 ? 2 : -1.4), q, 2.8), 0.7, 0x55555c); }
+        block(vadd(s->el[i], f, -2.6), vadd(s->el[i], f, 1.6), 8.6, 1.2, c, OL);
+    } else { block(vadd(s->el[i], f, -2.4), vadd(s->wr[i], f, 0.4), 8.4, 1.6, c, OL); line(vadd(vadd(s->wr[i], f, -1.4), q, -3.4), vadd(vadd(s->wr[i], f, -1.4), q, 3.4), 0.8, C_BLK3); }
+    block(vadd(s->sh[i], u, -4.6), vadd(s->el[i], u, 1.6), 9, 3.4, c, OL);
+    block(vadd(s->el[i], f, -1.6), vadd(s->el[i], f, i ? 4 : 0.8), 7, 1.8, c, 0);
+    if (!i) block(vadd(s->sh[i], u, 7), vadd(s->sh[i], u, 9.6), 9, 0.4, C_GOLD, 0.6);                                   /* armband */
+    V m = vadd(s->sh[i], u, 0.6), pt[] = { vadd(vadd(m, u, -1.6), w, -3.2), vadd(vadd(m, u, -1.6), w, 3), vadd(vadd(m, u, 2), w, 1.8), vadd(vadd(m, u, 2), w, -2.2) }; poly(pt, 4, C_GOLD, 0.6);
+    if (i) { line(vadd(vadd(m, u, 4.2), w, -2), vadd(vadd(m, u, 4.2), w, 1.6), 1.3, C_GOLD); line(vadd(vadd(s->el[i], f, 2), q, -2.8), vadd(vadd(s->el[i], f, 7), q, -2.8), 0.9, C_BLK3); }
 }
 static void draw_leg(const Pose *P, const Skel *s, int i)
 {
     if (ONLY >= 0 && ONLY != P_LEGF + i) return;
-    capsule(s->hipj[i], s->knee[i], 16.4, C_BLACK);
-    capsule(s->knee[i], s->ank[i], 15.2, C_BLACK);
+    V a = s->hipj[i], k = s->knee[i], n = s->ank[i];
+    V t = { k.x - a.x, k.y - a.y }, d = { n.x - k.x, n.y - k.y }; double lt = hypot(t.x, t.y), ld = hypot(d.x, d.y); t.x /= lt; t.y /= lt; d.x /= ld; d.y /= ld;
+    V pd = { d.y, -d.x }, pt = { t.y, -t.x }; (void)pt;
     double f = P->foot[i], cf = cos(f), sf = sin(f);
-    V heel = { s->ank[i].x + 4.2 * cf, s->ank[i].y + 1.8 + 4.2 * sf }, toe = { s->ank[i].x - 10.5 * cf, s->ank[i].y + 3.0 - 10.5 * sf };
-    capsule(heel, toe, 7.0, C_SHOE);
-    line(vadd(heel, (V){ 0, 3.4 }, 1), vadd(toe, (V){ 0, 3.4 }, 1), 1.1, C_BLK2);
-    line(vadd(s->ank[i], (V){ 0, -1 }, 1), vadd(s->ank[i], (V){ 3, 0 }, 1), 0.1, C_BLK2);
+    V heel = { n.x + 6.4 * cf, n.y + 1.5 + 6.4 * sf }, toe = { n.x - 8.6 * cf, n.y + 1.5 - 8.6 * sf };
+    block(heel, toe, 7.2, 2.4, C_SHOE, OL);
+    line(vadd(heel, (V){ -0.8 * cf, 1.4 }, 1), vadd(toe, (V){ 1.8 * cf, 1.4 }, 1), 0.9, C_SHOE2);
+    uint32_t c = i ? C_BLACK : C_BLK2;
+    V hl = vadd(vadd(n, d, 4.4), pd, 3.4); block(vadd(hl, d, -1.4), vadd(hl, d, 0.8), 3, 0.4, C_SHOE, OL);          /* the heel */
+    V q1 = vadd(k, pd, -4.7), q2 = vadd(k, pd, 4.7), q3 = vadd(vadd(n, d, 0.6), pd, 5.6), q4 = vadd(vadd(n, d, 0.6), pd, -5.6), fl[] = { q1, q2, q3, q4 }; poly(fl, 4, c, OL);
+    block(vadd(a, t, ONLY >= 0 ? 3 : i ? 2 : -1), vadd(k, t, 2), 10.6, 2.8, c, OL);
+    block(vadd(k, d, -2.6), vadd(k, d, 5), 9.3, 2, c, 0);
+    if (i) { line(vadd(vadd(a, t, 7), pt, -3), vadd(vadd(k, t, -1), pt, -3), 1.1, C_BLK3); line(vadd(vadd(k, d, 3), pd, -2.8), vadd(vadd(n, d, -3), pd, -3.2), 1.1, C_BLK3); }
 }
 static void draw_all(const Pose *P)
 {
     Skel s; skel(P, &s);
-    draw_arm(P, &s, 0); draw_leg(P, &s, 0); draw_torso(P, &s); draw_leg(P, &s, 1); draw_head(P, &s); draw_arm(P, &s, 1);
+    draw_back(P, &s); draw_arm(P, &s, 0); draw_leg(P, &s, 0); draw_leg(P, &s, 1); draw_torso(P, &s); draw_head(P, &s); draw_arm(P, &s, 1);
     if (P->heart && ONLY < 0) {
         V h = vadd(s.hc, (V){ 1, 0 }, 24 + 0); h.y = s.hc.y - 30 - 3 * (P->heart - 1);
         fillc(0xff3a6a);
         CGContextBeginPath(C); CGContextMoveToPoint(C, h.x, h.y + 6); CGContextAddCurveToPoint(C, h.x - 10, h.y - 1, h.x - 5, h.y - 8, h.x, h.y - 3);
-        CGContextAddCurveToPoint(C, h.x + 5, h.y - 8, h.x + 10, h.y - 1, h.x, h.y + 6); fillc(C_NEON); CGContextFillPath(C);
+        CGContextAddCurveToPoint(C, h.x + 5, h.y - 8, h.x + 10, h.y - 1, h.x, h.y + 6); fillc(0xff5a8a); CGContextFillPath(C);
     }
 }
 static void joints(const Pose *P, double J[J_COUNT][2])
@@ -225,9 +290,9 @@ static const double ANK_Y = GH - 4 - 5.0 - 0;      /* feet rest at the same line
 static void base_stand(Pose *p)
 {
     memset(p, 0, sizeof *p);
-    p->hip = (V){ 60, 101.0 }; p->lean = D2R(-1.5); p->pivy = 28;
-    p->arm[0][0] = D2R(7); p->arm[0][1] = D2R(16); p->arm[1][0] = D2R(2); p->arm[1][1] = D2R(14);
-    p->leg_ik[0] = p->leg_ik[1] = 1; p->ank[0] = (V){ 55, ANK_Y }; p->ank[1] = (V){ 66, ANK_Y };
+    p->hip = (V){ 60, 100.2 }; p->lean = D2R(-1.5); p->pivy = 28;
+    p->arm[0][0] = D2R(9); p->arm[0][1] = D2R(11); p->arm[1][0] = D2R(-8); p->arm[1][1] = D2R(-5);
+    p->leg_ik[0] = p->leg_ik[1] = 1; p->ank[0] = (V){ 51.5, ANK_Y }; p->ank[1] = (V){ 68.5, ANK_Y };
 }
 static void frame_pose(int f, Pose *p)
 {
@@ -236,7 +301,7 @@ static void frame_pose(int f, Pose *p)
     if (f >= F_WALK0 && f <= F_WALK5) {
         double ph = (f - F_WALK0) / 6.0, stride = 15.0;
         for (int i = 0; i < 2; i++) {
-            double q = fmod(ph + (i ? 0.5 : 0.0), 1.0), base = i ? 66 : 55;
+            double q = fmod(ph + (i ? 0.5 : 0.0), 1.0), base = i ? 67 : 53;
             if (q < 0.5) { double t = q / 0.5; p->ank[i] = (V){ base - stride / 2 + stride * t, ANK_Y }; p->foot[i] = 0; }
             else { double t = (q - 0.5) / 0.5; p->ank[i] = (V){ base + stride / 2 - stride * (0.5 - 0.5 * cos(M_PI * t)), ANK_Y - 5 * sin(M_PI * t) }; p->foot[i] = D2R(-18) * sin(M_PI * t); }
         }
@@ -245,9 +310,9 @@ static void frame_pose(int f, Pose *p)
         p->arm[0][0] = D2R(-18 * sw + 4); p->arm[0][1] = D2R(-8 * sw + 24); p->arm[1][0] = D2R(18 * sw + 2); p->arm[1][1] = D2R(18 * sw + 26);
     }
     if (f == F_SIT || f == F_SIT_BLINK || f == F_SLEEP) {
-        p->hip = (V){ 68, 136 }; p->lean = D2R(5); p->hdy = 0.5;
+        p->hip = (V){ 72, 135.5 }; p->lean = D2R(5); p->hdy = 0.5;
         p->arm[0][0] = D2R(40); p->arm[0][1] = D2R(70); p->arm[1][0] = D2R(34); p->arm[1][1] = D2R(60);
-        for (int i = 0; i < 2; i++) { p->leg_ik[i] = 0; p->th[i] = D2R(i ? 80 : 84); p->sh[i] = D2R(i ? 8 : 4); p->foot[i] = D2R(-80); }
+        for (int i = 0; i < 2; i++) { p->leg_ik[i] = 0; p->th[i] = D2R(i ? 80 : 84); p->sh[i] = D2R(i ? 84 : 88); p->foot[i] = D2R(78); }
         if (f == F_SLEEP) { p->htilt = D2R(14); p->hdy = 3; p->expr = 4; p->lean = D2R(8); }
     }
     if (f == F_FALL0 || f == F_FALL1) {
@@ -285,7 +350,7 @@ static void frame_pose(int f, Pose *p)
         int k = f == F_PET1; p->expr = 5; p->htilt = D2R(k ? 2 : 6); p->heart = 1 + k; p->hip.y += 0.4 * k;
         p->arm[0][0] = D2R(-8); p->arm[0][1] = D2R(14); p->arm[1][0] = D2R(26); p->arm[1][1] = D2R(60);
     }
-    if (f == F_STAND_BLINK) p->hdy = 0.6;
+    if (f == F_STAND_BLINK || f == F_SIT_BLINK) p->expr = 6;
 }
 
 /* ---------------------------------------------------------------- output */
@@ -294,7 +359,7 @@ static uint32_t *render(const Pose *P, int only, int mirror)
     CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
     CGContextRef c = CGBitmapContextCreate(NULL, PW_, PH_, 8, PW_ * 4, cs, kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
     CGColorSpaceRelease(cs);
-    C = c; ONLY = only;
+    C = c; ONLY = only; FLIP = mirror;
     CGContextSetShouldAntialias(c, true); CGContextSetAllowsAntialiasing(c, true);
     CGContextTranslateCTM(c, 0, PH_); CGContextScaleCTM(c, SS, -SS);
     if (P->rot) { CGContextTranslateCTM(c, 60, P->pivy); CGContextRotateCTM(c, P->rot); CGContextTranslateCTM(c, -60, -P->pivy); }
@@ -336,6 +401,7 @@ static int store(const uint32_t *im)
     return start;
 }
 static short S10(double v) { return (short)lround(v * 10); }
+#include "fit_pose.h"
 int main(int argc, char **argv)
 {
     @autoreleasepool {
@@ -346,7 +412,7 @@ int main(int argc, char **argv)
         if (argc > 2) sheet = calloc((size_t)PW_ * cols * PH_ * 4, 4);
         for (int fi = 0; fi < 2; fi++)
             for (int f = 0; f < FCOUNT; f++) {
-                Pose P; frame_pose(f, &P);
+                Pose P; frame_pose(f, &P); fit_pose(f, &P);
                 uint32_t *im = render(&P, -1, fi); halo(im); off[fi][f] = store(im);
                 if (sheet) for (int y = 0; y < PH_; y++) for (int x = 0; x < PW_; x++) { uint32_t v = im[y * PW_ + x]; if (v >> 24) sheet[(size_t)(((fi * 2 + f / cols) * PH_ + y) * PW_ * cols) + (f % cols) * PW_ + x] = v; }
                 free(im);
@@ -357,7 +423,7 @@ int main(int argc, char **argv)
         /* ragdoll parts for the falling, sitting and standing layouts */
         static const int rowpose[3] = { F_FALL0, F_SIT, F_STAND };
         for (int row = 0; row < 3; row++) for (int fi = 0; fi < 2; fi++) {
-            Pose P; frame_pose(rowpose[row], &P); Skel s; skel(&P, &s);
+            Pose P; frame_pose(rowpose[row], &P); fit_pose(rowpose[row], &P); Skel s; skel(&P, &s);
             for (int l = 0; l < P_COUNT; l++) { uint32_t *im = render(&P, l, fi); loff[row * 2 + fi][l] = store(im); free(im); }
             V pts[5] = { s.neck, s.sh[0], s.sh[1], s.hipj[0], s.hipj[1] };
             for (int j = 0; j < 5; j++) { double x = fi ? GW - pts[j].x : pts[j].x; lj[row * 2 + fi][j][0] = S10(x); lj[row * 2 + fi][j][1] = S10(pts[j].y); }
@@ -370,7 +436,7 @@ int main(int argc, char **argv)
         for (int fi = 0; fi < 2; fi++) { fprintf(o, "{"); for (int f = 0; f < FCOUNT; f++) fprintf(o, "%d,", off[fi][f]); fprintf(o, "},"); }
         fprintf(o, "},\n  .head = {");
         for (int fi = 0; fi < 2; fi++) { fprintf(o, "{"); for (int f = 0; f < FCOUNT; f++) fprintf(o, "{%d,%d},", head[fi][f][0], head[fi][f][1]); fprintf(o, "},"); }
-        fprintf(o, "},\n  .grab_y10 = 290, .head_r10 = 135, .head_top10 = 150, .half_w = 20,\n  .joint = {");
+        fprintf(o, "},\n  .grab_y10 = 310, .head_r10 = 150, .head_top10 = 190, .half_w = 20,\n  .joint = {");
         for (int fi = 0; fi < 2; fi++) { fprintf(o, "{"); for (int f = 0; f < FCOUNT; f++) { fprintf(o, "{"); for (int k = 0; k < J_COUNT; k++) fprintf(o, "{%d,%d},", jt[fi][f][k][0], jt[fi][f][k][1]); fprintf(o, "},"); } fprintf(o, "},"); }
         fprintf(o, "},\n  .loff = {");
         for (int r = 0; r < 6; r++) { fprintf(o, "{"); for (int l = 0; l < P_COUNT; l++) fprintf(o, "%d,", loff[r][l]); fprintf(o, "},"); }

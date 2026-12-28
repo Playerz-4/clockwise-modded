@@ -57,6 +57,7 @@ typedef struct {
     int leg_ik[2]; V ank[2]; double th[2], sh[2], foot[2];
     double rot, pivy; int heart, wave;
 } Pose;
+static int sitting(const Pose *P) { return !P->leg_ik[0] && P->th[0] > 1.3; }
 typedef struct { V neck, sh[2], el[2], wr[2], glove[2], hipj[2], knee[2], ank[2], hc; double hang; V axis, perp; } Skel;
 static const double TORSO = 31, UARM = 12, FARM = 10.5, THIGH = 15.4, SHIN = 15.4, HK = 1.0;
 
@@ -147,7 +148,7 @@ static void draw_torso(const Pose *P, const Skel *s)
 {
     if (ONLY >= 0 && ONLY != P_TORSO) return;
     CGContextSaveGState(C); CGContextTranslateCTM(C, P->hip.x, P->hip.y); CGContextRotateCTM(C, -P->lean);
-    double k = P->hip.y > 130 ? 0.42 : 1;                                                               /* sitting: the skirt of the coat folds under */
+    double k = sitting(P) ? 0.42 : 1;                                                               /* sitting: the skirt of the coat folds under */
     if (ONLY >= 0) { m(1, -6); l(16, -6); l(16, 13 * k); l(1, 13 * k); shape(C_LILAC, OL); }          /* trousers seen through the opening */
     m(-12, -33); q(-17.4, -14, -25.4, 13 * k); q(-6, 12.6 * k, 5.4, 5.2 * k); q(7.6, 3, 8.4, -1.2); q(10.4, 9 * k, 20.8, 14.4 * k); q(18, -14, 13, -33); shape(C_COAT, OL);
     m(0, -30.4); l(-7, -30.6); l(-8, -26.0); l(-0.2, -25.6); shape(C_LILAC, 0.8);
@@ -337,6 +338,7 @@ static int store(const uint32_t *im)
     return start;
 }
 static short S10(double v) { return (short)lround(v * 10); }
+#include "fit_pose.h"
 int main(int argc, char **argv)
 {
     @autoreleasepool {
@@ -347,7 +349,7 @@ int main(int argc, char **argv)
         if (argc > 2) sheet = calloc((size_t)PW_ * cols * PH_ * 4, 4);
         for (int fi = 0; fi < 2; fi++)
             for (int f = 0; f < FCOUNT; f++) {
-                Pose P; frame_pose(f, &P);
+                Pose P; frame_pose(f, &P); fit_pose(f, &P);
                 uint32_t *im = render(&P, -1, fi); halo(im); off[fi][f] = store(im);
                 if (sheet) for (int y = 0; y < PH_; y++) for (int x = 0; x < PW_; x++) { uint32_t v = im[y * PW_ + x]; if (v >> 24) sheet[(size_t)(((fi * 2 + f / cols) * PH_ + y) * PW_ * cols) + (f % cols) * PW_ + x] = v; }
                 free(im);
@@ -358,7 +360,7 @@ int main(int argc, char **argv)
         /* ragdoll parts for the falling, sitting and standing layouts */
         static const int rowpose[3] = { F_FALL0, F_SIT, F_STAND };
         for (int row = 0; row < 3; row++) for (int fi = 0; fi < 2; fi++) {
-            Pose P; frame_pose(rowpose[row], &P); Skel s; skel(&P, &s);
+            Pose P; frame_pose(rowpose[row], &P); fit_pose(rowpose[row], &P); Skel s; skel(&P, &s);
             for (int l = 0; l < P_COUNT; l++) { uint32_t *im = render(&P, l, fi); loff[row * 2 + fi][l] = store(im); free(im); }
             V pts[5] = { s.neck, s.sh[0], s.sh[1], s.hipj[0], s.hipj[1] };
             for (int j = 0; j < 5; j++) { double x = fi ? GW - pts[j].x : pts[j].x; lj[row * 2 + fi][j][0] = S10(x); lj[row * 2 + fi][j][1] = S10(pts[j].y); }
