@@ -1232,7 +1232,7 @@ static const wchar_t *SG_PATCH[] = { L"thanks", L"ok better", L"patched", L"good
 
 /* ============================================================ conversations
  * a starts, b answers; `who` says who speaks each line ('a' or 'b'). Any pair can also be started by b (roles swap). */
-enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_JASON, WHO_CUSTOM0,
+enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_JASON, WHO_SETH, WHO_MACE, WHO_CUSTOM0,
        WHO_COUNT = WHO_CUSTOM0 + CW_CUSTOM };      /* the last ones are the user's own characters (custom.h) */
 typedef struct { int a, b; const char *who; const wchar_t *l[6]; } Convo;
 
@@ -1478,6 +1478,13 @@ static const Convo CONVOS[] = {
     { WHO_SINGUS, WHO_PIERRE, "aba", { L"wanna trade a cookie for a sandwich", L"oui...", L"deal" } },
     { WHO_SINGUS, WHO_BRANDON, "abab", { L"hey", L"hey.", L"ok", L"ok." } },
     { WHO_KAI, WHO_SINGUS, "aba", { L"Singus, are you sad?", L"no this is just how my mouth is", L"I see." } },
+    { WHO_SETH, WHO_TREY, "abab", { L"What's your strategy for that bug?", L"push it and see", L"That is not a strategy.", L"it worked tho" } },
+    { WHO_SETH, WHO_JASON, "abab", { L"Your shirt says weapon party. Is there an agenda?", L"the agenda is party", L"I'll draft one anyway.", L"ok make it look cool" } },
+    { WHO_SETH, WHO_CLOCKWISE, "aba", { L"We strike at dawn. When is dawn?", L"i'll t,ell you wh,en!", L"Timekeeping: secured." } },
+    { WHO_DEW, WHO_SETH, "abab", { L"rook takes everything", L"Only in straight lines, surely.", L"watch me", L"...Fascinating." } },
+    { WHO_MACE, WHO_CLOCKWISE, "aba", { L"Got The Time (Of Course You Do)", L"al,ways!", L"Clocks Ticking (Pun Intended)" } },
+    { WHO_SETH, WHO_MACE, "abab", { L"Is the can a scout unit?", L"He's Retired (He Has Legs)", L"I have so many questions.", L"Same (No Answers)" } },
+    { WHO_JASON, WHO_MACE, "aba", { L"nice shades", L"Nice Shades (Mine Are Pixels)", L"respect" } },
     { WHO_BURRITO, WHO_CIRCUIT, "aba", { L"yo", L"burrito mode", L"!!" } },
 };
 /* Burrito character lines - added for CHAR_LINES(BU) expansion */
@@ -1636,6 +1643,70 @@ static const wchar_t *JD_MOURN[] = { L"nah. get up", L"party is over..." };
 static const wchar_t *JD_REVIVE[] = { L"im back", L"did the shades make it?" };
 static const wchar_t *JD_PATCH[] = { L"good as new", L"thanks doc" };
 
+/* ============================================================ Seth: a very nerdy tactician; full sentences, plans, maps and statistics */
+static const wchar_t *SE_IDLE[] = { L"Technically, standing still is a valid opening.", L"I have a contingency for the contingency.", L"Phase one: observe. Phase two: snacks.", L"Your taskbar is excellent high ground.", L"Statistically, someone falls over in the next minute.", L"I drew up a map of your desktop. It has a legend.", L"Um, actually, it's a tactical retreat, not running away.", L"The left monitor edge is badly defended.", L"I ran the numbers. Then I ran them again for fun.", L"Forty-one tabs? That's a supply line problem.", L"Never fight uphill. Or before breakfast.", L"If they flank us, we flank the flank.", L"My plan has twelve steps. We're on step two.", L"I color-coded the battle plan. By urgency AND by mood.", L"Hmm. The cursor favors its right side.", L"I've been told I overprepare. I had a rebuttal ready." };
+static const wchar_t *SE_CLICK[] = { L"Yes? Report.", L"Direct contact. Bold opening.", L"You've given away your position.", L"I predicted that click. Roughly.", L"Mind the glasses. They're load-bearing." };
+static const wchar_t *SE_DRAG[] = { L"Unscheduled redeployment!", L"This isn't on the map!", L"Fine. Airlift. I can work with an airlift.", L"Put me down on the high ground, please." };
+static const wchar_t *SE_THROWN[] = { L"I DID NOT APPROVE THIS TRAJECTORY!", L"Parabolic! It's PARABOLIC!", L"Ignoring air resistance, this is TERRIBLE!", L"ABORT! ABORT!" };
+static const wchar_t *SE_LAND[] = { L"Ow. Impact angle: suboptimal.", L"Casualties: my dignity.", L"...I forgot to carry the one.", L"Glasses intact. Mission continues." };
+static const wchar_t *SE_GETUP[] = { L"Regrouping.", L"A setback, not a defeat.", L"Noted. Adding that to the plan.", L"Step one of any plan: stand up." };
+static const wchar_t *SE_WAKE[] = { L"I wasn't asleep, I was simulating.", L"Who's on watch?! ...me. I was on watch.", L"Situation report. Quickly." };
+static const wchar_t *SE_PET[] = { L"Morale is up eleven percent.", L"Oh. That's... a very effective tactic.", L"I have no counter to this.", L"Proceed. For research." };
+static const wchar_t *SE_WAVE[] = { L"Greetings, ally!", L"Signal received. Signaling back.", L"Hello! That was the friendly wave, not the attack wave." };
+static const wchar_t *SE_HI[] = { L"Seth, tactician. I brought charts.", L"Reinforcements have arrived. It's just me.", L"I surveyed the desktop. We can win this." };
+static const wchar_t *SE_BYE[] = { L"Strategic withdrawal!", L"Falling back. Keep the charts.", L"Never outstay a won position. Goodbye!" };
+static const wchar_t *SE_ZZZ[] = { L"zzz... pincer movement... zzz", L"zz... knight to f3... zz", L"zzz... hold the taskbar... zzz" };
+static const wchar_t *SE_WINDOW[] = { L"High ground acquired.", L"Excellent sight lines up here.", L"This window is now a watchtower." };
+static const wchar_t *SE_RIDE[] = { L"Mobile command post!", L"The terrain is moving. The TERRAIN is MOVING.", L"Fascinating. Siege tower physics." };
+static const wchar_t *SE_STARE[] = { L"You're scouting me. I respect it.", L"A staring contest is a war of attrition.", L"Hovering. Classic intimidation. Not working. Much." };
+static const wchar_t *SE_HOP[] = { L"Vertical advantage!", L"Clearing the obstacle!", L"Hup. Calculated." };
+static const wchar_t *SE_MORNING[] = { L"Good morning. The briefing started nine minutes ago.", L"Dawn. The classic time for a surprise attack. Or cereal." };
+static const wchar_t *SE_NIGHT[] = { L"It's late. A tired army makes typos.", L"Night operations? You should sleep. That's an order. A suggestion." };
+static const wchar_t *SE_COMFORT[] = { L"Every great general falls off something once.", L"You're alright. I have a bandage chart.", L"Regroup with me. We'll plan the revenge." };
+static const wchar_t *SE_TAG[] = { L"Tagged. As foreseen on page four.", L"Your flank was open!", L"Checkmate. Wait, wrong game. Tag!" };
+static const wchar_t *SE_CATCH[] = { L"Intercepted!", L"I cut off your escape route!", L"Predictable pathing!" };
+static const wchar_t *SE_TAGEND[] = { L"Good match. I'll send you my notes.", L"A decisive result. I kept statistics." };
+static const wchar_t *SE_KNOCK[] = { L"Collision! Formation, people, FORMATION!", L"Friendly fire!", L"Watch your spacing!" };
+static const wchar_t *SE_HUG[] = { L"Initiating alliance.", L"Closing the distance. In a nice way.", L"This strengthens the coalition." };
+static const wchar_t *SE_HUGBACK[] = { L"Treaty accepted.", L"Oh! A counter-hug. Deploying.", L"Alliance confirmed." };
+static const wchar_t *SE_SHOT[] = { L"A flaw... in my... plan...", L"I didn't... account for... that...", L"MEDIC! Preferably two!" };
+static const wchar_t *SE_SCARED[] = { L"That's an escalation! That is an ESCALATION!", L"New plan! The plan is RUN!", L"I only prepared for FOAM weapons!", L"Cover! Where's the COVER?!" };
+static const wchar_t *SE_MOURN[] = { L"No... they weren't supposed to be lost in this version...", L"Man down! I repeat, MAN DOWN!", L"I should have seen it coming. That's my whole job." };
+static const wchar_t *SE_REVIVE[] = { L"Back in play. Extra life. Outstanding.", L"I'm up! What turn is it?", L"I'm revising the plan. Heavily." };
+static const wchar_t *SE_PATCH[] = { L"Fully restored. Your technique is textbook.", L"Hit points: full. Thank you.", L"Logistics wins wars. So do bandages." };
+
+/* ============================================================ Mace: Every Line Like This (With An Aside) */
+static const wchar_t *MC_IDLE[] = { L"Clocks Ticking (Pun Intended)", L"Nice Desktop (I've Seen Better)", L"Standing Around (Professionally)", L"Hat Status: Tall (As Always)", L"The Can Has Legs (Don't Ask)", L"Dressed Up For Nothing (Again)", L"Time Flies (Mine Has A Hat)", L"Suit's Dry Clean Only (Please Be Careful)", L"I Would Tip My Hat (It's Glued)", L"Thinking Deeply (About Soda)", L"Your Wallpaper Is Fine (I Guess)", L"Very Red Today (Every Day)" };
+static const wchar_t *MC_CLICK[] = { L"Yes? (Make It Quick)", L"You Rang (I Heard)", L"That's My Suit (Hands Off)", L"Click Received (Unfortunately)" };
+static const wchar_t *MC_DRAG[] = { L"Going Up (Against My Will)", L"Watch The Hat (Seriously)", L"I Can Walk (I Have Legs)" };
+static const wchar_t *MC_THROWN[] = { L"I'm Flying (Not On Purpose)", L"HOLD MY HAT (I CAN'T)", L"THE CAN (SAVE THE CAN)" };
+static const wchar_t *MC_LAND[] = { L"Ow (That's It)", L"Nailed It (I Did Not)", L"Hat's Fine (I'm Not)" };
+static const wchar_t *MC_GETUP[] = { L"Back On My Feet (Barely)", L"Dusting Off The Suit (Again)", L"Nobody Saw That (You Saw That)" };
+static const wchar_t *MC_WAKE[] = { L"I'm Up (I'm Not)", L"Good Nap (Bad Timing)", L"What Time Is It (Ask The Clock)" };
+static const wchar_t *MC_PET[] = { L"Acceptable (Keep Going)", L"Mind The Hat (But Continue)", L"I'm Smiling (On The Inside)" };
+static const wchar_t *MC_WAVE[] = { L"Hello (Formally)", L"Greetings (With Style)" };
+static const wchar_t *MC_HI[] = { L"Mace Is Here (Finally)", L"The Suit Has Arrived (With Me In It)" };
+static const wchar_t *MC_BYE[] = { L"Time's Up (Pun Intended)", L"Leaving (In Style)", L"Hats Off (Mine Stays On)" };
+static const wchar_t *MC_ZZZ[] = { L"Zzz (Zzz)", L"Sleeping (Do Not Disturb)" };
+static const wchar_t *MC_WINDOW[] = { L"Great View (Nice Tabs)", L"Window Seat (Literally)" };
+static const wchar_t *MC_RIDE[] = { L"First Class (No Drinks)", L"We're Moving (Why)" };
+static const wchar_t *MC_STARE[] = { L"Staring Is Rude (I'm Flattered)", L"It's The Hat (I Know)" };
+static const wchar_t *MC_HOP[] = { L"Hop (Gracefully)", L"Jumped (Hat Stayed On)" };
+static const wchar_t *MC_MORNING[] = { L"Good Morning (Debatable)", L"Early (Too Early)" };
+static const wchar_t *MC_NIGHT[] = { L"It's Late (Go To Sleep)", L"Past Midnight (Tick Tock)" };
+static const wchar_t *MC_COMFORT[] = { L"You're Okay (Probably)", L"Rough Fall (I Gave It A Seven)" };
+static const wchar_t *MC_TAG[] = { L"Tag (You're It)", L"Got You (Too Easy)" };
+static const wchar_t *MC_CATCH[] = { L"Caught You (In A Suit)", L"Gotcha (Literally)" };
+static const wchar_t *MC_TAGEND[] = { L"Good Game (I Won)", L"Game Over (My Shoes Hurt)" };
+static const wchar_t *MC_KNOCK[] = { L"Excuse You (Rude)", L"Mind The Suit (It's Pressed)" };
+static const wchar_t *MC_HUG[] = { L"Hug Time (Don't Wrinkle Me)", L"Come Here (Just Once)" };
+static const wchar_t *MC_HUGBACK[] = { L"Fine (This Is Nice)", L"Hugging Back (Reluctantly)" };
+static const wchar_t *MC_SHOT[] = { L"Shot (Not The Good Kind)", L"My Suit (And Also Me)" };
+static const wchar_t *MC_SCARED[] = { L"That's A Gun (That's A Gun)", L"Leaving Now (Quickly)", L"Let's Talk (Please)" };
+static const wchar_t *MC_MOURN[] = { L"They Were Good (Mostly)", L"Hat Off (This Once)" };
+static const wchar_t *MC_REVIVE[] = { L"I'm Back (Miss Me)", L"Second Wind (Clock Reset)" };
+static const wchar_t *MC_PATCH[] = { L"Good As New (Slightly Used)", L"Thank You (Sincerely)" };
+
 /* what someone shouts when you throw a family member: REACT[watcher][thrown];
    what they cry out when someone goes down: DOWN[watcher][victim] */
 static const wchar_t *REACT[WHO_COUNT][WHO_COUNT] = {
@@ -1703,5 +1774,7 @@ static const wchar_t *const LONELY[WHO_COUNT][4] = {
     /* aaden      */ { L"where are all my friends at", L"bro where is everyone", L"guys? get jumpline on itch.io? guys?", L"nobody here to hear about jumpline" },
     /* singus     */ { L"where is everyone", L"the gc is dead", L"ok. just me then", L"anyone have suggestions... no?" },
     /* burrito    */ { L"burrito alone", L"just me and the void", L"hello??", L"nobody to orbit" },
-    /* jason      */ { L"party of one i guess", L"nobody to show the shirt to", L"its quiet. too quiet", L"bring someone, i look too good to be alone" }
+    /* jason      */ { L"party of one i guess", L"nobody to show the shirt to", L"its quiet. too quiet", L"bring someone, i look too good to be alone" },
+    /* seth       */ { L"An army of one. Technically a valid army.", L"No allies detected. Morale: declining.", L"I've briefed the empty chair twice.", L"Requesting reinforcements. Or just company." },
+    /* mace       */ { L"All Alone (With A Can)", L"Party Of One (Two With The Can)", L"Too Quiet (I Can Hear The Clock)", L"Bring Someone (Anyone)" }
 };

@@ -51,6 +51,8 @@ enum {
     SET_SINGUS,
     SET_BURRITO,
     SET_JASON,
+    SET_SETH,
+    SET_MACE,
     SET_PLAYERZ,
     SET_DEW,
     SET_KAI,
