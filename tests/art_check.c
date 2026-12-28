@@ -14,8 +14,8 @@ int main(void)
     for (unsigned i = 0; i < CW_Z_LEN; i++) { crc ^= cw_z[i]; for (int k = 0; k < 8; k++) crc = crc & 1 ? 0xEDB88320u ^ (crc >> 1) : crc >> 1; }
     int bad = ~crc != CW_Z_CRC;
     printf("frames: %s\n", bad ? "WRONG" : "ok");
-#define X(i, NAME, file, l) { unsigned long zl = 0, out = 4ul << 20, used; const unsigned char *z = cw_blob(i, &zl); unsigned char *w = malloc(out); used = zl; \
-        int r = puff(w, &out, z, &used); int ok = !r && used == zl && out % 4 == 0 && out > 2000000; bad |= !ok; printf("%s: %lu -> %lu %s\n", file, zl, out, ok ? "ok" : "WRONG"); free(w); }
+#define X(i, NAME, file, l, words) { unsigned long zl = 0, out = 4ul << 20, used; const unsigned char *z = cw_blob(i, &zl); unsigned char *w = malloc(out); used = zl; \
+        int r = puff(w, &out, z, &used); int ok = !r && used == zl && zl == (l) && out == 4ul * (words); bad |= !ok; printf("%s: %lu -> %lu %s\n", file, zl, out, ok ? "ok" : "WRONG"); free(w); }
     ART_LIST(X)
 #undef X
     return bad;

@@ -15,7 +15,7 @@
 #define BLOB(sym, file, len) __asm__(".section .rodata\n.globl " #sym "\n" #sym ":\n.incbin \"" file "\"\n.text\n");
 #endif
 
-#define X(i, NAME, file, len) BLOB(cw_art_##i, file, len) extern const unsigned char cw_art_##i[];
+#define X(i, NAME, file, len, words) BLOB(cw_art_##i, file, len) extern const unsigned char cw_art_##i[];
 ART_LIST(X)
 #undef X
 
@@ -29,7 +29,7 @@ const unsigned char *cw_z = cw_dat + 16;            /* past the "CWDAT1" header 
 
 const unsigned char *cw_blob(int i, unsigned long *len)
 {
-#define X(n, NAME, file, l) if (i == n) { *len = l; return cw_art_##n; }
+#define X(n, NAME, file, l, words) if (i == n) { *len = l; return cw_art_##n; }
     ART_LIST(X)
 #undef X
     return 0;

@@ -22,7 +22,10 @@ for path in sorted(glob.glob('src/*_data.h')):
     print('%-8s %8d words -> %7d bytes' % (name, count, len(packed)))
 
 NAMES = ['trey', 'circuit', 'pierre', 'rock', 'kai', 'playerz', 'dew', 'maxi', 'aaden', 'singus', 'burrito']      # the order set_words() in src/core.h uses
+def words_of(name):                                                                                              # expected unpacked word count from src/<name>_data.h
+    m = re.search(r'#define %s_WORDS (\d+)u' % name.upper(), open('src/%s_data.h' % name).read())
+    return int(m.group(1))
 h = '/* the character pixel files, in the order cw_blob() numbers them, with their lengths (written by tools/pack.py) */\n'
 h += '#pragma once\n#define CW_DAT_LEN %d\n' % os.path.getsize('res/Clockwise.dat')
-h += '#define ART_LIST(X) \\\n' + ' \\\n'.join('    X(%d, %s, "res/art/%s.bin", %d)' % (i, n.upper(), n, os.path.getsize('res/art/%s.bin' % n)) for i, n in enumerate(NAMES)) + '\n'
+h += '#define ART_LIST(X) \\\n' + ' \\\n'.join('    X(%d, %s, "res/art/%s.bin", %d, %d)' % (i, n.upper(), n, os.path.getsize('res/art/%s.bin' % n), words_of(n)) for i, n in enumerate(NAMES)) + '\n'
 open('src/art_list.h', 'w').write(h)

@@ -2,14 +2,14 @@
 #pragma once
 #define CW_DAT_LEN 11135307
 #define ART_LIST(X) \
-    X(0, TREY, "res/art/trey.bin", 1199872) \
-    X(1, CIRCUIT, "res/art/circuit.bin", 924940) \
-    X(2, PIERRE, "res/art/pierre.bin", 1030303) \
-    X(3, ROCK, "res/art/rock.bin", 1151604) \
-    X(4, KAI, "res/art/kai.bin", 1140436) \
-    X(5, PLAYERZ, "res/art/playerz.bin", 1079529) \
-    X(6, DEW, "res/art/dew.bin", 720792) \
-    X(7, MAXI, "res/art/maxi.bin", 961327) \
-    X(8, AADEN, "res/art/aaden.bin", 914476) \
-    X(9, SINGUS, "res/art/singus.bin", 937137) \
-    X(10, BURRITO, "res/art/burrito.bin", 176857)
+    X(0, TREY, "res/art/trey.bin", 1199872, 773604) \
+    X(1, CIRCUIT, "res/art/circuit.bin", 924940, 647092) \
+    X(2, PIERRE, "res/art/pierre.bin", 1030303, 657888) \
+    X(3, ROCK, "res/art/rock.bin", 1151604, 712516) \
+    X(4, KAI, "res/art/kai.bin", 1140436, 741894) \
+    X(5, PLAYERZ, "res/art/playerz.bin", 1079529, 681340) \
+    X(6, DEW, "res/art/dew.bin", 720792, 571244) \
+    X(7, MAXI, "res/art/maxi.bin", 961327, 665472) \
+    X(8, AADEN, "res/art/aaden.bin", 914476, 605470) \
+    X(9, SINGUS, "res/art/singus.bin", 937137, 660974) \
+    X(10, BURRITO, "res/art/burrito.bin", 176857, 257350)
