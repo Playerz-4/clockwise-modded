@@ -148,6 +148,7 @@ static void draw_torso(const Pose *P, const Skel *s)
     if (ONLY >= 0 && ONLY != P_TORSO) return;
     CGContextSaveGState(C); CGContextTranslateCTM(C, P->hip.x, P->hip.y); CGContextRotateCTM(C, -P->lean);
     double k = P->hip.y > 130 ? 0.42 : 1;                                                               /* sitting: the skirt of the coat folds under */
+    if (ONLY >= 0) { m(1, -6); l(16, -6); l(16, 13 * k); l(1, 13 * k); shape(C_LILAC, OL); }          /* trousers seen through the opening */
     m(-12, -33); q(-17.4, -14, -25.4, 13 * k); q(-6, 12.6 * k, 5.4, 5.2 * k); q(7.6, 3, 8.4, -1.2); q(10.4, 9 * k, 20.8, 14.4 * k); q(18, -14, 13, -33); shape(C_COAT, OL);
     m(0, -30.4); l(-7, -30.6); l(-8, -26.0); l(-0.2, -25.6); shape(C_LILAC, 0.8);
     m(0.4, -30.4); l(7.6, -30.6); l(8.6, -25.4); l(0.6, -25.6); shape(C_LILAC, 0.8);
@@ -174,7 +175,7 @@ static void draw_leg(const Pose *P, const Skel *s, int i)
 {
     if (ONLY >= 0 && ONLY != P_LEGF + i) return;
     V a = s->hipj[i], k = s->knee[i], n = s->ank[i], t = { k.x - a.x, k.y - a.y }; double lt = hypot(t.x, t.y); t.x /= lt; t.y /= lt;
-    if (ONLY >= 0 && i) a = vadd(a, t, 9);              /* as a loose part he is drawn over the coat: keep clear of it */
+    if (ONLY >= 0) a = vadd(a, t, 12.5);                /* as a loose part it is drawn over the coat: keep clear of it */
     int up = P->leg_ik[i];
     CGContextSetLineJoin(C, kCGLineJoinRound); CGContextSetLineCap(C, kCGLineCapButt);
     if (!up) for (int pass = 0; pass < 2; pass++) {

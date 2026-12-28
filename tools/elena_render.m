@@ -1,4 +1,4 @@
-/* elena_render: draws Elena from their Roblox avatar: very long wavy black hair parted in the middle, pale cat ears, a sleepy smile
+/* elena_render: draws Elena from their Roblox avatar: very long wavy black hair parted in the middle, a big pale bow on top, a sleepy smile
    with blush, a soft pink cardigan over white, and ripped blue jeans.
    Same skeleton, poses and output as the other tools/_render.m files; writes src/elena_data.h.
      clang -fobjc-arc -framework Cocoa tools/elena_render.m -o /tmp/elena_render && /tmp/elena_render src/elena_data.h [sheet.png] */
@@ -30,7 +30,9 @@ typedef struct { double x, y; } V;
 #define C_HAIR  0x1d1c23
 #define C_HAIR2 0x111015
 #define C_HAIR3 0x474656
-#define C_EAR   0xc9c9d2
+#define C_BOW   0xd9d9e2
+#define C_BOW2  0xa6a6b6
+#define C_BOW3  0xf1f1f6
 #define C_SHOE  0xe2e2e8
 #define C_SHOE2 0xa9a9b4
 static const double OL = 1.15;
@@ -147,9 +149,9 @@ static void face(uint32_t blush)
     CGContextRestoreGState(C); CGPathRelease(rr);
 }
 static void in_head(const Skel *s) { CGContextSaveGState(C); CGContextTranslateCTM(C, s->hc.x, s->hc.y); CGContextRotateCTM(C, -s->hang); CGContextScaleCTM(C, HK, HK); }
-static void draw_back(const Pose *P, const Skel *s)
+static void draw_back(const Pose *P, const Skel *s)             /* on the body's layer, so it never covers the body */
 {
-    if (ONLY >= 0 && ONLY != P_HEAD) return;
+    if (ONLY >= 0 && ONLY != P_TORSO) return;
     in_head(s);
     static const Lock back[] = { { 8, -4, 17.6, 22, 13, -5, C_HAIR2 }, { 7, 6, 13.4, 34, 13, 4, C_HAIR2 }, { 2, 4, 4, 31, 14, 0, C_HAIR2 }, { -8, -4, -16.4, 20, 12, 5, C_HAIR2 }, { -5, 6, -8, 31, 13, -3, C_HAIR2 } };
     locks(back, 5, 0.95);
@@ -159,8 +161,13 @@ static void draw_head(const Pose *P, const Skel *s)
 {
     if (ONLY >= 0 && ONLY != P_HEAD) return;
     in_head(s);
-    /* cat ears */
-    for (int k = 0; k < 2; k++) { double d = k ? 1 : -1; V e[] = { { d * 13, -9 }, { d * 12.6, -23 }, { d * 3, -15 } }, in[] = { { d * 11.2, -12 }, { d * 11, -19 }, { d * 6, -14.6 } }; poly(e, 3, C_EAR, 0.95); path_poly(in, 3); fillc(0xeab6c6); CGContextFillPath(C); }
+    /* a big pale bow on top of the head, its lower half tucked behind the hair */
+    for (int k = 0; k < 2; k++) {
+        double d = k ? 1 : -1;
+        CGContextBeginPath(C); CGContextMoveToPoint(C, d * 1, -17.6); CGContextAddQuadCurveToPoint(C, d * 8, -27.6, d * 16.4, -25.4); CGContextAddQuadCurveToPoint(C, d * 18.6, -18, d * 14.6, -10.6);
+        CGContextAddQuadCurveToPoint(C, d * 7, -11.6, d * 1, -15.4); CGContextClosePath(C); CGContextSetLineJoin(C, kCGLineJoinRound); CGContextSetLineWidth(C, 1.25); strokec(C_OUT); fillc(k ? C_BOW : C_BOW3); CGContextDrawPath(C, kCGPathFillStroke);
+        strand(d * 3.4, -17.6, d * 8, -21, d * 12.6, -21.4, 1.0, C_BOW2); strand(d * 3.4, -16.4, d * 8, -16.6, d * 12, -15, 1.0, C_BOW2);
+    }
     face(0xe87a78);
     int e = P->expr;
     if (e == 1 || e == 2 || e == 3) for (int k = 0; k < 2; k++) {
@@ -180,6 +187,7 @@ static void draw_head(const Pose *P, const Skel *s)
         { 12.8, -5, 16.8, 12, 7, -4, C_HAIR }, { 13.2, 5, 11.6, 22, 7.4, -4, C_HAIR } };
     locks(mop, 10, 0.95);
     strand(-0.4, -17, -1.6, -13, -5, -8.6, 1.0, C_HAIR3); strand(0.4, -17, 2, -13, 5.4, -8.6, 1.0, C_HAIR3);
+    block((V){ -3, -18 }, (V){ 3, -18 }, 6, 2.4, C_BOW3, 0.95); strand(-0.9, -20, -0.4, -18, -0.9, -16.2, 0.8, C_BOW2); strand(1.1, -20, 0.8, -18, 1.1, -16.2, 0.8, C_BOW2);
     strand(-9.6, -13, -12.6, -9, -13.4, -4, 1.3, C_HAIR3); strand(9.4, -13, 12.4, -9, 13.4, -4, 1.3, C_HAIR3);
     strand(-14.6, 4, -16, 10, -13.4, 16, 1.1, C_HAIR3); strand(-12, 17, -10.6, 22, -13, 27, 1.0, C_HAIR3); strand(14.8, 4, 16, 9, 13.6, 15, 1.1, C_HAIR3);
     CGContextRestoreGState(C);

@@ -147,13 +147,13 @@ static void face(uint32_t blush)
 static void in_head(const Skel *s) { CGContextSaveGState(C); CGContextTranslateCTM(C, s->hc.x, s->hc.y); CGContextRotateCTM(C, -s->hang); CGContextScaleCTM(C, HK, HK); }
 static void draw_back(const Pose *P, const Skel *s)
 {
-    if (ONLY >= 0 && ONLY != P_HEAD) return;
+    if (ONLY >= 0 && ONLY != P_HEAD && ONLY != P_TORSO) return;
     in_head(s);
     /* the ponytail: a burst of loose locks from the crown, then the long hair at the back */
     static const Lock tail[] = { { 5, -14, 21, -23, 7, 4, C_HAIR2 }, { 4, -14, 15.6, -27.6, 7, 3, C_HAIR }, { 3, -14, 8, -29, 6.6, 2, C_HAIR2 }, { 6, -13, 23.4, -15, 7, 4, C_HAIR }, { 7, -12, 22.4, -5.6, 6.4, 4, C_HAIR2 }, { 2, -14, 1.4, -26.4, 5, 1, C_HAIR } };
-    locks(tail, 6, 0.95);
+    if (ONLY != P_TORSO) locks(tail, 6, 0.95);
     static const Lock back[] = { { 8, -4, 13.6, 21, 11, -2, C_HAIR2 }, { 3, 0, 6.6, 22, 11, 0, C_HAIR2 }, { -8, -4, -13, 19, 10, 2, C_HAIR2 }, { -3, 0, -7, 21, 10, 0, C_HAIR2 } };
-    locks(back, 4, 0.95);
+    if (ONLY != P_HEAD) locks(back, 4, 0.95);                             /* the long part rides on the body's layer */
     CGContextRestoreGState(C);
 }
 static void draw_head(const Pose *P, const Skel *s)
@@ -251,7 +251,7 @@ static void draw_leg(const Pose *P, const Skel *s, int i)
     block(heel, toe, 7.2, 2.4, C_SHOE, OL);
     line(vadd(heel, (V){ -0.8 * cf, 1.4 }, 1), vadd(toe, (V){ 1.8 * cf, 1.4 }, 1), 0.9, C_SHOE2);
     uint32_t w = i ? C_WHITE : C_WHT2;
-    block(vadd(a, t, i ? 4 : 0), vadd(k, t, 1), 11, 2.4, i ? C_SKIN : C_SKIN2, OL);
+    block(vadd(a, t, ONLY >= 0 ? 13.6 : i ? 4 : 0), vadd(k, t, 1), 11, 2.4, i ? C_SKIN : C_SKIN2, OL);
     block(vadd(k, d, -3), vadd(n, d, 0), 11.4, 2.4, w, OL);
     block(vadd(a, t, 16), vadd(k, t, 2), 11.6, 1.4, w, OL);                                              /* long socks */
     block(vadd(k, d, -2), vadd(k, d, 5), 10.8, 2, w, 0);

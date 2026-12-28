@@ -3,7 +3,7 @@
  * up. Props are painted into the pet's own picture (uq_draw, from dressed()), in "grid units" measured from the feet,
  * x forwards and y up. Anything that falls, bounces, swings or hops is integrated with gravity. Included by winplay.h. */
 enum { UQ_NONE, UQ_REWIND, UQ_FAST, UQ_SWEEP, UQ_YOYO, UQ_CAN, UQ_MIRROR, UQ_BOX, UQ_TEA, UQ_DIRT,      /* order = CHARS */
-       UQ_LAPTOP, UQ_SHOTGUN, UQ_SANDWICH, UQ_REBOOT, UQ_VISOR, UQ_CAT, UQ_CASTLE, UQ_TRAIN, UQ_RAM, UQ_PARTNER };
+       UQ_LAPTOP, UQ_SHOTGUN, UQ_SANDWICH, UQ_REBOOT, UQ_VISOR, UQ_CAT, UQ_CASTLE, UQ_TRAIN, UQ_RAM, UQ_FISH, UQ_MINES, UQ_PJSK, UQ_MILK, UQ_IPOD, UQ_PARTNER };
 #ifndef __cplusplus
 _Static_assert(UQ_WINGS == UQ_PARTNER + 1, "UQ_WINGS");
 #endif
@@ -44,7 +44,7 @@ static void pic_text(Pic *c, double x, double y, const char *t, double size, uin
         { 'R', 0x6BAD }, { 'O', 0x2B6A }, { 'C', 0x3923 }, { 'K', 0x5BAD }, { 'S', 0x388E }, { 'G', 0x396B }, { 'I', 0x7497 }, { 'T', 0x7492 },
         { 'P', 0x6BA4 }, { 'U', 0x5B6F }, { 'H', 0x5BED }, { 'D', 0x6B6E }, { 'M', 0x5FED }, { '>', 0x4454 }, { '<', 0x1511 }, { '^', 0x2A00 },
         { '?', 0x6282 }, { '!', 0x2482 }, { '-', 0x01C0 }, { 'v', 0x002A }, { 'x', 0x0AA8 }, { 'o', 0x0AAA }, { '_', 0x0007 }, { '+', 0x05D0 },
-        { 'A', 0x2BED }, { 'B', 0x6BAE }, { '2', 0x73E7 }, { '3', 0x73CF } };
+        { 'A', 0x2BED }, { 'B', 0x6BAE }, { '2', 0x73E7 }, { '3', 0x73CF }, { '1', 0x2C97 }, { 'F', 0x79A4 }, { 'L', 0x4927 } };
     int n = (int)strlen(t), px = (int)(size * c->s + 0.5); if (px < 1) px = 1;
     int x0 = (int)(c->ox + c->dir * x * c->s) - (n * 4 - 1) * px / 2, y0 = (int)(c->oy - y * c->s) - 5 * px / 2;
     for (int i = 0; i < n; i++) for (int k = 0; k < (int)(sizeof F / sizeof F[0]); k++) if (F[k].ch == t[i])
@@ -84,6 +84,13 @@ static void uq_bits_step(Pet *p)
         if (++b->age > 2 * TPS) b->kind = 0;
     }
 }
+
+/* ---- Elena's minesweeper board: which cells are mines, and how far she has got, both follow from one seed */
+#define MS_W 9
+#define MS_H 5
+static unsigned ms_hash(int i, int seed) { unsigned h = (unsigned)i * 2654435761u ^ (unsigned)seed * 40503u; h ^= h >> 13; h *= 1274126177u; return h ^ h >> 16; }
+static int ms_mine(int x, int y, int seed) { return x >= 0 && y >= 0 && x < MS_W && y < MS_H && ms_hash(y * MS_W + x, seed) % 6 == 0; }
+static int ms_near(int x, int y, int seed) { int n = 0; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) n += ms_mine(x + i, y + j, seed); return n; }
 
 static void ga_end(void);
 static int start_gang(int kind, int lead);
@@ -125,8 +132,8 @@ static int start_unique_any(Pet *p)
         say(p, L"hold on", 25); return 1;
     }
     int custom = p->who >= WHO_CUSTOM0;
-    if (p->who < 0 || (p->who >= 17 && p->who != WHO_SINGUS && p->who != WHO_JASON && p->who != WHO_SETH && p->who != WHO_MACE && p->who != WHO_AFFECTION && p->who != WHO_ELENA && !custom) /* one per character */ || !uq_free(p)) return 0;
-    int kind = custom ? g_cust[p->who - WHO_CUSTOM0].action : p->who == WHO_SINGUS ? UQ_RAM : p->who == WHO_JASON ? UQ_MIRROR : p->who == WHO_SETH ? UQ_TEA : p->who == WHO_MACE ? UQ_CAN : p->who == WHO_AFFECTION ? UQ_SWEEP : p->who == WHO_ELENA ? UQ_YOYO : p->who + 1;
+    if (p->who < 0 || (p->who >= 17 && p->who != WHO_SINGUS && p->who != WHO_JASON && p->who != WHO_SETH && p->who != WHO_MACE && p->who != WHO_AFFECTION && p->who != WHO_ELENA && p->who != WHO_PINK && !custom) /* one per character */ || !uq_free(p)) return 0;
+    int kind = custom ? g_cust[p->who - WHO_CUSTOM0].action : p->who == WHO_DEW ? UQ_MILK : p->who == WHO_PINK ? UQ_IPOD : p->who == WHO_SINGUS ? UQ_RAM : p->who == WHO_JASON ? UQ_MIRROR : p->who == WHO_SETH ? UQ_TEA : p->who == WHO_MACE ? UQ_CAN : p->who == WHO_AFFECTION ? UQ_SWEEP : p->who == WHO_ELENA ? UQ_FISH + rnd(0, 2) : p->who + 1;
     if (kind <= UQ_NONE || kind >= UQ_PARTNER) return 0;
     if (p->who == WHO_YOTTSU && kind == UQ_YOYO && rnd(0, 1) && start_heli(p)) return 1;                                                     /* Yottsu's other one */
     if (kind == UQ_FAST) { if (ga_target(p, 700) < 0 || !start_gang(GX_YAMS, p->who)) return 0; say(p, L"YAM TIME!!", 45); return 1; }          /* Counterclockwise */
@@ -151,13 +158,27 @@ static int start_unique_any(Pet *p)
     if (kind == UQ_REWIND || kind == UQ_FAST) { p->facing = p->px - l > r - p->px ? -1 : 1; g_uqh_n = 0; }
     static const wchar_t *const line[] = { L"watch my hands go round", L"fast forwarddd!!", L"i should tidy up.", L"wanna see a trick?", L"white monster time",
         L"my hair is perfect today.", L"box time :3", L"tea time? \x2665", L"see ya", L"ok let me push this", L"free lunch bro", L"sandwich time, bonjour",
-        L"Rebooting RockOS...", L"visor test~", L"here kitty kitty", 0, L"Tunnelbanan!", L"upgrade time" };
+        L"Rebooting RockOS...", L"visor test~", L"here kitty kitty", 0, L"Tunnelbanan!", L"upgrade time", L"gone fishing", L"minesweeper time", L"one quick song", L"milk break", L"put the song on" };
     if (p->who == WHO_SETH) say(p, L"Scheduled tea break. It's in the plan.", 50);
     else if (p->who == WHO_AFFECTION) say(p, L"Oki cleaning time. For science.", 50);
-    else if (p->who == WHO_ELENA) say(p, L"casting. nobody talk", 50);
+    else if (p->who == WHO_DEW) say(p, L"milk break. don't talk to me", 50);
+    else if (p->who == WHO_PINK) say(p, L"THE RIZZY MANGO IPOD 🥭🥶🥶", 50);
+    else if (p->who == WHO_ELENA) say(p, kind == UQ_FISH ? L"casting. nobody talk" : kind == UQ_MINES ? L"minesweeper. expert only" : L"pjsk time. watch this", 50);
     else if (p->who == WHO_MACE) say(p, L"Drink Break (Not The One With Legs)", 50);
     else if (line[kind - 1]) say(p, line[kind - 1], 50);
     return 1;
+}
+
+/* whoever is on the same floor gets the tablet, busy or not */
+static int pj_target(Pet *p)
+{
+    int best = -1;
+    for (int i = 0; i < WHO_COUNT; i++) {
+        Pet *o = &g_pets[i];
+        if (o == p || !o->alive || o->dead || o->rb_on || o->dragging || o->pressed || o->rope || !on_ground(o) || o->plat != p->plat || o->st == ST_BYE || fabs(o->px - p->px) > 850 * p->s) continue;
+        if (best < 0 || fabs(o->px - p->px) < fabs(g_pets[best].px - p->px)) best = i;
+    }
+    return best;
 }
 
 /* one behaviour tick of the action. Returns 0 when it is over. */
@@ -307,6 +328,69 @@ static int uq_step(Pet *p)
         if (t == 4 * sec) say(p, L"dual channel", 50);
         if (t > 5 * sec && t % 4 == 0) uq_bit(p, 8, 58 + rnd(-10, 10), 44, 0.1 * rnd(-12, 12), 0.1 * rnd(25, 50));
         return t < 6 * sec + sec / 2;
+    case UQ_MILK:                                       /* a whole carton, in one go */
+        p->frame = t < sec ? XF_ANIM(AN_HOLD, 1) : t < 4 * sec ? XF_ANIM(AN_SIP, (t / (sec / 3)) % 2) : XF_ANIM(AN_HOLD, 0);
+        if (t > sec && t < 4 * sec && t % (sec / 2) == 0) uq_bit(p, 9, uq_hx(p, p->frame), uq_hy(p, p->frame), 0.1 * rnd(4, 14), 0.1 * rnd(0, 10));
+        if (t == 4 * sec) say(p, L"got milk?", 55);
+        return t < 6 * sec;
+    case UQ_IPOD:                                       /* dances to the one song on it */
+        p->frame = XF_ANIM(AN_CHEER, (t / (sec / 4)) % 2);
+        p->hop = -fabs(sin(t * M_PI / (sec / 2.0))) * 9 * s;
+        if (t % sec == 0) p->facing = -p->facing;
+        if (t == 3 * sec) say(p, p->who == WHO_PINK ? L"10 HOUR VERSION 😂😂👌" : L"best song ever", 50);
+        return t < 6 * sec;
+    case UQ_FISH: {                                     /* casts into a little pool, waits, and reels something in. uq_a: what it is */
+        if (t == 1) p->uq_a = rnd(0, 3);
+        int bite = 3 * sec, up = bite + sec / 2, got = up + sec * 2 / 3;
+        p->frame = t < sec / 3 ? XF_ANIM(AN_CHEER, 0) : t < up ? XF_ANIM(AN_HOLD, 0) : t < got ? XF_ANIM(AN_HOLD, 1) : XF_ANIM(AN_CHEER, (t / 6) % 2);
+        if (t == bite) say(p, L"WAIT WAIT", 25);
+        if (t == got) say(p, p->uq_a < 1 ? L"a boot. cool" : p->uq_a < 3 ? L"got one" : L"MYTHICAL???", 55);
+        if (p->uq_a < 1 && t > got) p->frame = XF_ANIM(AN_SHRUG, 0);
+        return t < got + 2 * sec;
+    }
+    case UQ_MINES: {                                    /* sits and clears a board; she is good at it. uq_ph: the board; uq_b: 1 = this one goes wrong */
+        if (t == 1) { p->uq_ph = rnd(1, 9999); p->uq_b = rnd(0, 9) == 0; }
+        int end = (int)(4.5 * sec);
+        p->frame = t < end || p->uq_b < 1 ? F_SIT : F_SURPRISED;
+        if (t == 2 * sec) say(p, L"thats a 50/50. no its not", 50);
+        if (t == end) say(p, p->uq_b ? L"I MISCLICKED" : L"ez. new record", 55);
+        return t < end + 2 * sec;
+    }
+    case UQ_PJSK: {                                     /* a song on the tablet; loses half the time, and then somebody gets the tablet */
+        int end = 4 * sec;                              /* uq_ph: 0 playing, 1 won, 2 going after them, 3 tablet in the air, 4 done */
+        if (t == 1 && !p->uq_ph) p->uq_with = -1;
+        if (p->uq_ph == 0) {
+            p->frame = XF_ANIM(AN_HOLD, (t / (sec / 5)) % 2);
+            if (t < end) return 1;
+            p->uq_t = 0;
+            if (rnd(0, 1)) { p->uq_ph = 1; say(p, L"ALL PERFECT", 55); return 1; }
+            p->uq_ph = 2; p->uq_with = pj_target(p); say(p, L"ONE GREAT???", 40); return 1;
+        }
+        if (p->uq_ph == 1) { p->frame = XF_ANIM(AN_CHEER, (t / 6) % 2); return t < 2 * sec; }
+        Pet *o = p->uq_with >= 0 ? &g_pets[p->uq_with] : NULL;
+        if (o && (!o->alive || o->dead || o->rb_on || o->plat != p->plat || o->st == ST_BYE)) { o = NULL; p->uq_with = -1; }       /* got away */
+        if (p->uq_ph == 2) {
+            double d = o ? (o->px - p->px) / s : 0;
+            if (t < sec * 2 / 3) { p->frame = XF_ANIM(AN_SHIVER, (t / 2) % 2); if (o) p->facing = d > 0 ? 1 : -1; return 1; }
+            if (o) p->facing = d > 0 ? 1 : -1;
+            if (o && fabs(d) > 80 && t < 5 * sec) { p->px = clampd(p->px + p->facing * 7 * s * 30 / TPS, l, r); p->frame = XF_SPRINT0 + t % 8; return 1; }
+            if (o && fabs(d) > 90) { o = NULL; p->uq_with = -1; }                /* could not get near: the floor will do */
+            double T = 0.3 * TPS, g = uq_grav(p), tx = o ? fabs(d) : 46, ty = o ? 70 : 4;
+            p->frame = XF_ANIM(AN_POINT, 0); p->uq_a = uq_hx(p, p->frame); p->uq_b = uq_hy(p, p->frame);
+            p->uq_len = (tx - p->uq_a) / T; p->uq_v = (ty - p->uq_b) / T + 0.5 * g * T;
+            p->uq_ph = 3; p->uq_t = 0; say(p, L"TAKE THIS", 35);
+            return 1;
+        }
+        p->frame = p->uq_ph == 3 || t < sec / 2 ? XF_ANIM(AN_POINT, 0) : XF_ANIM(AN_SHRUG, 0);
+        p->uq_v -= uq_grav(p); p->uq_a = clampd(p->uq_a + p->uq_len, -90, 90); p->uq_b += p->uq_v;
+        if (p->uq_ph == 3 && o && fabs((o->px - p->px) / s * p->facing - p->uq_a) < 14 && p->uq_b > 8) {           /* bonk */
+            pet_knock(o, p->facing * 380 * o->s, -300 * o->s, o->plat);
+            p->uq_ph = 4; p->uq_t = 0; p->uq_len *= -0.25; p->uq_v = 1.5;
+        }
+        if (p->uq_b < 4) { p->uq_b = 4; p->uq_v = -p->uq_v * 0.35; if (p->uq_v < 1) p->uq_v = 0; p->uq_len *= 0.6; if (p->uq_ph == 3) { p->uq_ph = 4; p->uq_t = 0; } }
+        if (p->uq_ph == 4 && p->uq_t == sec * 2 / 3) say(p, p->uq_with >= 0 ? L"it was the tablet's fault" : L"i need a new tablet", 55);
+        return p->uq_ph == 3 ? t < 3 * sec : t < 2 * sec + sec / 2;
+    }
     }
     return 0;
 }
@@ -411,6 +495,68 @@ static void uq_draw(Pet *p, uint32_t *buf, int fr)
         double vx = ex + er * 0.35, vy = ey;
         pic_box(&c, vx - 13, vy - 8, 26, 16, 0xff0c1410u);
         pic_text(&c, vx, vy, face[(t / sec) % 6], 2, (t / sec) % 2 ? 0xffff9a3cu : 0xff7dff6au);
+        break; }
+    case UQ_MILK: {
+        double tip = t >= sec && t < 4 * sec ? 6 : 0;   /* tipped up towards the mouth while drinking */
+        pic_box(&c, hx - 7, hy - 7, 15, 19, 0xfff6f8fcu); pic_fill(&c, hx - 7, hy - 7, 15, 5, 0xff4a7fd0u);
+        pic_line(&c, hx - 5 - tip * 0.3, hy + 15 + tip * 0.3, hx + 6 - tip * 0.3, hy + 15, 1.8, 0xff4a7fd0u);
+        pic_text(&c, hx + 0.5, hy + 4, "MILK", 1, 0xff28406cu);
+        for (int i = 0; i < UQ_BITS; i++) if (p->bit[i].kind) pic_disc(&c, p->bit[i].x, p->bit[i].y, 1.5, 0xffffffffu);
+        break; }
+    case UQ_IPOD: {
+        double g = uq_headr(p) * 0.9, sd = hx < ex ? -1 : 1;                 /* white wires from the ears down to a mango-coloured player */
+        pic_blob(&c, ex + sd * g, ey - 2, hx, hy + 4, 0.6, 0xffffffffu); pic_disc(&c, ex + sd * g, ey - 2, 1.6, 0xffffffffu);
+        pic_box(&c, hx - 5, hy - 7, 11, 18, 0xffffa62cu); pic_fill(&c, hx - 3, hy + 2.5, 7, 6, 0xffdff4e0u); pic_disc(&c, hx + 0.5, hy - 2.6, 2.6, 0xfffff4dcu); pic_blob(&c, hx + 3, hy + 13, hx + 6, hy + 15, 1.4, 0xff4fae3cu);
+        for (int i = 0; i < 3; i++) { double k = fmod(t * 0.8 + i * 13, 39), x = ex + (i - 1) * 24 + 4 * sin(k * 0.25), y = fmin(ey + g, 110) + k * 0.8; uint32_t nc = i == 1 ? 0xffffb03cu : 0xffff8ab0u; pic_disc(&c, x, y, 2, nc); pic_blob(&c, x + 1.8, y, x + 1.8, y + 8, 0.7, INK); pic_blob(&c, x + 1.8, y + 8, x + 5, y + 6, 0.8, INK); }
+        break; }
+    case UQ_FISH: {
+        int bite = 3 * sec, up = bite + sec / 2, got = up + sec * 2 / 3;
+        double tx = hx + 34, ty = hy + 26, wx = uq_hx(p, XF_ANIM(AN_HOLD, 0)) + 42; if (wx > 80) wx = 80;
+        if (t < got) { pic_line(&c, wx - 13, 2.5, wx + 13, 2.5, 2.2, 0xff4aa8e0u); pic_blob(&c, wx - 8, 3.4, wx - 1, 3.4, 0.7, 0xffc8ecffu); }
+        pic_line(&c, hx - 7, hy - 6, tx, ty, 1.1, 0xffa8743cu); pic_disc(&c, hx + 2, hy - 1, 2.6, 0xffd8d8e2u);
+        if (t < up) {                                   /* line and float */
+            double y = t < sec / 3 ? hy : 6 + (t >= bite ? -2.5 + 2 * sin(t * 1.3) : 0.8 * sin(t * 0.12));
+            pic_blob(&c, tx, ty, wx, y + 4, 0.5, 0xfff0f0f4u); pic_disc(&c, wx, y, 2.8, 0xffe8404cu); pic_blob(&c, wx, y + 2.4, wx, y + 3, 1.6, 0xffffffffu);
+            if (t >= bite) pic_text(&c, ex, fmin(ey + er + 16, 142), "!", 3.2, 0xffffe04cu);
+        } else {                                        /* up it comes, on an arc, and hangs from the rod */
+            double k = clampd((t - up) / (double)(got - up), 0, 1), fx = wx + (tx - wx) * k, fy = 4 + (ty - 20 - 4) * k + 70 * k * (1 - k), w = 1.6 * sin(t * 0.5);
+            pic_blob(&c, tx, ty, fx, fy + 7, 0.5, 0xfff0f0f4u);
+            if (p->uq_a < 1) { pic_line(&c, fx, fy + 4, fx, fy - 4, 3.2, 0xff7a5234u); pic_line(&c, fx, fy - 5, fx + 7, fy - 5, 2.6, 0xff7a5234u); }
+            else {
+                uint32_t col = p->uq_a < 2 ? 0xff5ab4e8u : p->uq_a < 3 ? 0xfff09a3cu : (t / 4) % 2 ? 0xffc86cffu : 0xffffd84cu;
+                pic_line(&c, fx + w, fy - 9, fx + w - 4, fy - 14, 1.6, col); pic_line(&c, fx + w, fy - 9, fx + w + 4, fy - 14, 1.6, col);
+                pic_line(&c, fx, fy + 3, fx + w * 0.5, fy - 5, 4.6, col); pic_disc(&c, fx + 1.6, fy + 3, 0.6, 0xffffffffu);
+                if (p->uq_a >= 3) for (int i = 0; i < 4; i++) { double a = t * 0.15 + i * 1.57; pic_blob(&c, fx + 15 * cos(a), fy + 15 * sin(a), fx + 18 * cos(a), fy + 18 * sin(a), 0.8, 0xfffff2a0u); }
+            }
+        }
+        break; }
+    case UQ_MINES: {
+        int end = (int)(4.5 * sec), lost = t >= end && p->uq_b;
+        double lx = uq_hx(p, F_SIT) + 6, ly = fmax(uq_hy(p, F_SIT) - 5, 4), cs = 8, bw = MS_W * cs, bh = MS_H * cs, bx = -bw / 2, by = fmin(uq_heady(p, F_SIT) + er + 12, 144 - bh);
+        if (t < end) { pic_line(&c, lx - 18, ly, lx + 12, ly, 3, 0xffb8bcc8u); pic_line(&c, lx + 12, ly, lx + 24, ly + 28, 3.5, 0xffb8bcc8u); }
+        else by = 144 - bh;
+        pic_box(&c, bx, by, bw, bh, 0xff8a8e98u);
+        for (int y = 0; y < MS_H; y++) for (int x = 0; x < MS_W; x++) {
+            static const uint32_t ink[] = { 0, 0xff2a5ce0u, 0xff208a3cu, 0xffd83030u };
+            double qx = bx + x * cs, qy = by + y * cs, at = sec * 0.4 + (ms_hash(y * MS_W + x, p->uq_ph + 7) % 1000) / 1000.0 * (end - sec * 0.5);
+            int mine = ms_mine(x, y, p->uq_ph), n = ms_near(x, y, p->uq_ph), open = t >= at;
+            pic_fill(&c, qx + 0.5, qy + 0.5, cs - 1, cs - 1, lost && mine ? 0xffe04040u : open && !mine ? 0xffe6e6eau : 0xffb4b8c2u);
+            if (lost && mine) pic_blob(&c, qx + cs / 2, qy + cs / 2, qx + cs / 2, qy + cs / 2, 2.2, INK);
+            else if (open && mine) { pic_blob(&c, qx + 3.4, qy + 1.6, qx + 3.4, qy + 6.4, 0.5, INK); pic_fill(&c, qx + 3.6, qy + 3.8, 3, 2.8, 0xffe03038u); }
+            else if (open && n) { char d[2] = { (char)('0' + (n > 3 ? 3 : n)), 0 }; pic_text(&c, qx + cs / 2, qy + cs / 2, d, 1, ink[n > 3 ? 3 : n]); }
+        }
+        break; }
+    case UQ_PJSK: {
+        double x = hx + 5, y = hy + 2, a = 0;
+        if (p->uq_ph >= 3) { x = p->uq_a; y = p->uq_b; a = p->uq_ph == 3 ? t * 0.55 : 0; }
+        if (p->uq_ph >= 3) { double ca = cos(a) * 11, sa = sin(a) * 11; pic_line(&c, x - ca, y - sa, x + ca, y + sa, 4, 0xff33363eu); pic_blob(&c, x - ca * 0.8, y - sa * 0.8, x + ca * 0.8, y + sa * 0.8, 2.2, p->uq_ph == 4 ? 0xff20242cu : 0xff6ce0e8u); break; }
+        pic_box(&c, x - 15, y - 8, 30, 21, 0xff33363eu); pic_fill(&c, x - 13, y - 6, 26, 17, p->uq_ph == 2 ? 0xff5a1c2cu : 0xff1c1c4cu);
+        if (p->uq_ph == 0) {                            /* notes falling down four lanes onto the line */
+            static const uint32_t nc[] = { 0xff6ce0e8u, 0xffff8ac8u, 0xffffe04cu, 0xff8cf08cu };
+            pic_fill(&c, x - 13, y - 4, 26, 1, 0xffffffffu);
+            for (int i = 0; i < 5; i++) { int k = t + i * sec / 5, lane = (int)(ms_hash(k / sec * 5 + i, 3) % 4); double q = (k % sec) / (double)sec; pic_fill(&c, x - 12.5 + lane * 6.5, y + 9 - q * 14, 5.4, 2, nc[lane]); }
+            for (int i = 0; i < 3; i++) { double k = fmod(t * 0.7 + i * 12, 36); pic_disc(&c, x - 10 + i * 11 + 3 * sin(k * 0.3), y + 20 + k, 1.6, nc[i]); pic_blob(&c, x - 8.6 + i * 11 + 3 * sin(k * 0.3), y + 20 + k, x - 8.6 + i * 11 + 3 * sin(k * 0.3), y + 26 + k, 0.6, INK); }
+        } else pic_text(&c, x, y + 2.5, p->uq_ph == 1 ? "AP!" : "x_x", 1.8, p->uq_ph == 1 ? 0xffffe04cu : 0xffff6a7au);
         break; }
     case UQ_CAT: {
         double x = p->uq_a, y = p->uq_b; int sit = p->uq_ph == 2, step = (t / 3) % 2;

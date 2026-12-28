@@ -1025,22 +1025,22 @@ static const wchar_t *PZ_REVIVE[] = { L"What happened", L"I'm back", L"Ow",
 static const wchar_t *PZ_PATCH[] = { L"Thanks", L"Appreciate it", L"Okay",
     L"Thank you", L"The cat is fixed" };
 
-/* ============================================================ Dew: a black chess rook with legs; blunt and rude, lowercase; "please go away", "dumbass", brags about his aura */
-static const wchar_t *DW_IDLE[] = { L"what the hell are you doing dumbass", L"please go away", L"they call me dew, the best auraful trust me.", L"i have so much aura it's unreal", L"rooks are the best piece, fight me", L"i can only move in straight lines and i still win", L"go away", L"aura check: passed", L"dumbass", L"what are you looking at", L"don't talk to me", L"i'm the best, trust me", L"my aura is better than yours", L"talk to me when you have aura", L"ugh", L"stop staring", L"i'm a rook, i move in straight lines, don't touch me", L"purple is the best color, fight me", L"who let you in here", L"aura. just aura.", L"i'm busy being auraful", L"leave me alone",
-    L"i'm literally the main character", L"castle me and see what happens", L"touch my battlements and die", L"you're all pawns", L"the king needs me more than you", L"i could run this file. and this rank", L"aura farming rn", L"don't breathe near my paint", L"a rook never begs", L"queens are overrated", L"i'm so bored it hurts my aura", L"what are you looking at, pawn", L"go alphabetize something", L"bishops walk weird", L"horses are not real pieces", L"i'm carrying this whole board", L"leave me alone, please", L"you wouldn't get it",
-    L"i've been standing here being perfect", L"someone should paint me gold", L"you call that a move", L"i'd beat your king in four", L"i only respect right angles", L"go play checkers", L"no one asked", L"my eyes are up here, dumbass", L"the aura is loading", L"stop copying my stance", L"that fox is too cheerful", L"that clock stutters", L"i'm not lonely, shut up", L"if you're bored go be bored elsewhere", L"chess is easy. people are hard" };
-static const wchar_t *DW_CLICK[] = { L"what the hell are you doing dumbass", L"go away", L"don't touch the rook", L"what", L"ugh", L"please go away",
+/* ============================================================ Dew: a devil duck on a Got Milk? visor, chocolate milk in hand; blunt and rude, lowercase; "please go away", "dumbass", brags about their aura */
+static const wchar_t *DW_IDLE[] = { L"what the hell are you doing dumbass", L"please go away", L"they call me dew, the best auraful trust me.", L"i have so much aura it's unreal", L"chocolate milk is the best milk, fight me", L"i have a devil duck on my head and i still win", L"go away", L"aura check: passed", L"dumbass", L"what are you looking at", L"don't talk to me", L"i'm the best, trust me", L"my aura is better than yours", L"talk to me when you have aura", L"ugh", L"stop staring", L"i'm dew, i drink chocolate milk, don't touch me", L"purple is the best color, fight me", L"who let you in here", L"aura. just aura.", L"i'm busy being auraful", L"leave me alone",
+    L"i'm literally the main character", L"touch the duck and see what happens", L"touch my scarf and die", L"the duck is judging all of you", L"the duck likes me more than you", L"i could run this whole desktop", L"aura farming rn", L"don't breathe near my milk", L"i never beg", L"strawberry milk is overrated", L"i'm so bored it hurts my aura", L"got milk?", L"go alphabetize something", L"bishops walk weird", L"oat milk is not real milk", L"i'm carrying this whole desktop", L"leave me alone, please", L"you wouldn't get it",
+    L"i've been standing here being perfect", L"someone should get the duck a crown", L"you call that aura", L"i'd finish that carton in four", L"i only respect right angles", L"go drink some milk", L"no one asked", L"my eyes are up here, dumbass", L"the aura is loading", L"stop copying my stance", L"that fox is too cheerful", L"that clock stutters", L"i'm not lonely, shut up", L"if you're bored go be bored elsewhere", L"milk is easy. people are hard" };
+static const wchar_t *DW_CLICK[] = { L"what the hell are you doing dumbass", L"go away", L"don't touch the duck", L"what", L"ugh", L"please go away",
     L"stop that dumbass", L"hands off", L"try that again", L"are you serious", L"go away please", L"no",
     L"what do you want now", L"ugh, again" };
-static const wchar_t *DW_DRAG[] = { L"what the hell are you doing dumbass", L"put me down", L"please go away", L"i swear", L"not the battlements",
-    L"i only move straight", L"put me on a square", L"this is illegal", L"you're so dead",
-    L"unhand the rook" };
+static const wchar_t *DW_DRAG[] = { L"what the hell are you doing dumbass", L"put me down", L"please go away", L"i swear", L"not the scarf",
+    L"i only drink chocolate", L"put me on a window", L"this is illegal", L"you're so dead",
+    L"unhand me" };
 static const wchar_t *DW_THROWN[] = { L"DUMBASS", L"WHAT THE HELL", L"AAAA", L"PUT ME DOWN", L"MY AURA",
-    L"NOT DIAGONAL", L"I HATE THIS", L"DUMBASS NO" };
-static const wchar_t *DW_LAND[] = { L"ow, dumbass", L"my paint", L"my aura", L"ow", L"that hurt",
+    L"NOT THE DUCK", L"I HATE THIS", L"DUMBASS NO" };
+static const wchar_t *DW_LAND[] = { L"ow, dumbass", L"my milk", L"my aura", L"ow", L"that hurt",
     L"my base chipped", L"that's coming out of your pocket", L"seriously", L"ugh my aura" };
 static const wchar_t *DW_GETUP[] = { L"i'm fine", L"whatever", L"still auraful", L"ugh",
-    L"still the best piece", L"i didn't feel that", L"don't look at me" };
+    L"still the best", L"i didn't feel that", L"don't look at me" };
 static const wchar_t *DW_WAKE[] = { L"what", L"go away", L"five more minutes", L"who woke me",
     L"what, dumbass", L"i was not asleep" };
 static const wchar_t *DW_PET[] = { L"...fine", L"don't tell anyone", L"ok that's nice", L"please go away... no wait", L"mm",
@@ -1049,29 +1049,29 @@ static const wchar_t *DW_PET[] = { L"...fine", L"don't tell anyone", L"ok that's
 static const wchar_t *DW_WAVE[] = { L"sup", L"what", L"hey",
     L"yeah hi" };
 static const wchar_t *DW_HI[] = { L"they call me dew", L"it's dew", L"yeah it's me",
-    L"your rook has arrived", L"bow, pawns" };
+    L"dew and the duck have arrived", L"bow. the duck demands it" };
 static const wchar_t *DW_BYE[] = { L"finally", L"bye", L"go away",
     L"don't call me" };
 static const wchar_t *DW_ZZZ[] = { L"zzz", L"mmm", L"zzz aura",
-    L"zz dumbass", L"mm checkmate" };
+    L"zz dumbass", L"mm milk" };
 static const wchar_t *DW_WINDOW[] = { L"nice view", L"better than you", L"this is mine now",
-    L"corner square secured", L"the view suits me", L"touch it and see" };
+    L"corner secured", L"the view suits me", L"touch it and see" };
 static const wchar_t *DW_RIDE[] = { L"too fast", L"slow down", L"dumbass",
     L"quit shaking it", L"i'll be sick on you" };
 static const wchar_t *DW_STARE[] = { L"what", L"what are you looking at", L"please go away",
     L"take a picture, dumbass" };
 static const wchar_t *DW_HOP[] = { L"hup", L"ugh", L"fine",
-    L"rooks can jump now", L"watch the aura" };
+    L"didn't spill a drop", L"watch the aura" };
 static const wchar_t *DW_MORNING[] = { L"too early", L"ugh", L"morning, i guess",
     L"too early for you", L"ugh morning" };
 static const wchar_t *DW_NIGHT[] = { L"it's late", L"aura needs sleep", L"go away, i'm tired",
-    L"go to bed, pawn", L"it's late dumbass" };
+    L"go to bed, dumbass", L"it's late dumbass" };
 static const wchar_t *DW_COMFORT[] = { L"you ok?", L"it's fine", L"don't cry, dumbass",
     L"get up, dumbass. you ok?", L"don't die, it's annoying", L"...need help?" };
 static const wchar_t *DW_TAG[] = { L"you're it", L"catch me", L"tag",
-    L"you're it, pawn", L"catch me if you can" };
+    L"you're it, dumbass", L"catch me if you can" };
 static const wchar_t *DW_CATCH[] = { L"got you", L"tag", L"too slow",
-    L"took your piece", L"got you, dumbass" };
+    L"took your milk", L"got you, dumbass" };
 static const wchar_t *DW_TAGEND[] = { L"i'm done", L"tired", L"that was fine",
     L"i won", L"enough" };
 static const wchar_t *DW_KNOCK[] = { L"watch it", L"hey", L"dumbass",
@@ -1081,13 +1081,13 @@ static const wchar_t *DW_HUG[] = { L"...fine", L"ugh, hug", L"okay",
 static const wchar_t *DW_HUGBACK[] = { L"ok", L"thanks", L"hm",
     L"whatever. thanks", L"...ok" };
 static const wchar_t *DW_SHOT[] = { L"WHAT THE HELL", L"ow", L"stop it", L"dumbass",
-    L"OW, DUMBASS", L"STOP", L"my paint!", L"you'll regret that" };
+    L"OW, DUMBASS", L"STOP", L"my milk!", L"you'll regret that" };
 static const wchar_t *DW_SCARED[] = { L"stop", L"please go away", L"no",
     L"put that down, idiot", L"don't you dare" };
 static const wchar_t *DW_MOURN[] = { L"no way", L"wake up", L"not like this", L"hey",
     L"get up, dumbass...", L"this isn't funny", L"...hey. please" };
 static const wchar_t *DW_REVIVE[] = { L"what the hell happened", L"i'm back", L"ow", L"ugh",
-    L"can't kill aura", L"i'm back, pawns" };
+    L"can't kill aura", L"i'm back, dumbasses" };
 static const wchar_t *DW_PATCH[] = { L"thanks", L"ok thanks", L"fine, thanks",
     L"...thanks", L"about time" };
 
@@ -1232,7 +1232,7 @@ static const wchar_t *SG_PATCH[] = { L"thanks", L"ok better", L"patched", L"good
 
 /* ============================================================ conversations
  * a starts, b answers; `who` says who speaks each line ('a' or 'b'). Any pair can also be started by b (roles swap). */
-enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_JASON, WHO_SETH, WHO_MACE, WHO_AFFECTION, WHO_ELENA, WHO_CUSTOM0,
+enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_JASON, WHO_SETH, WHO_MACE, WHO_AFFECTION, WHO_ELENA, WHO_PINK, WHO_CUSTOM0,
        WHO_COUNT = WHO_CUSTOM0 + CW_CUSTOM };      /* the last ones are the user's own characters (custom.h) */
 typedef struct { int a, b; const char *who; const wchar_t *l[6]; } Convo;
 
@@ -1330,7 +1330,7 @@ static const Convo CONVOS[] = {
     { WHO_PLAYERZ, WHO_CIRCUIT, "aba", { L"Circuit it got it correct", L"got what correct", L"See" } },
     { WHO_KAI, WHO_PLAYERZ, "abab", { L"Playerz, AIってすごいですね", L"It knows niche fandoms", L"中文也知道吗？", L"Probably" } },
     { WHO_DEW, WHO_PLAYERZ, "abab", { L"what the hell are you doing dumbass", L"Nothing", L"please go away", L"Who's that" } },
-    { WHO_PLAYERZ, WHO_DEW, "aba", { L"Dew why are you a rook", L"they call me dew, the best auraful trust me.", L"Singus made it" } },
+    { WHO_PLAYERZ, WHO_DEW, "aba", { L"Dew why is there a duck on your head", L"they call me dew, the best auraful trust me.", L"That is not an answer" } },
     { WHO_DEW, WHO_ROCK, "abab", { L"please go away", L"But i haven't told you about RockOS yet!", L"that's why", L"Rude!" } },
     { WHO_DEW, WHO_TREY, "aba", { L"trey what the hell are you doing", L"pushing to main", L"dumbass" } },
     { WHO_CICI, WHO_DEW, "abab", { L"dew!! you look so cool :3", L"go away", L"aww you're blushing", L"i'm not" } },
@@ -1369,7 +1369,7 @@ static const Convo CONVOS[] = {
     { WHO_GABRIELLE, WHO_ELIA, "aba", { L"stop smiling like that.", L"like what~?", L"like THAT." } },
     { WHO_CICI, WHO_NONAME, "abab", { L"hi!! :3", L"hi?", L"you're my friend now", L"oh. ok" } },
     { WHO_ELIA, WHO_CLOCKWISE, "aba", { L"you look tense, dear~", L"i'm a c,lock", L"a tense one~" } },
-    { WHO_ELIA, WHO_DEW, "aba", { L"what a charming little rook~", L"go away please", L"so polite~" } },
+    { WHO_ELIA, WHO_DEW, "aba", { L"what a charming little duck~", L"go away please", L"so polite~" } },
     { WHO_TREY, WHO_CIRCUIT, "abab", { L"bro you wanna 1v1", L"at what", L"anything", L"chess. free lunch incoming" } },
     { WHO_TREY, WHO_PLAYERZ, "aba", { L"did the ai roast my code", L"it was honest", L"don't tell me" } },
     { WHO_TREY, WHO_ROCK, "abab", { L"rock does your os run doom", L"it runs everything!", L"bro it froze", L"that's a feature!" } },
@@ -1377,7 +1377,7 @@ static const Convo CONVOS[] = {
     { WHO_TREY, WHO_PIERRE, "aba", { L"pierre you hungry", L"always...", L"same bro" } },
     { WHO_TREY, WHO_GABRIELLE, "aba", { L"nice ears", L"don't.", L"ok my bad" } },
     { WHO_CIRCUIT, WHO_PIERRE, "abab", { L"what games you emulating", L"the old good ones...", L"got doom?", L"of course..." } },
-    { WHO_CIRCUIT, WHO_DEW, "abab", { L"rooks are kinda mid", L"say that again", L"rooks are kinda mid", L"you're dead" } },
+    { WHO_CIRCUIT, WHO_DEW, "abab", { L"chocolate milk is kinda mid", L"say that again", L"chocolate milk is kinda mid", L"you're dead" } },
     { WHO_CIRCUIT, WHO_ROCK, "abab", { L"i modded your os", L"You WHAT?", L"it boots faster now", L"...teach me!" } },
     { WHO_CIRCUIT, WHO_KAI, "abab", { L"you seen the new drama", L"I stay neutral.", L"so yes", L"...yes." } },
     { WHO_PIERRE, WHO_ROCK, "aba", { L"is there sandwiches in RockOS...", L"Not yet!", L"then no thank you..." } },
@@ -1445,7 +1445,7 @@ static const Convo CONVOS[] = {
     { WHO_PLAYERZ, WHO_PIERRE, "aba", { L"The cat wants your sandwich", L"non...", L"The cat insists" } },
     { WHO_DEW, WHO_NONAME, "abab", { L"and who are you", L"i don't know", L"loser", L"oh. neat" } },
     { WHO_DEW, WHO_GABRIELLE, "aba", { L"nice attitude", L"right back at you", L"...i respect it" } },
-    { WHO_DEW, WHO_ELIA, "aba", { L"stop smiling", L"make me, little rook~", L"i hate it here" } },
+    { WHO_DEW, WHO_ELIA, "aba", { L"stop smiling", L"make me, little duck~", L"i hate it here" } },
     { WHO_DEW, WHO_ROCK, "aba", { L"your os is mid", L"take that back!", L"no" } },
     { WHO_MAXI, WHO_CLOCKWISE, "aba", { L"Hallå! What time is it?", L"h,ora de d,ormir", L"Oj, Spanish" } },
     { WHO_MAXI, WHO_MINA, "aba", { L"Do you like trains?", L"the quiet ones.", L"There are none, sorry" } },
@@ -1481,7 +1481,7 @@ static const Convo CONVOS[] = {
     { WHO_SETH, WHO_TREY, "abab", { L"What's your strategy for that bug?", L"push it and see", L"That is not a strategy.", L"it worked tho" } },
     { WHO_SETH, WHO_JASON, "abab", { L"Your shirt says weapon party. Is there an agenda?", L"the agenda is party", L"I'll draft one anyway.", L"ok make it look cool" } },
     { WHO_SETH, WHO_CLOCKWISE, "aba", { L"We strike at dawn. When is dawn?", L"i'll t,ell you wh,en!", L"Timekeeping: secured." } },
-    { WHO_DEW, WHO_SETH, "abab", { L"rook takes everything", L"Only in straight lines, surely.", L"watch me", L"...Fascinating." } },
+    { WHO_DEW, WHO_SETH, "abab", { L"got milk?", L"A supply line of milk. Clever.", L"no i just like milk", L"...Fascinating." } },
     { WHO_MACE, WHO_CLOCKWISE, "aba", { L"Got The Time (Of Course You Do)", L"al,ways!", L"Clocks Ticking (Pun Intended)" } },
     { WHO_SETH, WHO_MACE, "abab", { L"Is the can a scout unit?", L"He's Retired (He Has Legs)", L"I have so many questions.", L"Same (No Answers)" } },
     { WHO_JASON, WHO_MACE, "aba", { L"nice shades", L"Nice Shades (Mine Are Pixels)", L"respect" } },
@@ -1491,6 +1491,11 @@ static const Convo CONVOS[] = {
     { WHO_ELENA, WHO_TREY, "abab", { L"yo clockwise is hella aura", L"ty bro", L"add fishing", L"bet" } },
     { WHO_ELENA, WHO_MACE, "aba", { L"what time is it", L"Time To Log Off (Pun Intended)", L"no" } },
     { WHO_BURRITO, WHO_CIRCUIT, "aba", { L"yo", L"burrito mode", L"!!" } },
+    { WHO_PINK, WHO_SETH, "abab", { L"I will give you 5 vbucks for your glasses 😂👌", L"Counteroffer: a treaty.", L"what does it do 🥶", L"Nothing. It's binding." } },
+    { WHO_PINK, WHO_DEW, "abab", { L"Trade offer: I receive duck 🦆👌", L"what do i get", L"rizz 🥶🥶", L"please go away" } },
+    { WHO_PINK, WHO_TREY, "aba", { L"Add rizzy mango iPod to the app 😂😂", L"what is that", L"You wouldn't get it 🥶" } },
+    { WHO_PINK, WHO_MACE, "aba", { L"Your drip is INSANE 🥶🥶🥶", L"Thank You (I Know)", L"5 vbucks for the hat 👌" } },
+    { WHO_PINK, WHO_CICI, "aba", { L"Cat ears vs fox ears GO 😼", L"fox wins!! :3", L"Rigged 😭😭" } },
 };
 /* Burrito character lines - added for CHAR_LINES(BU) expansion */
 static const wchar_t *BU_IDLE[] = {
@@ -1776,6 +1781,38 @@ static const wchar_t *EN_MOURN[] = { L"NOOO", L"bro come back", L"they were hell
 static const wchar_t *EN_REVIVE[] = { L"continue? yes", L"im back", L"used a crystal for that" };
 static const wchar_t *EN_PATCH[] = { L"omg thank you", L"life restored", L"all good" };
 
+/* ============================================================ Pink: bait trade offers and far too many emoji; acts tough, is not */
+static const wchar_t *PK_IDLE[] = { L"I will give you 5 vbucks if you give me rizzy mango iPod 😂😂👌👌🥶🥶🥶", L"This desktop is lowkey bussin 😂👌", L"Who up scrolling they mango 🥭🥶", L"I have 5 vbucks and a dream 😂😂", L"Trade offer: I receive iPod, you receive nothing 👌", L"Rizzy mango iPod where are you 😭😭", L"My ears are NOT cute. They are SIGMA 😼", L"Don't look at me like that!! ...ok you can look 😳", L"+1000 aura for standing here 🥶🥶", L"I'm not a cat. Meow. FORGET I SAID THAT 😾", L"The bell stays ON 🔔👌", L"Is this wifi free range 😂😂", L"I could beat all of you up btw 😼👊", L"Mango flavored everything 🥭👌👌", L"My playlist is one song and it's 10 hours 🥶", L"Can I pay in vbucks 😂👌", L"I'm built different (cute) 🥶🥶", L"Bro thinks he's the cursor 😂😂😂", L"Someone said grass?? never heard of her 😭", L"I'll fight your taskbar rn 😼", L"No scam. Trust. 😂👌", L"That's crazy. Anyway iPod? 🥭", L"This outfit cost 5 vbucks 🥶👌", L"L + ratio + no mango 😂😂" };
+static const wchar_t *PK_CLICK[] = { L"You rang?? 😼", L"That'll be 5 vbucks 👌", L"Do you have the iPod or not 🥭", L"Hands off the drip 🥶", L"W click 😂👌" };
+static const wchar_t *PK_DRAG[] = { L"PUT ME DOWN!! 😾", L"This is NOT rizzy 😭😭", L"My bows!! 🎀", L"Uber driver is crazy 😂😂", L"Where are you taking me 🥶" };
+static const wchar_t *PK_THROWN[] = { L"NOT THE MANGOOOO 😭😭😭", L"I'M GONNA SUE 😾😾", L"AIRDROP 😂😂🥶🥶", L"MEOOOOW 🙀" };
+static const wchar_t *PK_LAND[] = { L"Ow!! -5 vbucks 😭", L"Cats always land on... ow 😿", L"I meant to do that 🥶👌", L"Default dance landing 😂" };
+static const wchar_t *PK_GETUP[] = { L"You saw NOTHING 😾", L"Respawned 👌", L"We go again 🥶" };
+static const wchar_t *PK_WAKE[] = { L"Who dares wake me 😾", L"I was dreaming of iPod 🥭😭", L"5 more minutes for 5 vbucks 👌" };
+static const wchar_t *PK_PET[] = { L"I don't even like this!! ...don't stop 😳", L"Purrrr. THAT WAS THE BELL 🔔😾", L"W pets 😂👌👌", L"+1000 aura for you 🥶" };
+static const wchar_t *PK_WAVE[] = { L"Hiii 😼👌", L"Yooo 🥶", L"Greetings, vbucks haver 😂" };
+static const wchar_t *PK_HI[] = { L"Pink is here 🥶🥶🥶", L"The rizz has arrived 😂👌", L"Did someone order cute?? NOT ME 😾" };
+static const wchar_t *PK_BYE[] = { L"Bye!! Keep the mango cold 🥭🥶", L"Logging off. Mail me the iPod 😂👌", L"I'm not gonna miss you!! ...maybe 😿" };
+static const wchar_t *PK_ZZZ[] = { L"zzz... vbucks... 😴", L"zzz... mango... 🥭", L"mrrp... zzz 😴" };
+static const wchar_t *PK_WINDOW[] = { L"Premium window. 5 vbucks to pass 👌", L"Penthouse arc 🥶🥶", L"This tab is so mango 🥭😂" };
+static const wchar_t *PK_RIDE[] = { L"WEEEE 😂😂😂", L"Window drift is crazy 🥶", L"Faster!! 😼" };
+static const wchar_t *PK_STARE[] = { L"Take a picture. 5 vbucks 👌", L"What are you looking at!! 😳", L"Staring contest?? I win 😼" };
+static const wchar_t *PK_HOP[] = { L"Boing 😂👌", L"Cat jump 😼", L"Get jumped on 🥶" };
+static const wchar_t *PK_MORNING[] = { L"Good morning gamers 🥶👌", L"Too early. Even the mango is asleep 🥭😴" };
+static const wchar_t *PK_NIGHT[] = { L"3am challenge GONE WRONG 😂😂", L"Night time is cat time 😼" };
+static const wchar_t *PK_COMFORT[] = { L"Don't cry!! Here's 5 vbucks 😿👌", L"I'm not worried!! ...are you ok 😳", L"Walk it off king 🥶" };
+static const wchar_t *PK_TAG[] = { L"Tagged!! 😂👌", L"You're it L bozo 😼", L"Too slow 🥶🥶" };
+static const wchar_t *PK_CATCH[] = { L"Gotcha 😼👌", L"Caught in 4K 😂😂" };
+static const wchar_t *PK_TAGEND[] = { L"GG ez 😂👌", L"I let you win!! 😾" };
+static const wchar_t *PK_KNOCK[] = { L"HEY!! Watch the ears 😾", L"Bumped me for WHAT 😭", L"That's 5 vbucks in damages 👌" };
+static const wchar_t *PK_HUG[] = { L"It's not a hug it's a trap 😳", L"Cmere!! Don't make it weird 😾", L"Free hug (5 vbucks) 👌" };
+static const wchar_t *PK_HUGBACK[] = { L"H-hey!! ...ok 😳", L"W hug 🥶👌", L"You're warm. NOT THAT I CARE 😾" };
+static const wchar_t *PK_SHOT[] = { L"I'm lagging 😭😭", L"Tell iPod... I loved him 🥭", L"Not rizzy... 💀" };
+static const wchar_t *PK_SCARED[] = { L"AYO PUT THAT DOWN 😭😭", L"I'LL GIVE YOU ALL 5 VBUCKS 😭👌", L"BAD!! BAD HUMAN 🙀" };
+static const wchar_t *PK_MOURN[] = { L"NOOO THEY OWED ME VBUCKS 😭😭😭", L"Get up!! This isn't funny 😿", L"F in the chat 💀" };
+static const wchar_t *PK_REVIVE[] = { L"I had 8 more lives 😼👌", L"I'm so back 🥶🥶🥶", L"Never doubt the mango 🥭" };
+static const wchar_t *PK_PATCH[] = { L"Thanks... don't tell anyone 😳", L"W healer 😂👌", L"Good as new 🥶" };
+
 /* what someone shouts when you throw a family member: REACT[watcher][thrown];
    what they cry out when someone goes down: DOWN[watcher][victim] */
 static const wchar_t *REACT[WHO_COUNT][WHO_COUNT] = {
@@ -1847,5 +1884,6 @@ static const wchar_t *const LONELY[WHO_COUNT][4] = {
     /* seth       */ { L"An army of one. Technically a valid army.", L"No allies detected. Morale: declining.", L"I've briefed the empty chair twice.", L"Requesting reinforcements. Or just company." },
     /* mace       */ { L"All Alone (With A Can)", L"Party Of One (Two With The Can)", L"Too Quiet (I Can Hear The Clock)", L"Bring Someone (Anyone)" },
     /* affection  */ { L"Nobody to watch Dr. Stone with", L"It's quiet. Like a stone world.", L"Can you bring Elena. Oki?", L"Uhm. Hello? Anyone?" },
-    /* elena      */ { L"solo live i guess", L"where is everyone", L"fishing alone again", L"bring someone bro" }
+    /* elena      */ { L"solo live i guess", L"where is everyone", L"fishing alone again", L"bring someone bro" },
+    /* pink       */ { L"No one to scam 😭😭", L"5 vbucks to whoever comes back 👌", L"Solo queue is crazy 🥶", L"I'M NOT LONELY. ok maybe 😿" }
 };

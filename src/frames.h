@@ -55,6 +55,7 @@ enum {
     SET_MACE,
     SET_AFFECTION,
     SET_ELENA,
+    SET_PINK,
     SET_PLAYERZ,
     SET_DEW,
     SET_KAI,

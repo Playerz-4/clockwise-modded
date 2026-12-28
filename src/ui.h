@@ -57,7 +57,8 @@ static const struct { int id; const char *name; } UI_ACTIONS[] = {
     { UQ_CAN, "Energy drink" }, { UQ_MIRROR, "Check the mirror" }, { UQ_BOX, "Box time" }, { UQ_TEA, "Tea time" },
     { UQ_DIRT, "Disappear and come back" }, { UQ_LAPTOP, "Push code on a laptop" }, { UQ_SHOTGUN, "Free lunch (shotgun)" },
     { UQ_SANDWICH, "Make a sandwich" }, { UQ_REBOOT, "Reboot the laptop" }, { UQ_VISOR, "Visor test" }, { UQ_CAT, "Cat tree" },
-    { UQ_CASTLE, "Build a castle (needs a friend)" }, { UQ_TRAIN, "Ride the train" }, { UQ_RAM, "RAM upgrade" } };
+    { UQ_CASTLE, "Build a castle (needs a friend)" }, { UQ_TRAIN, "Ride the train" }, { UQ_RAM, "RAM upgrade" },
+    { UQ_FISH, "Go fishing" }, { UQ_MINES, "Play minesweeper" }, { UQ_PJSK, "Rhythm game (may throw the tablet)" }, { UQ_MILK, "Drink a whole milk carton" }, { UQ_IPOD, "Dance to an iPod" } };
 
 static void ui_b64(UiStr *u, const unsigned char *d, size_t n)
 {

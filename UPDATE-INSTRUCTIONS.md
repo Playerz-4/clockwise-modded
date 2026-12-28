@@ -3,7 +3,7 @@
 This zip is one source tree for all three systems plus the ready-built macOS app.
 All three versions share `src/core.h` (everything the pets do), so they get the same friends and features:
 
-* **Trey**, **Circuit**, **Pierre**, **Rock**, **Kai**, **Maxi** (original gray-skinned kid, Swedish + English, loves trains and chess), **Playerz** (roblox-style avatar who talks about Rock and AI) and **Dew** (blunt plain black chess rook with legs) (a protogen who mixes English, Japanese and Chinese) (an original kid in a fur-hooded parka who keeps plugging his "RockOS") (new friends, drawn in the same style as the others; Pierre is a sleepy original fluffy creature who loves sandwiches; Trey is a lowercase-slang dev, Circuit is a Doom modder who plays chess)
+* **Trey**, **Circuit**, **Pierre**, **Rock**, **Kai**, **Maxi** (original gray-skinned kid, Swedish + English, loves trains and chess), **Playerz** (roblox-style avatar who talks about Rock and AI) and **Dew** (blunt, a devil duck on their visor, always holding chocolate milk) (a protogen who mixes English, Japanese and Chinese) (an original kid in a fur-hooded parka who keeps plugging his "RockOS") (new friends, drawn in the same style as the others; Pierre is a sleepy original fluffy creature who loves sandwiches; Trey is a lowercase-slang dev, Circuit is a Doom modder who plays chess)
 * **Friends may grab the cursor**: now and then (rarely) a friend leaps at your mouse pointer and either hangs from it and swings,
   or drags it down and runs off with it. Shake the mouse to make them let go. Toggle: right-click > Physics toys > Friends may grab the cursor.
 * **Bring a friend > Bring all friends**
