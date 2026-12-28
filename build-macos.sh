@@ -24,6 +24,25 @@ clang $ARCHFLAGS -O2 -std=gnu11 -fobjc-arc -Isrc \
     -framework Cocoa -framework QuartzCore -framework WebKit \
     -o "$APP/Contents/MacOS/Clockwise"
 
+# the settings window (Rust, egui). Without cargo the app still works and shows the web page instead.
+if command -v cargo >/dev/null 2>&1; then
+    BUILT=""
+    for a in ${ARCHS:-arm64 x86_64}; do
+        t=x86_64-apple-darwin; [ "$a" = arm64 ] && t=aarch64-apple-darwin
+        if rustup target list --installed 2>/dev/null | grep -qx "$t"; then
+            cargo build --release --locked --manifest-path studio/Cargo.toml --target "$t"
+            BUILT="$BUILT studio/target/$t/release/clockwise-studio"
+        else
+            echo "Settings window: no $a version (rustup target add $t)"
+        fi
+    done
+    # shellcheck disable=SC2086
+    if [ -n "$BUILT" ]; then
+        lipo -create $BUILT -output "$APP/Contents/MacOS/ClockwiseStudio"
+        codesign --force -s - "$APP/Contents/MacOS/ClockwiseStudio"
+    fi
+fi
+
 cp res/Info-macos.plist "$APP/Contents/Info.plist"
 if [ -f res/clockwise.icns ]; then
     cp res/clockwise.icns "$APP/Contents/Resources/clockwise.icns"

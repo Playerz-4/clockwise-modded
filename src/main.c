@@ -136,12 +136,39 @@ static int plat_custom_file(int slot, char *path, int cap)
     return WideCharToMultiByte(CP_UTF8, 0, w, -1, path, cap, NULL, NULL) > 0;
 }
 /* the settings and character creator window: Edge in app mode, or whatever opens web pages */
+/* the egui window (studio/), if ClockwiseStudio.exe is next to us; 0 = it is not */
+static int open_egui(const wchar_t *url)
+{
+    static HANDLE running;
+    if (running && WaitForSingleObject(running, 0) == WAIT_TIMEOUT) {
+        HWND h = FindWindowW(NULL, L"Clockwise Settings");
+        if (h) { ShowWindow(h, SW_RESTORE); SetForegroundWindow(h); }
+        return 1;
+    }
+    wchar_t exe[MAX_PATH];
+    DWORD n = GetModuleFileNameW(NULL, exe, MAX_PATH);
+    if (!n || n >= MAX_PATH - 24) return 0;
+    wchar_t *cut = wcsrchr(exe, L'\\');
+    if (!cut) return 0;
+    wcscpy(cut + 1, L"ClockwiseStudio.exe");
+    STARTUPINFOW si; PROCESS_INFORMATION pi;
+    memset(&si, 0, sizeof si); si.cb = sizeof si;
+    SetEnvironmentVariableW(L"CLOCKWISE_URL", url);
+    BOOL ok = CreateProcessW(exe, NULL, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi);
+    SetEnvironmentVariableW(L"CLOCKWISE_URL", NULL);
+    if (!ok) return 0;
+    if (running) CloseHandle(running);
+    running = pi.hProcess;
+    CloseHandle(pi.hThread);
+    return 1;
+}
 static void open_studio(void)
 {
     const char *url = cw_http_start();
     if (!url) return;
     wchar_t w[128], args[160];
     MultiByteToWideChar(CP_UTF8, 0, url, -1, w, 128);
+    if (open_egui(w)) return;
     swprintf(args, 160, L"--app=%ls", w);
     if ((INT_PTR)ShellExecuteW(NULL, L"open", L"msedge.exe", args, NULL, SW_SHOWNORMAL) <= 32)
         ShellExecuteW(NULL, L"open", w, NULL, NULL, SW_SHOWNORMAL);

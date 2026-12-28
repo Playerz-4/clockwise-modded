@@ -13,6 +13,15 @@ jobs:
         run: |
           curl -fsSL https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64.tar.xz | tar -xJ -C ..
           echo "$PWD/../llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64/bin" >> "$GITHUB_PATH"
+      - name: Build the settings window (egui) for Windows
+        run: |
+          rustup update stable --no-self-update
+          rustup target add x86_64-pc-windows-gnullvm aarch64-pc-windows-gnullvm
+          export RUSTFLAGS="-C target-feature=+crt-static"
+          CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER=x86_64-w64-mingw32-clang \
+            cargo build --release --locked --manifest-path studio/Cargo.toml --target x86_64-pc-windows-gnullvm
+          CARGO_TARGET_AARCH64_PC_WINDOWS_GNULLVM_LINKER=aarch64-w64-mingw32-clang \
+            cargo build --release --locked --manifest-path studio/Cargo.toml --target aarch64-pc-windows-gnullvm
       - name: Build x64 and ARM64 exe
         run: |
           V=; case "$GITHUB_REF" in refs/tags/v*) V=${GITHUB_REF_NAME#v};; esac
@@ -21,8 +30,9 @@ jobs:
             $t-windres res/app.rc -O coff -o app_res.o
             $t-clang -O2 -s -static ${V:+-DCW_VERSION="\"$V\""} src/main.c src/frames_data.c src/puff.c app_res.o -o Clockwise.exe -mwindows \
               -luser32 -lgdi32 -lshell32 -ldwmapi -lcomdlg32 -lwinmm -lgdiplus -lshcore -lwininet -lws2_32
-            zip -q Clockwise-windows-$n.zip Clockwise.exe CREDITS.txt
-            rm Clockwise.exe app_res.o
+            cp studio/target/${arch%:*}-pc-windows-gnullvm/release/clockwise-studio.exe ClockwiseStudio.exe
+            zip -q Clockwise-windows-$n.zip Clockwise.exe ClockwiseStudio.exe CREDITS.txt
+            rm Clockwise.exe ClockwiseStudio.exe app_res.o
           done
       - uses: actions/upload-artifact@v4
         with:
@@ -41,6 +51,15 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq msitools wixl wixl-data
+      - name: Build the settings window (egui) for Windows
+        run: |
+          rustup update stable --no-self-update
+          rustup target add x86_64-pc-windows-gnullvm aarch64-pc-windows-gnullvm
+          export RUSTFLAGS="-C target-feature=+crt-static"
+          CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER=x86_64-w64-mingw32-clang \
+            cargo build --release --locked --manifest-path studio/Cargo.toml --target x86_64-pc-windows-gnullvm
+          CARGO_TARGET_AARCH64_PC_WINDOWS_GNULLVM_LINKER=aarch64-w64-mingw32-clang \
+            cargo build --release --locked --manifest-path studio/Cargo.toml --target aarch64-pc-windows-gnullvm
       - name: Build MSI installers with wixl
         run: |
           V=; case "$GITHUB_REF" in refs/tags/v*) V=${GITHUB_REF_NAME#v};; esac
@@ -50,9 +69,10 @@ jobs:
             $t-clang -O2 -s -static ${V:+-DCW_VERSION="\"$V\""} src/main.c src/frames_data.c src/puff.c app_res.o -o src/Clockwise.exe -mwindows \
               -luser32 -lgdi32 -lshell32 -ldwmapi -lcomdlg32 -lwinmm -lgdiplus -lshcore -lwininet -lws2_32
             cp src/License.rtf License.rtf
+            cp studio/target/${arch%:*}-pc-windows-gnullvm/release/clockwise-studio.exe src/ClockwiseStudio.exe
             wixl --ext ui -D Version="${V:-0.0.1}" -o Clockwise.msi src/app.wxs
             zip -q Clockwise-windows-installer-$n.zip Clockwise.msi
-            rm -f src/Clockwise.exe Clockwise.msi License.rtf app_res.o
+            rm -f src/Clockwise.exe src/ClockwiseStudio.exe Clockwise.msi License.rtf app_res.o
           done
       - uses: actions/upload-artifact@v4
         with:
@@ -74,10 +94,16 @@ jobs:
       - name: Smoke test (runs for a few seconds on a virtual screen)
         continue-on-error: true
         run: timeout 12 xvfb-run -a -s "-screen 0 1280x800x24" ./Clockwise || test $? -eq 124
+      - name: Build the settings window (egui)
+        run: |
+          rustup update stable --no-self-update
+          cargo test --release --locked --manifest-path studio/Cargo.toml
+          cargo build --release --locked --manifest-path studio/Cargo.toml
       - name: Make the AppImage
         run: |
           mkdir -p AppDir/usr/bin
           cp Clockwise AppDir/usr/bin/Clockwise
+          cp studio/target/release/clockwise-studio AppDir/usr/bin/
           cp res/clockwise.png AppDir/clockwise.png
           printf '[Desktop Entry]\nType=Application\nName=Clockwise\nComment=Clockwise and family desktop pets\nExec=Clockwise\nIcon=clockwise\nCategories=Game;\nTerminal=false\n' > AppDir/clockwise.desktop
           printf '#!/bin/sh\nHERE="$(dirname "$(readlink -f "$0")")"\nexec "$HERE/usr/bin/Clockwise" "$@"\n' > AppDir/AppRun
@@ -101,7 +127,11 @@ jobs:
       - name: Check the art is built in
         run: clang -O2 -Isrc tests/art_check.c src/art_blobs.c src/puff.c -o art_check && ./art_check
       - name: Build Clockwise.app
-        run: sh build-macos.sh
+        run: |
+          rustup update stable --no-self-update
+          rustup target add x86_64-apple-darwin aarch64-apple-darwin
+          sh build-macos.sh
+          lipo -archs Clockwise.app/Contents/MacOS/ClockwiseStudio
       - name: Zip the app (keeps it intact)
         run: |
           lipo -archs Clockwise.app/Contents/MacOS/Clockwise

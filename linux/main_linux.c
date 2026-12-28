@@ -1246,10 +1246,32 @@ static int plat_custom_file(int slot, char *path, int cap)
     return 1;
 }
 /* the settings and character creator window: a browser in app mode, or whatever opens web pages */
+/* the egui window (studio/), if its program is next to ours; 0 = it is not */
+static int open_egui(const char *url)
+{
+    static pid_t running;
+    if (running > 0 && waitpid(running, NULL, WNOHANG) == 0) return 1;
+    char exe[1024];
+    ssize_t n = readlink("/proc/self/exe", exe, sizeof exe - 32);
+    if (n <= 0) return 0;
+    exe[n] = 0;
+    char *slash = strrchr(exe, '/');
+    if (!slash) return 0;
+    strcpy(slash + 1, "clockwise-studio");
+    if (access(exe, X_OK)) return 0;
+    running = fork();
+    if (running == 0) {
+        setenv("CLOCKWISE_URL", url, 1);
+        unsetenv("LD_LIBRARY_PATH");
+        execl(exe, exe, (char *)NULL);
+        _exit(1);
+    }
+    return running > 0;
+}
 static void open_studio(void)
 {
     const char *url = cw_http_start();
-    if (!url) return;
+    if (!url || open_egui(url)) return;
     printf("Clockwise settings: %s\n", url);
     pid_t pid = fork();
     if (pid == 0) {

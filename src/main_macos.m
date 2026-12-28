@@ -23,6 +23,7 @@ typedef uintptr_t Window;          /* other apps: CGWindowID; our pets: a serial
 #define CW_ROPE 1
 #include "core.h"
 #include "ui.h"
+#include "httpd.h"
 static void open_studio(void);
 #include "icon_png.h"
 
@@ -1062,8 +1063,29 @@ static void add_edit_menu(void)               /* without one, copy and paste do 
     for (NSMenu *m in @[ app, edit, win ]) [bar addItemWithTitle:m.title action:NULL keyEquivalent:@""].submenu = m;
     NSApp.mainMenu = bar;
 }
+/* the egui window (studio/) is a program of its own inside the app; it asks us things over 127.0.0.1 */
+static NSTask *g_egui;
+static int open_egui(void)
+{
+    if (g_egui.running) {
+        [[NSRunningApplication runningApplicationWithProcessIdentifier:g_egui.processIdentifier] activateWithOptions:NSApplicationActivateAllWindows];
+        return 1;
+    }
+    NSURL *exe = [NSBundle.mainBundle.executableURL.URLByDeletingLastPathComponent URLByAppendingPathComponent:@"ClockwiseStudio"];
+    const char *url = [NSFileManager.defaultManager isExecutableFileAtPath:exe.path] ? cw_http_start() : NULL;
+    if (!url) return 0;
+    NSTask *t = [NSTask new];
+    t.executableURL = exe;
+    NSMutableDictionary *env = [NSProcessInfo.processInfo.environment mutableCopy];
+    env[@"CLOCKWISE_URL"] = @(url);                 /* not on the command line, where anyone could read it */
+    t.environment = env;
+    if (![t launchAndReturnError:NULL]) return 0;
+    g_egui = t;
+    return 1;
+}
 static void open_studio(void)
 {
+    if (open_egui()) return;                        /* built without it: the web page instead */
     if (!g_studio) {
         g_studio = [CWStudio new];
         NSWindow *w = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 940, 700)
@@ -1196,7 +1218,7 @@ static void wave_all(void)
 @property (strong) NSStatusItem *status;
 @end
 @implementation CWApp
-- (void)tick:(NSTimer *)t { (void)t; run_frames(); discord_tick(); }
+- (void)tick:(NSTimer *)t { (void)t; run_frames(); cw_http_poll(); discord_tick(); }
 - (void)statusClicked:(id)sender
 {
     (void)sender;
@@ -1206,7 +1228,7 @@ static void wave_all(void)
     else wave_all();
 }
 - (BOOL)applicationShouldHandleReopen:(NSApplication *)a hasVisibleWindows:(BOOL)v { (void)a; (void)v; open_studio(); return NO; }
-- (void)applicationWillTerminate:(NSNotification *)n { (void)n; [NSUserDefaults.standardUserDefaults synchronize]; }
+- (void)applicationWillTerminate:(NSNotification *)n { (void)n; if (g_egui.running) [g_egui terminate]; [NSUserDefaults.standardUserDefaults synchronize]; }
 @end
 
 static void status_init(CWApp *app)
