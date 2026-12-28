@@ -1037,7 +1037,7 @@ static void show_menu(Pet *p)
     AppendMenuW(m, MF_STRING | (g_discord_on ? MF_CHECKED : 0), IDM_DISCORD, L"Discord status");
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
     if (p) { swprintf(buf, 128, L"Bye %ls", CHARS[p->who].name); AppendMenuW(m, MF_STRING, IDM_BYE_ONE, buf); }
-    if (p) AppendMenuW(m, MF_STRING | (default_who() == p->who ? MF_CHECKED : 0), IDM_MAKE_DEFAULT, L"Make default");
+    if (p) AppendMenuW(m, MF_STRING | (is_starter(p->who) ? MF_CHECKED : 0), IDM_MAKE_DEFAULT, L"Starts with app");
     if (p) AppendMenuW(m, MF_STRING, IDM_BYE_OTHERS, L"Bye friends (everyone but this one)");
     AppendMenuW(m, MF_STRING, IDM_STUDIO, L"Settings and character creator...");
     AppendMenuW(m, MF_STRING, IDM_BYE_ALL, L"Bye everyone");
@@ -1232,7 +1232,7 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE prev, LPSTR cmd, int show)
     core_init();
     if (ini_get(L"General", L"size", -1) < 0) g_size = SIZE_BIG;    /* Big until another size is picked */
     refresh_plats();
-    spawn(default_who(), NULL);
+    spawn_starters();
 
     QueryPerformanceFrequency(&g_qpf);
     g_frame_q = g_qpf.QuadPart / 60;

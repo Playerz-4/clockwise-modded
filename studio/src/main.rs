@@ -309,7 +309,16 @@ fn main() -> eframe::Result {
         Ok(icon) => viewport.with_icon(icon),
         Err(_) => viewport,
     };
-    let options = eframe::NativeOptions { viewport, centered: true, ..Default::default() };
+    #[allow(unused_mut)]
+    let mut options = eframe::NativeOptions { viewport, centered: true, ..Default::default() };
+    // The bundle is a menu bar app, and this window would inherit that: ask to be an ordinary app, so it is in Cmd+Tab and the Dock.
+    #[cfg(target_os = "macos")]
+    {
+        use winit::platform::macos::{ActivationPolicy, EventLoopBuilderExtMacOS};
+        options.event_loop_builder = Some(Box::new(|b| {
+            b.with_activation_policy(ActivationPolicy::Regular);
+        }));
+    }
     eframe::run_native(
         "Clockwise",
         options,

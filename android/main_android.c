@@ -485,7 +485,7 @@ static Menu *build_menu(Pet *p)
     SUB(m, L"Size", sz);
     SEP(m);
     if (p) { swprintf(buf, 128, L"Bye %ls", CHARS[p->who].name); ITEM(m, buf, IDM_BYE_ONE, 0); }
-    if (p) ITEM(m, L"Make default", IDM_MAKE_DEFAULT, default_who() == p->who);
+    if (p) ITEM(m, L"Starts with app", IDM_MAKE_DEFAULT, is_starter(p->who));
     if (p) ITEM(m, L"Bye friends (everyone but this one)", IDM_BYE_OTHERS, 0);
     ITEM(m, L"Bye everyone", IDM_BYE_ALL, 0);
     ITEM(m, L"Quit Clockwise", IDM_QUIT, 0);
@@ -631,7 +631,7 @@ JNI(void, boot)(JNIEnv *env, jclass cls, jint w, jint h, jfloat scale, jint slop
     sound_init();
     if (ini_get(L"General", L"size", -1) < 0) g_size = SIZE_MEDIUM;
     refresh_plats();
-    spawn(default_who(), NULL);
+    spawn_starters();
     g_next = now;
 }
 JNI(void, dir)(JNIEnv *env, jclass cls, jbyteArray path)      /* where the user's characters are kept; before boot */

@@ -1141,7 +1141,7 @@ static Menu *build_menu(Pet *p)
     SUB(m, L"Size", sz);
     SEP(m);
     if (p) { swprintf(buf, 128, L"Bye %ls", CHARS[p->who].name); ITEM(m, buf, IDM_BYE_ONE, 0); }
-    if (p) ITEM(m, L"Make default", IDM_MAKE_DEFAULT, default_who() == p->who);
+    if (p) ITEM(m, L"Starts with app", IDM_MAKE_DEFAULT, is_starter(p->who));
     if (p) ITEM(m, L"Bye friends (everyone but this one)", IDM_BYE_OTHERS, 0);
     ITEM(m, L"Bye everyone (exit)", IDM_BYE_ALL, 0);
     return m;
@@ -1572,7 +1572,7 @@ static void run_frames(void)
         if (!g_bg_ok) bg_refresh();
         if (!g_bg_ok) { busy = 0; return; }
         g_booted = 1;
-        spawn(default_who(), NULL);
+        spawn_starters();
     }
     process_input();
     poll_pointer();

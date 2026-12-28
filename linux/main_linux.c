@@ -1119,7 +1119,7 @@ static Menu *build_menu(Pet *p)
     ITEM(m, L"Discord status", IDM_DISCORD, g_discord_on);
     SEP(m);
     if (p) { swprintf(buf, 128, L"Bye %ls", CHARS[p->who].name); ITEM(m, buf, IDM_BYE_ONE, 0); }
-    if (p) ITEM(m, L"Make default", IDM_MAKE_DEFAULT, default_who() == p->who);
+    if (p) ITEM(m, L"Starts with app", IDM_MAKE_DEFAULT, is_starter(p->who));
     if (p) ITEM(m, L"Bye friends (everyone but this one)", IDM_BYE_OTHERS, 0);
     ITEM(m, L"Settings and character creator...", IDM_STUDIO, 0);
     ITEM(m, L"Bye everyone", IDM_BYE_ALL, 0);
@@ -1454,7 +1454,7 @@ int main(int argc, char **argv)
     if (ini_get(L"General", L"size", -1) < 0) g_size = SIZE_BIG;       /* Big until another size is picked */
     if (size_arg > 0) g_size = size_arg;
     refresh_plats();
-    spawn(default_who(), NULL);
+    spawn_starters();
     g_next = now_s();
     int fd = ConnectionNumber(dpy);
     if (ini_get(L"General", L"studio_open", 1)) open_studio();

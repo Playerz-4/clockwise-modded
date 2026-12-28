@@ -308,6 +308,7 @@ typedef struct Pet {
     int pup, pup_t, pup_phase, web; double wvx, wvy, web_len; Window web_win; double sx[2], sy[2];   /* stunts.h */
     int plat_bot, tgt_bot, tgt_side, job; double tgt_y, from_x, from_y;   /* on a bottom edge / aiming at one; window jobs */
     double gvy;                              /* vertical velocity of the surface he stands on (px/s) */
+    double hand[12][3]; int hand_n;                  /* while held: the last cursor positions and his own speed, newest first (see hand_speed) */
     double wt_hist[4], wl_hist[4]; int wt_n;  /* last window-top / left-edge positions (velocity from a short baseline) */
     int jumping; double jvx, jvy;
     int flight;                              /* FLIGHT_ANY / FLIGHT_TARGET */
@@ -2147,6 +2148,7 @@ static void catch_in_air(Pet *p)
 static int stretch_hold(Pet *p);
 static void begin_drag(Pet *p)
 {
+    p->hand_n = 0;
     if (stretch_hold(p)) return;
     evil_touch(p);
     if (p->rb_on && (p->st == ST_FALL || p->st == ST_RAGDOLL || p->st == ST_WHANG || p->st == ST_EDGE)) { catch_in_air(p); return; }
@@ -2477,6 +2479,11 @@ static void drag_frame(Pet *p)
     }
 #endif
     p->pin.tx = cx; p->pin.ty = cy;
+    if (p->st != ST_DRAG || p->rope) p->hand_n = 0;
+    else {
+        for (int i = 11; i > 0; i--) { p->hand[i][0] = p->hand[i - 1][0]; p->hand[i][1] = p->hand[i - 1][1]; p->hand[i][2] = p->hand[i - 1][2]; }
+        p->hand[0][0] = cx; p->hand[0][1] = cy; p->hand[0][2] = hypot(p->rb[0].vx, p->rb[0].vy); if (p->hand_n < 12) p->hand_n++;
+    }
     /* held: only the floor/dock, walls and ceiling are solid; window tops do NOT grab him
        while he is carried (he only lands on one after you let go) */
     if (p->hang_phase == 1) { p->pin.freq = 9; p->pin.zeta = 0.8; p->pin.max_f = 1e9; }      /* pulling himself up: a soft reach, not an instant snap */
@@ -2571,6 +2578,28 @@ static void drag_frame(Pet *p)
         fprintf(stderr, "[t%u] drag cur=%d,%d v=%.0f,%.0f phi=%.2f w=%.2f anchor=%.0f,%.0f limbs=%d\n", g_tick, cx, cy, p->vx, p->vy, p->rb[0].phi, p->rb[0].w, p->px, p->py, p->limbs);
 }
 
+/* the hand's velocity i frames ago, over a two frame baseline */
+static double hand_speed(const Pet *p, int i, double *vx, double *vy)
+{
+    *vx = (p->hand[i][0] - p->hand[i + 2][0]) / (2 * FRAME_DT); *vy = (p->hand[i][1] - p->hand[i + 2][1]) / (2 * FRAME_DT);
+    return hypot(*vx, *vy);
+}
+/* People often stop the mouse for a moment just before letting go. That is still a throw: if the hand was flicking within the last
+   sixth of a second and has all but stopped, he leaves with the flick's speed. Held still for longer than that, he simply drops. */
+static void throw_grace(Pet *p)
+{
+    double vx = 0, vy = 0, best = 0, bx = 0, by = 0, now = hypot(p->rb[0].vx, p->rb[0].vy); int n = p->hand_n - 2;
+    p->hand_n = 0;
+    if (n < 3) return;
+    for (int i = 0; i < n; i++) { double s = hand_speed(p, i, &vx, &vy); if (s > best) best = s; }
+    if (best < 600 || hand_speed(p, 0, &vx, &vy) > best * 0.5) return;
+    for (int i = 0; i < n; i++) if (hand_speed(p, i, &bx, &by) >= best * 0.7) break;      /* the latest fast moment: its direction is the one meant */
+    double top = 0, sp = hypot(bx, by); for (int i = 0; i < n + 2; i++) if (p->hand[i][2] > top) top = p->hand[i][2];
+    if (sp > top) { bx *= top / sp; by *= top / sp; }                                      /* never faster than he was really going */
+    if (now > hypot(bx, by) * 0.7 && p->rb[0].vx * bx + p->rb[0].vy * by > 0) return;      /* he still has the speed himself */
+    double dx = bx - p->rb[0].vx, dy = by - p->rb[0].vy;
+    for (int i = 0; i < p->nrb; i++) { p->rb[i].vx += dx; p->rb[i].vy += dy; }
+}
 static void end_drag(Pet *p)
 {
 #ifdef CW_ROPE
@@ -2578,6 +2607,7 @@ static void end_drag(Pet *p)
 #endif
     p->dragging = 0; p->cg = 0;
     if (!p->rb_on) { set_state(p, ST_FALL, 0); return; }
+    throw_grace(p);
     RBody *b = &p->rb[0];
     /* let go: the body simply keeps the momentum it has (hand velocity + swing) -- clamped to what a hand can do */
     double sp = hypot(b->vx, b->vy);
@@ -3887,8 +3917,31 @@ static int custom_set(Pet *p, const wchar_t *path)
 static void plat_blood_clear(void);
 
 /* ------------------------------------------------------------------ menu commands */
-/* who turns up when the app starts: Clockwise, unless somebody else was made the default */
-static int default_who(void) { int w = ini_get(L"General", L"default_pet", 0); return who_exists(w) ? w : 0; }
+/* who turns up when the app starts: everyone ticked "Starts with app", or Clockwise when nobody is */
+static signed char g_starts[WHO_COUNT]; static int g_starts_read;
+static void start_key(int who, wchar_t *k)            /* a built-in friend keeps his number for good; the user's own go by their slot */
+{
+    int n = who >= WHO_CUSTOM0 ? who - WHO_CUSTOM0 : who, i = 0;
+    k[i++] = who >= WHO_CUSTOM0 ? L'c' : L'w'; if (n > 99) k[i++] = (wchar_t)(L'0' + n / 100 % 10); if (n > 9) k[i++] = (wchar_t)(L'0' + n / 10 % 10); k[i++] = (wchar_t)(L'0' + n % 10); k[i] = 0;
+}
+static int is_starter(int who)
+{
+    if (!g_starts_read) {
+        wchar_t k[8]; int saved = ini_get(L"Start", L"saved", 0), old = ini_get(L"General", L"default_pet", 0);       /* before this there was one "default" */
+        for (int i = 0; i < WHO_COUNT; i++) { start_key(i, k); g_starts[i] = (signed char)(saved ? ini_get(L"Start", k, 0) != 0 : i == old); }
+        g_starts_read = 1;
+    }
+    if (who != WHO_CLOCKWISE || g_starts[who]) return g_starts[who] && who_exists(who);
+    for (int i = 0; i < WHO_COUNT; i++) if (g_starts[i] && who_exists(i)) return 0;
+    return 1;
+}
+static void toggle_starter(int who)
+{
+    wchar_t k[8]; int on = !is_starter(who); g_starts[who] = (signed char)on;
+    for (int i = 0; i < WHO_COUNT; i++) { start_key(i, k); if (g_starts[i] || ini_get(L"Start", k, 0)) ini_put(L"Start", k, g_starts[i]); }
+    ini_put(L"Start", L"saved", 1);
+}
+static void spawn_starters(void) { for (int i = 0; i < WHO_COUNT; i++) if (is_starter(i)) spawn(i, NULL); }
 static void hang_with(Pet *p, int other);
 static void hang_group(Pet *p, int count);
 static int g_discord_on = 1;       /* "Discord status" in the menu (front ends that have it define CW_DISCORD) */
@@ -3897,7 +3950,7 @@ static void handle_cmd(Pet *p, int cmd)
     if (cmd == IDM_DISCORD) { g_discord_on = !g_discord_on; ini_put(L"General", L"discord", g_discord_on); return; }
     if (p && cmd >= IDM_WITH && cmd < IDM_WITH + WHO_COUNT) { evil_touch(p); hang_with(p, cmd - IDM_WITH); return; }
     if (p && cmd >= IDM_WITH_N && cmd < IDM_WITH_N + 5) { evil_touch(p); hang_group(p, cmd - IDM_WITH_N); return; }
-    if (cmd == IDM_MAKE_DEFAULT) { if (p) { ini_put(L"General", L"default_pet", p->who); say(p, L"i'm first now", 45); } return; }
+    if (cmd == IDM_MAKE_DEFAULT) { if (p) { int was = is_starter(p->who); toggle_starter(p->who); say(p, !was ? L"i'll be here next time" : is_starter(p->who) ? L"somebody has to show up" : L"ok, call me when you need me", 45); } return; }
     if (cmd == IDM_WINMOVE) { g_winmove = !g_winmove; ini_put(L"General", L"move_windows", g_winmove); return; }
     if (cmd >= IDM_BRING && cmd < IDM_BRING + WHO_COUNT) { spawn(cmd - IDM_BRING, NULL); return; }
     if (cmd >= IDM_SET && cmd < IDM_SET + 50) {

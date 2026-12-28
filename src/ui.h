@@ -158,11 +158,11 @@ static void ui_state(UiStr *u)
     ui_add(u, ",\"rope\":%d,\"ropeLen\":%d,\"ropeClear\":%d", IDM_ROPE, IDM_ROPE_LEN, IDM_ROPE_CLEAR);
 #endif
     ui_add(u, "},\"friends\":[");
-    int first = 1, def = default_who();
+    int first = 1;
     for (int i = 0; i < WHO_COUNT; i++) {
         if (!who_exists(i)) continue;
         ui_add(u, "%s{\"who\":%d,\"out\":%d,\"def\":%d,\"slot\":%d,\"rope\":%d,\"action\":%d,\"name\":", first ? "" : ",", i,
-               g_pets[i].alive && g_pets[i].st != ST_BYE, i == def, i >= WHO_CUSTOM0 ? i - WHO_CUSTOM0 : -1,
+               g_pets[i].alive && g_pets[i].st != ST_BYE, is_starter(i), i >= WHO_CUSTOM0 ? i - WHO_CUSTOM0 : -1,
 #ifdef CW_ROPE
                g_pets[i].alive && g_pets[i].rope != 0
 #else
