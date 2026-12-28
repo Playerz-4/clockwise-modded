@@ -243,11 +243,12 @@ jobs:
           Clockwise is by Cici. This is a mod of it.
 
           **New in this version**
-          - Five new friends: Jason Duval, Seth, Mace, Affection and Elena
-          - Trey has been redrawn
-          - Custom characters: pick a size (50% to 200%), leave out limbs, or choose no special ability
-          - Gun mode no longer opens the pet menu
-          - Android: fixed pets flying off screen with the rope
+          - Six new friends: Pac, Plum Gubby, Sebita, Does Bad Things Guy, Coconut and Aiden (Plum Gubby swears a lot)
+          - Circuit, Dew, Cici and Gabrielle have been redrawn
+          - Elena fishes, plays minesweeper and plays rhythm games. If she loses, she throws the tablet
+          - Seth reads a book, and sometimes throws it at someone
+          - Clicking the menu bar or tray icon opens the Clockwise window (Mac and Windows)
+          - Fixed legs being cut off when most characters sit, fall or dangle
 
           **Downloads** (under Assets below)
           - Windows: `windows-x64.zip`
