@@ -46,6 +46,7 @@ static void plat_evil_sound(int which);        /* 0 the voice line, 1 the laser 
 #define TPS     (1000.0 / TICK_MS) /* behaviour ticks per second */
 static double g_dt = 1.0 / 60.0;     /* simulated seconds per frame (slow motion shrinks it) */
 #define FRAME_DT g_dt              /* physics + drawing run at a fixed 60 Hz, independent of X events */
+#define HAND_N 24                  /* cursor positions remembered while holding somebody */
 #define FRAME_REAL (1.0 / 60.0)    /* real seconds per frame */
 #define SRC_W   (CW_GRID_W * CW_SS)
 #define SRC_H   (CW_GRID_H * CW_SS)
@@ -308,7 +309,7 @@ typedef struct Pet {
     int pup, pup_t, pup_phase, web; double wvx, wvy, web_len; Window web_win; double sx[2], sy[2];   /* stunts.h */
     int plat_bot, tgt_bot, tgt_side, job; double tgt_y, from_x, from_y;   /* on a bottom edge / aiming at one; window jobs */
     double gvy;                              /* vertical velocity of the surface he stands on (px/s) */
-    double hand[12][3]; int hand_n;                  /* while held: the last cursor positions and his own speed, newest first (see hand_speed) */
+    double hand[HAND_N][3]; int hand_n;                  /* while held: the last cursor positions and his own speed, newest first (see hand_speed) */
     double wt_hist[4], wl_hist[4]; int wt_n;  /* last window-top / left-edge positions (velocity from a short baseline) */
     int jumping; double jvx, jvy;
     int flight;                              /* FLIGHT_ANY / FLIGHT_TARGET */
@@ -2481,8 +2482,8 @@ static void drag_frame(Pet *p)
     p->pin.tx = cx; p->pin.ty = cy;
     if (p->st != ST_DRAG || p->rope) p->hand_n = 0;
     else {
-        for (int i = 11; i > 0; i--) { p->hand[i][0] = p->hand[i - 1][0]; p->hand[i][1] = p->hand[i - 1][1]; p->hand[i][2] = p->hand[i - 1][2]; }
-        p->hand[0][0] = cx; p->hand[0][1] = cy; p->hand[0][2] = hypot(p->rb[0].vx, p->rb[0].vy); if (p->hand_n < 12) p->hand_n++;
+        for (int i = HAND_N - 1; i > 0; i--) { p->hand[i][0] = p->hand[i - 1][0]; p->hand[i][1] = p->hand[i - 1][1]; p->hand[i][2] = p->hand[i - 1][2]; }
+        p->hand[0][0] = cx; p->hand[0][1] = cy; p->hand[0][2] = hypot(p->rb[0].vx, p->rb[0].vy); if (p->hand_n < HAND_N) p->hand_n++;
     }
     /* held: only the floor/dock, walls and ceiling are solid; window tops do NOT grab him
        while he is carried (he only lands on one after you let go) */
@@ -2578,27 +2579,28 @@ static void drag_frame(Pet *p)
         fprintf(stderr, "[t%u] drag cur=%d,%d v=%.0f,%.0f phi=%.2f w=%.2f anchor=%.0f,%.0f limbs=%d\n", g_tick, cx, cy, p->vx, p->vy, p->rb[0].phi, p->rb[0].w, p->px, p->py, p->limbs);
 }
 
-/* the hand's velocity i frames ago, over a two frame baseline */
+/* the hand's velocity i frames ago, over a three frame baseline (screens and pointers do not tick together) */
 static double hand_speed(const Pet *p, int i, double *vx, double *vy)
 {
-    *vx = (p->hand[i][0] - p->hand[i + 2][0]) / (2 * FRAME_DT); *vy = (p->hand[i][1] - p->hand[i + 2][1]) / (2 * FRAME_DT);
+    *vx = (p->hand[i][0] - p->hand[i + 3][0]) / (3 * FRAME_DT); *vy = (p->hand[i][1] - p->hand[i + 3][1]) / (3 * FRAME_DT);
     return hypot(*vx, *vy);
 }
-/* People often stop the mouse for a moment just before letting go. That is still a throw: if the hand was flicking within the last
-   sixth of a second and has all but stopped, he leaves with the flick's speed. Held still for longer than that, he simply drops. */
+/* A fling is judged by the flick, not by the instant the button comes up. On a trackpad above all the finger slows down, often slips back
+   a little and rests before the click lifts, and by then the body has swung round on the held point and is heading the other way.
+   So: the latest fast moment of the last third of a second says where he goes. Held still for longer than that, he simply drops. */
 static void throw_grace(Pet *p)
 {
-    double vx = 0, vy = 0, best = 0, bx = 0, by = 0, now = hypot(p->rb[0].vx, p->rb[0].vy); int n = p->hand_n - 2;
+    double best = 0, bx = 0, by = 0, top = 0, sp; int n = p->hand_n - 3;
     p->hand_n = 0;
-    if (n < 3) return;
-    for (int i = 0; i < n; i++) { double s = hand_speed(p, i, &vx, &vy); if (s > best) best = s; }
-    if (best < 600 || hand_speed(p, 0, &vx, &vy) > best * 0.5) return;
-    for (int i = 0; i < n; i++) if (hand_speed(p, i, &bx, &by) >= best * 0.7) break;      /* the latest fast moment: its direction is the one meant */
-    double top = 0, sp = hypot(bx, by); for (int i = 0; i < n + 2; i++) if (p->hand[i][2] > top) top = p->hand[i][2];
-    if (sp > top) { bx *= top / sp; by *= top / sp; }                                      /* never faster than he was really going */
-    if (now > hypot(bx, by) * 0.7 && p->rb[0].vx * bx + p->rb[0].vy * by > 0) return;      /* he still has the speed himself */
-    double dx = bx - p->rb[0].vx, dy = by - p->rb[0].vy;
-    for (int i = 0; i < p->nrb; i++) { p->rb[i].vx += dx; p->rb[i].vy += dy; }
+    if (n < 2) return;
+    for (int i = 0; i < n; i++) { double s = hand_speed(p, i, &bx, &by); if (s > best) best = s; if (p->hand[i][2] > top) top = p->hand[i][2]; }
+    if (best < 500) return;
+    for (int i = 0; i < n; i++) if (hand_speed(p, i, &bx, &by) >= best * 0.7) break;
+    sp = hypot(bx, by); if (top < sp * 0.5) top = sp * 0.5;
+    if (sp > top) { bx *= top / sp; by *= top / sp; sp = top; }                            /* about as fast as he was really going */
+    if ((p->rb[0].vx * bx + p->rb[0].vy * by) / sp > sp * 0.7) return;                     /* he still has that speed himself */
+    double ox = p->rb[0].vx, oy = p->rb[0].vy;
+    for (int i = 0; i < p->nrb; i++) { p->rb[i].vx = bx + 0.3 * (p->rb[i].vx - ox); p->rb[i].vy = by + 0.3 * (p->rb[i].vy - oy); p->rb[i].w *= 0.5; }
 }
 static void end_drag(Pet *p)
 {

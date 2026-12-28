@@ -315,6 +315,7 @@ static void queue_menu(int who);
 - (void)rightMouseDown:(NSEvent *)e { (void)e; queue_menu(who); }
 @end
 
+static NSInteger g_level = NSStatusWindowLevel;       /* the pets' own level; bubbles are one above it, blood and ropes one below */
 static CWPanel *new_panel(NSInteger level, int who)
 {
     CWPanel *p = [[CWPanel alloc] initWithContentRect:cocoa_rect(0, 0, 10, 10)
@@ -432,7 +433,7 @@ static void plat_rope(int id, const int *xy, int cnt)
     if (!g_rope_panel) {
         NSRect u = NSZeroRect; for (NSScreen *s in NSScreen.screens) u = NSUnionRect(u, s.frame);
         g_rope_frame = u;
-        g_rope_panel = new_panel(NSStatusWindowLevel - 1, -1);
+        g_rope_panel = new_panel(g_level - 1, -1);
         [g_rope_panel setFrame:u display:NO];
         g_rope_view = [[CWRopeView alloc] initWithFrame:NSMakeRect(0, 0, u.size.width, u.size.height)];
         g_rope_panel.contentView = g_rope_view;
@@ -510,8 +511,8 @@ static void plat_pet_create(Pet *p)
 {
     PetWin *w = (PetWin *)calloc(1, sizeof(PetWin));
     p->pdat = w;
-    w->wnd = (__bridge_retained void *)new_panel(NSStatusWindowLevel, p->who);
-    w->bub = (__bridge_retained void *)new_panel(NSStatusWindowLevel + 1, -1);
+    w->wnd = (__bridge_retained void *)new_panel(g_level, p->who);
+    w->bub = (__bridge_retained void *)new_panel(g_level + 1, -1);
     p->wnd = g_next_wid++; p->bub = g_next_wid++;
     [PANEL(w->wnd) orderFrontRegardless];
 }
@@ -605,6 +606,20 @@ static void plat_win_nudge(Window w, int dx, int dy, int dw, int dh)
     if (dx || dy) { pt.x += dx; pt.y += dy; AXValueRef v = AXValueCreate(kAXValueCGPointType, &pt); AXUIElementSetAttributeValue(el, kAXPositionAttribute, v); CFRelease(v); }
     if (dw || dh) { sz.width += dw; sz.height += dh; AXValueRef v = AXValueCreate(kAXValueCGSizeType, &sz); AXUIElementSetAttributeValue(el, kAXSizeAttribute, v); CFRelease(v); }
 }
+/* Some games fill the screen with a window that sits above status windows, which hid the pets. While the app in front does that, go one
+   step above it. (Apps in a fullscreen Space need nothing: new_panel lets the pets join those.) */
+static NSInteger level_wanted(NSArray *list, pid_t front)
+{
+    NSInteger want = NSStatusWindowLevel;
+    for (NSDictionary *d in list) {
+        int layer = [d[(id)kCGWindowLayer] intValue], x0, yt, x1, yb;
+        if (layer < NSStatusWindowLevel - 1 || layer > CGShieldingWindowLevel() - 10 || [d[(id)kCGWindowOwnerPID] intValue] != front) continue;
+        if ([d[(id)kCGWindowAlpha] doubleValue] < 0.5 || !info_rect(d, &x0, &yt, &x1, &yb)) continue;
+        for (NSScreen *s in NSScreen.screens) if (x1 - x0 >= s.frame.size.width && yb - yt >= s.frame.size.height - 40 && layer + 2 > want) want = layer + 2;     /* (+ 2: the blood goes above it too) */
+    }
+    return want;
+}
+static void set_level(NSInteger want);
 static void refresh_plats(void)
 {
     plats_begin();
@@ -612,6 +627,7 @@ static void refresh_plats(void)
     if (!checked) { checked = 1; if (ini_get(L"General", L"move_windows", 1) && !AXIsProcessTrusted()) AXIsProcessTrustedWithOptions((__bridge CFDictionaryRef)@{ (__bridge id)kAXTrustedCheckOptionPrompt : @YES }); }
     NSArray *list = CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID));
     int me = getpid();
+    set_level(level_wanted(list, NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier));
     for (NSDictionary *d in list) {                                  /* front to back */
         int layer = [d[(id)kCGWindowLayer] intValue];
         if (layer != 0 || [d[(id)kCGWindowOwnerPID] intValue] == me) continue;
@@ -630,6 +646,14 @@ static void refresh_plats(void)
 typedef struct { int used, idle, x, y, w, h; void *wnd; uint32_t *bits; Blood *b; } Gore;
 #define MAX_GORE 6
 static Gore g_gore[MAX_GORE];
+static void set_level(NSInteger want)
+{
+    if (want == g_level) return;
+    g_level = want;
+    for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive && g_pets[i].pdat) { PANEL(PW(&g_pets[i])->wnd).level = want; PANEL(PW(&g_pets[i])->bub).level = want + 1; }
+    for (int i = 0; i < MAX_GORE; i++) if (g_gore[i].used) PANEL(g_gore[i].wnd).level = want - 1;
+    if (g_rope_panel) g_rope_panel.level = want - 1;
+}
 
 static void gore_free(Gore *g)
 {
@@ -653,7 +677,7 @@ static Gore *gore_for(Pet *p)
         bl_init(g->b, w, h, (float)p->s);
         g->b->dirty = 0;
         g->x = x; g->y = y; g->w = w; g->h = h; g->used = 1;
-        CWPanel *panel = new_panel(NSStatusWindowLevel - 1, -1);        /* the pets stay in front of the blood */
+        CWPanel *panel = new_panel(g_level - 1, -1);        /* the pets stay in front of the blood */
         [panel setFrame:cocoa_rect(x, y, w, h) display:NO];
         [panel orderFrontRegardless];
         g->wnd = (__bridge_retained void *)panel;
@@ -808,7 +832,7 @@ static void choose_custom_image(Pet *p)
     NSOpenPanel *op = [NSOpenPanel openPanel];
     op.message = @"Pick an accessory picture (a PNG with a transparent background looks best)";
     op.allowedFileTypes = @[ @"png", @"jpg", @"jpeg", @"gif", @"bmp", @"tiff", @"heic" ];
-    op.level = NSStatusWindowLevel + 2;
+    op.level = g_level + 2;
     [NSApp activateIgnoringOtherApps:YES];
     if ([op runModal] != NSModalResponseOK || !p->alive) return;
     wchar_t path[260];
