@@ -20,6 +20,7 @@ static const char *const CW_CAT_KEY[CW_CATS] = { "idle", "click", "drag", "throw
 
 typedef struct {
     int used, action;                    /* action: the UQ_ kind borrowed from the others */
+    int size;                            /* percent of the normal size, 50 to 200 */
     wchar_t name[25];
     wchar_t *text;                       /* every line, one after another */
     const wchar_t **list[CW_CATS];
@@ -287,7 +288,7 @@ static const char *cw_custom_parse(int slot, const unsigned char *d, size_t n)
 {
     if (n < 6 || n > CW_FILE_MAX || memcmp(d, "CWC1\n", 5)) return "this is not a Clockwise character";
     CwCustom c; CwRig r;
-    memset(&c, 0, sizeof c); memset(&r, 0, sizeof r);
+    memset(&c, 0, sizeof c); memset(&r, 0, sizeof r); c.size = 100;
     const char *err = NULL;
     const char *s = (const char *)d + 5, *end = (const char *)d + n;
     c.text = (wchar_t *)calloc(n + 1, sizeof(wchar_t));
@@ -306,6 +307,7 @@ static const char *cw_custom_parse(int slot, const unsigned char *d, size_t n)
                 if (len > 24) len = 24;
                 memcpy(c.name, w, (size_t)len * sizeof(wchar_t)); c.name[len] = 0;
             } else if (kl == 6 && !memcmp(s, "action", 6)) c.action = atoi(v);
+            else if (kl == 4 && !memcmp(s, "size", 4)) { c.size = atoi(v); if (c.size <= 0) c.size = 100; if (c.size < 50) c.size = 50; if (c.size > 200) c.size = 200; }
             else if (kl == 6 && !memcmp(s, "joints", 6)) {
                 const char *q = v;
                 int k = 0;

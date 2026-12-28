@@ -26,6 +26,8 @@ pub struct Creature {
     pub slot: Option<usize>,
     pub name: String,
     pub action: i64,
+    /// percent of the normal size, 50 to 200
+    pub size: i64,
     pub parts: [Option<Part>; 6],
     /// neck, back shoulder, front shoulder, back hip, front hip
     pub joints: [[f32; 2]; 5],
@@ -38,6 +40,7 @@ impl Default for Creature {
             slot: None,
             name: String::new(),
             action: 1,
+            size: 100,
             parts: Default::default(),
             joints: [[120., 122.], [104., 140.], [136., 140.], [108., 205.], [132., 205.]],
             lines: Default::default(),
@@ -315,7 +318,7 @@ impl Creature {
     pub fn file(&self, cats: &[String]) -> Vec<u8> {
         let joints: Vec<String> = self.joints.iter().flatten().map(|v| format!("{v:.1}")).collect();
         let name = self.name.trim().replace(['\n', '\t'], " ");
-        let mut out = format!("CWC1\nname={name}\naction={}\njoints={}\n", self.action, joints.join(","));
+        let mut out = format!("CWC1\nname={name}\naction={}\nsize={}\njoints={}\n", self.action, self.size, joints.join(","));
         for k in cats {
             let text = self.lines.get(k).map(String::as_str).unwrap_or("");
             out += &format!("{k}={}\n", split(text).join("\t"));
@@ -342,6 +345,7 @@ impl Creature {
             match k {
                 "name" => c.name = v.to_owned(),
                 "action" => c.action = v.parse().unwrap_or(1),
+                "size" => c.size = v.parse().unwrap_or(100).clamp(50, 200),
                 "joints" => {
                     let n: Vec<f32> = v.split(',').filter_map(|v| v.parse().ok()).collect();
                     if n.len() == 10 {
@@ -432,7 +436,7 @@ mod tests {
 
     #[test]
     fn save_then_open() {
-        let mut c = Creature { name: "Test".into(), ..Default::default() };
+        let mut c = Creature { name: "Test".into(), size: 150, ..Default::default() };
         let pic = RgbaImage::from_pixel(20, 40, Rgba([200, 50, 50, 255]));
         for i in 0..6 {
             assert!(c.load_part(i, &pic));
@@ -440,6 +444,7 @@ mod tests {
         c.lines.insert("idle".into(), "hi, there\nyou".into());
         let back = Creature::open(&c.file(&["idle".into()])).unwrap();
         assert_eq!(back.name, "Test");
+        assert_eq!(back.size, 150);
         assert_eq!(back.lines["idle"], "hi\nthere\nyou");
         assert!(back.parts.iter().all(Option::is_some));
     }

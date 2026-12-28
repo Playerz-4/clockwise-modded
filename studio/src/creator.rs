@@ -325,6 +325,11 @@ fn parts_step(app: &mut App, ui: &mut Ui) {
                     ui.selectable_value(&mut cr.c.action, id, name_of(id));
                 }
             });
+            ui.horizontal(|ui| {
+                ui.label(dim("Size"));
+                ui.spacing_mut().slider_width = 110.0;
+                ui.add(egui::Slider::new(&mut cr.c.size, 50..=200).step_by(5.0).suffix("%"));
+            });
             ui.label(dim("Body parts from"));
             if let Some(i) = segmented(ui, &["One picture", "One per part"], usize::from(!cr.one_picture)) {
                 cr.one_picture = i == 0;

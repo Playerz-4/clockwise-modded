@@ -15,4 +15,6 @@
     X(10, BURRITO, "res/art/burrito.bin", 291129, 350704) \
     X(11, JASON, "res/art/jason.bin", 1309299, 783201) \
     X(12, SETH, "res/art/seth.bin", 994390, 626344) \
-    X(13, MACE, "res/art/mace.bin", 1332695, 790372)
+    X(13, MACE, "res/art/mace.bin", 1332695, 790372) \
+    X(14, AFFECTION, "res/art/affection.bin", 1418076, 896972) \
+    X(15, ELENA, "res/art/elena.bin", 1386404, 833934)

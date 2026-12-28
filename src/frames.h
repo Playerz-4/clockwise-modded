@@ -53,6 +53,8 @@ enum {
     SET_JASON,
     SET_SETH,
     SET_MACE,
+    SET_AFFECTION,
+    SET_ELENA,
     SET_PLAYERZ,
     SET_DEW,
     SET_KAI,

@@ -1232,7 +1232,7 @@ static const wchar_t *SG_PATCH[] = { L"thanks", L"ok better", L"patched", L"good
 
 /* ============================================================ conversations
  * a starts, b answers; `who` says who speaks each line ('a' or 'b'). Any pair can also be started by b (roles swap). */
-enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_JASON, WHO_SETH, WHO_MACE, WHO_CUSTOM0,
+enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_JASON, WHO_SETH, WHO_MACE, WHO_AFFECTION, WHO_ELENA, WHO_CUSTOM0,
        WHO_COUNT = WHO_CUSTOM0 + CW_CUSTOM };      /* the last ones are the user's own characters (custom.h) */
 typedef struct { int a, b; const char *who; const wchar_t *l[6]; } Convo;
 
@@ -1485,6 +1485,11 @@ static const Convo CONVOS[] = {
     { WHO_MACE, WHO_CLOCKWISE, "aba", { L"Got The Time (Of Course You Do)", L"al,ways!", L"Clocks Ticking (Pun Intended)" } },
     { WHO_SETH, WHO_MACE, "abab", { L"Is the can a scout unit?", L"He's Retired (He Has Legs)", L"I have so many questions.", L"Same (No Answers)" } },
     { WHO_JASON, WHO_MACE, "aba", { L"nice shades", L"Nice Shades (Mine Are Pixels)", L"respect" } },
+    { WHO_AFFECTION, WHO_ELENA, "abab", { L"Do you wanna watch Dr. Stone", L"after this song", L"You said that six songs ago", L"wait wait last one" } },
+    { WHO_AFFECTION, WHO_SETH, "abab", { L"Senku would like you", L"A strategist who counts for millennia? Naturally.", L"YOU'VE SEEN IT??", L"Twice. I took notes." } },
+    { WHO_AFFECTION, WHO_ROCK, "aba", { L"Are you a petrified person", L"no im Rock", L"That's what a petrified person would say" } },
+    { WHO_ELENA, WHO_TREY, "abab", { L"yo clockwise is hella aura", L"ty bro", L"add fishing", L"bet" } },
+    { WHO_ELENA, WHO_MACE, "aba", { L"what time is it", L"Time To Log Off (Pun Intended)", L"no" } },
     { WHO_BURRITO, WHO_CIRCUIT, "aba", { L"yo", L"burrito mode", L"!!" } },
 };
 /* Burrito character lines - added for CHAR_LINES(BU) expansion */
@@ -1707,6 +1712,70 @@ static const wchar_t *MC_MOURN[] = { L"They Were Good (Mostly)", L"Hat Off (This
 static const wchar_t *MC_REVIVE[] = { L"I'm Back (Miss Me)", L"Second Wind (Clock Reset)" };
 static const wchar_t *MC_PATCH[] = { L"Good As New (Slightly Used)", L"Thank You (Sincerely)" };
 
+/* ============================================================ Affection: the biggest Dr. Stone fan there is; "oki" */
+static const wchar_t *AF_IDLE[] = { L"Dr. STONE better bro", L"Do you wanna watch Dr. Stone with me", L"Lalalalala", L"Do ya know what my favorite word is", L"I freaking love Entropy", L"Everything is a Dr. Stone ref if you try", L"Okai whale", L"Yes no maybee so", L"I miss Senku and I watched it this morning", L"Science is so cool heheheh", L"Uhm. Dr. Stone.", L"Wacka is so cool", L"I wonder what elenvz is doing", L"Ten billion percent sure I'm hungry", L"If we got turned to stone I'd count the seconds too", L"I should make soap. Like in Dr. Stone.", L"Rewatching season 1 again oki bye", L"Is that a rock?? Dr. STONE ref??" };
+static const wchar_t *AF_CLICK[] = { L"Oki", L"Heheheh", L"Yes?", L"Oh. Okai.", L"Is this about Dr. Stone" };
+static const wchar_t *AF_DRAG[] = { L"Uhm", L"Where are we going", L"Oki I guess we're flying", L"Put me by the TV Dr. Stone is on" };
+static const wchar_t *AF_THROWN[] = { L"AHAHAHAHA", L"THIS IS NOT VERY SCIENCE", L"NOPE NOPE NOPE", L"SENKU HELP" };
+static const wchar_t *AF_LAND[] = { L"Ow", L"I'm oki", L"Uhm. Ouch.", L"Gravity. Also science." };
+static const wchar_t *AF_GETUP[] = { L"Oki I'm up", L"Still better than being stone", L"Heheheh again" };
+static const wchar_t *AF_WAKE[] = { L"I was dreaming about Dr. Stone", L"Oh. Hi.", L"How many years was I asleep" };
+static const wchar_t *AF_PET[] = { L"Heheheh", L"Oki this is nice", L"More pls", L"You may continue" };
+static const wchar_t *AF_WAVE[] = { L"Hiii", L"Hi hi hi", L"Oki hi" };
+static const wchar_t *AF_HI[] = { L"Hi do you like Dr. Stone", L"I'm here oki", L"Lalalala hi" };
+static const wchar_t *AF_BYE[] = { L"Oki bye", L"Gonna go watch Dr. Stone", L"Byeee" };
+static const wchar_t *AF_ZZZ[] = { L"zzz... senku... zzz", L"zz... one second... two seconds... zz", L"zzz... my dr. stone blanket... zzz" };
+static const wchar_t *AF_WINDOW[] = { L"Is there Dr. Stone in this window", L"Oki good seat", L"You should open Dr. Stone here" };
+static const wchar_t *AF_RIDE[] = { L"Weeee", L"Oki we're moving", L"Is this a Dr. Stone invention" };
+static const wchar_t *AF_STARE[] = { L"What", L"Do I have a leaf on me", L"Want me to tell you about Dr. Stone" };
+static const wchar_t *AF_HOP[] = { L"Hup", L"Boing heheheh", L"Oki jump" };
+static const wchar_t *AF_MORNING[] = { L"Good morning have you watched Dr. Stone yet", L"Morning. Oki. Science time." };
+static const wchar_t *AF_NIGHT[] = { L"Go to sleep oki", L"One more episode. Then sleep." };
+static const wchar_t *AF_COMFORT[] = { L"Aw are you oki", L"You can borrow my Dr. Stone blanket", L"It's oki I'm here" };
+static const wchar_t *AF_TAG[] = { L"Tag heheheh", L"You're it oki", L"Got ya" };
+static const wchar_t *AF_CATCH[] = { L"Gotcha", L"AHAHAHA caught you", L"Come back here" };
+static const wchar_t *AF_TAGEND[] = { L"Oki that was fun", L"I won right. Yes no maybee so" };
+static const wchar_t *AF_KNOCK[] = { L"Uhm hello", L"Oh sorry", L"Larper", L"Bonk heheheh" };
+static const wchar_t *AF_HUG[] = { L"Hug oki", L"Come here", L"Hug for you" };
+static const wchar_t *AF_HUGBACK[] = { L"Yay", L"Oki hugging back", L"Heheheh" };
+static const wchar_t *AF_SHOT[] = { L"Uhm ow", L"Not oki", L"Tell them... to watch... Dr. Stone..." };
+static const wchar_t *AF_SCARED[] = { L"NOPE", L"NOT OKI NOT OKI", L"Uhm put that down", L"Senku would NOT approve" };
+static const wchar_t *AF_MOURN[] = { L"Noooo", L"We need the revival fluid", L"They didn't even finish Dr. Stone" };
+static const wchar_t *AF_REVIVE[] = { L"I got depetrified", L"Oki I'm back", L"REVIVAL FLUID WORKS" };
+static const wchar_t *AF_PATCH[] = { L"Oki all better", L"Thank youuu", L"Science fixed me" };
+
+/* ============================================================ Elena: lowercase, a rhythm game pro, always fishing */
+static const wchar_t *EN_IDLE[] = { L"yo this desktop is hella aura", L"im gonna full combo everything today", L"append is so easy bro. it is not", L"one great. ONE GREAT.", L"im doing a challenge in fisch rn", L"bro just let me fish", L"my fingers are warmed up", L"i need a mythical rn", L"do you ever just fc a 32 and feel nothing", L"huss huss huss", L"wait wait", L"what if you turned into a mango and rolled around the garden", L"haha sometimes", L"im saving crystals i swear", L"just one more song", L"the fish are NOT biting", L"ap or nothing" };
+static const wchar_t *EN_CLICK[] = { L"hi", L"?", L"yo", L"wait im mid song", L"bto what" };
+static const wchar_t *EN_DRAG[] = { L"bro", L"where are we going", L"i was fishing", L"wait wait wait" };
+static const wchar_t *EN_THROWN[] = { L"stOOOOOOOPPPPPP", L"BROOOOO", L"MY COMBO", L"WHAT THE" };
+static const wchar_t *EN_LAND[] = { L"ow", L"there goes my combo", L"ok", L"that was a miss" };
+static const wchar_t *EN_GETUP[] = { L"im good", L"ok retry", L"from the top" };
+static const wchar_t *EN_WAKE[] = { L"what", L"did i lose my streak", L"ok im up" };
+static const wchar_t *EN_PET[] = { L"omg", L"this is great", L"haha ok", L"yes bro" };
+static const wchar_t *EN_WAVE[] = { L"hi guys", L"yo", L"hiii" };
+static const wchar_t *EN_HI[] = { L"hi guys", L"yo clockwise is genuinely awesome", L"elena is here" };
+static const wchar_t *EN_BYE[] = { L"ok bye", L"gonna go play pjsk", L"going fishing brb" };
+static const wchar_t *EN_ZZZ[] = { L"zzz... perfect... perfect... great... NO", L"zz... nibble... zz", L"zzz... full combo... zzz" };
+static const wchar_t *EN_WINDOW[] = { L"good fishing spot", L"nice view", L"can i play pjsk on this" };
+static const wchar_t *EN_RIDE[] = { L"yooo", L"this is hella aura", L"boat" };
+static const wchar_t *EN_STARE[] = { L"?", L"what", L"can i help you" };
+static const wchar_t *EN_HOP[] = { L"flick note", L"hup", L"boing" };
+static const wchar_t *EN_MORNING[] = { L"morning. daily songs time", L"its so early bro" };
+static const wchar_t *EN_NIGHT[] = { L"one more song then sleep", L"night fish hit different" };
+static const wchar_t *EN_COMFORT[] = { L"you good?", L"its ok bro", L"even i miss notes. sometimes" };
+static const wchar_t *EN_TAG[] = { L"tag", L"perfect timing", L"you're it bro" };
+static const wchar_t *EN_CATCH[] = { L"reeled you in", L"caught one", L"hooked" };
+static const wchar_t *EN_TAGEND[] = { L"ez", L"all perfect" };
+static const wchar_t *EN_KNOCK[] = { L"bro", L"?", L"watch it im on a combo" };
+static const wchar_t *EN_HUG[] = { L"cmere", L"hug", L"hi hi" };
+static const wchar_t *EN_HUGBACK[] = { L"aw", L"ok this is great", L"bet" };
+static const wchar_t *EN_SHOT[] = { L"bro...", L"life bar... zero...", L"not like this" };
+static const wchar_t *EN_SCARED[] = { L"WHAT", L"BRO PUT THAT DOWN", L"WHY DO YOU HAVE THAT", L"stOOOPPP" };
+static const wchar_t *EN_MOURN[] = { L"NOOO", L"bro come back", L"they were hella aura" };
+static const wchar_t *EN_REVIVE[] = { L"continue? yes", L"im back", L"used a crystal for that" };
+static const wchar_t *EN_PATCH[] = { L"omg thank you", L"life restored", L"all good" };
+
 /* what someone shouts when you throw a family member: REACT[watcher][thrown];
    what they cry out when someone goes down: DOWN[watcher][victim] */
 static const wchar_t *REACT[WHO_COUNT][WHO_COUNT] = {
@@ -1776,5 +1845,7 @@ static const wchar_t *const LONELY[WHO_COUNT][4] = {
     /* burrito    */ { L"burrito alone", L"just me and the void", L"hello??", L"nobody to orbit" },
     /* jason      */ { L"party of one i guess", L"nobody to show the shirt to", L"its quiet. too quiet", L"bring someone, i look too good to be alone" },
     /* seth       */ { L"An army of one. Technically a valid army.", L"No allies detected. Morale: declining.", L"I've briefed the empty chair twice.", L"Requesting reinforcements. Or just company." },
-    /* mace       */ { L"All Alone (With A Can)", L"Party Of One (Two With The Can)", L"Too Quiet (I Can Hear The Clock)", L"Bring Someone (Anyone)" }
+    /* mace       */ { L"All Alone (With A Can)", L"Party Of One (Two With The Can)", L"Too Quiet (I Can Hear The Clock)", L"Bring Someone (Anyone)" },
+    /* affection  */ { L"Nobody to watch Dr. Stone with", L"It's quiet. Like a stone world.", L"Can you bring Elena. Oki?", L"Uhm. Hello? Anyone?" },
+    /* elena      */ { L"solo live i guess", L"where is everyone", L"fishing alone again", L"bring someone bro" }
 };

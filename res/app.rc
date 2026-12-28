@@ -15,6 +15,8 @@
 112 RCDATA "art/jason.bin"
 113 RCDATA "art/seth.bin"
 114 RCDATA "art/mace.bin"
+115 RCDATA "art/affection.bin"
+116 RCDATA "art/elena.bin"
 1 24 "app.manifest"
 1 VERSIONINFO
 FILEVERSION 1,0,0,0

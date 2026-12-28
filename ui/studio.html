@@ -284,7 +284,7 @@ const CAT_WHEN = { idle: 'now and then, while just standing around', zzz: 'while
   revive: 'when they are brought back', patch: 'after being patched up' };
 let C = fresh();
 function fresh() {
-  return { slot: null, step: 0, cat: 'idle', name: '', action: 1, mode: 'sheet', sheet: null, cropping: 1, parts: [null, null, null, null, null, null],
+  return { slot: null, step: 0, cat: 'idle', name: '', action: 1, size: 100, mode: 'sheet', sheet: null, cropping: 1, parts: [null, null, null, null, null, null],
     sel: 1, joints: [[120, 122], [104, 140], [136, 140], [108, 205], [132, 205]], lines: {} };
 }
 const newCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -490,7 +490,7 @@ async function save() {
   if (gaps.length) return toast('Every kind of line is required. Still empty: ' + gaps.map(k => CAT_LABEL[k]).join(', '));
   const slot = C.slot !== null ? C.slot : freeSlot();
   if (slot === null) return toast('All your character spots are full. Delete one first.');
-  let head = 'CWC1\nname=' + C.name.trim().replace(/[\n\t]/g, ' ') + '\naction=' + C.action + '\njoints=' + C.joints.flat().map(v => v.toFixed(1)).join(',') + '\n';
+  let head = 'CWC1\nname=' + C.name.trim().replace(/[\n\t]/g, ' ') + '\naction=' + C.action + '\nsize=' + C.size + '\njoints=' + C.joints.flat().map(v => v.toFixed(1)).join(',') + '\n';
   for (const k of S.cats) head += k + '=' + split(C.lines[k]).join('\t') + '\n';
   const chunks = [new TextEncoder().encode(head + '\n')];
   for (let i = 0; i < 6; i++) {
@@ -520,6 +520,7 @@ async function edit(slot) {
       const i = line.indexOf('='); if (i < 0) continue;
       const k = line.slice(0, i), v = line.slice(i + 1);
       if (k === 'name') c.name = v; else if (k === 'action') c.action = +v;
+      else if (k === 'size') c.size = Math.min(200, Math.max(50, +v || 100));
       else if (k === 'joints') { const n = v.split(',').map(Number); c.joints = [0, 1, 2, 3, 4].map(j => [n[2 * j], n[2 * j + 1]]); }
       else c.lines[k] = v.split('\t').join('\n');
     }
@@ -623,6 +624,8 @@ function pageCreator() {
         el('input', { type: 'text', placeholder: 'Name', maxLength: 24, value: C.name, oninput: e => C.name = e.target.value }),
         el('div', { className: 'dim' }, 'Special action'),
         el('select', { onchange: e => C.action = +e.target.value }, S.actions.map(a => el('option', { value: a.id, selected: a.id === C.action }, a.name))),
+        el('div', { className: 'dim', id: 'sizeLabel' }, 'Size: ' + C.size + '%'),
+        el('input', { type: 'range', min: 50, max: 200, step: 5, value: C.size, ariaLabel: 'Size', oninput: e => { C.size = +e.target.value; document.getElementById('sizeLabel').textContent = 'Size: ' + C.size + '%'; } }),
         el('div', { className: 'dim' }, 'Body parts from'), el('div', {}, mode),
         el('button', { onclick: pasteImage }, 'Paste from clipboard'),
         C.mode === 'sheet' && filePick(async f => { try { C.sheet = await readImage(f); render(); } catch (e) { toast('Could not read that picture.'); } }),
