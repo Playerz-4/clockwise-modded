@@ -980,6 +980,7 @@ static HMENU accessories_menu(Pet *p)
 }
 static void show_menu(Pet *p)
 {
+    if (g_gun && p) return;          /* gun mode: no pet menu, use the app */
     POINT pt; GetCursorPos(&pt);
     HMENU m = CreatePopupMenu(), sz = CreatePopupMenu(), fr = CreatePopupMenu();
     wchar_t buf[128];

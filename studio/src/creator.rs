@@ -271,12 +271,13 @@ fn save(app: &mut App) {
     if c.name.trim().is_empty() {
         return app.toast("Give your character a name.");
     }
-    let missing: Vec<String> = (0..6).filter(|&i| c.parts[i].is_none()).map(|i| PART[i].to_lowercase()).collect();
+    // arms and legs are optional
+    let missing: Vec<String> = (0..2).filter(|&i| c.parts[i].is_none()).map(|i| PART[i].to_lowercase()).collect();
     if !missing.is_empty() {
         return app.toast(format!("Still needs: {}.", missing.join(", ")));
     }
     let cats = cats(app);
-    let gaps: Vec<&str> = cats.iter().filter(|k| !full(c, k)).map(|k| cat_info(k).0).collect();
+    let gaps: Vec<&str> = cats.iter().filter(|k| !full(c, k) && !(k.as_str() == "doing" && c.action == 0)).map(|k| cat_info(k).0).collect();
     if !gaps.is_empty() {
         return app.toast(format!("Every kind of line is required. Still empty: {}", gaps.join(", ")));
     }

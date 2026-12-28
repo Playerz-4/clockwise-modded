@@ -53,7 +53,7 @@ static unsigned char *ui_unb64(const char *s, size_t *len)
 }
 
 static const struct { int id; const char *name; } UI_ACTIONS[] = {
-    { UQ_REWIND, "Rewind time" }, { UQ_FAST, "Yam time (fast forward)" }, { UQ_SWEEP, "Sweep up" }, { UQ_YOYO, "Yo-yo" },
+    { UQ_NONE, "None" }, { UQ_REWIND, "Rewind time" }, { UQ_FAST, "Yam time (fast forward)" }, { UQ_SWEEP, "Sweep up" }, { UQ_YOYO, "Yo-yo" },
     { UQ_CAN, "Energy drink" }, { UQ_MIRROR, "Check the mirror" }, { UQ_BOX, "Box time" }, { UQ_TEA, "Tea time" },
     { UQ_DIRT, "Disappear and come back" }, { UQ_LAPTOP, "Push code on a laptop" }, { UQ_SHOTGUN, "Free lunch (shotgun)" },
     { UQ_SANDWICH, "Make a sandwich" }, { UQ_REBOOT, "Reboot the laptop" }, { UQ_VISOR, "Visor test" }, { UQ_CAT, "Cat tree" },

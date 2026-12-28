@@ -526,6 +526,7 @@ static void menu_json(Menu *m, char **o, char *end)
 }
 static void show_menu(Pet *p, int x, int y)
 {
+    if (g_gun && p) return;          /* gun mode: no pet menu, use the app */
     static char json[96 * 1024];
     Menu *m = build_menu(p);
     char *q = json;
@@ -684,7 +685,7 @@ JNI(void, menu)(JNIEnv *env, jclass cls, jint who)     /* long press */
 {
     (void)cls; g_env = env;
     if (who < 0) { g_env = env; show_menu(NULL, 0, 0); return; }     /* the app's settings button */
-    if (who >= WHO_COUNT || !g_pets[who].alive) return;
+    if (g_gun || who >= WHO_COUNT || !g_pets[who].alive) return;
     Pet *p = &g_pets[who];
     if (p->dragging) end_drag(p);
     p->pressed = 0; g_pdown = 0; g_off = 1;

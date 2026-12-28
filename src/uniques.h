@@ -112,7 +112,7 @@ static int start_unique_any(Pet *p);
 static int start_unique(Pet *p)
 {
     if (!start_unique_any(p)) return 0;
-    if (p->who >= WHO_CUSTOM0) {
+    if (p->who >= WHO_CUSTOM0 && g_cust[p->who - WHO_CUSTOM0].count[CW_CATS - 1]) {
         CwCustom *c = &g_cust[p->who - WHO_CUSTOM0];
         g_say_action = 1; say(p, c->list[CW_CATS - 1][rand() % c->count[CW_CATS - 1]], 60); g_say_action = 0;
     }

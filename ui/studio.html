@@ -465,7 +465,7 @@ function rigCanvas() {
 }
 
 const split = t => t.split(/[\n,]+/).map(s => s.trim().replace(/\t/g, ' ')).filter(Boolean);
-const missing = () => S.cats.filter(k => !split(C.lines[k] || '').length);
+const missing = () => S.cats.filter(k => !split(C.lines[k] || '').length && !(k === 'doing' && !C.action));
 
 async function squeeze(bytes) {
   if (window.CompressionStream) {
@@ -484,7 +484,7 @@ async function squeeze(bytes) {
 function freeSlot() { const i = S.slots.indexOf(0); return i < 0 ? null : i; }
 async function save() {
   if (!C.name.trim()) return toast('Give your character a name.');
-  const nopart = PART.filter((n, i) => !C.parts[i]);
+  const nopart = PART.slice(0, 2).filter((n, i) => !C.parts[i]);   // arms and legs are optional
   if (nopart.length) return toast('Still needs: ' + nopart.join(', ').toLowerCase() + '.');
   const gaps = missing();
   if (gaps.length) return toast('Every kind of line is required. Still empty: ' + gaps.map(k => CAT_LABEL[k]).join(', '));

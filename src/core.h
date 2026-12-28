@@ -2406,6 +2406,14 @@ static void drag_frame(Pet *p)
     if (p->rope && p->st == ST_DRAG) {
         double ax, ay, dx, dy, d, tx, ty;
         pointer_pos(&cx, &cy);
+        int gone = cx < -50000;                       /* a finger that has lifted is not a place: it reads as far off screen */
+#ifdef __ANDROID__
+        gone = gone || !p->pressed;                   /* on a touch screen only the finger holding HIM moves his rope */
+#endif
+        if (gone) {                                   /* stays tied where it was */
+            if (p->rope_cx < -50000) { p->rope_cx = p->px; p->rope_cy = p->py - p->rope_len; }
+            cx = (int)lround(p->rope_cx); cy = (int)lround(p->rope_cy);
+        }
         if (p->rope_init) { double k = 1.0 / FRAME_DT; p->rope_vx = p->rope_vx * 0.5 + 0.5 * (cx - p->rope_cx) * k; p->rope_vy = p->rope_vy * 0.5 + 0.5 * (cy - p->rope_cy) * k; }
         else p->rope_vx = p->rope_vy = 0;
         p->rope_cx = cx; p->rope_cy = cy;                                   /* the rope is tied to the cursor and follows it */

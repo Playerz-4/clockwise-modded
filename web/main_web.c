@@ -572,6 +572,7 @@ static void menu_json(Menu *m, char **o, char *end)
 }
 static void show_menu(Pet *p, int x, int y)
 {
+    if (g_gun && p) return;          /* gun mode: no pet menu, use the app */
     static char json[96 * 1024];
     Menu *m = build_menu(p);
     char *q = json;

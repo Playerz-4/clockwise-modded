@@ -340,7 +340,7 @@ static const char *cw_custom_parse(int slot, const unsigned char *d, size_t n)
     }
     if (!c.name[0]) { err = "give the character a name"; goto fail; }
     if (!have_joints) { err = "the joints are missing"; goto fail; }
-    for (int i = 0; i < CW_CATS; i++) if (!c.count[i]) { err = "every kind of line needs at least one entry"; goto fail; }
+    for (int i = 0; i < CW_CATS; i++) if (!c.count[i] && !(i == CW_CATS - 1 && !c.action)) { err = "every kind of line needs at least one entry"; goto fail; }
     for (int l = 0; l < CW_PARTS; l++) {
         const unsigned char *q = (const unsigned char *)s;
         if (end - s < 4) { err = "a body part is missing"; goto fail; }
@@ -357,7 +357,7 @@ static const char *cw_custom_parse(int slot, const unsigned char *d, size_t n)
             any |= A > 110;
         }
         free(rgba);
-        if (!any) { err = "one of the body parts is empty"; goto fail; }
+        if (!any && (l == L_TORSO || l == L_HEAD)) { err = "the body and head cannot be empty"; goto fail; }
         s += 4 + zl;
     }
     cw_build(&c, &r);

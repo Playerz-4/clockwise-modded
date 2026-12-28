@@ -1288,6 +1288,7 @@ static void open_studio(void)
 }
 static void show_menu(Pet *p)
 {
+    if (g_gun && p) return;          /* gun mode: no pet menu, use the app */
     static int open;
     if (open || (p && (!p->alive || p->st == ST_BYE))) return;
     open = 1;
