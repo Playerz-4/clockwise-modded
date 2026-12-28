@@ -2,7 +2,7 @@
 #pragma once
 #define CW_DAT_LEN 11135307
 #define ART_LIST(X) \
-    X(0, TREY, "res/art/trey.bin", 1199872, 773604) \
+    X(0, TREY, "res/art/trey.bin", 1475595, 935376) \
     X(1, CIRCUIT, "res/art/circuit.bin", 924940, 647092) \
     X(2, PIERRE, "res/art/pierre.bin", 1030303, 657888) \
     X(3, ROCK, "res/art/rock.bin", 1151604, 712516) \
