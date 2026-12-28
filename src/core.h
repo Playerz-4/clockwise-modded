@@ -137,6 +137,7 @@ static CharDef CHARS[WHO_COUNT] = {       /* custom ones are filled in by custom
     { L"Maxi", SET_MAXI, CHAR_LINES(MX) },
     { L"Aaden", SET_AADEN, CHAR_LINES(AD) },
     { L"Singus", SET_SINGUS, CHAR_LINES(SG) },
+    { L"Burrito", SET_SINGUS, CHAR_LINES(BU) },
 };
 static const wchar_t *EVIL_LINES[WHO_COUNT] = {
     L"i'm j,ust a ch,ill g,uy wh,o c,an im,prove y,our ch,ess g,ame.",
