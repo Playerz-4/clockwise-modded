@@ -243,8 +243,8 @@ jobs:
           Clockwise is by Cici. This is a mod of it.
 
           **New in this version**
-          - Throwing: friends now go where you flicked them, even if your finger slows, slips back or rests before the click lifts. Made for trackpads
-          - Mac: friends show on top of games that fill the screen
+          - A new dance. Everyone does it on their own now and then, and the character maker has it as "Bop dance"
+          - Windows: friends come straight back in front of fullscreen games that keep themselves on top. A few games take over the whole screen and still hide them; windowed or borderless mode works there
 
           **Downloads** (under Assets below)
           - Windows: `windows-x64.zip`
