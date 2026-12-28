@@ -1,0 +1,48 @@
+# For when GitHub has no free Mac: build the Mac zip on a Mac, make a DRAFT release for the tag with that zip in it, then run this.
+# It adds everything else from the tag's own build run and publishes the draft.
+name: Publish with a locally built Mac zip
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag, e.g. v2.3 (its draft release already holds the Mac zip)"
+        required: true
+      run_id:
+        description: "The tag's build run, for the other platforms"
+        required: true
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag }}
+      RUN_ID: ${{ inputs.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+      - name: Check the run built this tag
+        run: test "$(gh run view "$RUN_ID" --json headSha -q .headSha)" = "$(git rev-parse HEAD)"
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: art
+          merge-multiple: true
+      - name: Publish
+        run: |
+          gh release view "$TAG" --json assets -q '.assets[].name' | grep -qx Clockwise-macos-universal-intel-arm.zip
+          git archive --format=zip --prefix=clockwise/ -o Clockwise-source.zip HEAD
+          for f in art/Clockwise-windows-x64.zip art/Clockwise-windows-arm64.zip art/Clockwise-windows-installer-x64.zip \
+                   art/Clockwise-windows-installer-arm64.zip art/Clockwise-linux-*.AppImage art/Clockwise-android.apk \
+                   art/Clockwise-Haiku.zip art/Clockwise-web-wasm.zip Clockwise-source.zip; do
+            ok=0
+            for try in 1 2 3 4 5; do gh release upload "$TAG" "$f" --clobber && { ok=1; break; }; sleep 5; done
+            [ "$ok" = 1 ] || { echo "could not upload $f"; exit 1; }
+          done
+          test "$(gh release view "$TAG" --json assets -q '.assets | length')" = 10
+          gh release edit "$TAG" --draft=false --latest
