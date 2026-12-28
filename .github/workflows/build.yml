@@ -95,7 +95,7 @@ jobs:
             Clockwise-linux-x64-debian-arch.AppImage
 
   macos:
-    runs-on: macos-latest
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - name: Check the art is built in
