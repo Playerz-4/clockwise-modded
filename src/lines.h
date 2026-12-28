@@ -1572,7 +1572,7 @@ static const wchar_t *BU_NIGHT[] = {
     L"tagend", L"knock", L"hug", L"hugback", L"shot", L"scared", L"mourn", L"revive", L"patch"
 };
 static const wchar_t *BU_COMFORT[] = {
-    L"comforting burrito", L"aww", L"okay", l"Yes", L"burrito!", L"snuggle!!", L"!!", L"hehe", L"oh", L"hmm",
+    L"comforting burrito", L"aww", L"okay", L"Yes", L"burrito!", L"snuggle!!", L"!!", L"hehe", L"oh", L"hmm",
     L"zzz", L"window", L"ride", L"stare", L"hop", L"morning", L"night", L"comfort", L"tag", L"catch",
     L"tagend", L"knock", L"hug", L"hugback", L"shot", L"scared", L"mourn", L"revive", L"patch"
 };
@@ -1597,12 +1597,12 @@ static const wchar_t *BU_KNOCK[] = {
     L"tagend", L"knock", L"hug", L"hugback", L"shot", L"scared", L"mourn", L"revive", L"patch"
 };
 static const wchar_t *BU_HUG[] = {
-    L"hugging burrito", L"squeeze", L"okay", l"Yes!", L"burrito!", L"hug!!", L"!!", L"hehe", L"oh", L"hmm",
+    L"hugging burrito", L"squeeze", L"okay", L"Yes!", L"burrito!", L"hug!!", L"!!", L"hehe", L"oh", L"hmm",
     L"zzz", L"window", L"ride", L"stare", L"hop", L"morning", L"night", L"comfort", L"tag", L"catch",
     L"tagend", L"knock", L"hug", L"hugback", L"shot", L"scared", L"mourn", L"revive", L"patch"
 };
 static const wchar_t *BU_HUGBACK[] = {
-    L"hugging back burrito", L"same squeeze", L"okay", l"Yes!", L"burrito!", L"hug!!", L"!!", L"hehe", L"oh", L"hmm",
+    L"hugging back burrito", L"same squeeze", L"okay", L"Yes!", L"burrito!", L"hug!!", L"!!", L"hehe", L"oh", L"hmm",
     L"zzz", L"window", L"ride", L"stare", L"hop", L"morning", L"night", L"comfort", L"tag", L"catch",
     L"tagend", L"knock", L"hug", L"hugback", L"shot", L"scared", L"mourn", L"revive", L"patch"
 };
@@ -1622,7 +1622,7 @@ static const wchar_t *BU_MOURN[] = {
     L"tagend", L"knock", L"hug", L"hugback", L"shot", L"scared", L"mourn", L"revive", L"patch"
 };
 static const wchar_t *BU_REVIVE[] = {
-    L"reviving burrito", L"rise!", L"okay", l"Yes!", L"burrito!", L"up we go!!", L"!!", L"hehe", L"oh", L"hmm",
+    L"reviving burrito", L"rise!", L"okay", L"Yes!", L"burrito!", L"up we go!!", L"!!", L"hehe", L"oh", L"hmm",
     L"zzz", L"window", L"ride", L"stare", L"hop", L"morning", L"night", L"comfort", L"tag", L"catch",
     L"tagend", L"knock", L"hug", L"hugback", L"shot", L"scared", L"mourn", L"revive", L"patch"
 };
