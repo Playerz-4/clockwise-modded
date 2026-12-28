@@ -49,6 +49,7 @@ enum {
     SET_MAXI,
     SET_AADEN,
     SET_SINGUS,
+    SET_BURRITO,
     SET_PLAYERZ,
     SET_DEW,
     SET_KAI,

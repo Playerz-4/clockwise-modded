@@ -1482,154 +1482,124 @@ static const Convo CONVOS[] = {
 };
 /* Burrito character lines - added for CHAR_LINES(BU) expansion */
 static const wchar_t *BU_IDLE[] = {
-    L"mmm", L"ok", L"burrito thoughts", L"sure", L"Why not?", L"burrito!", L"!!", L"hehe", L"ooh", L"hmm",
-    L"zzz", L"window", L"ride", L"stare", L"hop", L"morning", L"night", L"comfort", L"tag", L"catch",
-    L"tagend", L"knock", L"hug", L"hugback", L"shot", L"scared", L"mourn", L"revive", L"patch"
+    L"burrito relax", L"mhm", L"just chilling", L"yeah", L"Why not?", L"burrito!", L"!!", L"hehe", L"ooh", L"hmm",
+    L"zzz", L"orbit", L"spin", L"drift", L"hop", L"sunrise", L"sunset", L"warmth", L"tag", L"catch"
 };
 static const wchar_t *BU_CLICK[] = {
-    L"burrito select", L"click.", L"okay", L"yes?", L"burrito!", L"huh!!", L"!!", L"hehe", L"oh", L"hmm",
-    L"zzz", L"window", L"ride", L"stare", L"hop", L"morning", L"night", L"comfort", L"tag", L"catch",
-    L"tagend", L"knock", L"hug", L"hugback", L"shot", L"scared", L"mourn", L"revive", L"patch"
+    L"burrito tap", L"click.", L"okay", L"yes?", L"burrito!", L"huh!!", L"!!", L"hehe", L"oh", L"hmm",
+    L"zzz", L"orbit", L"spin", L"drift", L"hop", L"sunrise", L"sunset", L"warmth", L"tag", L"catch"
 };
 static const wchar_t *BU_DRAG[] = {
     L"dragging burrito", L"drag.", L"okay", L"yes?", L"burrito!", L"huh!!", L"!!", L"hehe", L"oh", L"hmm",
-    L"zzz", L"window", L"ride", L"stare", L"hop", L"morning", L"night", L"comfort", L"tag", L"catch",
-    L"tagend", L"knock", L"hug", L"hugback", L"shot", L"scared", L"mourn", L"revive", L"patch"
+    L"zzz", L"orbit", L"spin", L"drift", L"hop", L"sunrise", L"sunset", L"warmth", L"tag", L"catch"
 };
 static const wchar_t *BU_THROWN[] = {
     L"thrown burrito!!", L"whoa!", L"okay", L"ouch", L"burrito!", L"wahh!!", L"!!", L"oof", L"hey", L"hmm",
-    L"zzz", L"window", L"ride", L"stare", L"hop", L"morning", L"night", L"comfort", L"tag", L"catch",
-    L"tagend", L"knock", L"hug", L"hugback", L"shot", L"scared", L"mourn", L"revive", L"patch"
+    L"zzz", L"orbit", L"spin", L"drift", L"hop", L"sunrise", L"sunset", L"warmth", L"tag", L"catch"
 };
 static const wchar_t *BU_LAND[] = {
     L"land softly", L"burrito land", L"okay", L"nice", L"burrito!", L"wahh!!", L"!!", L"hehe", L"oh", L"hmm",
-    L"zzz", L"window", L"ride", L"stare", L"hop", L"morning", L"night", L"comfort", L"tag", L"catch",
-    L"tagend", L"knock", L"hug", L"hugback", L"shot", L"scared", L"mourn", L"revive", L"patch"
+    L"zzz", L"orbit", L"spin", L"drift", L"hop", L"sunrise", L"sunset", L"warmth", L"tag", L"catch"
 };
 static const wchar_t *BU_GETUP[] = {
     L"getting up", L"burrito rise", L"okay", L"help me", L"burrito!", L"huh!!", L"!!", L"oof", L"hey", L"hmm",
-    L"zzz", L"window", L"ride", L"stare", L"hop", L"morning", L"night", L"comfort", L"tag", L"catch",
-    L"tagend", L"knock", L"hug", L"hugback", L"shot", L"scared", L"mourn", L"revive", L"patch"
+    L"zzz", L"orbit", L"spin", L"drift", L"hop", L"sunrise", L"sunset", L"warmth", L"tag", L"catch"
 };
 static const wchar_t *BU_WAKE[] = {
     L"waking burrito", L"stretch", L"okay", L"yes", L"burrito!", L"ahh!!", L"!!", L"stretch", L"hey", L"hmm",
-    L"zzz", L"window", L"ride", L"stare", L"hop", L"morning", L"night", L"comfort", L"tag", L"catch",
-    L"tagend", L"knock", L"hug", L"hugback", L"shot", L"scared", L"mourn", L"revive", L"patch"
+    L"zzz", L"orbit", L"spin", L"drift", L"hop", L"sunrise", L"sunset", L"warmth", L"tag", L"catch"
 };
 static const wchar_t *BU_PET[] = {
     L"petting burrito", L"feel good", L"okay", L"Yes!", L"burrito!", L"purr!!", L"!!", L"hehe", L"oh", L"hmm",
-    L"zzz", L"window", L"ride", L"stare", L"hop", L"morning", L"night", L"comfort", L"tag", L"catch",
-    L"tagend", L"knock", L"hug", L"hugback", L"shot", L"scared", L"mourn", L"revive", L"patch"
+    L"zzz", L"orbit", L"spin", L"drift", L"hop", L"sunrise", L"sunset", L"warmth", L"tag", L"catch"
 };
 static const wchar_t *BU_WAVE[] = {
     L"wave burrito", L"hello!", L"okay", L"bye!", L"burrito!", L"hi!!", L"!!", L"hehe", L"oh", L"hmm",
-    L"zzz", L"window", L"ride", L"stare", L"hop", L"morning", L"night", L"comfort", L"tag", L"catch",
-    L"tagend", L"knock", L"hug", L"hugback", L"shot", L"scared", L"mourn", L"revive", L"patch"
+    L"zzz", L"orbit", L"spin", L"drift", L"hop", L"sunrise", L"sunset", L"warmth", L"tag", L"catch"
 };
 static const wchar_t *BU_HI[] = {
     L"hi burrito", L"howdy", L"okay", L"hello", L"burrito!", L"hey!!", L"!!", L"hehe", L"oh", L"hmm",
-    L"zzz", L"window", L"ride", L"stare", L"hop", L"morning", L"night", L"comfort", L"tag", L"catch",
-    L"tagend", L"knock", L"hug", L"hugback", L"shot", L"scared", L"mourn", L"revive", L"patch"
+    L"zzz", L"orbit", L"spin", L"drift", L"hop", L"sunrise", L"sunset", L"warmth", L"tag", L"catch"
 };
 static const wchar_t *BU_BYE[] = {
     L"bye burrito", L"see you", L"okay", L"later", L"burrito!", L"!!", L"!!", L"hehe", L"oh", L"hmm",
-    L"zzz", L"window", L"ride", L"stare", L"hop", L"morning", L"night", L"comfort", L"tag", L"catch",
-    L"tagend", L"knock", L"hug", L"hugback", L"shot", L"scared", L"mourn", L"revive", L"patch"
+    L"zzz", L"orbit", L"spin", L"drift", L"hop", L"sunrise", L"sunset", L"warmth", L"tag", L"catch"
 };
 static const wchar_t *BU_ZZZ[] = {
     L"sleeping burrito", L"z z z", L"okay", L"goodnight", L"burrito!", L"snore!!", L"!!", L"hehe", L"oh", L"hmm",
-    L"zzz", L"window", L"ride", L"stare", L"hop", L"morning", L"night", L"comfort", L"tag", L"catch",
-    L"tagend", L"knock", L"hug", L"hugback", L"shot", L"scared", L"mourn", L"revive", L"patch"
+    L"zzz", L"orbit", L"spin", L"drift", L"hop", L"sunrise", L"sunset", L"warmth", L"tag", L"catch"
 };
 static const wchar_t *BU_WINDOW[] = {
     L"window burrito", L"look out", L"okay", L"yes", L"burrito!", L"hmm!!", L"!!", L"hehe", L"oh", L"hmm",
-    L"zzz", L"window", L"ride", L"stare", L"hop", L"morning", L"night", L"comfort", L"tag", L"catch",
-    L"tagend", L"knock", L"hug", L"hugback", L"shot", L"scared", L"mourn", L"revive", L"patch"
+    L"zzz", L"orbit", L"spin", L"drift", L"hop", L"sunrise", L"sunset", L"warmth", L"tag", L"catch"
 };
 static const wchar_t *BU_RIDE[] = {
     L"riding burrito", L"wheee!", L"okay", L"whee", L"burrito!", L"yeehaw!!", L"!!", L"hehe", L"oh", L"hmm",
-    L"zzz", L"window", L"ride", L"stare", L"hop", L"morning", L"night", L"comfort", L"tag", L"catch",
-    L"tagend", L"knock", L"hug", L"hugback", L"shot", L"scared", L"mourn", L"revive", L"patch"
+    L"zzz", L"orbit", L"spin", L"drift", L"hop", L"sunrise", L"sunset", L"warmth", L"tag", L"catch"
 };
 static const wchar_t *BU_STARE[] = {
     L"staring burrito", L"focus", L"okay", L"look", L"burrito!", L"!!", L"!!", L"hehe", L"oh", L"hmm",
-    L"zzz", L"window", L"ride", L"stare", L"hop", L"morning", L"night", L"comfort", L"tag", L"catch",
-    L"tagend", L"knock", L"hug", L"hugback", L"shot", L"scared", L"mourn", L"revive", L"patch"
+    L"zzz", L"orbit", L"spin", L"drift", L"hop", L"sunrise", L"sunset", L"warmth", L"tag", L"catch"
 };
 static const wchar_t *BU_HOP[] = {
     L"hopping burrito", L"hop hop", L"okay", L"high", L"burrito!", L"hop!!", L"!!", L"hehe", L"oh", L"hmm",
-    L"zzz", L"window", L"ride", L"stare", L"hop", L"morning", L"night", L"comfort", L"tag", L"catch",
-    L"tagend", L"knock", L"hug", L"hugback", L"shot", L"scared", L"mourn", L"revive", L"patch"
+    L"zzz", L"orbit", L"spin", L"drift", L"hop", L"sunrise", L"sunset", L"warmth", L"tag", L"catch"
 };
 static const wchar_t *BU_MORNING[] = {
     L"good morning", L"rise burrito", L"okay", L"yes", L"burrito!", L"good day!!", L"!!", L"hehe", L"oh", L"hmm",
-    L"zzz", L"window", L"ride", L"stare", L"hop", L"morning", L"night", L"comfort", L"tag", L"catch",
-    L"tagend", L"knock", L"hug", L"hugback", L"shot", L"scared", L"mourn", L"revive", L"patch"
+    L"zzz", L"orbit", L"spin", L"drift", L"hop", L"sunrise", L"sunset", L"warmth", L"tag", L"catch"
 };
 static const wchar_t *BU_NIGHT[] = {
     L"good night", L"sleep burrito", L"okay", L"night", L"burrito!", L"night!!", L"!!", L"hehe", L"oh", L"hmm",
-    L"zzz", L"window", L"ride", L"stare", L"hop", L"morning", L"night", L"comfort", L"tag", L"catch",
-    L"tagend", L"knock", L"hug", L"hugback", L"shot", L"scared", L"mourn", L"revive", L"patch"
+    L"zzz", L"orbit", L"spin", L"drift", L"hop", L"sunrise", L"sunset", L"warmth", L"tag", L"catch"
 };
 static const wchar_t *BU_COMFORT[] = {
     L"comforting burrito", L"aww", L"okay", L"Yes", L"burrito!", L"snuggle!!", L"!!", L"hehe", L"oh", L"hmm",
-    L"zzz", L"window", L"ride", L"stare", L"hop", L"morning", L"night", L"comfort", L"tag", L"catch",
-    L"tagend", L"knock", L"hug", L"hugback", L"shot", L"scared", L"mourn", L"revive", L"patch"
+    L"zzz", L"orbit", L"spin", L"drift", L"hop", L"sunrise", L"sunset", L"warmth", L"tag", L"catch"
 };
 static const wchar_t *BU_TAG[] = {
     L"tagging burrito", L"you're it", L"okay", L"!", L"burrito!", L"tag!!", L"!!", L"hehe", L"oh", L"hmm",
-    L"zzz", L"window", L"ride", L"stare", L"hop", L"morning", L"night", L"comfort", L"tag", L"catch",
-    L"tagend", L"knock", L"hug", L"hugback", L"shot", L"scared", L"mourn", L"revive", L"patch"
+    L"zzz", L"orbit", L"spin", L"drift", L"hop", L"sunrise", L"sunset", L"warmth", L"tag", L"catch"
 };
 static const wchar_t *BU_CATCH[] = {
     L"catching burrito", L"gotcha!", L"okay", L"got you", L"burrito!", L"gotcha!!", L"!!", L"hehe", L"oh", L"hmm",
-    L"zzz", L"window", L"ride", L"stare", L"hop", L"morning", L"night", L"comfort", L"tag", L"catch",
-    L"tagend", L"knock", L"hug", L"hugback", L"shot", L"scared", L"mourn", L"revive", L"patch"
+    L"zzz", L"orbit", L"spin", L"drift", L"hop", L"sunrise", L"sunset", L"warmth", L"tag", L"catch"
 };
 static const wchar_t *BU_TAGEND[] = {
     L"tag ending", L"done!", L"okay", L"ok", L"burrito!", L"!!", L"!!", L"hehe", L"oh", L"hmm",
-    L"zzz", L"window", L"ride", L"stare", L"hop", L"morning", L"night", L"comfort", L"tag", L"catch",
-    L"tagend", L"knock", L"hug", L"hugback", L"shot", L"scared", L"mourn", L"revive", L"patch"
+    L"zzz", L"orbit", L"spin", L"drift", L"hop", L"sunrise", L"sunset", L"warmth", L"tag", L"catch"
 };
 static const wchar_t *BU_KNOCK[] = {
     L"knocking burrito", L"who's there", L"okay", L"come in", L"burrito!", L"knock!!", L"!!", L"hehe", L"oh", L"hmm",
-    L"zzz", L"window", L"ride", L"stare", L"hop", L"morning", L"night", L"comfort", L"tag", L"catch",
-    L"tagend", L"knock", L"hug", L"hugback", L"shot", L"scared", L"mourn", L"revive", L"patch"
+    L"zzz", L"orbit", L"spin", L"drift", L"hop", L"sunrise", L"sunset", L"warmth", L"tag", L"catch"
 };
 static const wchar_t *BU_HUG[] = {
     L"hugging burrito", L"squeeze", L"okay", L"Yes!", L"burrito!", L"hug!!", L"!!", L"hehe", L"oh", L"hmm",
-    L"zzz", L"window", L"ride", L"stare", L"hop", L"morning", L"night", L"comfort", L"tag", L"catch",
-    L"tagend", L"knock", L"hug", L"hugback", L"shot", L"scared", L"mourn", L"revive", L"patch"
+    L"zzz", L"orbit", L"spin", L"drift", L"hop", L"sunrise", L"sunset", L"warmth", L"tag", L"catch"
 };
 static const wchar_t *BU_HUGBACK[] = {
     L"hugging back burrito", L"same squeeze", L"okay", L"Yes!", L"burrito!", L"hug!!", L"!!", L"hehe", L"oh", L"hmm",
-    L"zzz", L"window", L"ride", L"stare", L"hop", L"morning", L"night", L"comfort", L"tag", L"catch",
-    L"tagend", L"knock", L"hug", L"hugback", L"shot", L"scared", L"mourn", L"revive", L"patch"
+    L"zzz", L"orbit", L"spin", L"drift", L"hop", L"sunrise", L"sunset", L"warmth", L"tag", L"catch"
 };
 static const wchar_t *BU_SHOT[] = {
     L"shot burrito", L"ouch!", L"okay", L"darn", L"burrito!", L"!!", L"!!", L"oof", L"hey", L"hmm",
-    L"zzz", L"window", L"ride", L"stare", L"hop", L"morning", L"night", L"comfort", L"tag", L"catch",
-    L"tagend", L"knock", L"hug", L"hugback", L"shot", L"scared", L"mourn", L"revive", L"patch"
+    L"zzz", L"orbit", L"spin", L"drift", L"hop", L"sunrise", L"sunset", L"warmth", L"tag", L"catch"
 };
 static const wchar_t *BU_SCARED[] = {
     L"scared burrito", L"eek!", L"okay", L"no!", L"burrito!", L"!!", L"!!", L"eep", L"hey", L"hmm",
-    L"zzz", L"window", L"ride", L"stare", L"hop", L"morning", L"night", L"comfort", L"tag", L"catch",
-    L"tagend", L"knock", L"hug", L"hugback", L"shot", L"scared", L"mourn", L"revive", L"patch"
+    L"zzz", L"orbit", L"spin", L"drift", L"hop", L"sunrise", L"sunset", L"warmth", L"tag", L"catch"
 };
 static const wchar_t *BU_MOURN[] = {
     L"mourning burrito", L"waah", L"okay", L" :(", L"burrito!", L"tear!!", L"!!", L"hehe", L"oh", L"hmm",
-    L"zzz", L"window", L"ride", L"stare", L"hop", L"morning", L"night", L"comfort", L"tag", L"catch",
-    L"tagend", L"knock", L"hug", L"hugback", L"shot", L"scared", L"mourn", L"revive", L"patch"
+    L"zzz", L"orbit", L"spin", L"drift", L"hop", L"sunrise", L"sunset", L"warmth", L"tag", L"catch"
 };
 static const wchar_t *BU_REVIVE[] = {
     L"reviving burrito", L"rise!", L"okay", L"Yes!", L"burrito!", L"up we go!!", L"!!", L"hehe", L"oh", L"hmm",
-    L"zzz", L"window", L"ride", L"stare", L"hop", L"morning", L"night", L"comfort", L"tag", L"catch",
-    L"tagend", L"knock", L"hug", L"hugback", L"shot", L"scared", L"mourn", L"revive", L"patch"
+    L"zzz", L"orbit", L"spin", L"drift", L"hop", L"sunrise", L"sunset", L"warmth", L"tag", L"catch"
 };
 static const wchar_t *BU_PATCH[] = {
     L"patching burrito", L"fixed", L"okay", L"good", L"burrito!", L"all better!!", L"!!", L"hehe", L"oh", L"hmm",
-    L"zzz", L"window", L"ride", L"stare", L"hop", L"morning", L"night", L"comfort", L"tag", L"catch",
-    L"tagend", L"knock", L"hug", L"hugback", L"shot", L"scared", L"mourn", L"revive", L"patch"
+    L"zzz", L"orbit", L"spin", L"drift", L"hop", L"sunrise", L"sunset", L"warmth", L"tag", L"catch"
 };
 
 #define CONVO_COUNT (int)(sizeof(CONVOS) / sizeof(CONVOS[0]))
