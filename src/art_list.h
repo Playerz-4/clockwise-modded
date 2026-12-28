@@ -4,10 +4,10 @@
 #define ART_LIST(X) \
     X(0, TREY, "res/art/trey.bin", 1480509, 938036) \
     X(1, CIRCUIT, "res/art/circuit.bin", 1389626, 843346) \
-    X(2, PIERRE, "res/art/pierre.bin", 1063058, 675690) \
-    X(3, ROCK, "res/art/rock.bin", 1184855, 729692) \
-    X(4, KAI, "res/art/kai.bin", 1162590, 756604) \
-    X(5, PLAYERZ, "res/art/playerz.bin", 1104203, 694218) \
+    X(2, PIERRE, "res/art/pierre.bin", 1338881, 835014) \
+    X(3, ROCK, "res/art/rock.bin", 1544232, 857272) \
+    X(4, KAI, "res/art/kai.bin", 1656717, 991744) \
+    X(5, PLAYERZ, "res/art/playerz.bin", 1776888, 992350) \
     X(6, DEW, "res/art/dew.bin", 1517257, 886582) \
     X(7, MAXI, "res/art/maxi.bin", 986936, 681642) \
     X(8, AADEN, "res/art/aaden.bin", 925155, 610988) \
@@ -25,4 +25,5 @@
     X(20, SEBITA, "res/art/sebita.bin", 1033554, 628226) \
     X(21, BADTHINGS, "res/art/badthings.bin", 1338950, 775086) \
     X(22, COCONUT, "res/art/coconut.bin", 1273335, 819070) \
-    X(23, AIDEN, "res/art/aiden.bin", 1171884, 777582)
+    X(23, AIDEN, "res/art/aiden.bin", 1171884, 777582) \
+    X(24, BRANDON, "res/art/brandon.bin", 1341135, 856074)

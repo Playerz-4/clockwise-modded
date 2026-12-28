@@ -25,6 +25,7 @@
 122 RCDATA "art/badthings.bin"
 123 RCDATA "art/coconut.bin"
 124 RCDATA "art/aiden.bin"
+125 RCDATA "art/brandon.bin"
 1 24 "app.manifest"
 1 VERSIONINFO
 FILEVERSION 1,0,0,0
