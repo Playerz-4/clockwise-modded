@@ -26,8 +26,9 @@ P_TORSO, P_HEAD, P_ARMF, P_ARMN, P_LEGF, P_LEGN, P_COUNT = range(7)
 J_H, J_N, J_P, J_EF, J_WF, J_EN, J_WN, J_KF, J_AF, J_KN, J_AN, J_COUNT = range(12)
 
 C_OUT = 0x15151a
-C_BODY = 0x7cfb68        # the bright green circle face
-C_LIP = 0xa34a1c         # orange-brown lower lip
+C_BODY = 0x95ff80        # the bright green circle face
+C_SHADE = 0x55bb44       # darker green creases
+C_LIP = 0x973400         # orange-brown tongue
 C_PINK = 0xff6ad0
 
 CX, CY = 60.0, 96.0      # centre of the circle in grid units
@@ -86,165 +87,115 @@ def cubic(p0, p1, p2, p3, t):
             u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1])
 
 
-# The top edge of the grin, as two cubic segments from the left corner to the right corner (reference 360 px space,
-# centred on the face: the ring is r=180, the green face r=160).
-MOUTH_L = (-150.0, 14.0)
-TOP1 = (MOUTH_L, (-112.0, 40.0), (-56.0, 62.0), (-4.0, 68.0))
-TOP2 = ((-4.0, 68.0), (52.0, 74.0), (112.0, 64.0), (150.0, 42.0))
-
-
-def top_edge(t):
-    """Point on the upper lip, t in [0, 1]."""
-    if t < 0.5:
-        return cubic(*TOP1, t * 2)
-    return cubic(*TOP2, t * 2 - 1)
-
-
 def draw_face(expr, blink):
-    """The green grin face, drawn in reference coordinates: centred at 0,0, ring radius 180."""
-    # white border ring with a thin dark outer edge, then the green circle
-    C.new_path(); C.arc(0, 0, 177, 0, 2 * math.pi); set_fill(C_OUT); C.fill()
-    C.new_path(); C.arc(0, 0, 175, 0, 2 * math.pi); set_fill(0xffffff); C.fill()
-    C.new_path(); C.arc(0, 0, 160, 0, 2 * math.pi); set_fill(C_BODY); C.fill()
+    """The green grin face, traced from the reference image.
 
+    All coordinates are pixels of the 512 px reference scaled up 3x; the circle is centred on (756, 762).
+    Centred at 0,0 in the caller's space, with the outer ring at radius 180.
+    """
     C.save()
-    C.new_path(); C.arc(0, 0, 160, 0, 2 * math.pi); C.clip()
-
-    closed = blink or expr == 4
-    if closed:
-        # sleeping / blinking: simple closed arcs where the big eyes were
-        for (x0, x1, yy) in ((-130, 8, -38), (60, 170, -42)):
-            C.new_path()
-            C.move_to(x0, yy + 8)
-            C.curve_to(x0 + (x1 - x0) * 0.3, yy - 10, x0 + (x1 - x0) * 0.7, yy - 10, x1, yy + 8)
-            C.set_line_width(7)
-            C.set_line_cap(cairo.LINE_CAP_ROUND)
-            set_stroke(C_OUT)
-            C.stroke()
-    else:
-        # ---- left eye: white half-oval, black outline, slanted black pupil
-        C.new_path()
-        C.move_to(-136, -10)
-        C.curve_to(-126, -56, -88, -84, -44, -82)
-        C.curve_to(-6, -80, 14, -52, 22, -24)
-        C.curve_to(0, -8, -36, -2, -78, -2)
-        C.curve_to(-104, -2, -126, -2, -136, -10)
-        C.close_path()
-        set_fill(0xffffff)
-        C.fill_preserve()
-        C.set_line_width(5.5)
-        C.set_line_join(cairo.LINE_JOIN_ROUND)
-        set_stroke(C_OUT)
-        C.stroke()
-        pw = 1.0 if expr == 1 else 0.0
-        set_fill(C_OUT)
-        fill_ellipse(-78 + 5 * pw, -46, 13.5 - 4 * pw, 24 - 8 * pw, D2R(-24))
-        # ---- right eye
-        C.new_path()
-        C.move_to(56, -24)
-        C.curve_to(62, -60, 86, -80, 116, -78)
-        C.curve_to(144, -76, 164, -54, 170, -26)
-        C.curve_to(162, -8, 140, -3, 112, -3)
-        C.curve_to(84, -3, 64, -10, 56, -24)
-        C.close_path()
-        set_fill(0xffffff)
-        C.fill_preserve()
-        C.set_line_width(5.5)
-        C.set_line_join(cairo.LINE_JOIN_ROUND)
-        set_stroke(C_OUT)
-        C.stroke()
-        set_fill(C_OUT)
-        fill_ellipse(116 + 4 * pw, -44, 12 - 4 * pw, 23 - 8 * pw, D2R(3))
-
-    # ---- the big grin: black mouth, white teeth along the top, orange lower lip
-    def mouth_path():
-        C.new_path()
-        C.move_to(*MOUTH_L)
-        C.curve_to(-112, 40, -56, 62, -4, 68)
-        C.curve_to(52, 74, 112, 64, 150, 42)
-        C.curve_to(146, 90, 110, 124, 54, 136)
-        C.curve_to(8, 146, -60, 140, -102, 116)
-        C.curve_to(-130, 98, -148, 58, -150, 14)
-        C.close_path()
-
-    mouth_path()
-    set_fill(C_OUT)
-    C.fill_preserve()
-    C.set_line_width(5.5)
-    C.set_line_join(cairo.LINE_JOIN_ROUND)
-    set_stroke(C_OUT)
-    C.stroke()
-
-    C.save()
-    mouth_path()
-    C.clip()
-
-    # orange-brown lower lip/tongue showing at the bottom of the mouth
-    set_fill(C_LIP)
-    fill_ellipse(-30, 110, 50, 12, D2R(-6))
-
-    # teeth: blocks hanging from the top lip, six across
-    N = 6
-    tooth_h = 42.0
-    for i in range(N):
-        t0 = 0.02 + 0.96 * i / N
-        t1 = 0.02 + 0.96 * (i + 1) / N
-        x0, y0 = top_edge(t0)
-        x1, y1 = top_edge(t1)
-        C.new_path()
-        C.move_to(x0 + 1.5, y0 - 8)
-        C.line_to(x1 - 1.5, y1 - 8)
-        C.line_to(x1 - 2.5, y1 - 8 + tooth_h)
-        C.line_to(x0 + 2.5, y0 - 8 + tooth_h)
-        C.close_path()
-        set_fill(0xffffff)
-        C.fill_preserve()
-        C.set_line_width(5.5)
-        C.set_line_join(cairo.LINE_JOIN_ROUND)
-        set_stroke(C_OUT)
-        C.stroke()
-        # thin inner tooth gap line so the teeth are separated cleanly
-        C.new_path()
-        C.move_to(x1, y1 - 8)
-        C.line_to(x1, y1 - 8 + tooth_h)
-        C.set_line_width(3.0)
-        set_stroke(C_OUT)
-        C.stroke()
-    C.restore()
-
-    # ---- wrinkle strokes (the meme's little black lines)
+    C.scale(180.0 / 743.0, 180.0 / 743.0)
+    C.translate(-756, -762)
     C.set_line_cap(cairo.LINE_CAP_ROUND)
-    C.set_line_width(4.5)
-    set_stroke(C_OUT)
+    C.set_line_join(cairo.LINE_JOIN_ROUND)
 
-    def stroke_pts(pts):
+    def path(start, *segs, close=False):
+        """segs: (x, y) is a straight line, a 6-tuple is a cubic curve."""
         C.new_path()
-        C.move_to(*pts[0])
-        for q in pts[1:]:
-            C.line_to(*q)
+        C.move_to(*start)
+        for q in segs:
+            (C.line_to if len(q) == 2 else C.curve_to)(*q)
+        if close:
+            C.close_path()
+
+    def fill(col):
+        set_fill(col)
+        C.fill()
+
+    def line(w=15, col=C_OUT):
+        set_stroke(col)
+        C.set_line_width(w)
         C.stroke()
 
-    # curved strokes above/left of the left eye
-    for pts in (((-146, -56), (-132, -72), (-114, -84)),
-                ((-142, -30), (-136, -42)),
-                ((24, -78), (36, -90))):
-        C.new_path()
-        C.move_to(*pts[0])
-        if len(pts) == 2:
-            C.line_to(*pts[1])
-        else:
-            a, p, b = pts
-            C.curve_to(a[0] + (p[0] - a[0]) * 0.5, a[1] + (p[1] - a[1]) * 0.5, p[0], p[1], *b)
-        C.stroke()
+    # white sticker border, then the green circle with its thin outline
+    C.new_path(); C.arc(756, 762, 743, 0, 2 * math.pi); fill(0xffffff)
+    C.new_path(); C.arc(756, 762, 704, 0, 2 * math.pi)
+    set_fill(C_BODY); C.fill_preserve(); line(14)
 
-    # crow's feet at the mouth corners
-    stroke_pts([(-150, 4), (-140, -8)])
-    stroke_pts([(-152, 16), (-164, 8)])
-    stroke_pts([(150, 30), (160, 18)])
-    stroke_pts([(148, 14), (162, 12)])
-    # smile crease under the mouth
-    stroke_pts([(-60, 136), (-48, 146), (-30, 152)])
-    stroke_pts([(44, 132), (32, 142)])
+    # shine on the forehead
+    path((1202, 275), (1230, 297)); line(17, 0xffffff)
+
+    # green shading
+    path((695, 744), (795, 744), (760, 778), (715, 767), close=True); fill(C_SHADE)
+    path((925, 794), (955, 808), (1008, 824)); line(16, C_SHADE)
+
+    # ---- eyes
+    if blink or expr == 4:
+        path((200, 708), (340, 660, 650, 690, 793, 744)); line(20)
+        path((915, 745), (1000, 700, 1280, 690, 1383, 728)); line(20)
+    else:
+        path((200, 708),
+             (260, 590, 370, 462, 550, 459),
+             (680, 458, 794, 600, 797, 690),
+             (793, 746), (590, 744), (375, 735), close=True)
+        set_fill(0xffffff); C.fill_preserve(); line()
+        path((912, 743),
+             (940, 640, 1040, 522, 1150, 521),
+             (1260, 522, 1360, 630, 1385, 722),
+             (1375, 735), (1290, 746), (1125, 752), (985, 764), close=True)
+        set_fill(0xffffff); C.fill_preserve(); line()
+        k = 0.6 if expr == 1 else 1.0      # smaller pupils when startled
+        set_fill(C_OUT)
+        fill_ellipse(488, 580, 80 * k, 49 * k, D2R(-34))
+        fill_ellipse(1091, 636, 48 * k, 72 * k, D2R(-4))
+
+    # lashes beside the eyes
+    path((180, 527), (188, 505, 195, 494, 209, 486)); line()
+    path((206, 603), (230, 565, 265, 525, 306, 493)); line()
+    path((1340, 547), (1360, 565, 1375, 585, 1387, 605)); line()
+
+    # ---- mouth: black opening
+    path((207, 866),
+         (380, 930), (600, 1006), (800, 1045), (1000, 1076), (1158, 1096),
+         (1085, 1206),
+         (1040, 1270, 990, 1298, 930, 1301),
+         (800, 1300),
+         (620, 1270, 430, 1215, 345, 1180),
+         (290, 1140, 235, 1060, 210, 975), close=True)
+    fill(C_OUT)
+
+    # tongue, plus its little highlights
+    path((418, 1197), (560, 1208), (640, 1240), (715, 1257), (746, 1283),
+         (690, 1284), (580, 1262), (470, 1228), close=True); fill(C_LIP)
+    path((367, 1179), (385, 1192), (412, 1195)); line(14, 0xffffff)
+    path((590, 1228), (601, 1241)); line(14, 0xffffff)
+
+    # teeth: one white band, then the dividers
+    path((207, 866),
+         (357, 923), (550, 990), (740, 1032), (905, 1060), (1085, 1087), (1158, 1096),
+         (1070, 1210), (870, 1184), (715, 1145), (530, 1100), (340, 1048),
+         (215, 975), close=True)
+    set_fill(0xffffff); C.fill_preserve(); line()
+    for top, mid, bot in (((362, 920), (347, 975), (340, 1048)),
+                          ((550, 990), (535, 1040), (528, 1100)),
+                          ((742, 1032), (735, 1085), (716, 1142)),
+                          ((904, 1062), (885, 1110), (868, 1182)),
+                          ((1088, 1090), (1060, 1150), (1033, 1202))):
+        path(top, mid, bot); line(13)
+
+    # ---- mouth creases
+    path((108, 892), (125, 868, 165, 855, 207, 858), (270, 855), (355, 880)); line()
+    path((250, 848), (320, 836), (397, 835)); line(13)
+    path((355, 880), (420, 888), (487, 908)); line(13)
+    path((867, 942), (877, 962), (877, 1006)); line()
+    path((1171, 988), (1176, 1015), (1227, 1101), (1160, 1096)); line()
+    path((1143, 1005), (1172, 1032)); line(14, 0xffffff)
+
+    # crease and shadow under the mouth
+    path((600, 1323), (690, 1335), (795, 1335), (755, 1361), (685, 1362), close=True)
+    fill(C_SHADE)
+    path((492, 1283), (580, 1318), (640, 1350), (685, 1362), (755, 1361)); line()
+    path((600, 1323), (690, 1327), (795, 1335)); line(13)
 
     C.restore()
 
