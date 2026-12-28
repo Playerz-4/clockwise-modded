@@ -239,23 +239,20 @@ jobs:
         run: |
           git archive --format=zip --prefix=clockwise/ -o Clockwise-source.zip HEAD
           cat > notes.md <<'NOTES'
-          **Clockwise is by Cici. This is a mod of it.**
+          **Desktop pets for Windows, Mac, Linux, Android, Haiku and the web.**
+          Clockwise is by Cici. This is a mod of it.
 
-          | You have | Download |
-          |---|---|
-          | Windows (Intel/AMD) | Clockwise-windows-x64.zip |
-          | Windows on ARM | Clockwise-windows-arm64.zip |
-          | Windows installer (MSI) | Clockwise-windows-installer-x64.zip |
-          | Windows on ARM installer | Clockwise-windows-installer-arm64.zip |
-          | Mac (Intel or Apple Silicon) | Clockwise-macos-universal-intel-arm.zip |
-          | Linux x64 (Debian, Arch and others) | Clockwise-linux-x64-debian-arch.AppImage |
-          | Android phone or tablet (including Samsung DeX) | Clockwise-android.apk |
-          | Haiku | Clockwise-Haiku.zip |
-          | Web (WASM) | Clockwise-web-wasm.zip |
-          | Source code, all platforms | Clockwise-source.zip |
+          **Downloads** (under Assets below)
+          - Windows: `windows-x64.zip`
+          - Mac: `macos-universal-intel-arm.zip`
+          - Linux: `linux-x64-debian-arch.AppImage`
+          - Android and DeX: `android.apk`
+          - Also: Windows on ARM, MSI installers, Haiku, web, source
 
-          Android: open the APK and allow installing from that source, then allow "Display over other apps". To update, uninstall the old one first.
-          Linux: `chmod +x` the AppImage, then run it. Mac: the app is not notarized, so the first time right-click it and choose Open (or allow it in System Settings, Privacy & Security).
+          **First run**
+          - Android: allow installing from that source, then "Display over other apps". To update, uninstall the old one first.
+          - Linux: `chmod +x` the AppImage, then run it.
+          - Mac: right-click the app and choose Open (it isn't notarized).
           NOTES
           # Idempotent retries: drop any leftover release for this tag from an earlier attempt.
           gh release delete "$GITHUB_REF_NAME" --yes 2>/dev/null || true
