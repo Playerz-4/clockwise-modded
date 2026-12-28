@@ -107,6 +107,7 @@ static int start_gang(int kind, int lead);
 static void uq_end(Pet *p)
 {
     int was = p->uq;
+    if (was == UQ_BOP && !p->rb_on) p->angle = 0;
     p->uq = 0; p->gen++; p->hop = 0; p->shown_frame = -1; if (p->st != ST_BYE) p->alpha = 255;
     memset(p->bit, 0, sizeof p->bit);
     if (!has_extras(p)) { free(p->dress); p->dress = NULL; }                       /* nothing keeps a second picture around */
@@ -135,6 +136,12 @@ static int start_unique(Pet *p)
     }
     return 1;
 }
+static int start_bop(Pet *p)
+{
+    if (!uq_free(p)) return 0;
+    uq_begin(p, UQ_BOP); say(p, p->who == WHO_CIRCUIT ? L"yo watch this" : L"\x266a \x266b", 45);
+    return 1;
+}
 static int start_unique_any(Pet *p)
 {
     if (p->who == WHO_AADEN) {                          /* his one: tells Trey to work on jumpline (needs Trey close by) */
@@ -148,7 +155,7 @@ static int start_unique_any(Pet *p)
     if (p->who == WHO_YOTTSU && kind == UQ_YOYO && rnd(0, 1) && start_heli(p)) return 1;                                                     /* Yottsu's other one */
     if (kind == UQ_FAST) { if (ga_target(p, 700) < 0 || !start_gang(GX_YAMS, p->who)) return 0; say(p, L"YAM TIME!!", 45); return 1; }          /* Counterclockwise */
     if (kind == UQ_REBOOT) { if (ga_target(p, 700) < 0 || !start_gang(GX_LAPTOP, p->who)) return 0; say(p, L"booting RockOS...", 45); return 1; }
-    if (p->who == WHO_CIRCUIT && rnd(0, 1)) { uq_begin(p, UQ_BOP); say(p, L"yo watch this", 45); return 1; }                        /* Circuit's other one */
+    if (p->who == WHO_CIRCUIT && rnd(0, 1)) return start_bop(p);                        /* Circuit's other one */
     if (kind == UQ_SHOTGUN && ga_target(p, 700) >= 0 && start_gang(GX_SHOT, p->who)) { say(p, L"free lunch bro", 45); return 1; }
     if (!custom && kind == UQ_VISOR && rnd(0, 1) && start_fly(p)) return 1;                                                    /* Kai's other one */
     if (!custom && kind == UQ_LAPTOP && rnd(0, 1) && start_headhop(p)) return 1;                                               /* Trey's */
@@ -456,7 +463,8 @@ static int uq_step(Pet *p)
         int beat = t * 4 / sec, q = beat % 4; double u = fmod(t * 4.0 / sec, 1);
         p->frame = q < 2 ? XF_ANIM(AN_BOP, q) : XF_ANIM(AN_BOP2, q - 2);
         p->hop = q % 2 ? 0 : -4 * u * (1 - u) * 7 * s;
-        if (t == 4 * sec) say(p, p->who == WHO_CIRCUIT ? L"lowkey kinda cold with it" : L"woooo!", 50);
+        if (FS(p)->rigid || !p->lay[4 + (p->facing > 0)][L_TORSO]) { p->angle = 0.2 * sin((t * 4.0 / sec) * M_PI / 2); p->hop *= 1.8; }      /* all in one piece: rocks from side to side */
+        if (t == 4 * sec && p->who == WHO_CIRCUIT) say(p, L"lowkey kinda cold with it", 50);
         return t < 7 * sec; }
     case UQ_TV:                                         /* sits down in front of a little telly and laughs at it */
         p->frame = (t / 3) % 28 == 0 ? F_SIT_BLINK : F_SIT;
@@ -800,5 +808,7 @@ static void uq_tick(void)
     if (first || g_gun || uq_busy() >= 2) return;                              /* never more than two at once */
     int c[WHO_COUNT], n = 0;
     for (int i = 0; i < WHO_COUNT; i++) if (uq_free(&g_pets[i])) c[n++] = i;
-    if (n) start_unique(&g_pets[c[rand() % n]]);
+    if (!n) return;
+    Pet *p = &g_pets[c[rand() % n]];
+    if (rnd(0, 9) < 3) start_bop(p); else start_unique(p);                     /* anybody may just start dancing instead */
 }
