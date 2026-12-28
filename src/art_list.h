@@ -16,7 +16,7 @@
     X(11, JASON, "res/art/jason.bin", 1312709, 785195) \
     X(12, SETH, "res/art/seth.bin", 996265, 626456) \
     X(13, MACE, "res/art/mace.bin", 1336565, 792506) \
-    X(14, AFFECTION, "res/art/affection.bin", 1420980, 898912) \
+    X(14, AFFECTION, "res/art/affection.bin", 1389566, 897966) \
     X(15, ELENA, "res/art/elena.bin", 1475863, 880952) \
     X(16, CICI, "res/art/cici.bin", 1519422, 887366) \
     X(17, GABRIELLE, "res/art/gabrielle.bin", 1534775, 895070) \

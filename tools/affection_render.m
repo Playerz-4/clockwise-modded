@@ -1,4 +1,4 @@
-/* affection_render: draws Affection from their Roblox avatar: brown hair in a messy high ponytail, a wink and a tongue poking out,
+/* affection_render: draws Affection from their Roblox avatar: long brown hair worn down, a wink and a tongue poking out,
    a black and white frilled maid dress with little bows, white cuffs and long white socks.
    Same skeleton, poses and output as the other tools/_render.m files; writes src/affection_data.h.
      clang -fobjc-arc -framework Cocoa tools/affection_render.m -o /tmp/affection_render && /tmp/affection_render src/affection_data.h [sheet.png] */
@@ -150,11 +150,12 @@ static void draw_back(const Pose *P, const Skel *s)
 {
     if (ONLY >= 0 && ONLY != P_HEAD && ONLY != P_TORSO) return;
     in_head(s);
-    /* the ponytail: a burst of loose locks from the crown, then the long hair at the back */
-    static const Lock tail[] = { { 5, -14, 21, -23, 7, 4, C_HAIR2 }, { 4, -14, 15.6, -27.6, 7, 3, C_HAIR }, { 3, -14, 8, -29, 6.6, 2, C_HAIR2 }, { 6, -13, 23.4, -15, 7, 4, C_HAIR }, { 7, -12, 22.4, -5.6, 6.4, 4, C_HAIR2 }, { 2, -14, 1.4, -26.4, 5, 1, C_HAIR } };
-    if (ONLY != P_TORSO) locks(tail, 6, 0.95);
-    static const Lock back[] = { { 8, -4, 13.6, 21, 11, -2, C_HAIR2 }, { 3, 0, 6.6, 22, 11, 0, C_HAIR2 }, { -8, -4, -13, 19, 10, 2, C_HAIR2 }, { -3, 0, -7, 21, 10, 0, C_HAIR2 } };
-    if (ONLY != P_HEAD) locks(back, 4, 0.95);                             /* the long part rides on the body's layer */
+    /* long hair, worn down: it falls behind the shoulders to the waist */
+    static const Lock back[] = { { 9, -5, 19, 33, 11, -4, C_HAIR2 }, { -9, -5, -18.6, 31, 11, 4, C_HAIR2 }, { 7, -3, 13, 38, 12, -2, C_HAIR2 }, { -7, -3, -12.6, 36, 12, 2, C_HAIR2 }, { 2.6, 0, 5, 40, 12, 0, C_HAIR2 }, { -2.6, 0, -5, 39, 12, 0, C_HAIR2 } };
+    if (ONLY != P_HEAD) {                                                 /* the long part rides on the body's layer */
+        locks(back, 6, 0.95);
+        strand(12, 6, 16, 18, 17, 28, 1, C_HAIR); strand(-12, 6, -16, 17, -16.6, 26, 1, C_HAIR); strand(9.6, 12, 12, 24, 12, 33, 1, C_HAIR); strand(-9.6, 12, -12, 23, -11.8, 31, 1, C_HAIR);
+    }
     CGContextRestoreGState(C);
 }
 static void draw_head(const Pose *P, const Skel *s)
@@ -178,14 +179,12 @@ static void draw_head(const Pose *P, const Skel *s)
     }
     /* cap of hair, a swept fringe and long side locks */
     static const Lock mop[] = { { 0, -10.6, 0.1, -10.7, 16, 0, C_HAIR }, { -5.6, -9.8, -5.7, -9.9, 12.8, 0, C_HAIR }, { 5.6, -9.8, 5.7, -9.9, 12.8, 0, C_HAIR },
-        { 11, -6, 14.6, 17, 6.4, -2, C_HAIR }, { 11.4, -5, 10.4, 11, 5, -2, C_HAIR }, { -11, -6, -14.6, 15, 6.2, 2, C_HAIR }, { -11, -5, -10.4, 9, 4.6, 1.6, C_HAIR },
+        { 11, -7, 15.4, 25, 7.4, -3, C_HAIR }, { 11.4, -5, 11, 17, 5.4, -2, C_HAIR }, { -11, -7, -15.4, 23, 7.2, 3, C_HAIR }, { -11, -5, -11, 15, 5, 1.8, C_HAIR },
         { -9, -8, -11.4, -0.6, 5.6, 1.2, C_HAIR }, { -4, -9, -9, -2, 6.4, 2, C_HAIR }, { 1, -9, -3.4, -1.8, 6.4, 2, C_HAIR }, { 5.4, -9, 2, -2.2, 6.4, 1.8, C_HAIR }, { 9.4, -8, 9.4, 0, 5.6, -1, C_HAIR } };
     locks(mop, 12, 0.95);
     strand(-6, -9, -7.6, -6, -8.6, -2.8, 0.9, C_HAIR2); strand(-1.4, -9.4, -4, -6, -5.8, -2.8, 0.9, C_HAIR2); strand(3, -9.4, 0.8, -6, -0.8, -2.8, 0.9, C_HAIR2); strand(7, -9, 6, -6, 4.6, -3, 0.9, C_HAIR2);
-    strand(11.6, -5, 13, 4, 13.6, 12, 0.9, C_HAIR2); strand(-11.8, -5, -13, 4, -13.6, 11, 0.9, C_HAIR2);
+    strand(11.8, -6, 14.6, 6, 14.8, 18, 0.9, C_HAIR2); strand(-12, -6, -14.6, 6, -14.8, 16, 0.9, C_HAIR2); strand(13.6, -5, 16, 3, 16, 10, 1.1, C_HAIR3); strand(1, -17, 1.6, -14, 0.6, -11, 0.9, C_HAIR2);
     strand(-9, -12.4, -5.4, -16, -1, -15.4, 1.6, C_HAIR3); strand(5, -15.2, 8.6, -14, 10.4, -11, 1.3, C_HAIR3);
-    /* the tie at the foot of the ponytail */
-    block((V){ 1.6, -17.4 }, (V){ 7.6, -15.4 }, 2.6, 1.2, C_WHITE, 0.7);
     CGContextRestoreGState(C);
 }
 static void bow(double x, double y, double r)
