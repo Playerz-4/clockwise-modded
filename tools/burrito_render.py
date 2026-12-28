@@ -26,14 +26,12 @@ P_TORSO, P_HEAD, P_ARMF, P_ARMN, P_LEGF, P_LEGN, P_COUNT = range(7)
 J_H, J_N, J_P, J_EF, J_WF, J_EN, J_WN, J_KF, J_AF, J_KN, J_AN, J_COUNT = range(12)
 
 C_OUT = 0x15151a
-C_BODY = 0xffd35c        # warm tortilla
-C_SHADE = 0xf2b544
-C_PINK = 0xffa0a0
+C_BODY = 0x7cfb68        # the bright green circle face
+C_LIP = 0xa34a1c         # orange-brown lower lip
+C_PINK = 0xff6ad0
 
 CX, CY = 60.0, 96.0      # centre of the circle in grid units
-R = 30.0                 # radius
-OL = 1.15
-
+R = 30.0                 # radius (white ring included)
 C = None
 ONLY = -1
 
@@ -54,106 +52,215 @@ def set_fill(col):
     C.set_source_rgb(*rgb(col))
 
 
-def fill_ellipse(cx, cy, rx, ry):
+def set_stroke(col):
+    C.set_source_rgb(*rgb(col))
+
+
+def fill_ellipse(cx, cy, rx, ry, rot=0.0):
     C.new_path()
     C.save()
     C.translate(cx, cy)
+    C.rotate(rot)
     C.scale(rx, ry)
     C.arc(0, 0, 1, 0, 2 * math.pi)
     C.restore()
     C.fill()
 
 
-def disc(cx, cy, r, col, ol):
+def stroke_ellipse(cx, cy, rx, ry, rot, w):
     C.new_path()
-    C.arc(cx, cy, r + ol, 0, 2 * math.pi)
-    set_fill(C_OUT)
-    C.fill()
-    C.new_path()
-    C.arc(cx, cy, r, 0, 2 * math.pi)
-    set_fill(col)
-    C.fill()
+    C.save()
+    C.translate(cx, cy)
+    C.rotate(rot)
+    C.scale(rx, ry)
+    C.arc(0, 0, 1, 0, 2 * math.pi)
+    C.restore()
+    C.set_line_width(w)
+    set_stroke(C_OUT)
+    C.stroke()
 
 
-def eye(x, y, expr, blink):
-    set_fill(C_OUT)
-    if blink or expr == 4:
-        C.new_path()
-        C.move_to(x - 2.6, y)
-        C.line_to(x + 2.6, y)
-        C.set_line_width(1.6)
-        C.set_line_cap(cairo.LINE_CAP_ROUND)
-        C.stroke()
-    elif expr == 2:
-        C.new_path()
-        C.move_to(x - 2.6, y - 2.2)
-        C.line_to(x + 2.6, y)
-        C.line_to(x - 2.6, y + 2.2)
-        C.set_line_width(1.4)
-        C.set_line_cap(cairo.LINE_CAP_ROUND)
-        C.stroke()
-    elif expr == 5:
-        C.new_path()
-        C.move_to(x - 2.6, y + 1.4)
-        C.line_to(x, y - 1.8)
-        C.line_to(x + 2.6, y + 1.4)
-        C.set_line_width(1.4)
-        C.set_line_cap(cairo.LINE_CAP_ROUND)
-        C.stroke()
+def cubic(p0, p1, p2, p3, t):
+    u = 1 - t
+    return (u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0],
+            u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1])
+
+
+# The top edge of the grin, as two cubic segments from the left corner to the right corner (reference 360 px space,
+# centred on the face: the ring is r=180, the green face r=160).
+MOUTH_L = (-150.0, 14.0)
+TOP1 = (MOUTH_L, (-112.0, 40.0), (-56.0, 62.0), (-4.0, 68.0))
+TOP2 = ((-4.0, 68.0), (52.0, 74.0), (112.0, 64.0), (150.0, 42.0))
+
+
+def top_edge(t):
+    """Point on the upper lip, t in [0, 1]."""
+    if t < 0.5:
+        return cubic(*TOP1, t * 2)
+    return cubic(*TOP2, t * 2 - 1)
+
+
+def draw_face(expr, blink):
+    """The green grin face, drawn in reference coordinates: centred at 0,0, ring radius 180."""
+    # white border ring with a thin dark outer edge, then the green circle
+    C.new_path(); C.arc(0, 0, 177, 0, 2 * math.pi); set_fill(C_OUT); C.fill()
+    C.new_path(); C.arc(0, 0, 175, 0, 2 * math.pi); set_fill(0xffffff); C.fill()
+    C.new_path(); C.arc(0, 0, 160, 0, 2 * math.pi); set_fill(C_BODY); C.fill()
+
+    C.save()
+    C.new_path(); C.arc(0, 0, 160, 0, 2 * math.pi); C.clip()
+
+    closed = blink or expr == 4
+    if closed:
+        # sleeping / blinking: simple closed arcs where the big eyes were
+        for (x0, x1, yy) in ((-130, 8, -38), (60, 170, -42)):
+            C.new_path()
+            C.move_to(x0, yy + 8)
+            C.curve_to(x0 + (x1 - x0) * 0.3, yy - 10, x0 + (x1 - x0) * 0.7, yy - 10, x1, yy + 8)
+            C.set_line_width(7)
+            C.set_line_cap(cairo.LINE_CAP_ROUND)
+            set_stroke(C_OUT)
+            C.stroke()
     else:
-        r = 2.6 if expr == 1 else 1.8
+        # ---- left eye: white half-oval, black outline, slanted black pupil
         C.new_path()
-        C.arc(x, y, r, 0, 2 * math.pi)
-        C.fill()
+        C.move_to(-136, -10)
+        C.curve_to(-126, -56, -88, -84, -44, -82)
+        C.curve_to(-6, -80, 14, -52, 22, -24)
+        C.curve_to(0, -8, -36, -2, -78, -2)
+        C.curve_to(-104, -2, -126, -2, -136, -10)
+        C.close_path()
+        set_fill(0xffffff)
+        C.fill_preserve()
+        C.set_line_width(5.5)
+        C.set_line_join(cairo.LINE_JOIN_ROUND)
+        set_stroke(C_OUT)
+        C.stroke()
+        pw = 1.0 if expr == 1 else 0.0
+        set_fill(C_OUT)
+        fill_ellipse(-78 + 5 * pw, -46, 13.5 - 4 * pw, 24 - 8 * pw, D2R(-24))
+        # ---- right eye
+        C.new_path()
+        C.move_to(56, -24)
+        C.curve_to(62, -60, 86, -80, 116, -78)
+        C.curve_to(144, -76, 164, -54, 170, -26)
+        C.curve_to(162, -8, 140, -3, 112, -3)
+        C.curve_to(84, -3, 64, -10, 56, -24)
+        C.close_path()
+        set_fill(0xffffff)
+        C.fill_preserve()
+        C.set_line_width(5.5)
+        C.set_line_join(cairo.LINE_JOIN_ROUND)
+        set_stroke(C_OUT)
+        C.stroke()
+        set_fill(C_OUT)
+        fill_ellipse(116 + 4 * pw, -44, 12 - 4 * pw, 23 - 8 * pw, D2R(3))
+
+    # ---- the big grin: black mouth, white teeth along the top, orange lower lip
+    def mouth_path():
+        C.new_path()
+        C.move_to(*MOUTH_L)
+        C.curve_to(-112, 40, -56, 62, -4, 68)
+        C.curve_to(52, 74, 112, 64, 150, 42)
+        C.curve_to(146, 90, 110, 124, 54, 136)
+        C.curve_to(8, 146, -60, 140, -102, 116)
+        C.curve_to(-130, 98, -148, 58, -150, 14)
+        C.close_path()
+
+    mouth_path()
+    set_fill(C_OUT)
+    C.fill_preserve()
+    C.set_line_width(5.5)
+    C.set_line_join(cairo.LINE_JOIN_ROUND)
+    set_stroke(C_OUT)
+    C.stroke()
+
+    C.save()
+    mouth_path()
+    C.clip()
+
+    # orange-brown lower lip/tongue showing at the bottom of the mouth
+    set_fill(C_LIP)
+    fill_ellipse(-30, 110, 50, 12, D2R(-6))
+
+    # teeth: blocks hanging from the top lip, six across
+    N = 6
+    tooth_h = 42.0
+    for i in range(N):
+        t0 = 0.02 + 0.96 * i / N
+        t1 = 0.02 + 0.96 * (i + 1) / N
+        x0, y0 = top_edge(t0)
+        x1, y1 = top_edge(t1)
+        C.new_path()
+        C.move_to(x0 + 1.5, y0 - 8)
+        C.line_to(x1 - 1.5, y1 - 8)
+        C.line_to(x1 - 2.5, y1 - 8 + tooth_h)
+        C.line_to(x0 + 2.5, y0 - 8 + tooth_h)
+        C.close_path()
+        set_fill(0xffffff)
+        C.fill_preserve()
+        C.set_line_width(5.5)
+        C.set_line_join(cairo.LINE_JOIN_ROUND)
+        set_stroke(C_OUT)
+        C.stroke()
+        # thin inner tooth gap line so the teeth are separated cleanly
+        C.new_path()
+        C.move_to(x1, y1 - 8)
+        C.line_to(x1, y1 - 8 + tooth_h)
+        C.set_line_width(3.0)
+        set_stroke(C_OUT)
+        C.stroke()
+    C.restore()
+
+    # ---- wrinkle strokes (the meme's little black lines)
+    C.set_line_cap(cairo.LINE_CAP_ROUND)
+    C.set_line_width(4.5)
+    set_stroke(C_OUT)
+
+    def stroke_pts(pts):
+        C.new_path()
+        C.move_to(*pts[0])
+        for q in pts[1:]:
+            C.line_to(*q)
+        C.stroke()
+
+    # curved strokes above/left of the left eye
+    for pts in (((-146, -56), (-132, -72), (-114, -84)),
+                ((-142, -30), (-136, -42)),
+                ((24, -78), (36, -90))):
+        C.new_path()
+        C.move_to(*pts[0])
+        if len(pts) == 2:
+            C.line_to(*pts[1])
+        else:
+            a, p, b = pts
+            C.curve_to(a[0] + (p[0] - a[0]) * 0.5, a[1] + (p[1] - a[1]) * 0.5, p[0], p[1], *b)
+        C.stroke()
+
+    # crow's feet at the mouth corners
+    stroke_pts([(-150, 4), (-140, -8)])
+    stroke_pts([(-152, 16), (-164, 8)])
+    stroke_pts([(150, 30), (160, 18)])
+    stroke_pts([(148, 14), (162, 12)])
+    # smile crease under the mouth
+    stroke_pts([(-60, 136), (-48, 146), (-30, 152)])
+    stroke_pts([(44, 132), (32, 142)])
+
+    C.restore()
 
 
 def draw_burrito(expr, blink, sx, sy, heart=0, wave=0):
-    """Draw the circle at its current position (cx, cy), squashed by (sx, sy)."""
-    cx, cy, rx, ry = CX, CY, R * sx, R * sy
-    disc(cx, cy, rx if rx == ry else max(rx, ry), C_BODY, OL)
-    if rx != ry:
-        fill_ellipse(cx, cy, rx, ry)
-    # a belly band to suggest a wrapped tortilla
-    set_fill(C_SHADE)
+    """Draw the green grin face at the current position, squashed by (sx, sy)."""
+    cx, cy = CX, CY
     C.save()
-    C.new_path()
-    C.arc(cx, cy, rx * 0.94, 0.35, math.pi - 0.35)
-    C.set_line_width(2.0)
-    C.set_line_cap(cairo.LINE_CAP_ROUND)
-    C.stroke()
+    C.translate(cx, cy)
+    C.scale(R / 180.0 * sx, R / 180.0 * sy)
+    draw_face(expr, blink)
     C.restore()
-    # eyes
-    ex = rx * 0.42
-    ey = cy - ry * 0.12
-    eye(cx - ex, ey, expr, blink)
-    eye(cx + ex, ey, expr, blink)
-    # mouth
-    set_fill(C_OUT)
-    C.new_path()
-    if expr == 1:
-        C.arc(cx, cy + ry * 0.18, 3.0, 0, 2 * math.pi)
-        C.fill()
-    elif expr == 2:
-        C.move_to(cx - 4.0, cy + ry * 0.26)
-        C.line_to(cx - 2.0, cy + ry * 0.18)
-        C.line_to(cx, cy + ry * 0.26)
-        C.line_to(cx + 2.0, cy + ry * 0.18)
-        C.line_to(cx + 4.0, cy + ry * 0.26)
-        C.set_line_width(1.4)
-        C.set_line_cap(cairo.LINE_CAP_ROUND)
-        C.stroke()
-    else:
-        C.arc(cx, cy + ry * 0.10, 4.0, 0.18 * math.pi, 0.82 * math.pi)
-        C.set_line_width(1.4)
-        C.set_line_cap(cairo.LINE_CAP_ROUND)
-        C.stroke()
-    if expr == 5:
+
+    if expr == 5 or heart:
+        hx, hy = cx + R * sx + 6, cy - R * sy * 0.5 - 4 * (max(heart, 1) - 1)
         set_fill(C_PINK)
-        fill_ellipse(cx - ex - 1.5, ey + 4.5, 2.2, 1.3)
-        fill_ellipse(cx + ex + 1.5, ey + 4.5, 2.2, 1.3)
-    if heart:
-        hx, hy = cx + rx + 6, cy - ry * 0.5 - 4 * (heart - 1)
-        set_fill(0xff6ad0)
         C.new_path()
         C.move_to(hx, hy + 6)
         C.curve_to(hx - 10, hy - 1, hx - 5, hy - 8, hx, hy - 3)
@@ -162,12 +269,13 @@ def draw_burrito(expr, blink, sx, sy, heart=0, wave=0):
     if wave:
         # little motion arcs beside the circle
         set_fill(C_OUT)
-        C.new_path()
         for k in range(2):
-            C.arc(cx + rx + 4, cy, 6 + k * 4, -0.5 if wave > 0 else math.pi - 0.5,
+            C.new_path()
+            C.arc(cx + R * sx + 4, cy, 6 + k * 4, -0.5 if wave > 0 else math.pi - 0.5,
                   0.5 if wave > 0 else math.pi + 0.5)
             C.set_line_width(1.6)
             C.set_line_cap(cairo.LINE_CAP_ROUND)
+            set_stroke(C_OUT)
             C.stroke()
 
 
