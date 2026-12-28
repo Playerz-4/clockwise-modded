@@ -243,12 +243,11 @@ jobs:
           Clockwise is by Cici. This is a mod of it.
 
           **New in this version**
-          - Six new friends: Pac, Plum Gubby, Sebita, Does Bad Things Guy, Coconut and Aiden (Plum Gubby swears a lot)
-          - Circuit, Dew, Cici and Gabrielle have been redrawn
-          - Elena fishes, plays minesweeper and plays rhythm games. If she loses, she throws the tablet
-          - Seth reads a book, and sometimes throws it at someone
-          - Clicking the menu bar or tray icon opens the Clockwise window (Mac and Windows)
-          - Fixed legs being cut off when most characters sit, fall or dangle
+          - Four new friends: Cryogen, Elite Octagon, The Normal Guy and Gurt, each with their own special move
+          - Brandon, Kai, Playerz, Pierre and Rock have been redrawn, and Affection wears her hair down
+          - "Starts with app" can be on for as many friends as you like
+          - Pausing the mouse for a moment before letting go no longer ruins a throw
+          - Mac: the Clockwise window now shows up in Cmd+Tab
 
           **Downloads** (under Assets below)
           - Windows: `windows-x64.zip`
