@@ -95,7 +95,10 @@ jobs:
             Clockwise-linux-x64-debian-arch.AppImage
 
   macos:
-    runs-on: macos-15
+    # macos-15 is an arm64 runner and GitHub's arm64 macOS capacity is chronically saturated
+    # (queued jobs sit until cancelled). The Intel macOS pool is much more available, and
+    # build-macos.sh produces a universal arm64+x86_64 binary on either.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - name: Check the art is built in
