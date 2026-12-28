@@ -114,6 +114,10 @@ canvas.face{background:none;border-radius:0}
 .parts .drop{background:var(--bg);border-radius:10px;padding:14px 12px;display:flex;flex-direction:column;gap:8px}
 @media (max-width:640px){body{flex-direction:column}nav{width:100%;flex-direction:row;overflow:auto;border-right:0;border-bottom:1px solid #2c2c2c;padding:8px}
 nav h1,nav button svg{display:none}nav button{white-space:nowrap}main{padding:14px}}
+/* phones, and any screen made short by the keyboard: stack everything and scroll instead of squeezing */
+@media (max-width:640px),(max-height:560px){.fit{height:auto}.stage{flex:none;flex-direction:column}.side{width:auto;overflow:visible}
+.board{flex:none;min-height:160px}.editor{flex:none}.fit .editor textarea{flex:none;height:104px}.parts{grid-template-columns:1fr 1fr}
+.cats{grid-template-columns:52px 1fr}.foot{flex-wrap:wrap}}
 </style>
 </head>
 <body>
@@ -409,7 +413,8 @@ function pointer(cv, down, move, up) {
 }
 function cropCanvas() {
   const s = C.sheet, cv = newCanvas(s.width, s.height), g = cv.getContext('2d');
-  const k = Math.min(2, Math.max(240, innerWidth - 560) / s.width, Math.max(200, innerHeight - 210) / s.height);
+  const narrow = innerWidth <= 640;
+  const k = Math.min(2, (narrow ? innerWidth - 50 : Math.max(240, innerWidth - 560)) / s.width, (narrow ? 420 : Math.max(200, innerHeight - 210)) / s.height);
   cv.style.width = s.width * k + 'px'; cv.style.height = s.height * k + 'px';
   let poly = [];
   const paint = () => {
@@ -424,7 +429,7 @@ function cropCanvas() {
 }
 function rigCanvas() {
   const cv = newCanvas(W, H), g = cv.getContext('2d');
-  const tall = Math.max(240, Math.min(560, innerHeight - 210, (innerWidth - 570) * H / W));
+  const tall = innerWidth <= 640 ? Math.min(420, (innerWidth - 50) * H / W) : Math.max(240, Math.min(560, innerHeight - 210, (innerWidth - 570) * H / W));
   cv.style.width = tall * W / H + 'px'; cv.style.height = tall + 'px';
   const paint = () => {
     g.clearRect(0, 0, W, H);
@@ -676,8 +681,13 @@ function show(name) {
 document.querySelectorAll('nav button[data-tab]').forEach(b => b.onclick = () => { justSaved = -1; show(b.dataset.tab); send('state'); });
 if (embedded) { const c = $('#close'); c.style.display = 'block'; c.onclick = () => window.parent.cwCloseMenu(); }
 send('state');
-let resized = 0;
-window.onresize = () => { clearTimeout(resized); resized = setTimeout(() => S && tab === 'creator' && render(), 150); };
+let resized = 0, lastWidth = innerWidth;
+window.onresize = () => {
+  // on a touch screen the keyboard changes the height; redrawing then would replace the box being typed in and close it
+  if (innerWidth === lastWidth && matchMedia('(pointer:coarse)').matches) return;
+  lastWidth = innerWidth;
+  clearTimeout(resized); resized = setTimeout(() => S && tab === 'creator' && render(), 150);
+};
 setInterval(() => { if ((tab === 'friends' || tab === 'gallery') && S && !document.hidden) send('state'); }, 2000);
 </script>
 </body>
