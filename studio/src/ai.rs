@@ -13,7 +13,7 @@ const SWITCHES: [(i64, &str, &str); 11] = [
     (2, "Pets can see window names", "The titles of your open windows are sent along with what you say."),
     (4, "Pets can view window content", "Buttons and text in the window in front are sent too. Never password boxes."),
     (8, "Pets can do things for you", "Tell them what to do and they press buttons and type. Needs the two above."),
-    (16, "Ask me before they do it", "You see the list of clicks first. Best left on."),
+    (16, "No approval mode", "They click and type right away, without showing you the list first. They can get things wrong, so watch them. Stop is in their menu."),
     (1024, "Show off", "Backflips, grapples, wall kicks, cannonballs... a different way to every button. Off: they just jump there."),
     (128, "Stack up for high buttons", "If a button is too high, friends climb on each other."),
     (256, "Tricks when asked", "Wave, sit, hug, build a tower and so on."),
@@ -154,7 +154,7 @@ pub fn page(app: &mut App, ui: &mut Ui) {
     let sw = num(&a["sw"]);
     list(ui, |ui| {
         for (bit, name, about) in SWITCHES {
-            if explained(ui, name, about, sw & bit != 0) {
+            if explained(ui, name, about, (sw & bit != 0) != (bit == 16)) /* the engine's 16 is "ask first" */ {
                 app.link.send(format!("aisw {bit}"));
             }
         }

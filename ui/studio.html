@@ -297,7 +297,7 @@ const AI_SW = [
   [2, 'Pets can see window names', 'The titles of your open windows are sent along with what you say.'],
   [4, 'Pets can view window content', 'Buttons and text in the window in front are sent too. Never password boxes.'],
   [8, 'Pets can do things for you', 'Tell them what to do and they press buttons and type. Needs the two above.'],
-  [16, 'Ask me before they do it', 'You see the list of clicks first. Best left on.'],
+  [16, 'No approval mode', 'They click and type right away, without showing you the list first. They can get things wrong, so watch them. Stop is in their menu.'],
   [1024, 'Show off', 'Backflips, grapples, wall kicks, cannonballs... a different way to every button. Off: they just jump there.'],
   [128, 'Stack up for high buttons', 'If a button is too high, friends climb on each other.'],
   [256, 'Tricks when asked', 'Wave, sit, hug, build a tower and so on.'],
@@ -339,7 +339,8 @@ function aiSync(fields) {
   $('#ai-key').placeholder = a.key ? 'Saved, ends in ' + a.key : 'Paste your key';
   $('#ai-forget').style.display = a.key ? '' : 'none';
   $('#ai-note').textContent = a.note || (a.key ? 'Key saved.' : 'Put in a key, or get a free one with the button above.');
-  document.querySelectorAll('#ai .switch').forEach(b => { const on = !!(a.sw & b.dataset.bit); b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+  document.querySelectorAll('#ai .switch').forEach(b => { const on = !!(a.sw & b.dataset.bit) !== (b.dataset.bit === '16');       /* the engine's 16 is "ask first" */
+    b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
   $('#ai-caps').textContent = a.caps & 4 ? (a.caps & 2 ? '' : 'Pets cannot read window content here' + (window.cwAndroid ? ' yet: allow Accessibility in Permissions.' : ': the accessibility service (at-spi) is not installed.'))
     : window.cwAndroid ? 'To see and press things they need Accessibility: allow it in Permissions.' : S.mac ? 'To see and press things they need Accessibility: System Settings, Privacy and Security, Accessibility, Clockwise.' : 'On Wayland no program may look at or press things in other windows, so here they can only talk. Log in with an X11 session to use the rest.';
   const w = $('#ai-who'), out = S.friends.filter(f => f.out), key = out.map(f => f.who).join();

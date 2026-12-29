@@ -713,6 +713,8 @@ static const char *ai_request(const char *req, const char *body)
         if ((a & (AI_NAMES | AI_CONTENT)) && !(g_ai.sw & a)) g_ai.sw &= ~AI_ACT;
         if ((a & AI_CONTENT) && (g_ai.sw & AI_CONTENT)) g_ai.sw |= AI_NAMES;
         if ((a & AI_NAMES) && !(g_ai.sw & AI_NAMES)) g_ai.sw &= ~AI_CONTENT;
+        if (a == AI_ASK && !(g_ai.sw & AI_ASK)) g_ai.sw |= AI_ACT | AI_NAMES | AI_CONTENT;      /* "without asking" is nothing without doing */
+        if (!(g_ai.sw & AI_ACT)) g_ai.sw |= AI_ASK;                  /* and has to be picked anew each time that is switched on */
         ini_put(L"AI", L"switches", g_ai.sw);
     } else if (!strncmp(req, "aiurl", 5)) {
         if ((err = ai_plain(body, v, sizeof v))) return err;
