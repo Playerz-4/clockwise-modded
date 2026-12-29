@@ -397,13 +397,21 @@ static void wound_draw(uint32_t *dst, int stride, const int clip[4], const Wound
 /* ---------------------------------------------------------------- guns */
 /* imp: impulse on the part that is hit (the whole body weighs 1), shove: speed given to every part (px/s) */
 typedef struct { const wchar_t *name; float dmg, imp, shove, power; int drops, pellets, rate; } Weapon;
-enum { GUN_PISTOL, GUN_SHOTGUN, GUN_MACHINE, GUN_COUNT };
+enum { GUN_PISTOL, GUN_SHOTGUN, GUN_MACHINE, GUN_KNIFE, GUN_COUNT };
 static const Weapon WEAPONS[GUN_COUNT] = {
     /* name            damage impulse shove spray drops pellets ticks-between-shots (0 = one per click) */
     { L"Pistol",       1.00f,  430,    80, 1.00f, 26, 1, 0 },
     { L"Shotgun",      2.00f,  950,   260, 1.35f, 16, 4, 0 },
     { L"Machine gun",  0.34f,  190,    30, 0.80f, 10, 1, 3 },
+    { L"Knife",        0.60f,  150,    35, 0.75f, 18, 1, 0 },
 };
+/* the knife's sound: a swish and a dull thud. nz: noise, lp: the same, softer */
+static float knife_sample(float t, float nz, float lp)
+{
+    float sw = t < 0.09f ? sinf(3.14159f * t / 0.09f) : 0, u = t - 0.08f;
+    float th = u > 0 ? sinf(6.2832f * 92.0f * u) * expf(-u * 38.0f) * 0.9f + lp * expf(-u * 30.0f) * 1.2f : 0;
+    return (nz - lp) * sw * sw * 0.22f + th;
+}
 
 static void wound_add(Wound *ws, int *n, const Wound *w)
 {

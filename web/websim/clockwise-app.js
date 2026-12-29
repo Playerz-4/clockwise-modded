@@ -3,12 +3,12 @@
   const $ = s => document.querySelector(s);
   const make = html => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
   document.head.append(make(`<style>
-    #clockwise-app{left:calc(7% + 60px);top:calc(7% + 40px);width:min(900px,calc(90% - 60px));z-index:2}
+    #clockwise-app{z-index:2}
+    @media (min-width:701px){#clockwise-app{left:calc(4% + 40px);top:calc(3% + 16px);width:min(1280px,calc(94% - 50px));height:min(900px,calc(94% - 80px));max-width:none;max-height:none}}
     #clockwise-app .wm-body{padding:0!important;display:grid;place-items:center;background:#1b1b1b!important}
     #clockwise-app iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
     .cw-face{display:block;width:28px;height:28px;border-radius:50%;box-sizing:border-box;border:3px solid #3f6aa8;background:linear-gradient(#d33,#d33) 50% 22%/2px 9px no-repeat,linear-gradient(90deg,#d33,#d33) 78% 50%/8px 2px no-repeat,#f4f4f4}
     .kde-wicon .cw-face{width:16px;height:16px;border-width:2px;background-size:1px 5px,4px 1px,auto}
-    @media (max-width:700px){#clockwise-app{z-index:2}}
   </style>`));
   const win = make(`<section class="wm-win" id="clockwise-app" data-focused aria-label="Clockwise">
     <header class="wm-title kde-title"><button class="kde-wicon" title="Clockwise" aria-label="Clockwise"><span class="cw-face"></span></button><span class="kde-title-text">Clockwise</span>
@@ -102,4 +102,89 @@
     if (!m && hooked) { hooked = null; body.querySelector('iframe')?.remove(); body.firstElementChild.textContent = 'Clockwise was closed. Reload the page to bring it back.'; }
   }, 250);
   paint();
+})();
+
+// Takes Websim's own logo and close button off the page.
+(() => {
+  'use strict';
+
+  const SELECTOR = [
+    '#websim-logo-container',
+    'a[id*="websim-logo"]',
+    '[id="websim-close-button"]',
+    '[id="websim-logo"]',
+    'a.show[href*="websim.com"]'
+  ].join(',');
+
+  const HIDE_CSS = `
+    ${SELECTOR} {
+      display: none !important;
+      visibility: hidden !important;
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+  `;
+
+  function installStyle(root) {
+    if (!root) return;
+    const target = root.nodeType === 9 ? (root.head || root.documentElement) : (root.host ? root : null);
+    if (!target || target.querySelector('#urlsim-watermark-killer-style')) return;
+
+    const style = document.createElement('style');
+    style.id = 'urlsim-watermark-killer-style';
+    style.textContent = HIDE_CSS;
+    target.appendChild(style);
+  }
+
+  function removeWatermark(root = document) {
+    try {
+      installStyle(root);
+      const elements = root.querySelectorAll(SELECTOR);
+      for (let i = 0; i < elements.length; i++) {
+        elements[i].remove();
+      }
+    } catch (error) {}
+  }
+
+  const observedRoots = new WeakSet();
+  function observeRoot(root) {
+    if (!root || observedRoots.has(root)) return;
+    observedRoots.add(root);
+    removeWatermark(root);
+
+    let timeout = null;
+    const observer = new MutationObserver((mutations) => {
+      // Prevent running immediately if we are already processing
+      if (timeout) return;
+      timeout = setTimeout(() => {
+        timeout = null;
+        removeWatermark(root);
+      }, 100);
+    });
+
+    observer.observe(root, { childList: true, subtree: true });
+  }
+
+  // Hook into shadow DOM safely
+  const attachShadow = Element.prototype.attachShadow;
+  if (attachShadow) {
+    Element.prototype.attachShadow = function (init) {
+      const shadowRoot = attachShadow.call(this, init);
+      if (shadowRoot) observeRoot(shadowRoot);
+      return shadowRoot;
+    };
+  }
+
+  // Initial cleanup
+  installStyle(document);
+  removeWatermark();
+  observeRoot(document);
+
+  // Traverse existing shadow roots without locking the thread
+  const allElements = document.querySelectorAll('*');
+  for (let i = 0; i < allElements.length; i++) {
+    if (allElements[i].shadowRoot) {
+      observeRoot(allElements[i].shadowRoot);
+    }
+  }
 })();

@@ -17,6 +17,7 @@ nav button{display:flex;align-items:center;gap:10px;border:0;background:none;tex
 nav button svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 nav button:hover{background:var(--card);color:var(--ink)}
 nav button.on{background:var(--raised);color:var(--ink)}
+nav button[data-tab=mods].note i{background:#ff4d4d;color:#fff}
 nav button i{display:none;margin-left:auto;min-width:18px;height:18px;border-radius:9px;background:var(--strong);color:var(--on-strong);font:700 11.5px/18px system-ui,sans-serif;text-align:center}
 nav button.note i{display:block}
 #permtab{display:none}
@@ -83,6 +84,13 @@ canvas.face{background:none;border-radius:0}
 .field+.field{border-top:1px solid var(--line)}
 .field input{width:100%;min-width:0}
 .free{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:linear-gradient(100deg,#22563a,#2b6f63 60%,#2f6f8a);border-radius:12px;padding:15px 18px;margin-bottom:12px;color:#fff}
+.aihead{display:flex;align-items:center;gap:14px}
+.aihead div{flex:1}
+.aihead b{display:block;font-size:16px}
+.aihead i{width:10px;height:10px;border-radius:50%;flex:none}
+.aiall{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:24px 2px 8px}
+.aiall h3{margin:0;flex:1 1 160px;font-size:17px}
+button:disabled{opacity:.45;cursor:default}
 .free:hover{background:linear-gradient(100deg,#286645,#338274 60%,#3882a2)}
 .free b{display:block;font-size:15.5px}
 .free span{flex:1}
@@ -171,6 +179,7 @@ nav h1,nav button svg{display:none}nav button{white-space:nowrap}main{padding:14
   <button data-tab="physics"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Physics</button>
   <button data-tab="gallery"><svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>My characters</button>
   <button data-tab="creator"><svg viewBox="0 0 24 24"><path d="M15 4l5 5L9 20H4v-5zM13 6l5 5"/></svg>Character creator</button>
+  <button data-tab="mods"><svg viewBox="0 0 24 24"><path d="M10 4a2 2 0 0 1 4 0v2h4v4h-2a2 2 0 0 0 0 4h2v6H6v-6h2a2 2 0 0 0 0-4H6V6h4z"/></svg>Mods<i>!</i></button>
   <button data-tab="updates"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 3v5h-5"/></svg>Updates<i>1</i></button>
   <button data-tab="credits"><svg viewBox="0 0 24 24"><path d="M12 20s-8-4.7-8-10.5A4.5 4.5 0 0 1 12 6.700a4.500 4.500 0 0 1 8 2.800C20 15.300 12 20 12 20z"/></svg>Credits</button>
   <button id="close">Close</button>
@@ -209,7 +218,8 @@ async function send(req) {
     const r = await call(req);
     if (r.error) { toast(r.error); return false; }
     const same = req === 'state' && JSON.stringify(r) === JSON.stringify(S);
-    took(r); if (tab !== 'creator' && !same) render();
+    took(r); const typing = req === 'state' && tab === 'mods' && /^(INPUT|SELECT)$/.test((document.activeElement || {}).tagName);
+    if (tab !== 'creator' && !same && !typing) render();
     return true;
   } catch (e) { toast('Clockwise is not answering. Is it still running?'); return false; }
 }
@@ -243,6 +253,8 @@ function took(r) {
   S = r;
   const up = document.querySelector('[data-tab=updates]');
   up.classList.toggle('note', !!r.up && (r.up.st === 3 || r.up.st === 6));
+  document.querySelector('[data-tab=mods]').classList.toggle('note', (r.mods || []).some(m => m.on && m.err));
+  if (r.mac && !window.cwAndroid) { const t = $('#permtab'); t.classList.add('show'); t.classList.toggle('note', macNeeds(r).length > 0); }
   if (front !== null && r.front !== front) window.focus();
   front = r.front;
   if (r.goto && r.goto !== tab) show(r.goto);
@@ -264,7 +276,22 @@ function permission(name, text, ok, req, must) {
   if (must && !ok) e.insertAdjacentHTML('afterbegin', mark);
   return e;
 }
+/* macOS: what each permission is for, and which of them is missing for something that is switched on */
+const macNeeds = s => [!s.mac.ax && (s.winmove || s.ai && s.ai.sw & 12) && 'ax', !s.mac.rec && s.ai && s.ai.sw & 2050 && 'rec'].filter(Boolean);
+function pageMac() {
+  const m = S.mac, need = macNeeds(S);
+  const row = (id, name, text, ok, button) => { const e = permission(name, text, ok, '', need.includes(id)), b = e.querySelector('button'); if (b) { b.textContent = button || 'Open settings'; b.onclick = () => send('perm ' + id); } return e; };
+  return [head('Permissions', el('button', { onclick: () => send('state') }, 'Check again')),
+    el('p', { className: 'dim' }, 'macOS asks before a program may do these things. Everything else works without them.'),
+    el('div', { className: 'card list' + (need.length ? ' warn' : '') },
+      row('ax', 'Accessibility', 'So they can push, pull and climb your windows, and read, press and type if you switch that on in Pet AI.', m.ax),
+      row('rec', 'Screen Recording', 'Called Screen and System Audio Recording on newer Macs. For the names of your windows and for "Pets can look at the screen" in Pet AI. Nothing is recorded or saved.', m.rec),
+      row('note', 'Notifications', 'To hear about new versions.', m.note === 1, m.note === 2 ? 'Open settings' : 'Allow')),
+    el('div', { className: 'card' }, el('b', {}, 'How'), el('ol', { className: 'dim', style: 'margin:8px 0 0;padding-left:22px;line-height:1.7' },
+      ['Press Open settings and switch Clockwise on in the list.', 'After Screen Recording, quit Clockwise and open it again: macOS only tells it then.', 'It is on but still not allowed here? Take Clockwise out of the list with the minus button and press Open settings again.', 'Clockwise is not in the list? Press the plus button there and pick it in Applications.'].map(t => el('li', {}, t))))];
+}
 function pagePerms() {
+  if (S && S.mac && !window.cwAndroid) return pageMac();
   if (!A) return [head('Permissions')];
   return [head('Permissions'),
     el('h4', {}, 'Needed'),
@@ -311,6 +338,14 @@ const AI_SW = [
   [128, 'Stack up for high buttons', 'If a button is too high, friends climb on each other.'],
   [256, 'Tricks when asked', 'Wave, sit, hug, build a tower and so on.'],
   [64, 'Memory', 'Each of them keeps a notebook of their own and sees the last 200 things you two said. Off: nothing is written down or looked at.']];
+const AI_GROUPS = [['Talking', [1, 512, 32]], ['What they can see', [2, 4, 2048]], ['What they can do', [8, 16, 1024, 128, 256]], ['Memory', [64]]];
+let aiSureT = 0;
+/* everything at once includes clicking without asking, so the first press only says so */
+async function aiAllOn() {
+  const b = $('#ai-allon'), note = $('#ai-sure'), calm = () => { clearTimeout(aiSureT); aiSureT = 0; const x = $('#ai-allon'); if (x) { x.textContent = 'Turn everything on'; $('#ai-sure').hidden = true; } };
+  if (aiSureT) { calm(); if (await send('aiall 1')) toast('Everything is on'); return; }
+  b.textContent = 'Yes, everything'; note.hidden = false; aiSureT = setTimeout(calm, 8000);
+}
 const aiSave = {};
 /* the text on the clipboard; null: the browser does not let us look */
 async function clipText() {
@@ -334,14 +369,17 @@ function pageAI() {
   };
   const box = el('div', { id: 'ai' },
     head('Pet AI'),
-    el('button', { className: 'free', onclick: () => tutorial(1) }, el('span', {}, el('b', {}, 'Need a free API?'), el('small', {}, 'A short guide with pictures. It takes about two minutes.')), el('i', { className: 'arrow' })),
+    el('div', { className: 'card aihead' }, el('i', { id: 'ai-dot' }), el('div', {}, el('b', { id: 'ai-stand' }), el('span', { className: 'dim', id: 'ai-count' })), el('button', { id: 'ai-how', onclick: () => tutorial(1) }, 'How to get a key')),
+    el('button', { id: 'ai-free', className: 'free', onclick: () => tutorial(1) }, el('span', {}, el('b', {}, 'Need a free API?'), el('small', {}, 'A short guide with pictures. It takes about two minutes.')), el('i', { className: 'arrow' })),
+    el('h4', {}, 'Connection'),
     el('div', { className: 'card list' },
       field('url', 'API URL', 'aiurl', 'https://www.freeai.com/api/v1'), field('key', 'API key', 'aikey', 'Paste your key'), field('model', 'Model', 'aimodel', ''),
       el('div', { className: 'setting' }, el('span', { id: 'ai-note', className: 'dim' }), el('div', { className: 'row', style: 'flex:none' }, el('button', { id: 'ai-forget', onclick: () => send('aikey\n') }, 'Forget key'), el('button', { className: 'pri', onclick: async () => { for (const id of ['url', 'key', 'model']) await aiSave[id](); send('aitest'); } }, 'Test')))),
     window.cwAndroid && el('div', { className: 'card warn', id: 'ai-missing' }),
-    el('h4', {}, 'What they may do'),
-    el('div', { className: 'card list' }, AI_SW.map(([bit, name, text]) => el('div', { className: 'setting' }, el('span', {}, name, el('small', {}, text)),
-      el('button', { className: 'switch', role: 'switch', 'aria-label': name, 'data-bit': bit, onclick: () => send('aisw ' + bit) })))),
+    el('div', { className: 'aiall' }, el('h3', {}, 'What they may do'), el('button', { id: 'ai-allon', onclick: aiAllOn }, 'Turn everything on'), el('button', { id: 'ai-alloff', onclick: async () => { if (await send('aiall 0')) toast('Everything is off'); } }, 'Turn everything off')),
+    el('p', { className: 'dim', id: 'ai-sure', hidden: true, style: 'color:#f0b45a;margin:0 2px' }, 'Everything means they can see your screen, and click and type without asking first. Press again if that is fine.'),
+    AI_GROUPS.map(([title, bits]) => [el('h4', {}, title), el('div', { className: 'card list' }, AI_SW.filter(x => bits.includes(x[0])).sort((x, y) => bits.indexOf(x[0]) - bits.indexOf(y[0])).map(([bit, name, text]) => el('div', { className: 'setting' }, el('span', {}, name, el('small', {}, text)),
+      el('button', { className: 'switch', role: 'switch', 'aria-label': name, 'data-bit': bit, onclick: () => send('aisw ' + bit) }))))]).flat(),
     el('div', { className: 'card list' }, el('div', { className: 'setting' }, el('span', {}, 'Memory files', el('small', {}, 'Everyone has two text files that only they see: treymemory.txt is what Trey wrote down, treychat.txt is what you two said.')),
       el('div', { className: 'row', style: 'flex:none' }, !window.cwAndroid && el('button', { onclick: () => send('aifolder') }, 'Open folder'),
         el('button', { onclick: async e => { const b = e.currentTarget; if (b.dataset.sure) { delete b.dataset.sure; b.textContent = 'Forget all'; if (await send('aiforget')) toast('They forgot everything.'); } else { b.dataset.sure = 1; b.textContent = 'Really? All of them forget'; setTimeout(() => { delete b.dataset.sure; b.textContent = 'Forget all'; }, 5000); } } }, 'Forget all')))),
@@ -360,9 +398,15 @@ function aiSync(fields) {
   $('#ai-note').textContent = a.note || (a.key ? 'Key saved.' : 'Put in a key, or get a free one with the button above.');
   document.querySelectorAll('#ai .switch').forEach(b => { const on = !!(a.sw & b.dataset.bit) !== (b.dataset.bit === '16');       /* the engine's 16 is "ask first" */
     b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+  const on = AI_SW.filter(([bit]) => !!(a.sw & bit) !== (bit === 16)).length;
+  $('#ai-dot').style.background = a.key ? 'var(--live)' : '#e8a33d';
+  $('#ai-stand').textContent = a.key ? 'Your pets can think' : 'One thing is missing: a key';
+  $('#ai-count').textContent = a.key ? on + ' of ' + AI_SW.length + ' switches are on. ' + (window.cwAndroid ? 'Press and hold' : 'Right-click') + ' a pet and pick Talk to.' : 'It is free. The guide below shows where to get one.';
+  $('#ai-how').style.display = a.key ? '' : 'none'; $('#ai-free').style.display = a.key ? 'none' : '';
+  $('#ai-allon').disabled = on === AI_SW.length; $('#ai-alloff').disabled = !on;
   aiMissing();
   $('#ai-caps').textContent = a.caps & 4 ? (a.caps & 2 ? '' : 'Pets cannot read window content here' + (window.cwAndroid ? ' yet: allow Accessibility in Permissions.' : ': the accessibility service (at-spi) is not installed.'))
-    : window.cwAndroid ? 'To see and press things they need Accessibility: allow it in Permissions.' : S.mac ? 'To see and press things they need Accessibility: System Settings, Privacy and Security, Accessibility, Clockwise.' : 'On Wayland no program may look at or press things in other windows, so here they can only talk. Log in with an X11 session to use the rest.';
+    : window.cwAndroid ? 'To see and press things they need Accessibility: allow it in Permissions.' : S.mac ? 'To see and press things they need Accessibility: allow it in Permissions.' : 'On Wayland no program may look at or press things in other windows, so here they can only talk. Log in with an X11 session to use the rest.';
 }
 
 /* ---------- the tutorial: how to get a free key ---------- */
@@ -388,6 +432,44 @@ async function tutorial(n) {
 }
 
 /* ---------- updates and credits ---------- */
+/* ---------- mods ---------- */
+const modSend = (what, ...lines) => send(what + '\n' + lines.join('\n'));
+function modOption(m, o) {
+  const set = v => modSend('modset', m.id, o.id, v);
+  let c;
+  if (o.kind === 'switch') c = el('button', { className: 'switch' + (o.value ? ' on' : ''), role: 'switch', 'aria-checked': String(o.value), 'aria-label': o.name, onclick: () => set(o.value ? 0 : 1) });
+  else if (o.kind === 'choice') { c = el('select', { 'aria-label': o.name, onchange: e => set(e.target.value) }, o.choices.map(x => el('option', { value: x }, x))); c.value = o.value; }
+  else if (o.kind === 'number') {
+    const n = el('b', { style: 'min-width:44px;text-align:right' }, String(o.value));
+    c = el('span', { className: 'row', style: 'flex:none' }, el('input', { type: 'range', 'aria-label': o.name, min: o.min, max: o.max, step: o.step, value: o.value, oninput: e => { n.textContent = e.target.value; }, onchange: e => set(e.target.value) }), n);
+  } else c = el('input', { type: 'text', 'aria-label': o.name, value: o.value, style: 'flex:none;width:200px', onchange: e => set(e.target.value.replace(/\n/g, ' ')) });
+  return el('div', { className: 'setting' }, el('span', {}, o.name, o.about && el('small', {}, o.about)), c);
+}
+async function importMod(file) {
+  if (!/\.lua$/i.test(file.name)) return toast('A mod is a file that ends in .lua');
+  if (file.size > 1e6) return toast('That file is too big to be a mod.');
+  const all = new Uint8Array(await file.arrayBuffer()); let bin = '';
+  for (let i = 0; i < all.length; i += 32768) bin += String.fromCharCode.apply(null, all.subarray(i, i + 32768));
+  if (await send('modadd\n' + file.name + '\n' + btoa(bin))) toast(file.name + ' is in.');
+}
+let modArmed = '';
+function pageMods() {
+  if (!S.mods) return [head('Mods'), el('div', { className: 'card' }, 'Mods work in the app for Windows, Mac, Linux and Android, not in the browser version.')];
+  const pick = el('input', { type: 'file', style: 'display:none', onchange: e => { const f = e.target.files[0]; e.target.value = ''; if (f) importMod(f); } });
+  return [head('Mods', el('button', { className: 'pri', onclick: () => pick.click() }, 'Add a mod'), !window.cwAndroid && el('button', { onclick: () => send('modfolder') }, 'Open folder'), el('button', { onclick: () => send('modhelp') }, 'How to make one')), pick,
+    el('p', { className: 'dim' }, 'A mod is a small .lua file that teaches your friends something new. Mods can do anything with the pets and nothing with your computer: no files, no internet, no clicking or typing.'),
+    !S.mods.length && el('div', { className: 'card' }, el('b', {}, 'No mods yet'), el('p', { className: 'dim' }, 'Try one of the examples below' + (window.cwAndroid ? '.' : ', or put a .lua file in the mods folder. It starts right away.'))),
+    S.mods.map(m => el('div', { className: 'card' + (m.on && m.err ? ' warn' : '') },
+      el('div', { className: 'setting' }, el('span', {}, m.name + (m.version ? ' ' + m.version : ''), el('small', {}, [m.about, m.author && 'by ' + m.author].filter(Boolean).join(' ') || m.id)),
+        el('button', { className: 'switch' + (m.on ? ' on' : ''), role: 'switch', 'aria-checked': String(!!m.on), 'aria-label': m.name, onclick: () => modSend('modtog', m.id) })),
+      m.on && m.err && el('p', { style: 'overflow-wrap:anywhere;margin:6px 0' }, m.err),
+      m.on && m.opts.length > 0 && el('div', { className: 'list' }, m.opts.map(o => modOption(m, o))),
+      !m.dir && el('div', { className: 'row', style: 'justify-content:flex-end' }, el('button', { onclick: () => { if (modArmed === m.id) { modArmed = ''; modSend('moddel', m.id); } else { modArmed = m.id; render(); toast('Press again to delete the file ' + m.id + '.lua for good.'); } } }, modArmed === m.id ? 'Sure?' : 'Delete')))),
+    S.modex.some(x => !x.have) && el('h4', {}, 'Examples'),
+    S.modex.some(x => !x.have) && el('div', { className: 'card list' }, S.modex.map((x, i) => !x.have && el('div', { className: 'setting' }, el('span', {}, x.name, el('small', {}, x.about)), el('button', { onclick: () => send('modex ' + i) }, 'Add')))),
+    S.modlog.length > 0 && el('h4', {}, 'What they said'),
+    S.modlog.length > 0 && el('pre', { className: 'card', id: 'modlog', style: 'white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto;font-size:12px;margin:0' }, S.modlog.slice().reverse().join('\n'))];
+}
 function pageUpdates() {
   const u = S.up;
   if (!u) return [head('Updates'), el('div', { className: 'card' }, 'The browser version is always the newest one.')];
@@ -924,7 +1006,7 @@ function render() {
   if (window.cwAndroid && !(A && A.running) && tab !== 'perms' && tab !== 'credits') { if (A) m.replaceChildren(el('div', { className: 'wrap' }, pageOff())); return; }
   if (!S && tab !== 'perms' && tab !== 'credits') return;
   if (tab === 'ai' && S.ai && $('#ai')) { aiSync(); return; }
-  const page = { friends: pageFriends, general: pageGeneral, play: pagePlay, physics: pagePhysics, gallery: pageGallery, creator: pageCreator, ai: pageAI, updates: pageUpdates, credits: pageCredits, perms: pagePerms }[tab];
+  const page = { friends: pageFriends, general: pageGeneral, play: pagePlay, physics: pagePhysics, gallery: pageGallery, creator: pageCreator, ai: pageAI, updates: pageUpdates, mods: pageMods, credits: pageCredits, perms: pagePerms }[tab];
   m.replaceChildren(tab === 'creator' ? page() : el('div', { className: 'wrap' }, page()));
   m.scrollTop = y;
   if (S) loadFaces();

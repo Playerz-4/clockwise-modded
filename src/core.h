@@ -81,6 +81,8 @@ static double g_dt = 1.0 / 60.0;     /* simulated seconds per frame (slow motion
 #include "skulldude_data.h" /* tools/skulldude_render.m */
 #include "bread_data.h" /* tools/bread_render.m */
 #include "sbutton_data.h" /* tools/sbutton_render.m */
+#include "websimbot_data.h" /* tools/websimbot_render.m */
+#include "sarah_data.h" /* tools/sarah_render.m */
 #include "aiden_data.h"   /* tools/aiden_render.m */
 #include "playerz_data.h"  /* Playerz: tools/playerz_render.m */
 #include "dew_data.h"      /* Dew: tools/dew_render.m */
@@ -106,9 +108,11 @@ static double g_dt = 1.0 / 60.0;     /* simulated seconds per frame (slow motion
 enum { IDM_SAY = 100, IDM_WAVE, IDM_SIT, IDM_FOLLOW, IDM_HEAD, IDM_TINY, IDM_MEDIUM, IDM_BIG,
        IDM_BYE_ONE, IDM_BYE_ALL, IDM_JUMP, IDM_HANG, IDM_EDGE, IDM_ACC_CLEAR, IDM_CUSTOM_LOAD, IDM_CUSTOM_DEL,
        IDM_GUN, IDM_GUNSND, IDM_CLEAN, IDM_REVIVE, IDM_PATCH, IDM_REVIVE_ALL, IDM_CGRAB,
-       IDM_BRING = 200, IDM_SET = 300, IDM_ACT = 400, IDM_ACC = 500, IDM_CSLOT = 600, IDM_CSIZE = 610, IDM_WEAPON = 620, IDM_BYE_OTHERS = 701, IDM_MAKE_DEFAULT = 702, IDM_DISCORD = 703, IDM_STUDIO = 704, IDM_QUIT = 705,   /* 704: the front ends open the settings window */
-       IDM_TALKTO = 710, IDM_AISTOP = 711, IDM_WITH = 950 /* + who */, IDM_WITH_N = 990 /* + 2,3,4, or 0 for a lot */ };     /* (700 is the front ends' "bring all") */
-#define IDM_ROPE 850            /* + who: tie / untie that friend to the cursor */
+       IDM_BRING = 200, IDM_SET = 300, IDM_ACC = 500, IDM_CSLOT = 600, IDM_CSIZE = 610, IDM_WEAPON = 620, IDM_BYE_OTHERS = 701, IDM_MAKE_DEFAULT = 702, IDM_DISCORD = 703, IDM_STUDIO = 704, IDM_QUIT = 705,   /* 704: the front ends open the settings window */
+       IDM_TALKTO = 710, IDM_AISTOP = 711, 
+       /* these have one or more for everybody, so they are kept far apart */
+       IDM_ACT = 2000 /* + who * 4 + kind */, IDM_WITH = 2500 /* + who */, IDM_WITH_N = 2600 /* + 2,3,4, or 0 for a lot */, IDM_MOD = 2700 /* + a menu line of a mod */ };     /* (700 is the front ends' "bring all") */
+#define IDM_ROPE 2400            /* + who: tie / untie that friend to the cursor */
 #define IDM_ROPE_CLEAR 880
 #define IDM_ROPE_LEN 890          /* + 0..4: rope length */
 #define ROPE_LENS 5
@@ -190,6 +194,8 @@ static CharDef CHARS[WHO_COUNT] = {       /* custom ones are filled in by custom
     { L"Skull Dude", SET_SKULLDUDE, CHAR_LINES(SD) },
     { L"Bread", SET_BREAD, CHAR_LINES(BD) },
     { L"S Button", SET_SBUTTON, CHAR_LINES(SQ) },
+    { L"Websim Bot", SET_WEBSIMBOT, CHAR_LINES(WB) },
+    { L"Sarah", SET_SARAH, CHAR_LINES(SR) },
 };
 static const wchar_t *EVIL_LINES[WHO_COUNT] = {
     L"i'm j,ust a ch,ill g,uy wh,o c,an im,prove y,our ch,ess g,ame.",
@@ -230,6 +236,8 @@ static const wchar_t *EVIL_LINES[WHO_COUNT] = {
     L"im just a chill skull who can improve your chess game. then ill eat your soul",
     L"Hello. i am bread. have you seen any robux",
     L"Yes, i am a button. But I don't know what i do.",
+    L"image backend's been flaky. so have i",
+    L"There is no god. Only me.",
 };
 static int rnd(int a, int b) { return a + rand() % (b - a + 1); }
 static const wchar_t *pick(Lines l) { return l.v[rand() % l.n]; }
@@ -342,6 +350,7 @@ typedef struct Pet {
     int limbs;                                       /* ragdoll uses the jointed parts */
     int bidx[L_COUNT];                               /* layer -> body index (-1 if the character lacks it) */
     int rd_cw, rd_ch;                                /* limb canvas size (hysteresis, avoids resizing the window every frame) */
+    int big, big_b[4];                               /* his canvas is the whole screen; the part of it that was drawn on last time */
     int rd_valid, rd_ox, rd_oy;                      /* limb canvas origin: the X window stays put and only its picture changes */
     int lpose;                                       /* limb ragdoll built from the sitting pose (1) or the falling pose (0) */
     int grab_kind, grab_limb, grab_both, weld_on, hang_phase; double hang_t;   /* hang_phase: 1 pulling himself up to the cursor, 2 hanging from it by his arms */ double grab_t, grab_sx, grab_sy, grab_hx, grab_hy;   /* where he was picked up: 0 head, 1 torso, 2 limb */
@@ -379,8 +388,8 @@ typedef struct Pet {
     /* gun mode */
     float hp; int dead, dead_rest; Window dead_on; double pool_x, pool_y;
     Wound wounds[MAX_WOUNDS]; int nwounds, bleed_t, bleed_left, wound_tick;
-    int flash_t; double flash_x, flash_y;
-    int scared_cd, shot_cd;
+    int flash_t, flash_k; double flash_x, flash_y;
+    int scared_cd, shot_cd, fright, stag_t; double stag_v;        /* hurt: wants to get away from here; stumbling back from the hit */
     /* grabbing the real cursor: cg 1 = hanging from it, 2 = running off with it */
     int cg, cg_ph, cg_mode, cg_rev, cg_lx, cg_ly, cg_dir[2];
     double cg_t, cg_dur, cg_rt, cg_flip;
@@ -392,13 +401,15 @@ typedef struct Pet {
 static double g_size = 0.72;
 static int g_debug;
 static Pet g_pets[WHO_COUNT];
-static unsigned g_zapq;                                 /* friends touched this frame, to be zapped */
+static uint64_t g_zapq;                                 /* friends touched this frame, to be zapped */
 static Pet *evil_wearer(void) { for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive && !g_pets[i].dead && g_pets[i].evil && g_pets[i].st != ST_BYE) return &g_pets[i]; return NULL; }
 /* somebody touched / picked up / told this friend something: whoever wears the head zaps them */
-static void evil_touch(Pet *p) { if (p->alive && !p->evil && !p->popping && p->st != ST_BYE && evil_wearer()) g_zapq |= 1u << p->who; }
+static void evil_touch(Pet *p) { if (p->alive && !p->evil && !p->popping && p->st != ST_BYE && evil_wearer()) g_zapq |= (uint64_t)1 << p->who; }
 #define CW_SETS (SET_COUNT + CW_CUSTOM)
 #include "custom.h"
 static int who_exists(int who) { return who >= 0 && who < WHO_COUNT && CHARS[who].name != NULL; }
+/* the order they are listed in: Websim Bot right after Trey. The numbers themselves are saved, so those stay */
+static int who_nth(int n) { return n <= WHO_TREY || n > WHO_WEBSIM ? n : n == WHO_TREY + 1 ? WHO_WEBSIM : n - 1; }
 static uint32_t *g_words[CW_SETS];
 #ifdef __cplusplus
 extern "C"
@@ -414,7 +425,7 @@ static int alive_count(void) { int n = 0; for (int i = 0; i < WHO_COUNT; i++) n 
 #define CV_W (CW_GRID_W + 2 * CW_PADX)          /* the canvas pets are drawn on */
 #define CV_H (CW_GRID_H + CW_PADT + CW_PADB)
 #define CV_GROUND (CW_GROUND_Y + CW_PADT)
-static const FrameSet *fs_raw(int set) { return set >= SET_COUNT ? &g_cust[set - SET_COUNT].fs : set == SET_TREY ? &TREY_FS : set == SET_BRANDON ? &BRANDON_FS : set == SET_CRYOGEN ? &CRYOGEN_FS : set == SET_OCTAGON ? &OCTAGON_FS : set == SET_NORMALGUY ? &NORMALGUY_FS : set == SET_GURT ? &GURT_FS : set == SET_SKULLDUDE ? &SKULLDUDE_FS : set == SET_BREAD ? &BREAD_FS : set == SET_SBUTTON ? &SBUTTON_FS : set == SET_CIRCUIT ? &CIRCUIT_FS : set == SET_PIERRE ? &PIERRE_FS : set == SET_ROCK ? &ROCK_FS : set == SET_KAI ? &KAI_FS : set == SET_PLAYERZ ? &PLAYERZ_FS : set == SET_DEW ? &DEW_FS : set == SET_MAXI ? &MAXI_FS : set == SET_AADEN ? &AADEN_FS : set == SET_SINGUS ? &SINGUS_FS : set == SET_BURRITO ? &BURRITO_FS : set == SET_JASON ? &JASON_FS : set == SET_SETH ? &SETH_FS : set == SET_MACE ? &MACE_FS : set == SET_AFFECTION ? &AFFECTION_FS : set == SET_ELENA ? &ELENA_FS : set == SET_CICI ? &CICI_FS : set == SET_GABRIELLE ? &GABRIELLE_FS : set == SET_PINK ? &PINK_FS : set == SET_PLUMGUBBY ? &PLUMGUBBY_FS : set == SET_SEBITA ? &SEBITA_FS : set == SET_BADTHINGS ? &BADTHINGS_FS : set == SET_COCONUT ? &COCONUT_FS : set == SET_AIDEN ? &AIDEN_FS : &cw_sets[set]; }
+static const FrameSet *fs_raw(int set) { return set >= SET_COUNT ? &g_cust[set - SET_COUNT].fs : set == SET_TREY ? &TREY_FS : set == SET_BRANDON ? &BRANDON_FS : set == SET_CRYOGEN ? &CRYOGEN_FS : set == SET_OCTAGON ? &OCTAGON_FS : set == SET_NORMALGUY ? &NORMALGUY_FS : set == SET_GURT ? &GURT_FS : set == SET_SKULLDUDE ? &SKULLDUDE_FS : set == SET_BREAD ? &BREAD_FS : set == SET_SBUTTON ? &SBUTTON_FS : set == SET_WEBSIMBOT ? &WEBSIMBOT_FS : set == SET_SARAH ? &SARAH_FS : set == SET_CIRCUIT ? &CIRCUIT_FS : set == SET_PIERRE ? &PIERRE_FS : set == SET_ROCK ? &ROCK_FS : set == SET_KAI ? &KAI_FS : set == SET_PLAYERZ ? &PLAYERZ_FS : set == SET_DEW ? &DEW_FS : set == SET_MAXI ? &MAXI_FS : set == SET_AADEN ? &AADEN_FS : set == SET_SINGUS ? &SINGUS_FS : set == SET_BURRITO ? &BURRITO_FS : set == SET_JASON ? &JASON_FS : set == SET_SETH ? &SETH_FS : set == SET_MACE ? &MACE_FS : set == SET_AFFECTION ? &AFFECTION_FS : set == SET_ELENA ? &ELENA_FS : set == SET_CICI ? &CICI_FS : set == SET_GABRIELLE ? &GABRIELLE_FS : set == SET_PINK ? &PINK_FS : set == SET_PLUMGUBBY ? &PLUMGUBBY_FS : set == SET_SEBITA ? &SEBITA_FS : set == SET_BADTHINGS ? &BADTHINGS_FS : set == SET_COCONUT ? &COCONUT_FS : set == SET_AIDEN ? &AIDEN_FS : &cw_sets[set]; }
 static void fs_shift(short *xy) { xy[0] += CW_PADX * 10; xy[1] += CW_PADT * 10; }
 static FrameSet *g_fsc[CW_SETS];
 static const FrameSet *fs_of(int set)          /* the set with every picture coordinate moved onto the canvas */
@@ -450,6 +461,7 @@ static int cursor_taken(void);
 static void cg_frame(Pet *p);
 static void cg_swing(Pet *p);
 #endif
+static int g_pdirty[4];                              /* plat_present: only this part changed (left, top, right, bottom; right 0: all of it) */
 static void plat_present(Pet *p, const uint32_t *bits, int W, int H, int x, int y, int alpha);   /* premultiplied BGRA */
 static void plat_move(Pet *p, int x, int y);                            /* same picture, new place */
 static void plat_say(Pet *p, const wchar_t *text, int ticks);           /* show a speech bubble */
@@ -470,6 +482,11 @@ static void ini_puts(const wchar_t *sec, const wchar_t *key, const wchar_t *v);
 static void plat_quit(void);
 static void plat_win_nudge(Window w, int dx, int dy, int dw, int dh);   /* move / resize another app's window */
 
+#ifdef CW_MODS                /* mods.h */
+static const wchar_t *mod_say(Pet *p, const wchar_t *t, wchar_t *buf, int cap);
+static void mod_clicked(Pet *p); static void mod_menu(Pet *p, int k); static void mods_tick(void);
+static int mod_step(Pet *p); static void mod_over(Pet *p);
+#endif
 static int g_say_action;       /* the one line a custom character may say while doing a borrowed action */
 static unsigned g_say_keep[WHO_COUNT];                    /* until then he is saying what the AI answered: his other lines do not wipe it away */
 static void say(Pet *p, const wchar_t *text, int ticks)
@@ -477,6 +494,10 @@ static void say(Pet *p, const wchar_t *text, int ticks)
     if (p->b_life > 0 && g_tick < g_say_keep[p->who]) return;
     if (!p->alive || p->dead || !text || !text[0]) return;
     if (p->who >= WHO_CUSTOM0 && p->uq && !g_say_action) return;      /* the borrowed action's own lines are someone else's voice */
+#ifdef CW_MODS
+    wchar_t mine[300]; text = mod_say(p, text, mine, 300);
+    if (!text || !p->alive) return;
+#endif
     plat_say(p, text, ticks);
 }
 static void bubble_tick(Pet *p) { if (p->b_life > 0 && --p->b_life == 0) plat_bubble_hide(p); }
@@ -623,6 +644,23 @@ static int has_extras(Pet *p) { return p->nwounds || p->wear[0].px || p->wear[1]
 
 static void need_frame(Pet *p, int fi, int i);      /* poses are drawn when first used */
 static void uq_draw(Pet *p, uint32_t *buf, int fr);   /* uniques.h: the props of its own action */
+/* the hit itself: a flash of fire, or the knife. hx, hy: where, on this picture */
+static void flash_draw(Pet *p, uint32_t *buf, int W, const int clip[4], float hx, float hy)
+{
+    if (p->flash_t > 0 && p->flash_k == GUN_KNIFE) {   /* the knife: goes in and comes out again */
+        float k = (float)p->s, d = (float)(p->stag_v < 0 ? 1 : -1), out = (p->flash_t > 3 ? 6 - p->flash_t : p->flash_t) * -3.0f + 8, x0 = hx + d * out * k, y0 = hy - out * 0.5f * k;
+        for (int pass = 0; pass < 2; pass++) for (float q = 0; q < 30; q += 0.7f) {        /* point first; the last third is the handle */
+            float w = q < 19 ? 0.5f + (q < 7 ? q * 0.33f : 2.3f) : q < 21 ? 3.6f : 2.2f; int hd = q >= 21, gd = q >= 19 && q < 21;
+            bl_ellipse(buf, W, clip, x0 + d * q * k, y0 - q * 0.5f * k, (w + (pass ? 0 : 1.1f)) * k, (w + (pass ? 0 : 1.1f)) * k, pass ? hd ? 92 : gd ? 60 : 205 : 23, pass ? hd ? 58 : gd ? 62 : 212 : 20, pass ? hd ? 34 : gd ? 70 : 222 : 28, 1.0f, 0);
+        }
+    } else if (p->flash_t > 0) {                       /* muzzle flash where the bullet hit */
+        float fx = hx, fy = hy, k = (float)p->s * (p->flash_t / 3.0f + 0.4f);
+        bl_ellipse(buf, W, clip, fx, fy, 8 * k, 8 * k, 255, 120, 20, 0.25f, 0);
+        bl_ellipse(buf, W, clip, fx, fy, 5.5f * k, 5.5f * k, 255, 190, 60, 0.6f, 0);
+        bl_ellipse(buf, W, clip, fx, fy, 3 * k, 3 * k, 255, 245, 210, 0.95f, 0);
+    }
+}
+
 /* the frame he shows, with wounds and accessories drawn on (cached until something changes) */
 static const uint32_t *dressed(Pet *p, int fi, int fr)
 {
@@ -638,6 +676,7 @@ static const uint32_t *dressed(Pet *p, int fi, int fr)
         float x, y;
         wound_xy(&p->wounds[i], (const float(*)[2])pts, rigid, fi, (float)p->s, &x, &y);
         wound_draw(p->dress, p->fw, clip, &p->wounds[i], x, y, (float)p->s);
+        if (p->flash_t > 0 && i == p->nwounds - 1) flash_draw(p, p->dress, p->fw, clip, x, y);
     }
     const short (*j)[2] = FS(p)->joint[fi][TBL(fr)];
     float k = 0.1f * (float)p->s;
@@ -690,9 +729,9 @@ static const uint32_t *set_words(int set)
 {
     if (set >= SET_COUNT) return g_cust[set - SET_COUNT].words;
     if (!g_words[set]) {
-        static const int own[] = { SET_TREY, SET_CIRCUIT, SET_PIERRE, SET_ROCK, SET_KAI, SET_PLAYERZ, SET_DEW, SET_MAXI, SET_AADEN, SET_SINGUS, SET_BURRITO, SET_JASON, SET_SETH, SET_MACE, SET_AFFECTION, SET_ELENA, SET_CICI, SET_GABRIELLE, SET_PINK, SET_PLUMGUBBY, SET_SEBITA, SET_BADTHINGS, SET_COCONUT, SET_AIDEN, SET_BRANDON, SET_CRYOGEN, SET_OCTAGON, SET_NORMALGUY, SET_GURT, SET_SKULLDUDE, SET_BREAD, SET_SBUTTON };   /* res/art/*.bin */
-        static const unsigned long count[] = { TREY_WORDS, CIRCUIT_WORDS, PIERRE_WORDS, ROCK_WORDS, KAI_WORDS, PLAYERZ_WORDS, DEW_WORDS, MAXI_WORDS, AADEN_WORDS, SINGUS_WORDS, BURRITO_WORDS, JASON_WORDS, SETH_WORDS, MACE_WORDS, AFFECTION_WORDS, ELENA_WORDS, CICI_WORDS, GABRIELLE_WORDS, PINK_WORDS, PLUMGUBBY_WORDS, SEBITA_WORDS, BADTHINGS_WORDS, COCONUT_WORDS, AIDEN_WORDS, BRANDON_WORDS, CRYOGEN_WORDS, OCTAGON_WORDS, NORMALGUY_WORDS, GURT_WORDS, SKULLDUDE_WORDS, BREAD_WORDS, SBUTTON_WORDS };
-        for (int i = 0; i < 32; i++) if (set == own[i]) {
+        static const int own[] = { SET_TREY, SET_CIRCUIT, SET_PIERRE, SET_ROCK, SET_KAI, SET_PLAYERZ, SET_DEW, SET_MAXI, SET_AADEN, SET_SINGUS, SET_BURRITO, SET_JASON, SET_SETH, SET_MACE, SET_AFFECTION, SET_ELENA, SET_CICI, SET_GABRIELLE, SET_PINK, SET_PLUMGUBBY, SET_SEBITA, SET_BADTHINGS, SET_COCONUT, SET_AIDEN, SET_BRANDON, SET_CRYOGEN, SET_OCTAGON, SET_NORMALGUY, SET_GURT, SET_SKULLDUDE, SET_BREAD, SET_SBUTTON, SET_WEBSIMBOT, SET_SARAH };   /* res/art/*.bin */
+        static const unsigned long count[] = { TREY_WORDS, CIRCUIT_WORDS, PIERRE_WORDS, ROCK_WORDS, KAI_WORDS, PLAYERZ_WORDS, DEW_WORDS, MAXI_WORDS, AADEN_WORDS, SINGUS_WORDS, BURRITO_WORDS, JASON_WORDS, SETH_WORDS, MACE_WORDS, AFFECTION_WORDS, ELENA_WORDS, CICI_WORDS, GABRIELLE_WORDS, PINK_WORDS, PLUMGUBBY_WORDS, SEBITA_WORDS, BADTHINGS_WORDS, COCONUT_WORDS, AIDEN_WORDS, BRANDON_WORDS, CRYOGEN_WORDS, OCTAGON_WORDS, NORMALGUY_WORDS, GURT_WORDS, SKULLDUDE_WORDS, BREAD_WORDS, SBUTTON_WORDS, WEBSIMBOT_WORDS, SARAH_WORDS };
+        for (int i = 0; i < 34; i++) if (set == own[i]) {
             unsigned long dlen = count[i] * 4, slen = 0;
             const unsigned char *z = cw_blob(i, &slen);
             uint32_t *w = (uint32_t *)malloc(dlen);
@@ -819,6 +858,8 @@ static void cw_rim(uint32_t *out, int fw, int fh)
     free(a); free(b2);
 }
 static int limb_joint(int l);
+/* the parts of the ragdoll from back to front */
+static int part_nth(Pet *p, int n) { static const int under[L_COUNT] = { L_LEG_FAR, L_LEG_NEAR, L_TORSO, L_HEAD, L_ARM_FAR, L_ARM_NEAR }; return FS(p)->legs_under ? under[n] : n; }
 static void compose_pose(Pet *p, int fi, int xf, double a_far, double a_near, double l_far, double l_near)
 {
     int fw = p->fw, fh = p->fh, f = 4 + fi;
@@ -826,8 +867,8 @@ static void compose_pose(Pet *p, int fi, int xf, double a_far, double a_near, do
     double d = fi ? 1 : -1;
     if (!p->lay[f][L_TORSO]) { memcpy(out, p->frm[fi][F_STAND], (size_t)fw * fh * 4); p->frm[fi][F_COUNT + xf] = out; p->xhand[fi][xf][0] = fw * 0.5; p->xhand[fi][xf][1] = fh * 0.3; return; }
     double ang[L_COUNT] = { 0, 0, a_far, a_near, l_far, l_near };
-    for (int l = 0; l < L_COUNT; l++) {
-        const uint32_t *src = p->lay[f][l];
+    for (int n = 0; n < L_COUNT; n++) {
+        int l = part_nth(p, n); const uint32_t *src = p->lay[f][l];
         if (!src) continue;
         double th = -d * ang[l] * M_PI / 180.0, c = cos(th), sn = sin(th);
         double jx = 0, jy = 0;
@@ -1349,9 +1390,8 @@ static int world_pts(Pet *p, float pts[11][2])
     return rigid;
 }
 /* wounds, accessories and the muzzle flash on the limb canvas (canvas origin ox, oy) */
-static void limbs_extras(Pet *p, uint32_t *buf, int W, int H, int ox, int oy)
+static void limbs_extras(Pet *p, uint32_t *buf, int W, int H, int ox, int oy, const int clip[4])
 {
-    int clip[4] = { 0, 0, W, H };
     if (p->nwounds) {
         float pts[11][2];
         int rigid = limb_pts(p, pts, ox, oy);
@@ -1373,12 +1413,7 @@ static void limbs_extras(Pet *p, uint32_t *buf, int W, int H, int ox, int oy)
         unit2(&ux, &uy); unit2(&dnx, &dny);
         acc_draw(p, buf, W, H, W, (float)(hx - ox), (float)(hy - oy), ux, uy, (float)(nx - ox), (float)(ny - oy), dnx, dny, fi);
     }
-    if (p->flash_t > 0) {                            /* muzzle flash where the bullet hit */
-        float fx = (float)(p->flash_x - ox), fy = (float)(p->flash_y - oy), k = (float)p->s * (p->flash_t / 3.0f + 0.4f);
-        bl_ellipse(buf, W, clip, fx, fy, 8 * k, 8 * k, 255, 120, 20, 0.25f, 0);
-        bl_ellipse(buf, W, clip, fx, fy, 5.5f * k, 5.5f * k, 255, 190, 60, 0.6f, 0);
-        bl_ellipse(buf, W, clip, fx, fy, 3 * k, 3 * k, 255, 245, 210, 0.95f, 0);
-    }
+    if (p->flash_t > 0) flash_draw(p, buf, W, clip, (float)(p->flash_x - ox), (float)(p->flash_y - oy));
 }
 
 /* ------------------------------------------------------------------ drawing a pet */
@@ -1400,11 +1435,19 @@ static void present_limbs(Pet *p)
     /* quantised canvas with hysteresis: the X window is only resized when it really must be */
     if (need_w > p->rd_cw || need_w * 2 < p->rd_cw) p->rd_cw = (need_w + 63) / 64 * 64;
     if (need_h > p->rd_ch || need_h * 2 < p->rd_ch) p->rd_ch = (need_h + 63) / 64 * 64;
-    int W = p->rd_cw, H = p->rd_ch;
+    int W = p->rd_cw, H = p->rd_ch, was_big = p->big; p->big = 0;
+#ifdef CW_BIG_CANVAS
+    /* Windows can show the old picture at the new place for a frame when a window moves and changes together. Swinging on a rope
+       or by the hand that would be all the time, so then the window is the whole screen and stands still: only what he covers is updated */
+    int nbig = 0; for (int i = 0; i < WHO_COUNT; i++) nbig += &g_pets[i] != p && g_pets[i].alive && g_pets[i].big;
+    if ((p->rope || p->dragging) && nbig < 3 && p->mon_r - p->mon_l > 200 && p->mon_b - p->mon_t > 200 && p->mon_r - p->mon_l <= 8000 && p->mon_b - p->mon_t <= 8000 &&
+        minx >= p->mon_l - 40 && maxx <= p->mon_r + 40 && miny >= p->mon_t - 40 && maxy <= p->mon_b + 40) { p->big = 1; W = p->mon_r - p->mon_l; H = p->mon_b - p->mon_t; }
+#endif
     /* The window is NOT moved every frame (a compositor can show the old picture at the new place for a
        frame = a visible 20 px jump at speed). It stays where it is and only its picture changes; it is
        re-centred on the body only when the body gets near the edge of the canvas. */
-    if (!p->rd_valid || W != p->pv_w || H != p->pv_h || minx - 6 < p->rd_ox + 4 || miny - 6 < p->rd_oy + 4 ||
+    if (p->big) { if (p->rd_ox != p->mon_l || p->rd_oy != p->mon_t || W != p->pv_w || H != p->pv_h) was_big = 0; p->rd_ox = p->mon_l; p->rd_oy = p->mon_t; p->rd_valid = 1; }
+    else if (was_big || !p->rd_valid || W != p->pv_w || H != p->pv_h || minx - 6 < p->rd_ox + 4 || miny - 6 < p->rd_oy + 4 ||
         maxx + 6 > p->rd_ox + W - 4 || maxy + 6 > p->rd_oy + H - 4) {
         p->rd_ox = (int)floor((minx + maxx) * 0.5 - W * 0.5); p->rd_oy = (int)floor((miny + maxy) * 0.5 - H * 0.5); p->rd_valid = 1;
         /* never let the canvas hang off the screen (the compositor may shove/clamp a window that does,
@@ -1412,12 +1455,17 @@ static void present_limbs(Pet *p)
         if (p->mon_r > p->mon_l && W <= p->mon_r - p->mon_l) { if (p->rd_ox > p->mon_r - W) p->rd_ox = p->mon_r - W; if (p->rd_ox < p->mon_l) p->rd_ox = p->mon_l; }
         if (p->mon_b > p->mon_t && H <= p->mon_b - p->mon_t) { if (p->rd_oy > p->mon_b - H) p->rd_oy = p->mon_b - H; if (p->rd_oy < p->mon_t) p->rd_oy = p->mon_t; }
     }
-    int ox = p->rd_ox, oy = p->rd_oy;
-    if (p->rot_cap < W * H) { free(p->rot_buf); p->rot_cap = W * H; p->rot_buf = (uint32_t *)malloc((size_t)p->rot_cap * 4); }
-    memset(p->rot_buf, 0, (size_t)W * H * 4);
+    int ox = p->rd_ox, oy = p->rd_oy, box[4] = { 0, 0, W, H };
+    if (p->rot_cap < W * H || (!p->big && p->rot_cap > 2000000 && W * H < p->rot_cap / 4)) { free(p->rot_buf); p->rot_cap = W * H; p->rot_buf = (uint32_t *)malloc((size_t)p->rot_cap * 4); was_big = 0; }
+    if (p->big) {                                    /* with room for what he wears and what he bleeds */
+        int m = 40 + (int)(60 * p->s); box[0] = (int)minx - ox - m; box[1] = (int)miny - oy - m; box[2] = (int)maxx - ox + m; box[3] = (int)maxy - oy + m;
+        for (int i = 0; i < 4; i++) { int lim = i & 1 ? H : W; if (box[i] < 0) box[i] = 0; if (box[i] > lim) box[i] = lim; }
+    }
+    if (p->big && was_big) { for (int y = p->big_b[1]; y < p->big_b[3]; y++) memset(p->rot_buf + (size_t)y * W + p->big_b[0], 0, (size_t)(p->big_b[2] - p->big_b[0]) * 4); }
+    else memset(p->rot_buf, 0, (size_t)W * H * 4);
     for (int pass = 0; pass < 2; pass++) {
-        for (int l = 0; l < L_COUNT; l++) {
-            int bi = p->bidx[l]; if (bi < 0) continue;
+        for (int n = 0; n < L_COUNT; n++) {
+            int l = part_nth(p, n), bi = p->bidx[l]; if (bi < 0) continue;
             const uint32_t *src = pass == 0 ? p->lhalo[fi][l] : p->lay[fi][l];
             if (!src) continue;
             RBody *b = &p->rb[bi];
@@ -1449,8 +1497,12 @@ static void present_limbs(Pet *p)
             }
         }
     }
-    limbs_extras(p, p->rot_buf, W, H, ox, oy);
-    plat_present(p, p->rot_buf, W, H, ox, oy, p->alpha);
+    if (p->big) {                                    /* (nothing can be drawn outside the box: it would not be wiped off again) */
+        limbs_extras(p, p->rot_buf, W, H, ox, oy, box);
+        if (was_big) for (int i = 0; i < 4; i++) g_pdirty[i] = (i < 2) == (p->big_b[i] < box[i]) ? p->big_b[i] : box[i];
+        memcpy(p->big_b, box, sizeof box);
+    } else limbs_extras(p, p->rot_buf, W, H, ox, oy, box);
+    plat_present(p, p->rot_buf, W, H, ox, oy, p->alpha); memset(g_pdirty, 0, sizeof g_pdirty);
     p->pv_valid = 0; p->pv_w = W; p->pv_h = H; p->pv_x = ox; p->pv_y = oy;
     plat_bubble_place(p);
 }
@@ -1510,7 +1562,7 @@ static void present(Pet *p)
         out = src;
     } else {
         if (p->rot_cap < W * H) { free(p->rot_buf); p->rot_cap = W * H; p->rot_buf = (uint32_t *)malloc((size_t)p->rot_cap * 4); }
-        out = p->rot_buf;
+        p->big = 0; out = p->rot_buf;
         memset(p->rot_buf, 0, (size_t)W * H * 4);
         double c = cos(ang), sn = sin(ang);
         /* tight rotated bbox (in canvas pixels) so the fill loop only touches
@@ -1706,6 +1758,8 @@ static void start_talk(Pet *a, Pet *b)
         return;
     }
     const Convo *c = &CONVOS[idx[rand() % n]];
+    if ((a->who == WHO_TREY && b->who == WHO_BRANDON) || (b->who == WHO_TREY && a->who == WHO_BRANDON))       /* he mostly has one question for Brandon */
+        for (int k = 0; k < 6 && rnd(0, 99) < 75; k++) { int gh = 0; for (int i = 0; i < 4; i++) gh |= c->l[i] && (wcsstr(c->l[i], L"follow") || wcsstr(c->l[i], L"button")); if (gh) break; c = &CONVOS[idx[rand() % n]]; }
     for (int i = 0; c->who[i] && i < 6; i++) {
         int w = c->who[i] == 'a' ? c->a : c->b;
         script_add(a, w == a->who ? a : b, c->l[i]);
@@ -1782,16 +1836,50 @@ static const wchar_t *idle_line(Pet *p)
 {
     int others = 0;
     for (int i = 0; i < WHO_COUNT; i++) if (&g_pets[i] != p && g_pets[i].alive) others++;
-    if (!others && p->who < WHO_CUSTOM0 && rnd(0, 99) < 45) return LONELY[p->who][rand() % 4];
+    if (!others && p->who < WHO_CUSTOM0 && rnd(0, 99) < 45) { int n = 0; while (n < 24 && LONELY[p->who][n]) n++; return LONELY[p->who][rand() % n]; }
+    if (p->who == WHO_SARAH && others >= 2 && rnd(0, 99) < 14) {         /* only when there are at least two friends */
+        static wchar_t w[200]; int c[WHO_COUNT], n = 0;
+        for (int i = 0; i < WHO_COUNT; i++) if (&g_pets[i] != p && g_pets[i].alive && !g_pets[i].dead) c[n++] = i;
+        if (n) { swprintf(w, 200, L"30 years. 30 long years... I finally got you. You're mine now, %ls, from now on until the end of time. We're all together again.", CHARS[c[rand() % n]].name); return w; }
+    }
     return pick(CHARS[p->who].idle);
+}
+/* where it hurts, as long as it is fresh: 1 a leg, 2 an arm, 4 body or head, 8 badly */
+static int hurt(const Pet *p)
+{
+    if (!p->nwounds || p->bleed_left <= 0 || p->dead) return 0;
+    int h = p->hp < HP_MAX * 0.4f ? 8 : 0;
+    for (int i = 0; i < p->nwounds; i++) h |= p->wounds[i].k >= 7 ? 1 : p->wounds[i].k >= 3 ? 2 : 4;
+    return h;
+}
+static const wchar_t *hurt_line(int h)
+{
+    static const wchar_t *const LEG[] = { L"ow... my leg", L"i can't run like this", L"it hurts to walk" }, *const ARM[] = { L"my arm...", L"ow ow ow", L"i can't feel my hand" }, *const BODY[] = { L"ow...", L"that really hurts", L"it won't stop bleeding" }, *const BAD[] = { L"i need to sit down...", L"everything is spinning", L"help..." };
+    return h & 8 ? BAD[rnd(0, 2)] : h & 1 ? LEG[rnd(0, 2)] : h & 2 ? ARM[rnd(0, 2)] : BODY[rnd(0, 2)];
 }
 static void choose_next(Pet *p)
 {
+    int hh = hurt(p);
+    if (hh && rnd(0, 99) < (hh & 8 ? 95 : 75)) {        /* no jumping about: sits down, or drags himself a bit further */
+        p->walk_follow = 0; p->walk_to = -1; p->sit_sleep = 0;
+        if (rnd(0, 99) < (hh & 8 ? 75 : 40)) {
+            set_state(p, ST_SIT, rnd(160, 340)); if (rnd(0, 1)) say(p, hurt_line(hh), 60);
+            Pet *o = NULL; for (int i = 0; i < WHO_COUNT; i++) if (&g_pets[i] != p && idle_for_company(&g_pets[i]) && !g_gun && g_pets[i].plat == p->plat && !hurt(&g_pets[i]) && (!o || fabs(g_pets[i].px - p->px) < fabs(o->px - p->px))) o = &g_pets[i];
+            if (o && rnd(0, 99) < 60) go_hang_out(o, p->who, IT_COMFORT);
+        }
+        else if (rnd(0, 2)) { p->facing = rnd(0, 1) ? -1 : 1; set_state(p, ST_WALK, rnd(50, 130)); }
+        else set_state(p, ST_STAND, rnd(60, 140));
+        return;
+    }
     int r = rnd(0, 99);
     int other = pick_other(p);
 #ifdef CW_CURSOR_GRAB
     if (rnd(0, 999) < 130 && try_cgrab(p)) return;                      /* now and then: leaps at the mouse pointer */
 #endif
+    if (p->who == WHO_TREY && rnd(0, 99) < 9) {                         /* did Brandon follow on GitHub yet? */
+        Pet *b = &g_pets[WHO_BRANDON];
+        if (idle_for_company(b) && b->plat == p->plat && b->plat_bot == p->plat_bot) { if (rnd(0, 99) < 40 && start_github(b, -1)) return; go_hang_out(p, WHO_BRANDON, IT_TALK); return; }
+    }
     if (rnd(0, 99) < 14 && try_pounce(p)) return;                       /* jumps at a friend */
     if (rnd(0, 99) < 7 && try_ceiling(p)) return;                       /* up to the top of the screen */
     if (rnd(0, 99) < 1) { p->walk_follow = 0; p->walk_to = -1; p->facing = rnd(0, 1) ? -1 : 1; p->run_t = 120; set_state(p, ST_WALK, 110); return; }   /* a sprint */                       /* jumps at a friend */
@@ -3336,6 +3424,9 @@ static void edge_frame(Pet *p)
 static void poke(Pet *p)
 {
     if (p->st == ST_BYE) return;
+#ifdef CW_MODS
+    mod_clicked(p);
+#endif
     evil_touch(p);
     if (p->st == ST_BRIDGE) { say(p, L"not now!", 40); return; }
     if (p->st == ST_SIT && p->sit_sleep) { p->sit_sleep = 0; say(p, pick(CHARS[p->who].wake), 80); set_state(p, ST_STAND, 60); return; }
@@ -3399,7 +3490,18 @@ static void step(Pet *p)
     if (p->scared_cd > 0) p->scared_cd--;
     if (p->shot_cd > 0) p->shot_cd--;
     if (p->run_t > 0) p->run_t--;
-    if (p->flash_t > 0) p->flash_t--;
+    if (p->flash_t > 0) { p->flash_t--; p->gen++; }
+    if (p->stag_t > 0) {                                /* knocked back a few steps, but still on his feet */
+        p->stag_t--;
+        if (on_ground(p) && !p->rb_on && p->st == ST_SURPRISE) { p->px += p->stag_v; p->stag_v *= 0.86; } else p->stag_t = 0;
+        if (!p->stag_t) p->stag_v = 0;
+    }
+    if (p->fright > 0 && p->st == ST_STAND && !p->uq && !p->dead) {        /* gets away from whoever did it */
+        int cx, cy; pointer_pos(&cx, &cy); p->fright = 0;
+        p->facing = cx < p->px ? 1 : -1; p->walk_to = -1; p->walk_follow = 0; p->climb_kind = 0;
+        set_state(p, ST_WALK, rnd(60, 110)); if (!(hurt(p) & 9)) p->run_t = 70;
+        if (rnd(0, 1)) say(p, hurt_line(hurt(p)), 55);
+    }
     bleed_tick(p);
 
     if (--p->next_blink <= 0) { p->blink_t = 4; p->next_blink = rnd(70, 170); }
@@ -3418,6 +3520,7 @@ static void step(Pet *p)
     switch (p->st) {
     case ST_STAND: {
         p->frame = p->blink_t ? F_STAND_BLINK : ((p->st_t / 28) % 2 ? F_IDLE2 : F_STAND);
+        if (hurt(p) && p->think <= 0 && p->st_t % 110 < 46) p->frame = XF_ANIM(AN_SHIVER, (p->st_t / 5) % 2);        /* holds himself where it hurts */
         if (p->think > 0) {                                /* waiting for the AI: ponders until there is an answer */
             int t = p->think_t++, slow = 20 + p->who * 7 % 11;
             if (--p->think == 0) p->angle = 0;
@@ -3528,9 +3631,13 @@ static void step(Pet *p)
             }
             p->facing = dx < 0 ? -1 : 1;
         }
+        int limp = hurt(p) & 9;                         /* a hit leg: quick off the bad one, slow on the good one, no running */
+        if (limp) { int q = p->st_t % 34, bad = q < 12; p->run_t = 0; p->frame = F_WALK0 + (bad ? q / 4 : 3 + (q - 12) / 8) % 6; p->angle = p->facing * (bad ? 0.13 : 0.04) * (FS(p)->rigid ? 0.6 : 1); p->px += p->facing * (32.0 / 24.0) * p->s * (bad ? 0.75 : 0.38); }
+        else {
         if (p->run_t > 0) { p->frame = XF_SPRINT0 + (p->st_t / 2) % 8; }
         else p->frame = F_WALK0 + (p->st_t / 4) % 6;
         p->px += p->facing * (32.0 / 24.0) * p->s * (p->run_t > 0 ? 2.3 : 1.0);
+        }
         if (p->px <= left || p->px >= right) {
             int at_edge = (p->px <= left && edge_l) || (p->px >= right && edge_r);
             p->px = clampd(p->px, left, right);
@@ -3969,9 +4076,31 @@ static int body_at(Pet *p, double x, double y)
     return best;
 }
 
+/* a hit that does not take him off his feet: into the arm or the body, by something small, while there is still some life in him.
+ * He stumbles back from it and then gets away. A leg or the head always brings him down */
+static int stagger(Pet *p, double x, double y)
+{
+    const Weapon *wp = &WEAPONS[g_weapon];
+    if (g_weapon == GUN_SHOTGUN || p->dead || p->rb_on || !on_ground(p) || p->uq || FS(p)->rigid || p->hp - wp->dmg <= HP_MAX * 0.25f) return 0;
+    if (p->st != ST_STAND && p->st != ST_WALK && p->st != ST_WAVE && p->st != ST_SURPRISE && p->st != ST_TALK) return 0;
+    float pts[11][2], ox = 0, oy = 0; int rigid = world_pts(p, pts), fi = p->facing > 0; Wound w;
+    wound_make(&w, (const float(*)[2])pts, rigid, fi, (float)p->s, (float)x, (float)y, FS(p)->head_r10 * 0.1f * (float)p->s);
+    if (w.k == 0 || w.k >= 7 || rnd(0, 99) < (g_weapon == GUN_KNIFE ? 12 : 35)) return 0;
+    double dir = x < p->px ? 1 : -1;
+    end_inter(p); p->walk_to = -1; p->walk_follow = 0; p->pending = 0; p->climb_kind = 0; p->edge_pending = 0; p->run_t = 0;
+    p->facing = dir > 0 ? -1 : 1; set_state(p, ST_SURPRISE, 26); p->stag_t = 16; p->stag_v = dir * (g_weapon == GUN_MACHINE ? 2.2 : 4.5) * p->s;
+    wound_add(p->wounds, &p->nwounds, &w); p->gen++;
+    Blood *bl = plat_blood(p, &ox, &oy);
+    if (bl) { bl->s = (float)p->s; bl->g = 0.62f * (float)p->s; bl_spray(bl, (float)x - ox, (float)y - oy, (float)dir, -0.25f, wp->drops, wp->power); }
+    p->flash_t = g_weapon == GUN_KNIFE ? 6 : 3; p->flash_k = g_weapon; p->flash_x = x; p->flash_y = y; p->bleed_t = rnd(8, 25); p->bleed_left = 1300; p->fright = 1; p->hp -= wp->dmg;
+    if (g_weapon != GUN_MACHINE || p->shot_cd <= 0) { say(p, pick(CHARS[p->who].shot), 45); p->shot_cd = 30; }
+    scare_others(p);
+    return 1;
+}
 static void shoot_pet(Pet *p, double x, double y)
 {
     if (!p->alive || p->st == ST_BYE || p->dragging || p->st == ST_DRAG) return;
+    if (stagger(p, x, y)) return;
     force_ragdoll(p);
     if (!p->rb_on || p->nrb < 1) return;
     for (int i = 0; i < p->nrb; i++) rb_update_world(&p->rb[i]);
@@ -4001,7 +4130,7 @@ static void shoot_pet(Pet *p, double x, double y)
         if (bl) bl_spray(bl, px_ - ox, py_ - oy, (float)dir, -0.25f, wp->drops + (head ? 8 : 0), wp->power);
     }
     p->gen++;
-    p->flash_t = 3; p->flash_x = x; p->flash_y = y;
+    p->flash_t = g_weapon == GUN_KNIFE ? 6 : 3; p->flash_k = g_weapon; p->stag_v = dir; p->flash_x = x; p->flash_y = y; p->fright = 1;
     p->was_thrown = 0; p->bleed_t = rnd(8, 25); p->bleed_left = 1300;
     if (p->dead) return;
     p->hp -= wp->dmg * (head ? 2.0f : 1.0f);
@@ -4013,7 +4142,7 @@ static void shoot_pet(Pet *p, double x, double y)
 static void revive(Pet *p)
 {
     if (!p->alive || !p->dead) return;
-    p->dead = 0; p->dead_rest = 0; p->hp = HP_MAX; p->nwounds = 0; p->bleed_left = 0; p->gen++;
+    p->dead = 0; p->dead_rest = 0; p->hp = HP_MAX; p->nwounds = 0; p->bleed_left = 0; p->fright = 0; p->gen++;
     plat_blood_release(p);
     p->was_thrown = 0;
     if (p->st == ST_RAGDOLL && p->rb_on && !p->dragging) {           /* gets up where he lies */
@@ -4035,7 +4164,7 @@ static void revive(Pet *p)
 static void patch_up(Pet *p)
 {
     if (!p->alive || p->dead) return;
-    p->nwounds = 0; p->gen++; p->hp = HP_MAX; p->bleed_left = 0;
+    p->nwounds = 0; p->gen++; p->hp = HP_MAX; p->bleed_left = p->fright = 0;
     say(p, pick(CHARS[p->who].patch), 60);
 }
 
@@ -4187,6 +4316,9 @@ static void handle_cmd(Pet *p, int cmd)
         return;
     }
     if (!p || !p->alive) return;
+#ifdef CW_MODS
+    if (cmd >= IDM_MOD && cmd < IDM_MOD + 100) { mod_menu(p, cmd - IDM_MOD); return; }
+#endif
     if (cmd == IDM_GROUP) { if (!ev_start(p, 0)) say(p, L"need 3 of us together!", 70); return; }
     if (cmd == IDM_TRICK) { if (on_ground(p)) { end_inter(p); if (p->st == ST_SIT) set_state(p, ST_STAND, 40); try_act(p); } return; }
     if (cmd == IDM_BRIDGE) { if (!start_bridge()) say(p, L"need 3+ of us and two windows with a gap", 90); return; }
@@ -4378,8 +4510,8 @@ static void zap(Pet *w, Pet *v)
 }
 static void fx_frame(void)
 {
-    for (int i = 0; g_zapq && i < WHO_COUNT; i++) if (g_zapq & (1u << i)) {
-        g_zapq &= ~(1u << i);
+    for (int i = 0; g_zapq && i < WHO_COUNT; i++) if (g_zapq & ((uint64_t)1 << i)) {
+        g_zapq &= ~((uint64_t)1 << i);
         Pet *w = evil_wearer();
         if (w && g_pets[i].alive && !g_pets[i].evil) zap(w, &g_pets[i]);
     }
@@ -4426,8 +4558,12 @@ static void core_frame(int legacy, int refreshed)
 #ifdef CW_TILT
         tilt_tick();
 #endif
+        sp_tick();
 #ifdef CW_AI
         ai_tick();
+#endif
+#ifdef CW_MODS
+        mods_tick();
 #endif
     }
     pets_collide();

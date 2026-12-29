@@ -441,3 +441,4 @@ static void ev_tick(void)
     }
 }
 #include "winplay.h"
+#include "special.h"

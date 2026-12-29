@@ -2,3 +2,4 @@ Clockwise is by Cici. This is a mod by Trey6383.
 https://github.com/gigachadtrey/clockwise-modded
 More by PrinceSingus: the Haiku port, Discord status, Windows installer, first update check, Singus and Burrito.
 https://github.com/PrinceSingus/clockwise-modded
+Mods run on Lua 5.4. Copyright (C) 1994-2024 Lua.org, PUC-Rio, MIT license: https://www.lua.org/license.html

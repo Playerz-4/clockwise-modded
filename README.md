@@ -14,6 +14,10 @@ Switches decide what they may see and do. Window names, window contents and doin
 
 ---
 
+## Mods
+
+Clockwise reads small Lua files from a `mods` folder (Settings, Mods opens it). They can add moves, props, menu entries, options, lines and skills for Pet AI, in a sandbox without files or network. [mods/README.md](mods/README.md) explains all of it and `mods/` has examples. The engine side is `src/mods.h`, `src/mods.lua` and Lua itself in `src/lua/`; run `python3 tools/embed_mods.py` after changing the examples, the README or `mods.lua`.
+
 ## Source notes (from the original Windows version)
 
 Windows desktop pets (shimeji-style) in plain C, with the characters drawn as vector art in Python.

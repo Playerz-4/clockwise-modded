@@ -12,6 +12,9 @@
 #include <time.h>
 
 /* ------------------------------------------------------------------ reading JSON: a value is a pointer to its first character */
+#ifdef CW_MODS
+static void mod_prompt(UiStr *u); static void mod_tool(int who, const char *name, const char *text); static int mod_talks(void), mod_talk(int who, const char *text);
+#endif
 typedef const char *JsV;
 static JsV js_ws(JsV p) { while (p && (*p == ' ' || *p == '\n' || *p == '\r' || *p == '\t')) p++; return p; }
 static JsV js_root(const char *s) { return js_ws(s); }
@@ -143,8 +146,8 @@ static const char *ai_request(const char *req, const char *body) { (void)req; (v
 #else
 static const char *const AI_KEYS[] = { "enter", "tab", "escape", "backspace", "space", "up", "down", "left", "right", "pageup", "pagedown" };
 enum { AP_IDLE, AP_LOOK, AP_WAIT, AP_CONFIRM, AP_DO };
-enum { AA_CLICK, AA_TYPE, AA_KEY, AA_DRAW, AA_WINDOW, AA_WAVE, AA_SIT, AA_JUMP, AA_TRICK, AA_FOLLOW, AA_WALK, AA_WAIT, AA_STACK, AA_HUG, AA_TAG, AA_COUNT };
-static const char *const AA_NAME[] = { "click", "type", "key", "draw", "window", "wave", "sit", "jump", "trick", "follow", "walk", "wait", "stack", "hug", "tag" };
+enum { AA_CLICK, AA_TYPE, AA_KEY, AA_DRAW, AA_WINDOW, AA_WAVE, AA_SIT, AA_JUMP, AA_TRICK, AA_FOLLOW, AA_WALK, AA_WAIT, AA_STACK, AA_HUG, AA_TAG, AA_SPECIAL, AA_COUNT };
+static const char *const AA_NAME[] = { "click", "type", "key", "draw", "window", "wave", "sit", "jump", "trick", "follow", "walk", "wait", "stack", "hug", "tag", "special" };
 enum { TM_SOLO, TM_STACK, TM_BOOST, TM_RELAY, TM_ALL };
 enum { TY_HOP, TY_STAGE, TY_RUN, TY_SIT, TY_TURNS, TY_PECK, TY_FLIPS, TY_COUNT };
 #include "shot.h"
@@ -161,7 +164,7 @@ static struct {
     char did[700]; struct { int x, y; } hit[8]; int nhit, same;                 /* what it did since the user asked, the places in pictures it pressed, and how often it went back to one */
     char *shot; int look, again, sw_, sh_, sx, sy, s_w, s_h;                               /* a picture of the screen (base64), its size, and the place on the screen it shows. look: the pet asked for it; again: and has not seen it yet */
     char *seen; AiEl el[AI_ELS]; int nel; char win[AI_WINS][124]; int nwin;
-    struct { int kind, el, x, y, times, after; char t[600]; } act[AI_ACTS];      /* after: ms since the one before (-1: whenever he is ready) */ int nact, at, sub, done;
+    struct { int kind, el, x, y, times, after; char t[600]; } act[AI_ACTS]; int spm[4][WHO_COUNT], spn[4], nsp;      /* after: ms since the one before (-1: whenever he is ready) */ int nact, at, sub, done;
     int help[4], nhelp, hat, doer, team, recent[7], nrec, reps, tstyle, tpos, last_el, lastt; double topx, topy;
     struct { int who; wchar_t t[120]; } talk[8]; int ntalk, talki; unsigned talkt;       /* what the others say to it, one after the other */
     char *ask; int asks, open; unsigned tried, prefer_t, asked_t; int prefer;                /* the request without its model; a number for each round; answers still to come; AI_SPARE used (bit), the one that worked last */
@@ -232,7 +235,7 @@ static void ai_say(Pet *p, const char *t)
 }
 static void ai_helpers_go(int but) { for (int i = 0; i < WHO_COUNT; i++) if (i != but) g_aim[i].on = 0; g_ai.nhelp = 0; }
 static void ai_let_go(void) { for (int i = 0; i < WHO_COUNT; i++) g_aim[i].on = 0; g_ai.nhelp = 0; }
-static void ai_end(void) { if (g_ai.pen) { plat_ai_pen(PEN_UP, g_ai.at_x, g_ai.at_y); g_ai.pen = 0; } g_ai.phase = AP_IDLE; free(g_ai.shot); g_ai.shot = NULL; g_ai.look = g_ai.again = g_ai.same = g_ai.nhit = 0; g_ai.did[0] = 0; g_ai.pa = -1; g_ai.nact = g_ai.at = 0; ai_let_go(); }
+static void ai_end(void) { if (g_sp.on && g_sp.who == g_ai.who && !g_ai.chatter) sp_stop(); if (g_ai.pen) { plat_ai_pen(PEN_UP, g_ai.at_x, g_ai.at_y); g_ai.pen = 0; } g_ai.phase = AP_IDLE; free(g_ai.shot); g_ai.shot = NULL; g_ai.look = g_ai.again = g_ai.same = g_ai.nhit = 0; g_ai.did[0] = 0; g_ai.pa = -1; g_ai.nact = g_ai.at = 0; ai_let_go(); }
 static void ai_fail(const char *why) { ai_end(); if (!g_ai.chatter) { snprintf(g_ai.note, sizeof g_ai.note, "%s", why); ai_say(ai_pet(), "my brain isn't answering..."); } }
 
 /* ------------------------------------------------------------------ asking the model */
@@ -347,6 +350,20 @@ static void ai_ask(void)
     }
     if ((see & 4) && (plat_ai_caps() & AIC_OPEN)) ui_add(&s, "An app that is not in the list can be opened by its name: {\"do\":\"window\",\"name\":\"Calculator\"}\n");
     if (g_ai.sw & AI_TRICKS) ui_add(&s, "Actions with your own body, when they fit or the user asks: {\"do\":\"wave\"}, {\"do\":\"sit\"}, {\"do\":\"jump\"}, {\"do\":\"trick\"}, {\"do\":\"follow\"} (the pointer), {\"do\":\"walk\",\"to\":\"left\"} (or right), {\"do\":\"stack\"} (everyone builds a tower), {\"do\":\"hug\"} or {\"do\":\"tag\"} (with a friend)\n");
+    if ((g_ai.sw & AI_TRICKS) && !g_ai.chatter) {       /* what only this one can do */
+        static const char *const ABOUT[] = { NULL, "shoot friends with your shotgun", "throw yams at friends", "throw your laptop at friends", "throw your tablet at friends", "throw a book at friends", "throw a rainbow swirl at friends", "zap friends with your laser eyes, they fly very far", "pick friends up, up to four at a time, and fly around with them" };
+        Pet *q = &g_pets[g_ai.who]; int k = sp_kind(q); const char *what = ABOUT[k];
+        if (what) ui_add(&s, "Your special move: you %s. It is slapstick, everybody gets up again. {\"do\":\"special\",\"to\":[\"Name\",\"Name\"]} does it to these friends one after another, \"to\":\"everyone\" to all of them, and without \"to\" %s. Once is enough for the whole list. Do it when the user asks for it, in whatever words.\n", what, k == SPK_FLY ? "you fly alone or with whoever is near" : "somebody nearby gets it");
+        else {
+            int a = q->who >= WHO_CUSTOM0 ? g_cust[q->who - WHO_CUSTOM0].action : own_action(q); const char *n = NULL;
+            for (int i = 1; i < (int)(sizeof UI_ACTIONS / sizeof UI_ACTIONS[0]); i++) if (UI_ACTIONS[i].id == a) n = UI_ACTIONS[i].name;
+            if (q->who == WHO_AADEN) n = "Tell Trey to work on jumpline (he answers with his laser)";
+            if (n) ui_add(&s, "Your special move: \"%s\". You do it with {\"do\":\"special\"} when the user asks for it, in whatever words.\n", n);
+        }
+    }
+#ifdef CW_MODS
+    if ((g_ai.sw & AI_TRICKS) && !g_ai.chatter) mod_prompt(&s);
+#endif
     if ((g_ai.sw & AI_PETS) && g_ai.pa < 0) ui_add(&s, "If a friend on screen would have something funny to add, put it in \"friends\":[{\"name\":\"...\",\"say\":\"...\"}], at most 2, at most 12 words each, each in their own way of talking. Usually leave it out.\n");
     ui_add(&s, "If you say you are doing something, its action has to be in \"actions\": words alone do nothing.%s\n", g_ai.sw & AI_TRICKS ? " jump, wave and trick can have \"times\":5." : "");
     if ((g_ai.sw & AI_MEMORY) && !g_ai.chatter) ui_add(&s, "You have a notebook of your own, a file only you can see. All of it is shown to you every time, so it is how you remember things for good. Actions for it: {\"do\":\"memory\",\"add\":\"one short line\"}, {\"do\":\"memory\",\"replace\":\"exact old words\",\"with\":\"new words\"} (\"with\":\"\" takes them out). "
@@ -524,6 +541,17 @@ static int ai_drawing(JsV a, int *first)                 /* reads a draw action:
     return g_ai.nline - *first;
 }
 static double js_num(JsV v, double none) { char t[32]; if (!js_str(v, t, sizeof t)) return none; char *e; double d = strtod(t, &e); return e == t || d != d ? none : d; }
+static int ai_same(const char *a, const char *b)         /* the same name but for capitals, spaces and dashes */
+{
+    for (;;) {
+        while (*a == ' ' || *a == '-' || *a == '_') a++;
+        while (*b == ' ' || *b == '-' || *b == '_') b++;
+        int x = *a >= 'A' && *a <= 'Z' ? *a + 32 : *a, y = *b >= 'A' && *b <= 'Z' ? *b + 32 : *b;
+        if (x != y) return 0;
+        if (!x) return 1;
+        a++; b++;
+    }
+}
 static void ai_answer(int round, int status, const char *text)
 {
     static char msg[12000]; char say_[1000];
@@ -572,7 +600,7 @@ static void ai_answer(int round, int status, const char *text)
     }
     char d[12]; js_str(js_get(j, "done"), d, sizeof d);
     g_ai.done = strcmp(d, "false") != 0;
-    g_ai.nact = g_ai.at = g_ai.sub = g_ai.reps = 0; g_ai.screened = g_ai.again = 0;
+    g_ai.nact = g_ai.at = g_ai.sub = g_ai.reps = g_ai.nsp = 0; g_ai.screened = g_ai.again = 0;
     int can = ai_sees() & 4, moved = 0; g_ai.nline = g_ai.line[0] = 0;
     JsV acts = js_get(j, "actions"), a;
     for (int i = 0; g_ai.nact < AI_ACTS && (a = js_at(acts, i)) != NULL; i++) {
@@ -582,6 +610,9 @@ static void ai_answer(int round, int status, const char *text)
             if (e && !strcmp(e, "could not write the file")) snprintf(g_ai.note, sizeof g_ai.note, "Could not write the memory file.");
             continue;
         }
+#ifdef CW_MODS
+        if (!strcmp(k, "mod")) { char n[32] = "", t[300] = ""; js_str(js_get(a, "name"), n, sizeof n); js_str(js_get(a, "text"), t, sizeof t); if (p && (g_ai.sw & AI_TRICKS) && !g_ai.chatter) mod_tool(p->who, n, t); continue; }
+#endif
         if (!strcmp(k, "look")) { if ((ai_sees() & 8) && !g_ai.look) { g_ai.look = g_ai.again = 1; g_ai.done = 0; break; } continue; }
         int kind = -1; for (int q = 0; q < AA_COUNT; q++) if (!strcmp(k, AA_NAME[q])) kind = q;
         if (kind < 0 || (kind <= AA_WINDOW ? !can : kind != AA_WAIT && !(g_ai.sw & AI_TRICKS))) continue;
@@ -595,6 +626,19 @@ static void ai_answer(int round, int status, const char *text)
             if (w < 0 && (!t[0] || strspn(t, "0123456789") == strlen(t) || !(plat_ai_caps() & AIC_OPEN))) { snprintf(g_ai.note, sizeof g_ai.note, "There is no window like that."); break; }
             if (w >= 0) snprintf(t, sizeof g_ai.act[0].t, "%s", g_ai.win[w]);
             g_ai.act[g_ai.nact].el = w; moved = 1;
+        }
+        if (kind == AA_SPECIAL) {
+            if (g_ai.chatter || !p || g_ai.nsp >= 4) continue;
+            int *m = g_ai.spm[g_ai.nsp], n = 0; JsV to = js_get(a, "to"), e; char nm[64]; int all = 0, asked = 0;
+            for (int q = -1; q < WHO_COUNT; q++) {
+                e = q < 0 ? to : js_at(to, q); if (!e) { if (q < 0) break; else break; }
+                if (!js_str(e, nm, sizeof nm)) { if (q < 0) continue; else break; }
+                asked = 1; if (ai_same(nm, "everyone") || ai_same(nm, "everybody") || ai_same(nm, "all")) all = 1;
+                for (int w = 0; w < WHO_COUNT && n < WHO_COUNT; w++) if (g_pets[w].alive && w != p->who) { UiStr u = { NULL, 0, 0 }; ai_w8(&u, CHARS[w].name); if (all || (u.s && ai_same(nm, u.s))) m[n++] = w; free(u.s); }
+                if (q < 0 || all) break;
+            }
+            if (asked && !n) continue;
+            g_ai.spn[g_ai.nsp] = n; g_ai.act[g_ai.nact].x = g_ai.nsp++;
         }
         if (kind == AA_WALK) { char to[12] = ""; js_str(js_get(a, "to"), to, sizeof to); g_ai.act[g_ai.nact].x = !strcmp(to, "left") ? -1 : !strcmp(to, "right") ? 1 : 0; }
         if (kind == AA_CLICK) {
@@ -934,6 +978,10 @@ static void ai_do(void)
         else next = t > (dir ? 150 : 40) || p->st != ST_WALK;
         break; }
     case AA_STACK: next = ai_tower(p); break;
+    case AA_SPECIAL:
+        if (!g_ai.sub) { int k = g_ai.act[g_ai.at].x; if (!sp_start(p, g_ai.spm[k], g_ai.spn[k])) { next = 1; break; } g_ai.sub = 1; g_ai.t0 = g_tick; }
+        else next = !g_sp.on || g_sp.who != p->who;
+        break;
     case AA_KEY:
         if (!g_ai.sub) {
             AiEl *e = (g_ai.sw & AI_FANCY) && !strcmp(g_ai.act[g_ai.at].t, "enter") && g_ai.last_el >= 0 && g_ai.last_el < g_ai.nel ? &g_ai.el[g_ai.last_el] : NULL;
@@ -1048,6 +1096,10 @@ static const char *ai_request(const char *req, const char *body)
         if (a == AI_ASK && !(g_ai.sw & AI_ASK)) g_ai.sw |= AI_ACT | AI_NAMES | AI_CONTENT;      /* "without asking" is nothing without doing */
         if (!(g_ai.sw & AI_ACT)) g_ai.sw |= AI_ASK;                  /* and has to be picked anew each time that is switched on */
         ini_put(L"AI", L"switches", g_ai.sw);
+    } else if (sscanf(req, "aiall %d", &a) == 1) {              /* every switch at once; on: without asking too (the settings window makes sure first) */
+        g_ai.sw = a ? 4095 & ~AI_ASK : AI_ASK;
+        if (!a && g_ai.phase != AP_IDLE) ai_end();              /* also what somebody is in the middle of */
+        ini_put(L"AI", L"switches", g_ai.sw);
     } else if (!strncmp(req, "aiurl", 5)) {
         if ((err = ai_plain(body, v, sizeof v))) return err;
         if (v[0] && strncmp(v, "https://", 8) && strncmp(v, "http://127.0.0.1", 16) && strncmp(v, "http://localhost", 16)) return "The address has to start with https://";       /* or the key travels in the open */
@@ -1091,6 +1143,9 @@ static void ai_menu_talk(Pet *p)                        /* "Talk to ..." */
 {
     if (p->dead) return;
     ai_load();
+#ifdef CW_MODS
+    if (mod_talks()) {} else                                /* a mod listens, with or without a brain */
+#endif
     if (!g_ai.key[0] || !(g_ai.sw & AI_TALK)) { say(p, g_ai.key[0] ? L"talking is switched off" : L"i need a brain first!", 80); g_ui_goto = "ai"; plat_ai_settings(); return; }
     if (ai_busy()) { say(p, L"one thing at a time, we're still busy", 60); return; }
     if (on_ground(p) && !p->rb_on) { end_inter(p); set_state(p, ST_STAND, 200); }
@@ -1115,6 +1170,9 @@ static void ai_talk(int who, const char *text)           /* what was written in 
 {
     g_ai.writing = 0;
     if (!text[strspn(text, " \n\t")]) return;
+#ifdef CW_MODS
+    if (mod_talk(who, text)) return;
+#endif
     char r[24]; snprintf(r, sizeof r, "aisay %d", who);
     const char *err = ai_request(r, text);
     if (err && who >= 0 && who < WHO_COUNT) ai_say(&g_pets[who], err);

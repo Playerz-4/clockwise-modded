@@ -54,7 +54,7 @@ window.CW_COMMANDS = [
     ['gurt', 234, 'Gurt'],
     ['skull-dude', 235, 'Skull Dude'],
     ['bread', 236, 'Bread'],
-    ['s-button', 237, 'S Button'],
+    ['s-button', 237, 'S Button'], ['websimbot', 238, 'Websim Bot'], ['sarah', 239, 'Sarah'],
     ['all', 700, 'Bring all friends']
   ])
 ];

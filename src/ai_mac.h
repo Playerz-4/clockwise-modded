@@ -36,6 +36,31 @@ static void plat_open_url(const char *url) { NSURL *u = [NSURL URLWithString:@(u
     dispatch_async(dispatch_get_main_queue(), ^{ g_ui_goto = "updates"; open_studio(); }); done();
 }
 @end
+/* the Permissions page: everything macOS wants to be asked for */
+static int g_mac_note;                    /* 0 not known yet, 1 allowed, 2 refused, 3 never asked */
+static void mac_note_look(void)
+{
+    if (!NSBundle.mainBundle.bundleIdentifier) return;
+    [UNUserNotificationCenter.currentNotificationCenter getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *s) {
+        int v = s.authorizationStatus == UNAuthorizationStatusNotDetermined ? 3 : s.authorizationStatus == UNAuthorizationStatusDenied ? 2 : 1;
+        dispatch_async(dispatch_get_main_queue(), ^{ g_mac_note = v; });
+    }];
+}
+static int mac_records(void) { if (@available(macOS 11.0, *)) return CGPreflightScreenCaptureAccess(); return 1; }
+static void mac_perms(UiStr *u) { mac_note_look(); ui_add(u, "\"mac\":{\"ax\":%d,\"rec\":%d,\"note\":%d},", AXIsProcessTrusted() ? 1 : 0, mac_records(), g_mac_note); }
+static void mac_perm(const char *what)     /* macOS puts us in its list when we ask; then its page is opened, the switch is the user's */
+{
+    if (!strncmp(what, "ax", 2)) {
+        AXIsProcessTrustedWithOptions((__bridge CFDictionaryRef)@{ (__bridge id)kAXTrustedCheckOptionPrompt : @NO });
+        plat_open_url("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility");
+    } else if (!strncmp(what, "rec", 3)) {
+        if (@available(macOS 11.0, *)) CGRequestScreenCaptureAccess();
+        plat_open_url("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture");
+    } else if (!strncmp(what, "note", 4) && NSBundle.mainBundle.bundleIdentifier) {
+        if (g_mac_note == 2) plat_open_url("x-apple.systempreferences:com.apple.preference.notifications");
+        else [UNUserNotificationCenter.currentNotificationCenter requestAuthorizationWithOptions:UNAuthorizationOptionAlert completionHandler:^(BOOL ok, NSError *e) { (void)ok; (void)e; mac_note_look(); }];
+    }
+}
 static void plat_notify(const char *title, const char *text)
 {
     if (!NSBundle.mainBundle.bundleIdentifier) return;                 /* the bare program: there is nobody to notify as */

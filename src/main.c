@@ -15,14 +15,15 @@
 #include <dwmapi.h>
 #include <commdlg.h>
 #include <mmsystem.h>
-#include <shellscalingapi.h>
 #include <wininet.h>
 #include <stdint.h>
 typedef HWND Window;
 #define CW_CURSOR_GRAB 1
+#define CW_BIG_CANVAS 1
 #define CW_ROPE 1
 #define CW_ROPE_RASTER 1
 #define CW_AI 1
+#define CW_MODS 1
 #define CW_ASSET cw_asset()
 static const char *cw_asset(void);
 #include "core.h"
@@ -91,6 +92,7 @@ static int load_art(void)
 typedef struct {
     HWND wnd, bub;
     HDC dc; HBITMAP dib, old; uint32_t *bits; int dw, dh;       /* the pet's picture */
+    int shown_w, shown_h; uint32_t *shown_bits;                 /* what of it is on the screen */
     HDC b_dc; HBITMAP b_dib, b_old;                             /* its speech bubble */
     UINT dpi;
 } PetWin;
@@ -138,6 +140,8 @@ static int plat_custom_file(int slot, char *path, int cap)
     return WideCharToMultiByte(CP_UTF8, 0, w, -1, path, cap, NULL, NULL) > 0;
 }
 /* the settings and character creator window: Edge in app mode, or whatever opens web pages */
+/* the settings window's program (Rust) only starts on Windows 10 and later; before that its page opens in the browser */
+static int win10(void) { HMODULE u = GetModuleHandleW(L"user32.dll"); return u && GetProcAddress(u, "GetDpiForWindow") != NULL; }
 /* the egui window (studio/), if ClockwiseStudio.exe is next to us; 0 = it is not */
 static int open_egui(const wchar_t *url)
 {
@@ -152,7 +156,7 @@ static int open_egui(const wchar_t *url)
     DWORD n = GetModuleFileNameW(NULL, exe, MAX_PATH);
     if (!n || n >= MAX_PATH - 24) return 0;
     wchar_t *cut = wcsrchr(exe, L'\\');
-    if (!cut) return 0;
+    if (!cut || !win10()) return 0;
     wcscpy(cut + 1, L"ClockwiseStudio.exe");
     STARTUPINFOW si; PROCESS_INFORMATION pi;
     memset(&si, 0, sizeof si); si.cb = sizeof si;
@@ -181,7 +185,9 @@ static void open_studio(void)
 static UINT monitor_dpi(HMONITOR m)
 {
     UINT x = 96, y = 96;
-    if (SUCCEEDED(GetDpiForMonitor(m, MDT_EFFECTIVE_DPI, &x, &y)) && x >= 48) return x;   /* per-monitor DPI awareness comes from app.manifest */
+    static HRESULT (WINAPI *dpi)(HMONITOR, int, UINT *, UINT *); static int looked;            /* not there before Windows 8.1 */
+    if (!looked) { looked = 1; HMODULE sh = LoadLibraryW(L"shcore.dll"); if (sh) dpi = (HRESULT (WINAPI *)(HMONITOR, int, UINT *, UINT *))(void *)GetProcAddress(sh, "GetDpiForMonitor"); }
+    if (dpi && SUCCEEDED(dpi(m, 0, &x, &y)) && x >= 48) return x;   /* per-monitor DPI awareness comes from app.manifest */
     HDC dc = GetDC(NULL); x = (UINT)GetDeviceCaps(dc, LOGPIXELSX); ReleaseDC(NULL, dc);
     return x ? x : 96;
 }
@@ -259,8 +265,9 @@ static int mouse_buttons(void) { return ((GetAsyncKeyState(VK_LBUTTON) & 0x8000)
 /* ------------------------------------------------------------------ drawing a pet */
 static void ensure_dib(PetWin *w, int W, int H)
 {
-    if (w->dib && W <= w->dw && H <= w->dh) return;
-    int nw = W > w->dw ? W + 64 : w->dw, nh = H > w->dh ? H + 64 : w->dh;
+    int shrink = w->dib && (size_t)w->dw * w->dh > 2000000 && (size_t)W * H < (size_t)w->dw * w->dh / 4;        /* off the rope again: the whole screen is not needed any more */
+    if (w->dib && W <= w->dw && H <= w->dh && !shrink) return;
+    int nw = shrink || W > w->dw ? W + 64 : w->dw, nh = shrink || H > w->dh ? H + 64 : w->dh;
     if (w->dib) { SelectObject(w->dc, w->old); DeleteObject(w->dib); w->dib = NULL; }
     BITMAPINFO bi; memset(&bi, 0, sizeof(bi));
     bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER); bi.bmiHeader.biWidth = nw; bi.bmiHeader.biHeight = -nh;
@@ -271,17 +278,27 @@ static void ensure_dib(PetWin *w, int W, int H)
     w->old = (HBITMAP)SelectObject(w->dc, w->dib);
     w->bits = (uint32_t *)bits; w->dw = nw; w->dh = nh;
 }
+/* the window stays where it is and only d (left, top, right, bottom) of it is new */
+static int ulw_part(HWND h, POINT *dst, SIZE *sz, HDC dc, BLENDFUNCTION *bf, const int d[4])
+{
+    POINT src = { 0, 0 }; RECT dirty = { d[0], d[1], d[2], d[3] }; UPDATELAYEREDWINDOWINFO info; memset(&info, 0, sizeof info);
+    info.cbSize = sizeof info; info.pptDst = dst; info.psize = sz; info.hdcSrc = dc; info.pptSrc = &src; info.pblend = bf; info.dwFlags = ULW_ALPHA; info.prcDirty = &dirty;
+    return UpdateLayeredWindowIndirect(h, &info) != 0;
+}
 static void plat_present(Pet *p, const uint32_t *bits, int W, int H, int x, int y, int alpha)
 {
     PetWin *w = PW(p);
     if (!w || W <= 0 || H <= 0) return;
     ensure_dib(w, W, H);
     if (!w->bits) return;
-    for (int r = 0; r < H; r++) memcpy(w->bits + (size_t)r * w->dw, bits + (size_t)r * W, (size_t)W * 4);
+    const int *d = g_pdirty; int part = d[2] > d[0] && d[3] > d[1] && w->shown_w == W && w->shown_h == H && w->shown_bits == w->bits;
+    if (part) for (int r = d[1]; r < d[3]; r++) memcpy(w->bits + (size_t)r * w->dw + d[0], bits + (size_t)r * W + d[0], (size_t)(d[2] - d[0]) * 4);
+    else for (int r = 0; r < H; r++) memcpy(w->bits + (size_t)r * w->dw, bits + (size_t)r * W, (size_t)W * 4);
+    w->shown_w = W; w->shown_h = H; w->shown_bits = w->bits;
     GdiFlush();
     POINT dst = { x, y }, src = { 0, 0 }; SIZE sz = { W, H };
     BLENDFUNCTION bf = { AC_SRC_OVER, 0, (BYTE)(alpha < 0 ? 0 : alpha > 255 ? 255 : alpha), AC_SRC_ALPHA };
-    UpdateLayeredWindow(w->wnd, NULL, &dst, &sz, w->dc, &src, 0, &bf, ULW_ALPHA);
+    if (!part || !ulw_part(w->wnd, &dst, &sz, w->dc, &bf, d)) UpdateLayeredWindow(w->wnd, NULL, &dst, &sz, w->dc, &src, 0, &bf, ULW_ALPHA);
 }
 static void plat_move(Pet *p, int x, int y)
 {
@@ -724,6 +741,7 @@ static BYTE *make_bang(int kind)
         float boom = lp * expf(-t * body) * 1.6f + lp2 * expf(-t * body * 0.6f) * 3.0f;
         float thump = sinf(6.2832f * 58.0f * t) * expf(-t * 22.0f) * (kind == GUN_SHOTGUN ? 0.9f : 0.6f);
         float v = tanhf((0.7f * crack + boom + thump) * 1.4f) * 0.8f;
+        if (kind == GUN_KNIFE) v = knife_sample(t, nz, lp);
         if (i < 22) v *= i / 22.0f;
         if (i > n - 200) v *= (n - i) / 200.0f;
         put16(buf + 44 + i * 2, (int)(v * 32000));
@@ -835,8 +853,14 @@ static void plat_rope(int id, const int *xy, int n)
     if (id >= 0) { rope_store(id, xy, n); return; }
     int x0, y0, x1, y1;
     if (!rope_bbox(&x0, &y0, &x1, &y1)) { if (g_rope_wnd && IsWindowVisible(g_rope_wnd)) ShowWindow(g_rope_wnd, SW_HIDE); return; }
+    /* the window covers every screen and stands still (moving it along would show the old rope at the new place for a frame, see present_limbs) */
+    static int last[4], lw, lh, lx, ly; int bb[4] = { x0 - 2, y0 - 2, x1 + 3, y1 + 3 }, part = 0;
+    int vx = GetSystemMetrics(SM_XVIRTUALSCREEN), vy = GetSystemMetrics(SM_YVIRTUALSCREEN), vw = GetSystemMetrics(SM_CXVIRTUALSCREEN), vh = GetSystemMetrics(SM_CYVIRTUALSCREEN), still = vw > 0 && vh > 0 && vw <= 8000 && vh <= 8000;
+    if (still) { x0 = vx; y0 = vy; x1 = vx + vw - 1; y1 = vy + vh - 1; }
     int W = x1 - x0 + 1, H = y1 - y0 + 1;
     if (W < 1 || H < 1 || W > 8000 || H > 8000) return;
+    for (int i = 0; i < 4; i++) { int lim = i & 1 ? H : W; bb[i] -= i & 1 ? y0 : x0; if (bb[i] < 0) bb[i] = 0; if (bb[i] > lim) bb[i] = lim; }
+    if (still && g_rope_wnd && g_rope_bits && W <= g_rope_cw && H <= g_rope_ch && lw == W && lh == H && lx == x0 && ly == y0 && IsWindowVisible(g_rope_wnd)) part = 1;
     if (!g_rope_wnd) {
         g_rope_wnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT,
                                      L"ClockwiseFamilyBlood", L"", WS_POPUP, x0, y0, W, H, NULL, NULL, g_inst, NULL);
@@ -853,12 +877,16 @@ static void plat_rope(int id, const int *xy, int n)
         if (!g_rope_dib || !bits) { g_rope_dib = NULL; g_rope_cw = g_rope_ch = 0; return; }
         g_rope_bits = (uint32_t *)bits; g_rope_old = (HBITMAP)SelectObject(g_rope_dc, g_rope_dib);
     }
-    memset(g_rope_bits, 0, (size_t)g_rope_cw * g_rope_ch * 4);
+    if (part) for (int y = last[1]; y < last[3]; y++) memset(g_rope_bits + (size_t)y * g_rope_cw + last[0], 0, (size_t)(last[2] - last[0]) * 4);
+    else memset(g_rope_bits, 0, (size_t)g_rope_cw * g_rope_ch * 4);
     for (int i = 0; i < ROPE_IDS; i++) if (g_rd[i].n > 0) rope_paint(g_rope_bits, g_rope_cw, g_rope_ch, x0, y0, g_rd[i].xy, g_rd[i].n, i);
     POINT dst = { x0, y0 }, src = { 0, 0 }; SIZE sz = { W, H };
     BLENDFUNCTION bf = { AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
     GdiFlush();
-    UpdateLayeredWindow(g_rope_wnd, NULL, &dst, &sz, g_rope_dc, &src, 0, &bf, ULW_ALPHA);
+    int d[4]; for (int i = 0; i < 4; i++) { d[i] = (i < 2) == (last[i] < bb[i]) ? last[i] : bb[i]; last[i] = bb[i]; }
+    lw = W; lh = H; lx = x0; ly = y0;
+    if (d[2] <= d[0] || d[3] <= d[1]) part = 0;
+    if (!part || !ulw_part(g_rope_wnd, &dst, &sz, g_rope_dc, &bf, d)) UpdateLayeredWindow(g_rope_wnd, NULL, &dst, &sz, g_rope_dc, &src, 0, &bf, ULW_ALPHA);
     if (!IsWindowVisible(g_rope_wnd)) ShowWindow(g_rope_wnd, SW_SHOWNOACTIVATE);
 }
 static HMENU rope_menu(void)
@@ -934,6 +962,7 @@ static void show_menu(Pet *p)
         if (p->nwounds) { swprintf(buf, 128, L"Patch up %ls", CHARS[p->who].name); AppendMenuW(m, MF_STRING, IDM_PATCH, buf); }
         { wchar_t t[96]; swprintf(t, 96, L"Talk to %ls...", CHARS[p->who].name); AppendMenuW(m, MF_STRING, IDM_TALKTO, t); }
         if (ai_busy()) AppendMenuW(m, MF_STRING, IDM_AISTOP, L"Stop what you're doing");
+        for (int i = 0, n = mod_menus(); i < n; i++) { int c, on; const wchar_t *t = mod_menu_line(i, &c, &on); AppendMenuW(m, MF_STRING | (on ? MF_CHECKED : 0), c, t); }
         AppendMenuW(m, MF_STRING, IDM_SAY, L"Say something");
         AppendMenuW(m, MF_STRING, IDM_WAVE, L"Wave");
         AppendMenuW(m, MF_STRING, IDM_SIT, L"Sit down");
@@ -963,8 +992,8 @@ static void show_menu(Pet *p)
     AppendMenuW(m, MF_POPUP, (UINT_PTR)rope_menu(), L"Rope on my cursor");
     AppendMenuW(m, MF_POPUP, (UINT_PTR)physics_menu(), L"Physics toys");
     int any = 0;
-    for (int i = 0; i < WHO_COUNT; i++)
-        if (!g_pets[i].alive && who_exists(i)) { AppendMenuW(fr, MF_STRING, IDM_BRING + i, CHARS[i].name); any = 1; }
+    for (int k = 0, i; k < WHO_COUNT; k++)
+        if (i = who_nth(k), !g_pets[i].alive && who_exists(i)) { AppendMenuW(fr, MF_STRING, IDM_BRING + i, CHARS[i].name); any = 1; }
     if (!any) AppendMenuW(fr, MF_STRING | MF_GRAYED, 0, L"Everyone's here");
     if (any) AppendMenuW(fr, MF_STRING, IDM_BRING_ALL, L"Bring all friends");
     AppendMenuW(m, MF_POPUP, (UINT_PTR)fr, L"Bring a friend");

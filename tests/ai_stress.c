@@ -33,7 +33,7 @@ static int updates_once(void)          /* every button of the Updates page, clic
     TWICE("uppage", g_opened); g_opened = 0; g_up.opened = 0; g_replaces = 0; g_up.st = UP_NEW; TWICE("upget", g_opened);
     g_up.st = UP_IDLE; return bad;
 }
-static double g_ac;
+static double g_ac; static int g_specials, g_reached;
 static void frame(void)
 {
     int legacy = 0, refreshed = 0;
@@ -41,12 +41,14 @@ static void frame(void)
     if (g_ac >= TICK_MS) { g_ac -= TICK_MS; legacy = 1; }
     if (legacy) { refreshed = (++g_tick % 2) == 0; if (refreshed) refresh_plats(); }
     core_frame(legacy, refreshed);
+    { static int was, got; if (g_sp.on && !was) g_specials++; if (g_sp.on && g_sp.got > got) g_reached += g_sp.got - got; was = g_sp.on; got = g_sp.on ? g_sp.got : 0; }
 }
 static double R(double a, double b) { return a + (b - a) * rand() / RAND_MAX; }
 static void one(UiStr *u)
 {
     static const char *const SIMPLE[] = { "wave", "sit", "jump", "trick", "follow", "stack", "hug", "tag", "look" };
-    switch (rnd(0, 7)) {
+    static const char *const TO[] = { "", ",\"to\":\"everyone\"", ",\"to\":\"rock\"", ",\"to\":[\"Kai\",\"s-button\",\"Nobody\",\"CIRCUIT\"]", ",\"to\":[]", ",\"to\":[1,null]", ",\"to\":[\"all\"]" };
+    switch (rnd(0, 8)) {
     case 0: case 1: { ui_add(u, "{\"do\":\"draw\",\"lines\":["); int n = rnd(0, 6) ? rnd(1, 12) : 200;
         for (int i = 0; i < n; i++) { ui_add(u, i ? ",[" : "["); int m = 2 * (rnd(0, 20) ? rnd(0, 9) : 400); for (int k = 0; k < m; k++) ui_add(u, k ? ",%.1f" : "%.1f", R(-20, 130)); ui_add(u, "]"); }
         ui_add(u, "],\"circles\":["); n = rnd(0, 3); for (int i = 0; i < n; i++) ui_add(u, i ? ",[%.1f,%.1f,%.1f]" : "[%.1f,%.1f,%.1f]", R(0, 100), R(0, 100), R(0, 50)); ui_add(u, "]}"); break; }
@@ -55,10 +57,14 @@ static void one(UiStr *u)
     case 4: ui_add(u, "{\"do\":\"click\",\"pixel\":[%d,%d],\"name\":\"the thing\"}", rnd(-5, 1300), rnd(-5, 900)); break;
     case 5: ui_add(u, "{\"do\":\"type\",\"text\":\"%s\"},{\"do\":\"key\",\"key\":\"enter\"}", rnd(0, 1) ? "hi" : "a longer text with \\ud83d\\ude00 and \\n some more of it"); break;
     case 6: ui_add(u, "{\"do\":\"%s\",\"times\":%d}", SIMPLE[rnd(0, 8)], rnd(1, 4)); break;
+    case 7: ui_add(u, "{\"do\":\"special\"%s}", TO[rnd(0, 6)]); break;
     default: ui_add(u, rnd(0, 1) ? "{\"do\":\"walk\",\"to\":\"left\"}" : "{\"do\":\"wait\",\"after\":0.3}"); break;
     }
 }
-int main(int c, char **v)
+#ifndef STRESS_MAIN
+#define STRESS_MAIN main
+#endif
+int STRESS_MAIN(int c, char **v)
 {
     int seed = c > 1 ? atoi(v[1]) : 1, secs = c > 2 ? atoi(v[2]) : 30, jobs = 0; time_t end = time(NULL) + secs;
     srand(seed); work_r = SW; work_b = WORK_B; nwins = 0; core_init(); g_size = SIZE_MEDIUM; bl_init(&g_blood, SW, WORK_B, 1.0f); refresh_plats(); g_cx = 5; g_cy = 5;
@@ -88,5 +94,5 @@ int main(int c, char **v)
         }
         ai_request("aistop", "");
     }
-    printf("seed %d: %d jobs, still fine\n", seed, jobs); return 0;
+    printf("seed %d: %d jobs, %d special moves (%d friends got one), still fine\n", seed, jobs, g_specials, g_reached); return 0;
 }

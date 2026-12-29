@@ -22,6 +22,7 @@ typedef uintptr_t Window;          /* other apps: CGWindowID; our pets: a serial
 #define CW_CURSOR_GRAB 1
 #define CW_ROPE 1
 #define CW_AI 1
+#define CW_MODS 1
 #define CW_ASSET "Clockwise-macos-universal-intel-arm.zip"
 static double g_hands_off;           /* until then no pet takes clicks: one of them is pressing a button */
 #include "core.h"
@@ -778,6 +779,7 @@ static NSData *make_bang(int kind)
         float boom = lp * expf(-t * body) * 1.6f + lp2 * expf(-t * body * 0.6f) * 3.0f;
         float thump = sinf(6.2832f * 58.0f * t) * expf(-t * 22.0f) * (kind == GUN_SHOTGUN ? 0.9f : 0.6f);
         float v = tanhf((0.7f * crack + boom + thump) * 1.4f) * 0.8f;
+        if (kind == GUN_KNIFE) v = knife_sample(t, nz, lp);
         if (i < 22) v *= i / 22.0f;
         if (i > n - 200) v *= (n - i) / 200.0f;
         put16(buf + 44 + i * 2, (int)(v * 32000));
@@ -955,6 +957,7 @@ static NSMenu *build_menu(Pet *p)
         if (p->nwounds) add_item(m, [@"Patch up " stringByAppendingString:name], IDM_PATCH, 0);
         add_item(m, [NSString stringWithFormat:@"Talk to %@...", name], IDM_TALKTO, 0);
         if (ai_busy()) add_item(m, @"Stop what you're doing", IDM_AISTOP, 0);
+        for (int i = 0, n = mod_menus(); i < n; i++) { int c, on; const wchar_t *t = mod_menu_line(i, &c, &on); add_item(m, wstr(t), c, on); }
         add_item(m, @"Say something", IDM_SAY, 0);
         add_item(m, @"Wave", IDM_WAVE, 0);
         add_item(m, @"Sit down", IDM_SIT, 0);
@@ -984,8 +987,8 @@ static NSMenu *build_menu(Pet *p)
     add_sub(m, @"Rope on my cursor", rope_menu());
     add_sub(m, @"Physics toys", physics_menu());
     int any = 0;
-    for (int i = 0; i < WHO_COUNT; i++)
-        if (!g_pets[i].alive && who_exists(i)) { add_item(fr, wstr(CHARS[i].name), IDM_BRING + i, 0); any = 1; }
+    for (int k = 0, i; k < WHO_COUNT; k++)
+        if (i = who_nth(k), !g_pets[i].alive && who_exists(i)) { add_item(fr, wstr(CHARS[i].name), IDM_BRING + i, 0); any = 1; }
     if (!any) add_label(fr, @"Everyone's here");
     else { add_sep(fr); add_item(fr, @"Bring all friends", IDM_BRING_ALL, 0); }
     add_sub(m, @"Bring a friend", fr);
@@ -1133,7 +1136,7 @@ static void open_studio(void)
     if (open_egui()) return;                        /* built without it: the web page instead */
     if (!g_studio) {
         g_studio = [CWStudio new];
-        NSWindow *w = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 940, 700)
+        NSWindow *w = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 1180, 840)
                                                   styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable | NSWindowStyleMaskMiniaturizable
                                                     backing:NSBackingStoreBuffered defer:NO];
         w.title = @"Clockwise"; w.releasedWhenClosed = NO; w.delegate = g_studio; w.contentMinSize = NSMakeSize(420, 400);

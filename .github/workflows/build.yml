@@ -9,8 +9,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Install llvm-mingw (x64 and ARM64 compilers)
+      - name: Install the compilers (llvm-mingw for ARM64 and the settings window, gcc for x64)
         run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc-mingw-w64-x86-64
           curl -fsSL https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64.tar.xz | tar -xJ -C ..
           echo "$PWD/../llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64/bin" >> "$GITHUB_PATH"
       - name: Build the settings window (egui) for Windows
@@ -31,8 +33,10 @@ jobs:
           for arch in x86_64:x64 aarch64:arm64; do
             t=${arch%:*}-w64-mingw32; n=${arch#*:}
             sh tools/win_res.sh $t-windres app.rc "$V" app_res.o
-            $t-clang -O2 -static ${V:+-DCW_VERSION="\"$V\""} src/main.c src/frames_data.c src/puff.c app_res.o -o Clockwise.exe -mwindows \
-              -luser32 -lgdi32 -lshell32 -ldwmapi -lcomdlg32 -lwinmm -lgdiplus -lshcore -lwininet -lws2_32
+            CC="$t-clang"; [ "$n" = x64 ] && CC="/usr/bin/$t-gcc -w -s"      # gcc: the C runtime that Windows 7 has too
+            $CC -O2 -static ${V:+-DCW_VERSION="\"$V\""} src/main.c src/frames_data.c src/puff.c src/lua_all.c app_res.o -o Clockwise.exe -mwindows \
+              -luser32 -lgdi32 -lshell32 -ldwmapi -lcomdlg32 -lwinmm -lgdiplus -lwininet -lws2_32
+            [ "$n" != x64 ] || sh tools/check_win7.sh Clockwise.exe
             cp studio/target/${arch%:*}-pc-windows-gnullvm/release/clockwise-studio.exe ClockwiseStudio.exe
             zip -q Clockwise-windows-$n.zip Clockwise.exe ClockwiseStudio.exe CREDITS.txt
             rm Clockwise.exe ClockwiseStudio.exe app_res.o
@@ -46,8 +50,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Install llvm-mingw (x64 and ARM64 compilers)
+      - name: Install the compilers (llvm-mingw for ARM64 and the settings window, gcc for x64)
         run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc-mingw-w64-x86-64
           curl -fsSL https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64.tar.xz | tar -xJ -C ..
           echo "$PWD/../llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64/bin" >> "$GITHUB_PATH"
       - name: Install msitools/wixl for MSI building
@@ -72,8 +78,10 @@ jobs:
           for arch in x86_64:x64 aarch64:arm64; do
             t=${arch%:*}-w64-mingw32; n=${arch#*:}
             sh tools/win_res.sh $t-windres app.rc "$V" app_res.o
-            $t-clang -O2 -static ${V:+-DCW_VERSION="\"$V\""} src/main.c src/frames_data.c src/puff.c app_res.o -o src/Clockwise.exe -mwindows \
-              -luser32 -lgdi32 -lshell32 -ldwmapi -lcomdlg32 -lwinmm -lgdiplus -lshcore -lwininet -lws2_32
+            CC="$t-clang"; [ "$n" = x64 ] && CC="/usr/bin/$t-gcc -w -s"      # gcc: the C runtime that Windows 7 has too
+            $CC -O2 -static ${V:+-DCW_VERSION="\"$V\""} src/main.c src/frames_data.c src/puff.c src/lua_all.c app_res.o -o src/Clockwise.exe -mwindows \
+              -luser32 -lgdi32 -lshell32 -ldwmapi -lcomdlg32 -lwinmm -lgdiplus -lwininet -lws2_32
+            [ "$n" != x64 ] || sh tools/check_win7.sh src/Clockwise.exe
             cp src/License.rtf License.rtf
             cp studio/target/${arch%:*}-pc-windows-gnullvm/release/clockwise-studio.exe src/ClockwiseStudio.exe
             wixl --ext ui -D Version="${V%-test}" -o Clockwise.msi src/app.wxs
@@ -105,12 +113,20 @@ jobs:
         run: |
           R="src/frames_data.c src/art_blobs.c src/puff.c -lm"
           cc -O2 -w -Isrc tests/props_test.c $R -o props &
+          cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -Isrc tests/special_test.c $R -o special &
           cc -O2 -w -Isrc tests/tilt_test.c $R -o tilt &
+          cc -O2 -w -DCW_CURSOR_GRAB -Isrc tests/rope_test.c $R -o rope_small &
+          cc -O2 -w -DCW_CURSOR_GRAB -DCW_BIG_CANVAS -Isrc tests/rope_test.c $R -o rope_big &
+          cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -DCW_AI -DCW_MODS -DCW_CURSOR_GRAB -Isrc tests/mods_test.c src/lua_all.c $R -o mtest &
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -Isrc tests/clockchar_test.c $R -o cchar &
           wait
           ./props > props.log || { grep -a "CUT\|could not" props.log; exit 1; }
+          seq 0 10 | xargs -P 4 -I{} sh -c './special "" 1 1 {} > special{}.log' || { grep -ahE '^seed|WRONG|bad|rror' special*.log; exit 1; }
+          ./rope_small > rope_small.log && ./rope_big > rope_big.log && cmp rope_small.log rope_big.log
           ./tilt 1 > tilt.log || { grep -a FAIL -A6 tilt.log; exit 1; }
           ./cchar 30
+          mkdir modtmp && ASAN_OPTIONS=detect_leaks=0 ./mtest modtmp 1 10 > mods.log || { grep -a -v '^\[' mods.log; exit 1; }
+          rm -r modtmp
       - name: Build
         run: |
           V=$(sh tools/version.sh)
@@ -177,10 +193,28 @@ jobs:
           lipo -archs Clockwise.app/Contents/MacOS/Clockwise
           mkdir Clockwise-mac && cp -R Clockwise.app CREDITS.txt Clockwise-mac/
           ditto -c -k Clockwise-mac Clockwise-macos-universal-intel-arm.zip
+      - name: The .dmg to drag it from (the zip stays, the app's own updater downloads that)
+        run: |
+          python3 -m venv dmgenv && dmgenv/bin/pip -q install dmgbuild==1.6.5
+          dmgenv/bin/python -m dmgbuild -s tools/dmg_settings.py Clockwise Clockwise-macos-universal-intel-arm.dmg
+          hdiutil attach -noautoopen -mountpoint "$PWD/dmgtest" Clockwise-macos-universal-intel-arm.dmg
+          [ "$(readlink dmgtest/Applications)" = /Applications ]
+          codesign --verify --deep --strict dmgtest/Clockwise.app
+          [ -f dmgtest/.DS_Store ] && ls -la dmgtest
+          open dmgtest || true; sleep 6; screencapture -x dmg.png || true
+          hdiutil detach dmgtest -force
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-shots-dmg
+          path: dmg.png
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
           name: Clockwise-macOS
-          path: Clockwise-macos-universal-intel-arm.zip
+          path: |
+            Clockwise-macos-universal-intel-arm.zip
+            Clockwise-macos-universal-intel-arm.dmg
 
   web:
     runs-on: ubuntu-latest
@@ -305,14 +339,24 @@ jobs:
           Clockwise is by Cici. This is a mod by Trey6383, with more by PrinceSingus.
 
           **New in this version**
-          - Two new friends: Bread, who is looking for robux, and S Button, who does not know what it does
+          - Four new friends: Sarah, Bread, who is looking for robux, S Button, who does not know what it does, and Websim Bot, who throws rainbow swirls
+          - Mods: put small Lua files in the new mods folder (Settings, Mods) to teach your friends new moves, games, menu lines and AI skills. The README in the folder shows how, and there are four examples to try
+          - Pet AI: friends can use their special moves when you ask, also on several others one after another. Try "shoot everyone" with Circuit or "take somebody flying" with Kai
+          - Rock now praises Sayori from DDLC just as much as RockOS
+          - Knife: a new weapon next to the guns, and friends now react to where they are hit. They stumble back, hold the spot, limp, sit down, run from you or get comforted
+          - Mac: the download is a `.dmg` now, with Applications to drag it onto
+          - Pet AI has a tidier page, with buttons to turn everything on or off at once. The settings window opens bigger
+          - Windows: friends on a rope no longer flicker while they swing
+          - Trey juggles mangos, has a lot more to say, and really wants Brandon to follow him on GitHub. Everybody has more lines for when they are alone
+          - Mac: a Permissions page with everything macOS wants to be asked for
+          - Windows 7 and 8 work again. The settings open in your browser there
           - Android: clear steps for letting pets see your screen and press things, and a card that says what is still missing
           - Fixed a crash: asking a friend to click or draw while Clockwise was not on screen
           - Fixed: double-clicking Update or Restart now opened the installer or the download page twice
 
           **Downloads** (under Assets below)
           - Windows: `windows-x64.zip`
-          - Mac: `macos-universal-intel-arm.zip`
+          - Mac: `macos-universal-intel-arm.dmg`
           - Linux: `linux-x64-debian-arch.AppImage`
           - Android and DeX: `android.apk`
           - Also: Windows on ARM, MSI installers, Haiku, web, source
@@ -320,7 +364,7 @@ jobs:
           **First run**
           - Android: allow installing from that source, open the app and press Allow in the red Permissions tab. To update, uninstall the old one first.
           - Linux: `chmod +x` the AppImage, then run it.
-          - Mac: right-click the app and choose Open (it isn't notarized).
+          - Mac: open the `.dmg` and drag Clockwise into Applications. Then right-click it there and choose Open (it isn't notarized).
           NOTES
           # Idempotent retries: drop any leftover release for this tag from an earlier attempt.
           gh release delete "$TAG" --yes 2>/dev/null || true
@@ -334,6 +378,7 @@ jobs:
             art/Clockwise-windows-installer-x64.zip \
             art/Clockwise-windows-installer-arm64.zip \
             art/Clockwise-macos-universal-intel-arm.zip \
+            art/Clockwise-macos-universal-intel-arm.dmg \
             art/Clockwise-linux-*.AppImage \
             art/Clockwise-android.apk \
             art/Clockwise-Haiku.zip \

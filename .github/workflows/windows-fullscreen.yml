@@ -13,8 +13,8 @@ jobs:
         shell: bash
         run: |
           sh tools/win_res.sh windres app.rc "" app_res.o
-          gcc -O1 -w -static src/main.c src/frames_data.c src/puff.c app_res.o -o new.exe -mwindows \
-            -luser32 -lgdi32 -lshell32 -ldwmapi -lcomdlg32 -lwinmm -lgdiplus -lshcore -lwininet -lws2_32
+          gcc -O1 -w -static src/main.c src/frames_data.c src/puff.c src/lua_all.c app_res.o -o new.exe -mwindows \
+            -luser32 -lgdi32 -lshell32 -ldwmapi -lcomdlg32 -lwinmm -lgdiplus -lwininet -lws2_32
       - name: v2.4, for comparison
         continue-on-error: true
         shell: pwsh

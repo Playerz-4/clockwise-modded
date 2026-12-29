@@ -33,4 +33,6 @@
     X(28, GURT, "res/art/gurt.bin", 1720659, 974862) \
     X(29, SKULLDUDE, "res/art/skulldude.bin", 1907611, 1090958) \
     X(30, BREAD, "res/art/bread.bin", 1538718, 837968) \
-    X(31, SBUTTON, "res/art/sbutton.bin", 859302, 588405)
+    X(31, SBUTTON, "res/art/sbutton.bin", 859302, 588405) \
+    X(32, WEBSIMBOT, "res/art/websimbot.bin", 1308469, 778884) \
+    X(33, SARAH, "res/art/sarah.bin", 1267598, 706362)

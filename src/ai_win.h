@@ -17,6 +17,8 @@ static wchar_t *aw_wide(const char *s) { int n = MultiByteToWideChar(CP_UTF8, 0,
 
 /* ------------------------------------------------------------------ the web */
 typedef struct { int tag; char *url, *key, *body; } HttpReq;
+/* Windows 7 and 8 leave TLS 1.2 switched off, and nobody answers anything older any more */
+static int win7_tls(HINTERNET s) { DWORD p = 0x80 | 0x200 | 0x800; if (s && !win10()) InternetSetOptionW(s, 31 /* INTERNET_OPTION_SECURE_PROTOCOLS */, &p, sizeof p); return s != NULL; }
 static DWORD WINAPI http_thread(LPVOID a)
 {
     HttpReq *r = (HttpReq *)a; int status = 0; UiStr out = { NULL, 0, 0 }; ui_raw(&out, "", 0);
@@ -24,6 +26,7 @@ static DWORD WINAPI http_thread(LPVOID a)
     URL_COMPONENTSW u; memset(&u, 0, sizeof u); u.dwStructSize = sizeof u; u.lpszHostName = host; u.dwHostNameLength = 256; u.lpszUrlPath = path; u.dwUrlPathLength = 1024;
     HINTERNET s = InternetOpenW(L"Clockwise", INTERNET_OPEN_TYPE_PRECONFIG, NULL, NULL, 0), c = NULL, q = NULL;
     DWORD ms = 12000, long_ = 75000;
+    win7_tls(s);
     if (s) { InternetSetOptionW(s, INTERNET_OPTION_CONNECT_TIMEOUT, &ms, sizeof ms); InternetSetOptionW(s, INTERNET_OPTION_RECEIVE_TIMEOUT, &long_, sizeof long_); InternetSetOptionW(s, INTERNET_OPTION_SEND_TIMEOUT, &long_, sizeof long_); }
     if (s && InternetCrackUrlW(url, 0, 0, &u)) c = InternetConnectW(s, host, u.nPort, NULL, NULL, INTERNET_SERVICE_HTTP, 0, 0);
     if (c) q = HttpOpenRequestW(c, r->body ? L"POST" : L"GET", path, NULL, NULL, NULL, INTERNET_FLAG_RELOAD | INTERNET_FLAG_NO_CACHE_WRITE | INTERNET_FLAG_NO_COOKIES | INTERNET_FLAG_NO_UI | (r->body ? INTERNET_FLAG_NO_AUTO_REDIRECT : 0) | (u.nScheme == INTERNET_SCHEME_HTTPS ? INTERNET_FLAG_SECURE : 0), 0);
@@ -91,7 +94,7 @@ static DWORD WINAPI update_thread(LPVOID a)
     char *url = (char *)a; int ok = 0; wchar_t t[MAX_PATH], zip[MAX_PATH + 32], tar[MAX_PATH + 64], cmd[MAX_PATH * 4];
     GetTempPathW(MAX_PATH - 40, t); swprintf(t + wcslen(t), 40, L"clockwise-%lu-%lu", GetCurrentProcessId(), GetTickCount());
     CreateDirectoryW(t, NULL); swprintf(zip, MAX_PATH + 32, L"%ls\\u.zip", t);
-    HINTERNET s = InternetOpenW(L"Clockwise", INTERNET_OPEN_TYPE_PRECONFIG, NULL, NULL, 0), q = s ? InternetOpenUrlA(s, url, NULL, 0, INTERNET_FLAG_RELOAD | INTERNET_FLAG_SECURE | INTERNET_FLAG_NO_CACHE_WRITE, 0) : NULL;
+    HINTERNET s = InternetOpenW(L"Clockwise", INTERNET_OPEN_TYPE_PRECONFIG, NULL, NULL, 0), q = win7_tls(s) ? InternetOpenUrlA(s, url, NULL, 0, INTERNET_FLAG_RELOAD | INTERNET_FLAG_SECURE | INTERNET_FLAG_NO_CACHE_WRITE, 0) : NULL;
     DWORD st = 0, n = sizeof st, total = 0, w; HANDLE f = INVALID_HANDLE_VALUE;
     if (q && HttpQueryInfoW(q, HTTP_QUERY_STATUS_CODE | HTTP_QUERY_FLAG_NUMBER, &st, &n, NULL) && st == 200 && (f = CreateFileW(zip, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL)) != INVALID_HANDLE_VALUE) {
         static char b[65536]; ok = 1;

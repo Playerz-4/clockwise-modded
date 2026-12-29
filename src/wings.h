@@ -3,7 +3,8 @@
  * way down, beating on the way up, now and then a loop), and lands with his wings spread against the air. Up to four friends can
  * hang on; then he stays upright and beats harder. Included by tricks.h. */
 #pragma once
-#define UQ_WINGS 39            /* (one past UQ_PARTNER in uniques.h) */
+#define UQ_MOD 45              /* what a mod makes him do (mods.h) */
+#define UQ_WINGS 41            /* (one past UQ_PARTNER in uniques.h) */
 static struct { double phi, beat, open, lift; } g_wing;       /* phase of the beat, how big it is (0 gliding), 0 folded .. 1 spread, tilt of the glide */
 static struct { int on, kai, t, n, m[4], phase, loop; double x, y, th, sp, ang, gx, gy, vx, vy, mx[4], my[4], mvx[4], mvy[4]; } g_fly;
 
@@ -89,12 +90,14 @@ static void wings_beat(double power, double open)
     if (g_wing.phi > 2 * M_PI) g_wing.phi -= 2 * M_PI;
 }
 
+static int g_fly_want[4], g_fly_nwant = -1;             /* special.h: these come along (-1: whoever is around) */
 static int start_fly(Pet *p)
 {
     if (g_fly.on || !sc_free(p) || p->uq || p->st == ST_SIT) return 0;
     double h = stand_height(p);
     int want = rnd(0, 9) < 5 ? 0 : rnd(1, 4), n = 0, c[WHO_COUNT], nc = 0;
     for (int i = 0; i < WHO_COUNT; i++) if (i != p->who && sc_free(&g_pets[i]) && !g_pets[i].uq && fabs(g_pets[i].px - p->px) < 500 * p->s && fabs(g_pets[i].py - p->py) < 20) c[nc++] = i;
+    if (g_fly_nwant >= 0) { for (int i = 0; i < g_fly_nwant; i++) if (g_fly_want[i] != p->who && sc_free(&g_pets[g_fly_want[i]])) g_fly.m[n++] = g_fly_want[i]; want = 0; g_fly_nwant = -1; }
     while (n < want && nc) { int k = rand() % nc; g_fly.m[n++] = c[k]; c[k] = c[--nc]; }
     pup_begin(p, PUP_FLY);
     g_fly.on = 1; g_fly.kai = p->who; g_fly.t = 0; g_fly.n = n; g_fly.phase = 0; g_fly.loop = 0; g_fly.ang = 0; g_fly.vx = g_fly.vy = 0; g_fly.sp = 0;

@@ -4,6 +4,7 @@
 mod ai;
 mod art;
 mod creator;
+mod mods;
 mod net;
 mod pages;
 #[cfg(debug_assertions)]
@@ -18,24 +19,28 @@ use std::time::{Duration, Instant};
 #[derive(Clone, Copy, PartialEq)]
 pub enum Tab {
     Friends,
+    Perms,
     Ai,
     General,
     Play,
     Physics,
     Gallery,
     Creator,
+    Mods,
     Updates,
     Credits,
 }
 
-const TABS: [(Tab, &str); 9] = [
+const TABS: [(Tab, &str); 11] = [
     (Tab::Friends, "Friends"),
+    (Tab::Perms, "Permissions"),
     (Tab::Ai, "Pet AI"),
     (Tab::General, "General"),
     (Tab::Play, "Gun and rope"),
     (Tab::Physics, "Physics"),
     (Tab::Gallery, "My characters"),
     (Tab::Creator, "Character creator"),
+    (Tab::Mods, "Mods"),
     (Tab::Updates, "Updates"),
     (Tab::Credits, "Credits"),
 ];
@@ -53,6 +58,7 @@ pub struct App {
     toast: Option<(String, Instant)>,
     pub creator: creator::Creator,
     pub ai: ai::Ai,
+    pub mods: mods::Mods,
     was_focused: bool,
     /// the slot just saved, lit up in the gallery
     pub fresh_slot: Option<usize>,
@@ -237,6 +243,9 @@ impl App {
         ui.add_space(12.0);
         ui.spacing_mut().item_spacing.y = 2.0;
         for (tab, name) in TABS {
+            if tab == Tab::Perms && !self.state["mac"].is_object() {
+                continue; // only macOS has them
+            }
             let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), Sense::click());
             let on = self.tab == tab;
             if on || resp.hovered() {
@@ -245,6 +254,11 @@ impl App {
             let color = if on || resp.hovered() { theme::INK } else { theme::DIM };
             icon(ui.painter(), tab, egui::Rect::from_center_size(pos2(rect.left() + 19.0, rect.center().y), vec2(16.0, 16.0)), color);
             ui.painter().text(pos2(rect.left() + 38.0, rect.center().y), Align2::LEFT_CENTER, name, FontId::proportional(13.5), color);
+            if (tab == Tab::Perms && mods::needs(&self.state) != (false, false)) || (tab == Tab::Mods && mods::broken(&self.state)) {
+                let at = pos2(rect.right() - 18.0, rect.center().y);
+                ui.painter().circle_filled(at, 8.0, Color32::from_rgb(0xff, 0x4d, 0x4d));
+                ui.painter().text(at, Align2::CENTER_CENTER, "!", FontId::proportional(12.0), Color32::WHITE);
+            }
             if tab == Tab::Updates && matches!(self.state["up"]["st"].as_i64(), Some(3 | 6)) {
                 ui.painter().circle_filled(pos2(rect.right() - 16.0, rect.center().y), 4.5, theme::LIVE);
             }
@@ -301,6 +315,19 @@ fn icon(p: &egui::Painter, tab: Tab, r: egui::Rect, color: Color32) {
             }
             line((12., 8.), (12., 14.));
             line((9., 11.), (15., 11.));
+        }
+        Tab::Perms => {
+            for (a, b) in [((12., 3.), (20., 6.)), ((20., 6.), (19., 14.)), ((19., 14.), (12., 21.)), ((12., 21.), (5., 14.)), ((5., 14.), (4., 6.)), ((4., 6.), (12., 3.))] {
+                line(a, b);
+            }
+            line((9., 12.), (11., 14.));
+            line((11., 14.), (15., 10.));
+        }
+        Tab::Mods => {
+            for (a, b) in [((4., 8.), (9., 8.)), ((15., 8.), (20., 8.)), ((20., 8.), (20., 20.)), ((20., 20.), (4., 20.)), ((4., 20.), (4., 8.))] {
+                line(a, b);
+            }
+            ring(12., 7., 3.);
         }
         Tab::Updates => {
             let mut last = (19.5, 9.);
@@ -362,6 +389,9 @@ impl eframe::App for App {
         }
         self.was_focused = focused;
         let dropped = ctx.input(|i| i.raw.dropped_files.first().map(|f| f.path().to_path_buf()));
+        if let Some(path) = dropped.clone().filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("lua"))) {
+            mods::import(self, &path);
+        }
         if let Some(path) = dropped.filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("clockchar"))) {
             self.import(&path);
         }
@@ -405,8 +435,8 @@ fn main() -> eframe::Result {
     let viewport = egui::ViewportBuilder::default()
         .with_title("Clockwise Settings")
         .with_app_id("clockwise-studio")
-        .with_inner_size([940.0, 700.0])
-        .with_min_inner_size([860.0, 620.0]);
+        .with_inner_size([1180.0, 840.0])
+        .with_min_inner_size([860.0, 600.0]);
     let viewport = match eframe::icon_data::from_png_bytes(include_bytes!("../../res/clockwise.png")) {
         Ok(icon) => viewport.with_icon(icon),
         Err(_) => viewport,
@@ -439,6 +469,7 @@ fn main() -> eframe::Result {
                 toast: None,
                 creator: Default::default(),
                 ai: Default::default(),
+                mods: Default::default(),
                 was_focused: false,
                 fresh_slot: None,
                 delete_armed: None,

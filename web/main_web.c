@@ -361,6 +361,7 @@ static void sound_init(void)
             float boom = lp * expf(-t * body) * 1.6f + lp2 * expf(-t * body * 0.6f) * 3.0f;
             float thump = sinf(6.2832f * 58.0f * t) * expf(-t * 22.0f) * (kind == GUN_SHOTGUN ? 0.9f : 0.6f);
             float v = tanhf((0.7f * crack + boom + thump) * 1.4f) * 0.8f;
+        if (kind == GUN_KNIFE) v = knife_sample(t, nz, lp);
             if (i < 22) v *= i / 22.0f;
             if (i > n - 200) v *= (n - i) / 200.0f;
             put16(buf + 44 + i * 2, (int)(v * 32000));
@@ -520,7 +521,7 @@ static Menu *build_menu(Pet *p)
     SUB(m, L"Gun", gun_menu());
     SUB(m, L"Physics toys", physics_menu());
     int any = 0;
-    for (int i = 0; i < WHO_COUNT; i++) if (!g_pets[i].alive && who_exists(i)) { ITEM(fr, CHARS[i].name, IDM_BRING + i, 0); any = 1; }
+    for (int k = 0, i; k < WHO_COUNT; k++) if (i = who_nth(k), !g_pets[i].alive && who_exists(i)) { ITEM(fr, CHARS[i].name, IDM_BRING + i, 0); any = 1; }
     if (!any) LABEL(fr, L"Everyone's here");
     else { SEP(fr); ITEM(fr, L"Bring all friends", IDM_BRING_ALL, 0); }
     SUB(m, L"Bring a friend", fr);

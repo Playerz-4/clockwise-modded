@@ -33,6 +33,8 @@
 130 RCDATA "art/skulldude.bin"
 131 RCDATA "art/bread.bin"
 132 RCDATA "art/sbutton.bin"
+133 RCDATA "art/websimbot.bin"
+134 RCDATA "art/sarah.bin"
 1 24 "app.manifest"
 1 VERSIONINFO
 FILEVERSION 1,0,0,0

@@ -3,8 +3,8 @@ rem Builds one self-contained Clockwise.exe (the art is built in).
 rem Best: MinGW-w64 gcc on your PATH, e.g. w64devkit (github.com/skeeto/w64devkit) or MSYS2.
 rem Otherwise Zig is used:  winget install zig.zig   (Windows Defender flags Zig-built exes more often).
 cd /d "%~dp0"
-set FILES=src\main.c src\frames_data.c src\puff.c
-set LIBS=-luser32 -lgdi32 -lshell32 -ldwmapi -lcomdlg32 -lwinmm -lgdiplus -lshcore -lwininet -lws2_32
+set FILES=src\main.c src\frames_data.c src\puff.c src\lua_all.c
+set LIBS=-luser32 -lgdi32 -lshell32 -ldwmapi -lcomdlg32 -lwinmm -lgdiplus -lwininet -lws2_32
 where gcc >nul 2>nul
 if %errorlevel%==0 goto mingw
 set ZIG=zig

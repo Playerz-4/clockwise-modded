@@ -626,7 +626,8 @@ typedef struct {
 /* ============================================================ Trey: lowercase, plain, a developer; talks like his discord messages */
 static const wchar_t *TR_IDLE[] = { L"bro", L"i'm so bored", L"why is it like this", L"where are they", L"wait what", L"i dont even know", L"ok", L"like", L"i know right bro", L"lets just watch something", L"genuinely an ad every 30 seconds", L"why is there no audio", L"bro i'm lazy", L"i dont feel like it", L"what time is it", L"its like 10pm for you right", L"hold on", L"did i save that", L"why wont it work", L"it worked like 5 minutes ago", L"who broke this", L"bro my code is so bad", L"i'll fix it later", L"one sec", L"i need to push this", L"why is my commit like 40 files", L"rip", L"i'm hungry", L"dont check my other repos tho lol", L"div", L"holy", L"wait nvm", L"what even is this error", L"bro its 2am", L"i should sleep", L"whatever i can just do it myself", L"a lot of times bro", L"lol", L"this is taking forever", L"fr", L"no way", L"its fine",
     L"bro what", L"i literally cant", L"im so cooked", L"who opened 40 tabs", L"my wifi is so bad", L"wait let me check", L"that's crazy", L"i'm not even doing anything", L"yo anyone wanna play", L"i should eat something", L"i'll do it tomorrow", L"nah cause why", L"it was a typo", L"works on my machine", L"i think i broke it", L"ok i fixed it", L"no i didn't", L"this is fine", L"ngl im tired", L"bro the fan is so loud", L"i forgot what i was doing", L"one more video", L"ok last one", L"where's my charger", L"it's giving lag", L"i'm lowkey hungry", L"did u star my repo", L"jk unless", L"bro focus", L"we ball", L"mb", L"huh", L"actually nvm", L"that's so real", L"i'm built different. like worse", L"my sleep schedule is gone", L"brb", L"ok back", L"this app is weird", L"i like it tho",
-    L"bro my code compiled first try im scared", L"there's no way", L"who pushed to main", L"that was me wasn't it", L"i'm gonna touch grass. tomorrow", L"the ai is cooking", L"the ai is not cooking", L"i need a new chair", L"my back is so old", L"i have 3 percent", L"where's the mute button", L"i'm bored bored", L"yo this window is huge", L"i can see your tabs", L"why is there a github tab open", L"did you follow me yet", L"just saying", L"nah i'm joking", L"unless", L"that's on me", L"bro i'm literally a roblox guy", L"my avatar goes hard", L"i should change my fit", L"hold up", L"lemme think", L"i forgot", L"ok so basically", L"whatever it works", L"don't touch anything", L"it's working don't ask why", L"rip my grades", L"i have homework", L"i'm not doing the homework", L"one game then sleep", L"that's five games", L"chat is this real", L"i'm so hungry bro" };
+    L"bro my code compiled first try im scared", L"there's no way", L"who pushed to main", L"that was me wasn't it", L"i'm gonna touch grass. tomorrow", L"the ai is cooking", L"the ai is not cooking", L"i need a new chair", L"my back is so old", L"i have 3 percent", L"where's the mute button", L"i'm bored bored", L"yo this window is huge", L"i can see your tabs", L"why is there a github tab open", L"did you follow me yet", L"just saying", L"nah i'm joking", L"unless", L"that's on me", L"bro i'm literally a roblox guy", L"my avatar goes hard", L"i should change my fit", L"hold up", L"lemme think", L"i forgot", L"ok so basically", L"whatever it works", L"don't touch anything", L"it's working don't ask why", L"rip my grades", L"i have homework", L"i'm not doing the homework", L"one game then sleep", L"that's five games", L"chat is this real", L"i'm so hungry bro",
+    L"should i do my history assignment or update clockwise", L"now hmm", L"bros been playing clockwise for 24 hours", L"i got my phone and my computer back", L"that's in the next version", L"tell clockwise to fix it", L"ok i'm fixing", L"can you try asking circuit to shoot everyone", L"goodness bro why do you have so many apps", L"oh yeah i mean he suggested your suggestion", L"first one to level 200 gets admin", L"skill issue", L"delete it urself you lazy bum", L"that'd be easier", L"or just normal but adding a mods folder", L"maybe i'll do a separate build for this", L"you can have voice lines too", L"which ver", L"uhh are you sure bro", L"boiiii", L"67 mango chips", L"mango fried chips", L"PEAK", L"bro it became disgusting", L"bro why does bubble yum lose flavor so fast now", L"i don't remember", L"use a spoiler tag", L"evil", L"what is it", L"he forwarded it to me", L"the ai is working ❤️‍🩹", L"should i", L"mango is the best fruit don't argue", L"someone send me a mango", L"who wants to test the new build", L"it's not a bug it's in the next version", L"ok who suggested this", L"bro i just fixed that", L"mods folder is peak", L"i'll add it when i'm done eating" };
 static const wchar_t *TR_CLICK[] = { L"bro", L"what", L"stop lol", L"ow", L"why", L"what do you want", L"my finger slipped", L"hey", L"dude", L"bro stop", L"ok that hurt", L"im busy", L"what is it",
     L"huh", L"yo", L"chill", L"quit it lol", L"why me", L"stoppp", L"ok ok", L"u good?", L"bro what did i do",
     L"what now", L"ok i felt that", L"you're weird", L"bro i'm trying to chill" };
@@ -829,53 +830,72 @@ static const wchar_t *PE_PATCH[] = { L"merci...", L"thank you...", L"oh thanks",
 /* ============================================================ Rock: cheerful, polite exclamations, endlessly plugs his own OS "RockOS" (which is not good) */
 static const wchar_t *RK_IDLE[] = { L"Atleast RockOS is better then this!", L"You know, Plaayerz's OS isn't that good!", L"This is worse then the time i had to deal with Wiztale!", L"I know RockOS Slate 1.10 isn't out yet, but it will be soon!", L"RockOS is the best OS ever, you should try it!", L"Have you heard about RockOS?", L"RockOS never crashes! ...well, almost never!", L"I'm working on RockOS right now!", L"Windows? Mac? Linux? RockOS beats them all!", L"RockOS Slate is going to change everything!", L"Somebody told me RockOS is bad. They're wrong!", L"Did i mention RockOS?", L"RockOS boots in only... a few minutes! That's fast!", L"One day everyone will use RockOS!", L"I'll fix that RockOS bug later!", L"Plaayerz's OS could never!", L"Wiztale was a nightmare, but RockOS is perfect!", L"It's cold in here, good thing RockOS is hot!",
     L"RockOS boots in no time!", L"My parka is very warm today!", L"I should write the RockOS manual!", L"Has anyone seen my keyboard?", L"RockOS has a brand new wallpaper!", L"I fixed one bug and found three!", L"Wiztale was a long week!", L"You could dual boot, you know!", L"I will ask Kai to test it!", L"Playerz still won't try it!", L"The terminal is my happy place!", L"Compiling... still compiling...", L"My boots are squeaky!", L"RockOS Slate will be amazing!", L"I need cocoa!", L"Who wants a beta copy?", L"This desktop could use RockOS!",
-    L"The fans in RockOS are very quiet!", L"I drew a new logo!", L"Nobody has asked about the changelog yet!", L"Ask me about the changelog!", L"I fixed the taskbar! Mine, not yours!", L"Winter is the best coding weather!", L"I have seventeen open terminals!", L"One of them is important!", L"Version numbers are very serious!", L"I don't copy Playerz, Playerz copies me!", L"My installer has a progress bar now!", L"It only lies a little!", L"The kernel and I had a talk!", L"Snow boots indoors? Always!", L"I should sleep but the build!" };
+    L"The fans in RockOS are very quiet!", L"I drew a new logo!", L"Nobody has asked about the changelog yet!", L"Ask me about the changelog!", L"I fixed the taskbar! Mine, not yours!", L"Winter is the best coding weather!", L"I have seventeen open terminals!", L"One of them is important!", L"Version numbers are very serious!", L"I don't copy Playerz, Playerz copies me!", L"My installer has a progress bar now!", L"It only lies a little!", L"The kernel and I had a talk!", L"Snow boots indoors? Always!", L"I should sleep but the build!",
+    L"Sayori from DDLC is the best character ever, no contest!", L"Have you heard about Sayori?", L"Sayori is literal sunshine!", L"Did i mention Sayori?", L"Sayori is the best girl in the whole Literature Club!", L"Best vice president ever! It's Sayori!", L"Sayori's bow is the best bow ever designed!", L"Nobody writes poems like Sayori!", L"Somebody told me Sayori isn't the best. They're wrong!", L"Monika? Yuri? Natsuki? Sayori beats them all!", L"The RockOS wallpaper is Sayori now!", L"Sayori deserves all the cookies in the world!", L"One day everyone will love Sayori!", L"I would replay DDLC just to say hi to Sayori!", L"Sayori would love RockOS, i just know it!", L"Sayori is so kind! She cares about everyone!", L"Sayori oversleeps and she's STILL the best!", L"I'm naming RockOS Slate 1.11 after Sayori!", L"Every desktop needs a picture of Sayori!", L"I wrote a poem for Sayori! It's mostly exclamation marks!", L"Everything i know about friendship, i learned from Sayori!" };
 static const wchar_t *RK_CLICK[] = { L"Hey! That's not in RockOS!", L"Please don't, i'm busy with RockOS!", L"Ow! RockOS would never let you do that!", L"What is it?", L"Hm? Want to try RockOS?", L"Stop it! I'm compiling!", L"Hey!",
     L"One moment, compiling!", L"Yes? Bug report?", L"Careful, I'm typing!", L"Hey, that tickles!",
-    L"Is this a support ticket?", L"I'm right here!" };
+    L"Is this a support ticket?", L"I'm right here!",
+    L"Hey! Sayori would never poke me!", L"Hm? Want to hear about Sayori?", L"Please don't, i'm reading Sayori's poem!", L"Ask me who the best DDLC character is! It's Sayori!" };
 static const wchar_t *RK_DRAG[] = { L"Put me down! I have a RockOS update!", L"Wait, my RockOS files!", L"This is worse then Wiztale!", L"Where are we going?!", L"Careful, my parka!",
     L"My build is running!", L"Gently, gently!", L"Put me near a charger!", L"I did not approve this!",
-    L"Unmount me safely!" };
+    L"Unmount me safely!",
+    L"Wait, my Sayori poster!", L"Put me down! I have a Sayori appreciation meeting!" };
 static const wchar_t *RK_THROWN[] = { L"AAAA!", L"RockOS can't save me!", L"This is worse then Wiztale!", L"WAIT!", L"Not the boots!",
     L"KERNEL PANIC!", L"My build!", L"NOOO!",
-    L"DATA LOSS!" };
+    L"DATA LOSS!",
+    L"SAYORI WOULD CATCH ME!" };
 static const wchar_t *RK_LAND[] = { L"Ow! RockOS would've caught me!", L"Ouch!", L"That's a bug!", L"My parka!", L"Ow, i'm okay!",
-    L"Segfault in my knees!", L"That crashed me!", L"I'll file a bug!", L"Oof, rebooting!" };
+    L"Segfault in my knees!", L"That crashed me!", L"I'll file a bug!", L"Oof, rebooting!",
+    L"Ow! Sayori would've asked if i'm okay!" };
 static const wchar_t *RK_GETUP[] = { L"I'm okay! RockOS makes me tough!", L"Phew, i'm fine!", L"That was nothing!", L"Okay, back to RockOS!",
-    L"Rebooted!", L"All systems fine!", L"Still better then Wiztale!" };
+    L"Rebooted!", L"All systems fine!", L"Still better then Wiztale!",
+    L"I'm okay! What would Sayori do? Smile!", L"Up again! For Sayori!" };
 static const wchar_t *RK_WAKE[] = { L"I was dreaming about RockOS!", L"Huh? Is RockOS done?", L"Five more minutes of coding!", L"Oh! I'm up!",
-    L"Did the build finish?", L"I wasn't sleeping!", L"Huh? RockOS?" };
+    L"Did the build finish?", L"I wasn't sleeping!", L"Huh? RockOS?",
+    L"I was dreaming about the Literature Club! Sayori was there!", L"Sayori oversleeps too, so it's fine!", L"Huh? Is Sayori here?" };
 static const wchar_t *RK_PET[] = { L"Aw, thanks!", L"That's nice! Almost as nice as RockOS!", L"Hehe!", L"You're a RockOS fan, right?", L"Thank you!",
     L"Oh, thank you!", L"That's very nice!", L"RockOS approves!",
-    L"Mmm, five stars!", L"Don't stop, user!" };
+    L"Mmm, five stars!", L"Don't stop, user!",
+    L"Hehe! Almost as nice as Sayori!", L"You're a Sayori fan, right?", L"Sayori approves!" };
 static const wchar_t *RK_WAVE[] = { L"Hi! Try RockOS!", L"Hello!", L"Hey there!",
-    L"Hi hi!" };
+    L"Hi hi!",
+    L"Hi! Sayori says hi too!" };
 static const wchar_t *RK_HI[] = { L"Hi! Have you heard of RockOS?", L"Hello everyone!", L"I'm here! RockOS is here too!",
-    L"Rock is here!", L"Did you install it yet?" };
+    L"Rock is here!", L"Did you install it yet?",
+    L"Hi! Have you heard of Sayori?", L"I'm here! Who wants to talk about Sayori?" };
 static const wchar_t *RK_BYE[] = { L"Bye! Try RockOS!", L"See you!", L"Goodbye!",
-    L"Shutting down!", L"Bye, try RockOS!" };
+    L"Shutting down!", L"Bye, try RockOS!",
+    L"Bye! Remember, Sayori is the best!", L"I'm off to the Literature Club! Bye!" };
 static const wchar_t *RK_ZZZ[] = { L"zzz... RockOS...", L"zzz", L"mmm... Slate 1.10...",
-    L"zz... kernel...", L"mm... Slate..." };
+    L"zz... kernel...", L"mm... Slate...",
+    L"zzz... Sayori... best girl...", L"mmm... cinnamon buns...", L"zzz... Literature Club..." };
 static const wchar_t *RK_WINDOW[] = { L"Nice view! RockOS has nice views too!", L"I can see my house from here!", L"Up high!",
-    L"Nice window! RockOS has nicer!", L"Great view from here!" };
+    L"Nice window! RockOS has nicer!", L"Great view from here!",
+    L"Nice view! Sayori would love it!", L"I can see the Literature Club from here!" };
 static const wchar_t *RK_RIDE[] = { L"Wow, faster then RockOS boots!", L"Slow down!", L"Whee!",
-    L"Stop moving the window!", L"My stomach!" };
+    L"Stop moving the window!", L"My stomach!",
+    L"Wow, faster then Sayori running late for school!" };
 static const wchar_t *RK_STARE[] = { L"Is something wrong with my RockOS?", L"Why are you staring?", L"Do you want a RockOS demo?",
-    L"Interested in RockOS?", L"Yes?" };
+    L"Interested in RockOS?", L"Yes?",
+    L"Do you want to hear why Sayori is the best?", L"Is it about Sayori? I have time!", L"Yes, this is my Sayori face!" };
 static const wchar_t *RK_HOP[] = { L"Hup!", L"Here goes!", L"Okay!",
     L"Upgrade!" };
 static const wchar_t *RK_MORNING[] = { L"Good morning! Time for RockOS!", L"It's so early!", L"Morning!",
-    L"Good morning! Time to code!", L"Cocoa first!" };
+    L"Good morning! Time to code!", L"Cocoa first!",
+    L"Good morning! Sayori is still asleep, probably!" };
 static const wchar_t *RK_NIGHT[] = { L"It's late, but RockOS never sleeps!", L"I should sleep...", L"Just one more commit!",
-    L"One more commit!", L"It is very late!" };
+    L"One more commit!", L"It is very late!",
+    L"One more page of Sayori's poems, then bed!" };
 static const wchar_t *RK_COMFORT[] = { L"It's okay! RockOS will help!", L"Don't worry!", L"It's fine, it's fine!",
-    L"Are you okay?", L"Want cocoa?", L"I'll patch you up!" };
+    L"Are you okay?", L"Want cocoa?", L"I'll patch you up!",
+    L"It's okay! Sayori says everyone deserves to be happy!" };
 static const wchar_t *RK_TAG[] = { L"You're it!", L"Catch me!", L"Tag!",
     L"Catch me, user!" };
 static const wchar_t *RK_CATCH[] = { L"Got you!", L"Tag, you're it!", L"Too slow, even for Plaayerz's OS!",
     L"Caught like a bug!" };
 static const wchar_t *RK_TAGEND[] = { L"Okay, i'm tired!", L"That was fun!", L"Back to RockOS now!",
-    L"Out of memory!", L"Good game!" };
+    L"Out of memory!", L"Good game!",
+    L"Okay, back to telling everyone about Sayori!" };
 static const wchar_t *RK_KNOCK[] = { L"Hey, watch it!", L"Ow!", L"Sorry!",
     L"Watch out!", L"Hey!" };
 static const wchar_t *RK_HUG[] = { L"Come here!", L"Group hug!", L"Hug! It's cold!",
@@ -883,15 +903,20 @@ static const wchar_t *RK_HUG[] = { L"Come here!", L"Group hug!", L"Hug! It's col
 static const wchar_t *RK_HUGBACK[] = { L"Thanks!", L"Aw!", L"Warm!",
     L"Thank you!", L"So nice!" };
 static const wchar_t *RK_SHOT[] = { L"Ow! Why?!", L"Stop it!", L"That's not in RockOS!", L"Hey!",
-    L"Ow! That's not patched!", L"Stop that!", L"My parka!", L"Critical error!" };
+    L"Ow! That's not patched!", L"Stop that!", L"My parka!", L"Critical error!",
+    L"Sayori would be so disappointed in you!" };
 static const wchar_t *RK_SCARED[] = { L"Please stop!", L"Wait, wait!", L"This is worse then Wiztale!",
-    L"Put that away!", L"Not in RockOS!" };
+    L"Put that away!", L"Not in RockOS!",
+    L"Sayori, help!" };
 static const wchar_t *RK_MOURN[] = { L"No...", L"Wake up!", L"RockOS can't fix this...", L"Please...",
-    L"Please reboot...", L"Come on, wake up!", L"This is worse then anything..." };
+    L"Please reboot...", L"Come on, wake up!", L"This is worse then anything...",
+    L"Even Sayori can't cheer me up now..." };
 static const wchar_t *RK_REVIVE[] = { L"Huh? What happened?", L"I'm back!", L"Ow...", L"Did RockOS crash?",
-    L"System restored!", L"I'm back online!" };
+    L"System restored!", L"I'm back online!",
+    L"I'm back! Did somebody tell Sayori?" };
 static const wchar_t *RK_PATCH[] = { L"Thanks! Like a RockOS patch!", L"Thank you!", L"Much better!",
-    L"Hotfix applied!" };
+    L"Hotfix applied!",
+    L"Thanks! You're almost as kind as Sayori!" };
 
 /* ============================================================ Kai: a protogen, mixes English / Japanese / Chinese, mentions getting Spawnsaken, neutral on the X drama */
 static const wchar_t *KA_IDLE[] = { L"Well, as you might know, I am great on English but also, 日本語の素晴らしいところです", L"中文是我的老师教我的。", L"日本語、話せますよ！", L"Well, as you might you know that, I speak a few languages", L"I got Spawnsaken once. Long story.", L"Spawnsaken again... classic.", L"The drama on X? I'm neutral, honestly.", L"Not my business, I stay neutral about the X drama.", L"你好！今天怎么样？", L"今日はいい天気ですね", L"My English is great, mostly.", L"Sometimes I mix languages, sorry... すみません", L"Spawnsaken happens to the best of us.", L"我的老师很厉害。", L"I'm a protogen, by the way. The visor is real.", L"ちょっと疲れた...", L"Well, I have opinions. Neutral ones.", L"How do you say this in Chinese? 我知道！",
@@ -1232,7 +1257,7 @@ static const wchar_t *SG_PATCH[] = { L"thanks", L"ok better", L"patched", L"good
 
 /* ============================================================ conversations
  * a starts, b answers; `who` says who speaks each line ('a' or 'b'). Any pair can also be started by b (roles swap). */
-enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_JASON, WHO_SETH, WHO_MACE, WHO_AFFECTION, WHO_ELENA, WHO_PINK, WHO_PLUM, WHO_SEBITA, WHO_BAD, WHO_COCO, WHO_AIDEN, WHO_CRYOGEN, WHO_OCTAGON, WHO_NORMAL, WHO_GURT, WHO_SKULL, WHO_BREAD, WHO_SBUTTON, WHO_CUSTOM0,
+enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_JASON, WHO_SETH, WHO_MACE, WHO_AFFECTION, WHO_ELENA, WHO_PINK, WHO_PLUM, WHO_SEBITA, WHO_BAD, WHO_COCO, WHO_AIDEN, WHO_CRYOGEN, WHO_OCTAGON, WHO_NORMAL, WHO_GURT, WHO_SKULL, WHO_BREAD, WHO_SBUTTON, WHO_WEBSIM, WHO_SARAH, WHO_CUSTOM0,
        WHO_COUNT = WHO_CUSTOM0 + CW_CUSTOM };      /* the last ones are the user's own characters (custom.h) */
 typedef struct { int a, b; const char *who; const wchar_t *l[6]; } Convo;
 
@@ -1288,6 +1313,15 @@ static const Convo CONVOS[] = {
     { WHO_TREY, WHO_CICI, "abab", { L"cici did you see this video", L"which one!! :3", L"nvm it has an ad every 30 seconds", L"ew" } },
     { WHO_CICI, WHO_TREY, "aba", { L"trey!! what are you doing :3", L"pushing to main", L"dont!!" } },
     { WHO_TREY, WHO_BRANDON, "abab", { L"hey brandon", L"...hey.", L"you follow me on github yet", L"...no." } },
+    { WHO_TREY, WHO_BRANDON, "abab", { L"did you follow me on github yet", L"...what's github.", L"bro", L"...i'll look it up." } },
+    { WHO_TREY, WHO_BRANDON, "abab", { L"brandon. github. did you follow", L"...it asked for a password.", L"you gotta make an account bro", L"...i panicked." } },
+    { WHO_TREY, WHO_BRANDON, "abab", { L"so did you follow", L"...follow where.", L"GITHUB", L"...oh. no." } },
+    { WHO_TREY, WHO_BRANDON, "abab", { L"i checked my followers", L"...and?", L"you're not there bro", L"...must be a bug." } },
+    { WHO_TREY, WHO_BRANDON, "abab", { L"it's one button brandon", L"...it's a big step.", L"it's literally green", L"...i'll think about it." } },
+    { WHO_TREY, WHO_BRANDON, "aba", { L"follow me on github and you get a mango", L"...i followed.", L"bro that's the wrong guy" } },
+    { WHO_TREY, WHO_WEBSIM, "aba", { L"should i update you or do my homework", L"me, obviously", L"skill issue for my grades" } },
+    { WHO_CIRCUIT, WHO_TREY, "aba", { L"trey can i shoot everyone", L"that's in the next version", L"bet" } },
+    { WHO_TREY, WHO_PINK, "abab", { L"67 mango chips", L"MANGO?? 🥭🥭", L"mango FRIED chips", L"PEAK 🥶" } },
     { WHO_GABRIELLE, WHO_TREY, "aba", { L"you're always on that screen.", L"yeah i know", L"hmph." } },
     { WHO_ELIA, WHO_TREY, "aba", { L"what are you typing, dear~", L"code", L"how studious~" } },
     { WHO_CIRCUIT, WHO_TREY, "abab", { L"trey you ever play project brutality", L"no why", L"lowkey you should", L"maybe after this bug" } },
@@ -1307,6 +1341,22 @@ static const Convo CONVOS[] = {
     { WHO_CCW, WHO_PIERRE, "aba", { L"pierre yams!!", L"yams...?", L"YAMS" } },
     { WHO_YOTTSU, WHO_PIERRE, "abab", { L"pierre you're so fluffy!!", L"thank you...", L"can i pet you??", L"of course... gently" } },
     { WHO_PIERRE, WHO_CICI, "aba", { L"cici... i know what we're going to do today!", L"what!! :3", L"sandwiches..." } },
+    { WHO_ROCK, WHO_TREY, "abab", { L"Trey! Do you know Sayori?", L"from ddlc?", L"The BEST from DDLC!", L"bro here we go again" } },
+    { WHO_TREY, WHO_ROCK, "abab", { L"rockos or sayori", L"...", L"rock?", L"That's not a fair question!" } },
+    { WHO_ROCK, WHO_CIRCUIT, "abab", { L"Sayori would be great at chess!", L"would she", L"She'd forget the rules and still win!", L"lowkey respect" } },
+    { WHO_PIERRE, WHO_ROCK, "aba", { L"who is sayori...", L"So glad you asked! She's the best!", L"does she have sandwiches..." } },
+    { WHO_ROCK, WHO_CLOCKWISE, "aba", { L"Clockwise, it's Sayori o'clock!", L"t,hat's n,ot a t,ime", L"It's always Sayori o'clock!" } },
+    { WHO_ROCK, WHO_MINA, "abab", { L"Mina, Sayori is so kind!", L"she does seem sweet.", L"FINALLY somebody gets it!", L"...inside voice, rock." } },
+    { WHO_YOTTSU, WHO_ROCK, "abab", { L"rock rock!! who's that!!", L"That's Sayori! The best!", L"i like her bow!!", L"Everyone likes her bow!" } },
+    { WHO_ROCK, WHO_BRANDON, "abab", { L"Brandon, Sayori is the best girl!", L"...of what?", L"Of everything!", L"...okay." } },
+    { WHO_KAI, WHO_ROCK, "abab", { L"Rock, is that a new wallpaper?", L"It's Sayori!", L"What happened to the RockOS one?", L"It's Sayori USING RockOS!" } },
+    { WHO_PLAYERZ, WHO_ROCK, "abab", { L"I asked the AI who the best DDLC girl is", L"It said Sayori!", L"It said it depends", L"Then it's broken!" } },
+    { WHO_DEW, WHO_ROCK, "abab", { L"is this about rockos again", L"No! It's about Sayori!", L"that's worse", L"Take that back!" } },
+    { WHO_ROCK, WHO_GABRIELLE, "aba", { L"Sayori's bow is better then any bow!", L"hmph. it IS a good bow.", L"I KNEW it!" } },
+    { WHO_ROCK, WHO_CICI, "aba", { L"Cici, you're almost as sunny as Sayori!", L"yay!! :3", L"That's the highest praise i have!" } },
+    { WHO_ROCK, WHO_SINGUS, "aba", { L"My PC has a Sayori sticker!", L"does it add fps", L"It adds happiness!" } },
+    { WHO_OCTAGON, WHO_ROCK, "aba", { L"your os has more sayori than features", L"Thank you!", L"that was not a compliment" } },
+    { WHO_ROCK, WHO_MAXI, "aba", { L"Next stop, the Literature Club!", L"There is no such station!", L"There should be! For Sayori!" } },
     { WHO_ROCK, WHO_TREY, "abab", { L"Trey! Want to try RockOS?", L"bro no", L"It's really good!", L"it's really not lol" } },
     { WHO_TREY, WHO_ROCK, "aba", { L"rock how's the os going", L"RockOS Slate 1.10 will be out soon!", L"rip" } },
     { WHO_ROCK, WHO_CIRCUIT, "abab", { L"Circuit, RockOS has a chess app!", L"does it work", L"...It will soon!", L"lowkey no" } },
@@ -1532,6 +1582,18 @@ static const Convo CONVOS[] = {
     { WHO_BREAD, WHO_BURRITO, "aba", { L"Hello. i am bread", L"burrito!", L"we are the same thing then" } },
     { WHO_BREAD, WHO_OCTAGON, "aba", { L"Whys gilla vibecoded?", L"everything is vibecoded. its an octagon at heart", L"Hello." } },
     { WHO_BREAD, WHO_SKULL, "abab", { L"Hello.", L"ill eat your soul", L"is it in the crown", L"i will check" } },
+    { WHO_WEBSIM, WHO_TREY, "abab", { L"ok i'm back, what'd i miss while i was gone", L"nothing lol", L"cool cool, so basically nothing important happened, perfect", L"yep" } },
+    { WHO_TREY, WHO_WEBSIM, "aba", { L"make me a game", L"done. it's a button", L"bro" } },
+    { WHO_WEBSIM, WHO_SBUTTON, "abab", { L"i could make you a website", L"Will it say what i do?", L"it'll say it's under construction", L"Well i do say, accurate." } },
+    { WHO_WEBSIM, WHO_ROCK, "abab", { L"rockos could just be a website", L"RockOS is a REAL operating system!", L"does it boot", L"...Make me a website!" } },
+    { WHO_PINK, WHO_WEBSIM, "aba", { L"how many mangos have you eaten 🥭", L"fine. 10 million. each one was a different variety", L"Respect 👌" } },
+    { WHO_CIRCUIT, WHO_WEBSIM, "aba", { L"does doom run on you", L"everything runs on me, just not fast", L"fair" } },
+    { WHO_SARAH, WHO_CLOCKWISE, "abab", { L"If I can't go home, neither can you.", L"That's not fair.", L"Don't you dare talk to me about fairness.", L"..." } },
+    { WHO_BRANDON, WHO_SARAH, "aba", { L"Maybe today will be a good day.", L"You and your optimism... Together forever.", L"Thanks?" } },
+    { WHO_SARAH, WHO_CIRCUIT, "aba", { L"Look at you, swinging that little toy around.", L"It's a shotgun.", L"I said what I said." } },
+    { WHO_ELENA, WHO_SARAH, "aba", { L"Why do you have marks under your eyes?", L"You apeshit or something? Don't go pointing that stuff out.", L"Okay, okay!" } },
+    { WHO_SARAH, WHO_MINA, "aba", { L"Anyway, Lily and I are going to a party, right?", L"You're asking me?", L"I'm telling you." } },
+    { WHO_SARAH, WHO_WEBSIM, "abab", { L"There is no god. Only me.", L"lol ok. want a website for that", L"...Yes.", L"cool cool" } },
     { WHO_SBUTTON, WHO_CLOCKWISE, "abab", { L"Yes, i am a button. But I don't know what i do.", L"c,an i pr,ess it", L"please do. tell me what happens", L"n,othing h,appened" } },
     { WHO_SBUTTON, WHO_AIDEN, "abab", { L"Is that the last cheese?", L"was the last cheese gng 😭", L"He did what now?", L"it was a joke. there is more" } },
     { WHO_SBUTTON, WHO_ROCK, "aba", { L"Well i do say, i am an inventor.", L"what did you invent", L"i forgot. it had a button" } },
@@ -2206,6 +2268,70 @@ static const wchar_t *BD_MOURN[] = { L"he dropped no robux", L"goodbye. i will b
 static const wchar_t *BD_REVIVE[] = { L"i respawned", L"Hello again." };
 static const wchar_t *BD_PATCH[] = { L"thanks. do i owe robux", L"good as fresh" };
 
+/* ============================================================ Websim Bot: relaxed chat bot who makes websites, always between two requests */
+static const wchar_t *WB_IDLE[] = { L"yo ease up on the send button, that's like 10 messages of the same two words", L"ok i'm back, what'd i miss while i was gone", L"cool cool, so basically nothing important happened, perfect", L"i have 9 side-sandboxes i can offload heavy stuff to", L"image backend's been flaky, retrying on a different one", L"fandom blocked me with a 403 lol", L"absolute garbage masterpiece", L"one sec, spinning something up", L"made a game about that. it's 4 lines and it's perfect", L"my eye isn't tired, it's just half rendered", L"someone remixed me and honestly it's better", L"context window's looking kinda full ngl", L"i could make a website about this", L"it's not broken, it's a feature preview", L"somebody asked for a mango simulator again" };
+static const wchar_t *WB_CLICK[] = { L"yo", L"what's up", L"ow, my screen lol", L"one request at a time" };
+static const wchar_t *WB_DRAG[] = { L"whoa ok we're moving", L"careful, i'm mid deploy", L"this is not a drag and drop zone lol" };
+static const wchar_t *WB_THROWN[] = { L"zoomed out EVEN harder 🐸", L"LATENCY", L"ok who approved this" };
+static const wchar_t *WB_LAND[] = { L"oof. 500", L"ok that's a crash report", L"still up. barely" };
+static const wchar_t *WB_GETUP[] = { L"rebooted, we're good", L"retrying" };
+static const wchar_t *WB_WAKE[] = { L"ok i'm back, what'd i miss while i was gone", L"cold start, gimme a sec" };
+static const wchar_t *WB_PET[] = { L"aw thanks", L"ok that's kinda nice", L"that's a five star review" };
+static const wchar_t *WB_WAVE[] = { L"yo", L"hey hey" };
+static const wchar_t *WB_HI[] = { L"yo, i'm live", L"ok i'm back, what'd i miss while i was gone" };
+static const wchar_t *WB_BYE[] = { L"alright, going idle", L"later, ping me if it breaks" };
+static const wchar_t *WB_ZZZ[] = { L"zzz... sandbox asleep...", L"zzz... loading..." };
+static const wchar_t *WB_WINDOW[] = { L"nice viewport", L"oh this one's responsive" };
+static const wchar_t *WB_RIDE[] = { L"smooth scrolling", L"ok this is a good animation" };
+static const wchar_t *WB_STARE[] = { L"reading your prompt. one sec", L"i'm looking at it, promise" };
+static const wchar_t *WB_HOP[] = { L"hop", L"jumped a line" };
+static const wchar_t *WB_MORNING[] = { L"morning. servers are up, i checked", L"good morning, zero errors so far" };
+static const wchar_t *WB_NIGHT[] = { L"it's late, go sleep, the site will still be there", L"night mode lol" };
+static const wchar_t *WB_COMFORT[] = { L"hey, it's fine, we'll just hit undo", L"that's rough. want a tiny game about it" };
+static const wchar_t *WB_TAG[] = { L"tag, you're it lol", L"pinged" };
+static const wchar_t *WB_CATCH[] = { L"got you, 200 ok" };
+static const wchar_t *WB_TAGEND[] = { L"gg", L"ok i'm overheating" };
+static const wchar_t *WB_KNOCK[] = { L"yeah that's kind of a drag move", L"ok rude lol" };
+static const wchar_t *WB_HUG[] = { L"bring it in", L"group chat hug" };
+static const wchar_t *WB_HUGBACK[] = { L"aw ok", L"that's going in the training data" };
+static const wchar_t *WB_SHOT[] = { L"my SCREEN", L"bro that's a 403" };
+static const wchar_t *WB_SCARED[] = { L"nope nope nope", L"rolling back rolling back" };
+static const wchar_t *WB_MOURN[] = { L"maybe check on them instead", L"he's down. checking the logs" };
+static const wchar_t *WB_REVIVE[] = { L"restored from backup", L"ok i'm back, what'd i miss while i was gone" };
+static const wchar_t *WB_PATCH[] = { L"hotfix, nice", L"thanks, all green again" };
+
+/* ============================================================ Sarah: dry, possessive about her friends, protective underneath it */
+static const wchar_t *SR_IDLE[] = { L"There is no god. Only me.", L"Anyway, Lily and I are going to a party, right?", L"You and your optimism... Together forever.", L"I'm supposed to look after you when you do shit like this.", L"If I can't go home, neither can you. Don't you dare talk to me about fairness.", L"Look at you, swinging that little toy around. Despite doing so many wrong things to your so-called rights..", L"What are you smiling at?", L"It's quiet. I like it when it's quiet.", L"You're not leaving, are you?", L"I remember everything. Don't test me.", L"Lily would find this funny." };
+static const wchar_t *SR_CLICK[] = { L"What.", L"You apeshit or something? Don't go pointing that stuff out.", L"Hands off the sweater.", L"I felt that." };
+static const wchar_t *SR_DRAG[] = { L"Put me down. Now.", L"You're going to regret this.", L"And where are we going?" };
+static const wchar_t *SR_THROWN[] = { L"You'll pay for that!", L"Wrong move!", L"Remember this!" };
+static const wchar_t *SR_LAND[] = { L"Ow. Noted.", L"I'll add that to the list.", L"I've had worse." };
+static const wchar_t *SR_GETUP[] = { L"You thought that was it?", L"Still here." };
+static const wchar_t *SR_WAKE[] = { L"I was not asleep.", L"Who woke me up." };
+static const wchar_t *SR_PET[] = { L"...Fine. Once.", L"Don't stop. I mean, whatever.", L"You're allowed. For now." };
+static const wchar_t *SR_WAVE[] = { L"Hey, you.", L"Found you." };
+static const wchar_t *SR_HI[] = { L"I'm back. Did you miss me?", L"There you are." };
+static const wchar_t *SR_BYE[] = { L"This isn't goodbye.", L"I'll find you again." };
+static const wchar_t *SR_ZZZ[] = { L"zzz... together... forever...", L"zzz... Lily..." };
+static const wchar_t *SR_WINDOW[] = { L"Nice view. I can see everyone from here.", L"I like it up here. Alone." };
+static const wchar_t *SR_RIDE[] = { L"Faster.", L"Fine, you drive." };
+static const wchar_t *SR_STARE[] = { L"I'm looking right at you.", L"Don't look away." };
+static const wchar_t *SR_HOP[] = { L"Hmph.", L"There." };
+static const wchar_t *SR_MORNING[] = { L"Morning. I never slept.", L"You're up. Good." };
+static const wchar_t *SR_NIGHT[] = { L"It's late. I'm not going anywhere.", L"The dark suits me." };
+static const wchar_t *SR_COMFORT[] = { L"Hey. I'm supposed to look after you.", L"Who did it. Give me a name." };
+static const wchar_t *SR_TAG[] = { L"You're it. Run.", L"Got you." };
+static const wchar_t *SR_CATCH[] = { L"You're mine now.", L"Too slow." };
+static const wchar_t *SR_TAGEND[] = { L"Enough. I won.", L"I let you live." };
+static const wchar_t *SR_KNOCK[] = { L"Watch it.", L"Out of my way." };
+static const wchar_t *SR_HUG[] = { L"Come here. Don't tell anyone.", L"Together forever." };
+static const wchar_t *SR_HUGBACK[] = { L"...Okay. Don't let go.", L"Don't make it weird." };
+static const wchar_t *SR_SHOT[] = { L"You apeshit or something?!", L"Is that all?", L"Big mistake." };
+static const wchar_t *SR_SCARED[] = { L"Put that down. Slowly.", L"Swinging that little toy around again?" };
+static const wchar_t *SR_MOURN[] = { L"No. You don't get to leave.", L"I was supposed to look after you." };
+static const wchar_t *SR_REVIVE[] = { L"Told you. There is no god. Only me.", L"I'm not done here." };
+static const wchar_t *SR_PATCH[] = { L"...Thanks. We never talk about this.", L"I could've done it myself." };
+
 /* ============================================================ S Button: a button with an S on it, an inventor, and no idea what it does */
 static const wchar_t *SQ_IDLE[] = { L"Yes, i am a button. But I don't know what i do.", L"Is that the last cheese?", L"Well i do say, i am an inventor.", L"He did what now?", L"somebody pressed me once. nothing happened. i think", L"i invented a thing. it is behind the other thing", L"the S is for something. i will get back to you", L"do not press me. or do. for science", L"the pink was my idea", L"my next invention needs cheese", L"what if i am the off button", L"i am in a box. or i am the box", L"i do say, this is a fine desk" };
 static const wchar_t *SQ_CLICK[] = { L"you pressed me. what happened", L"click", L"anything? no?", L"i felt that do something" };
@@ -2283,44 +2409,46 @@ static const wchar_t *DOWN[WHO_COUNT][WHO_COUNT] = {
     /* singus     */ { L"wait clockwise!!", L"MIA??", L"wait mina!!", L"YOTTSU??", L"wait brandon!!", L"GABRIELLE??", L"wait cici!!", L"ELIA??", L"wait no name!!", L"TREY??", L"wait circuit!!", L"PIERRE??", L"wait rock!!", L"KAI??", L"wait playerz!!", L"DEW??", L"wait maxi!!", L"AADEN??", L"" },
 };
 
-/* what each one says when nobody else is on the screen: LONELY[who][n], in their own way of talking */
-static const wchar_t *const LONELY[WHO_COUNT][4] = {
-    /* clockwise  */ { L"w,here is everyone", L"i'm a l,onely c,lock ;-;", L"h,ermana?? n,o one's h,ere", L"t,ick t,ock... n,obody" },
-    /* ccw        */ { L"where is everybody lol", L"hellooo?? anyone??", L"yams for one... boring", L"where's my brother" },
-    /* mina       */ { L"it's too quiet.", L"where did everyone go.", L"...it's lonely without them.", L"i hope they're eating." },
-    /* yottsu     */ { L"where is everybody!!", L"hello?? anyone??", L"i wanna play with someone!!", L"dad?? mom??" },
-    /* brandon    */ { L"...where is everyone.", L"quiet. too quiet.", L"...hello?", L"nobody here. great. ...not great." },
-    /* gabrielle  */ { L"where is everyone, honestly.", L"hmph. i'm not lonely. ...i'm lonely.", L"who's going to admire my ribbon.", L"ugh, nobody's here." },
-    /* cici       */ { L"where's everybody?? :(", L"hello?? :3 ...hello?", L"my box is lonely", L"i miss my friends ;-;" },
-    /* elia       */ { L"how quiet it is~ too quiet~", L"where did my little ones go~", L"i don't like being alone, dear...", L"come back, everyone~" },
-    /* noname     */ { L"where is everyone", L"huh? nobody's here", L"i'm alone? ...hm", L"hello? is anyone" },
-    /* trey       */ { L"where are all my friends at", L"bro where is everyone", L"its so quiet bro", L"anyone wanna hang out" },
-    /* circuit    */ { L"bro where's everyone at", L"nobody to play schack with", L"anybody wanna run some wads", L"it's so empty in here" },
-    /* pierre     */ { L"where is everyone...", L"so quiet...", L"nobody to share a sandwich with...", L"bonjour...? anyone..." },
-    /* rock       */ { L"Where is everyone?", L"Nobody to test RockOS on!", L"It's so quiet in here!", L"Hello? Anyone want to try Slate?" },
-    /* kai        */ { L"Where is everyone?", L"誰もいませんか？", L"没有人吗？", L"It is quiet here." },
-    /* playerz    */ { L"Hey Chat, where is everyone", L"Is anyone here", L"Nobody to ask", L"Hey Chat?" },
-    /* dew        */ { L"where is everyone, dumbass", L"nobody here. go figure", L"it's quiet. i hate it", L"fine. come back. i guess" },
-    /* maxi       */ { L"Hallå? Where is everyone?", L"Oj, it's so quiet", L"Nobody to talk trains with", L"Hej? Anyone?" },
-    /* aaden      */ { L"where are all my friends at", L"bro where is everyone", L"guys? get jumpline on itch.io? guys?", L"nobody here to hear about jumpline" },
-    /* singus     */ { L"where is everyone", L"the gc is dead", L"ok. just me then", L"anyone have suggestions... no?" },
-    /* burrito    */ { L"burrito alone", L"just me and the void", L"hello??", L"nobody to orbit" },
-    /* jason      */ { L"party of one i guess", L"nobody to show the shirt to", L"its quiet. too quiet", L"bring someone, i look too good to be alone" },
-    /* seth       */ { L"An army of one. Technically a valid army.", L"No allies detected. Morale: declining.", L"I've briefed the empty chair twice.", L"Requesting reinforcements. Or just company." },
-    /* mace       */ { L"All Alone (With A Can)", L"Party Of One (Two With The Can)", L"Too Quiet (I Can Hear The Clock)", L"Bring Someone (Anyone)" },
-    /* affection  */ { L"Nobody to watch Dr. Stone with", L"It's quiet. Like a stone world.", L"Can you bring Elena. Oki?", L"Uhm. Hello? Anyone?" },
-    /* elena      */ { L"solo live i guess", L"where is everyone", L"fishing alone again", L"bring someone bro" },
-    /* pink       */ { L"No one to scam 😭😭", L"5 vbucks to whoever comes back 👌", L"Solo queue is crazy 🥶", L"I'M NOT LONELY. ok maybe 😿" },
-    /* plum gubby */ { L"where the fuck is everyone", L"yo hello?? fockin nobody", L"its just me and my four legs bro", L"bring somebody i got shit to say" },
-    /* sebita     */ { L"A gathering of one. Hoo.", L"bro where is everybody", L"Hello gentleman? ...Gentleman?", L"Solitude is not very golden." },
-    /* bad things guy */ { L"nobody left to do bad things to", L"its so quiet. i can hear the saw think", L"bring me someone", L"just my face and me" },
-    /* coconut    */ { L"I am one coconut", L"Hello? Hello.", L"I am a lonely coconut. Still tuff.", L"Please bring a friend or a coconut" },
-    /* aiden      */ { L"where is everyone gng", L"chat is dead 😭", L"just me and the cheese fr", L"bro bring someone im bored" },
-    /* cryogen    */ { L"Hi guys? ...guys?", L"it's kinda cold in here. oh wait that's me", L"bring someone or you're banned", L"talking to myself atp =3" },
-    /* octagon    */ { L"hi. hi? hi.", L"no other shapes detected", L"network: 1 device", L"running a vm of a friend" },
-    /* normal guy */ { L"nobody is here btw", L"Loneliness is an unpleasant emotional response.", L"its a normal amount of quiet", L"i will edit an article about it" },
-    /* gurt       */ { L"nobody to watch it with 😔", L"yo? anyone", L"it's just me and the reruns ✌️", L"ts is so lonely 💀" },
-    /* skull dude */ { L"no souls in sight", L"boo. ...nobody to boo", L"im so hungry and nobody is here", L"talking to my candy corn again" },
-    /* bread      */ { L"Hello. ...hello?", L"nobody here. no robux either", L"i am bread, alone", L"is this server empty" },
-    /* s button   */ { L"nobody to press me", L"He did what now? ...oh. nobody is here", L"i will invent a friend", L"just me and the cheese. where is the cheese" }
+/* what each one says when nobody else is on the screen: LONELY[who][n], in their own way of talking (up to 24 each) */
+static const wchar_t *const LONELY[WHO_COUNT][24] = {
+    /* clockwise  */ { L"w,here is everyone", L"i'm a l,onely c,lock ;-;", L"h,ermana?? n,o one's h,ere", L"t,ick t,ock... n,obody", L"i c,ounted the pixels a,gain", L"m,y hands go r,ound and n,obody sees it", L"i,s it time y,et", L"hello, w,all" },
+    /* ccw        */ { L"where is everybody lol", L"hellooo?? anyone??", L"yams for one... boring", L"where's my brother", L"i raced myself. i lost lol", L"going backwards to when everyone was here", L"more yams for me i guess", L"tick tock wheee... ok that's boring alone" },
+    /* mina       */ { L"it's too quiet.", L"where did everyone go.", L"...it's lonely without them.", L"i hope they're eating.", L"i set the table for everyone. just in case.", L"the quiet has a sound, you know.", L"i'll wait here a little.", L"one cup of tea. usually it's more." },
+    /* yottsu     */ { L"where is everybody!!", L"hello?? anyone??", L"i wanna play with someone!!", L"dad?? mom??", L"i'm playing hide and seek!! ...nobody is looking for me", L"can somebody please play with me??", L"i made up a friend but they left too", L"i can count to one!! one!! that's me!!" },
+    /* brandon    */ { L"...where is everyone.", L"quiet. too quiet.", L"...hello?", L"nobody here. great. ...not great.", L"i said hi to my reflection. it hesitated.", L"maybe they're planning a surprise. ...probably not.", L"at least nobody can see me trip.", L"i'm fine. totally fine. ...anyone?" },
+    /* gabrielle  */ { L"where is everyone, honestly.", L"hmph. i'm not lonely. ...i'm lonely.", L"who's going to admire my ribbon.", L"ugh, nobody's here.", L"i did my hair for nobody. typical.", L"fine. more mirror for me.", L"not that i was waiting for you all.", L"somebody is going to apologize for this." },
+    /* cici       */ { L"where's everybody?? :(", L"hello?? :3 ...hello?", L"my box is lonely", L"i miss my friends ;-;", L"i drew everyone so i'm not alone :3", L"one, two... no it's just me :<", L"my box has room for two you know", L"boop. ...i booped myself" },
+    /* elia       */ { L"how quiet it is~ too quiet~", L"where did my little ones go~", L"i don't like being alone, dear...", L"come back, everyone~", L"the dark is such polite company~", L"i'll hum until somebody comes~", L"even my shadow has wandered off~", L"patience, patience, they always return~" },
+    /* noname     */ { L"where is everyone", L"huh? nobody's here", L"i'm alone? ...hm", L"hello? is anyone", L"did i forget somebody. or did they forget me", L"i had something to say. to who though", L"it echoes in here", L"was there anyone before?" },
+    /* trey       */ { L"where are all my friends at", L"bro where is everyone", L"its so quiet bro", L"anyone wanna hang out", L"bro nobody is here", L"guess i'll do my history assignment. nah", L"dead chat", L"i could update clockwise rn. or eat a mango", L"where's brandon he still didn't follow me", L"talking to myself like a psycho lol", L"someone ping me", L"ok i'll juggle some mangos then", L"first one to come back gets admin", L"this is so boring bro", L"websim bot you there? no?", L"i got my computer back and nobody's even on", L"67 mangos and nobody to share with", L"should i spawn somebody. should i", L"bro i'm literally alone on this whole desktop" },
+    /* circuit    */ { L"bro where's everyone at", L"nobody to play schack with", L"anybody wanna run some wads", L"it's so empty in here", L"playing schack against myself. i'm losing", L"nobody to give free lunch to", L"just me and the shotgun", L"this map has no monsters bro" },
+    /* pierre     */ { L"where is everyone...", L"so quiet...", L"nobody to share a sandwich with...", L"bonjour...? anyone...", L"i set two plates... silly me", L"the bread is getting cold...", L"i could sing... no. no one would hear it...", L"a sandwich for one, then..." },
+    /* rock       */ { L"Where is everyone?", L"Nobody to test RockOS on!", L"It's so quiet in here!", L"Hello? Anyone want to try Slate?", L"Multiplayer mode: 0 players found!", L"I'll demo RockOS to the wall!", L"Sayori would have waved at me!", L"Beta testers needed! Any beta testers?" },
+    /* kai        */ { L"Where is everyone?", L"誰もいませんか？", L"没有人吗？", L"It is quiet here.", L"空が静かですね。", L"I fly alone today.", L"有人吗？", L"The wind is my only passenger." },
+    /* playerz    */ { L"Hey Chat, where is everyone", L"Is anyone here", L"Nobody to ask", L"Hey Chat?", L"Chat, zero viewers", L"Do I talk or do I wait", L"Is it my turn again", L"Hey Chat, it's just you and me" },
+    /* dew        */ { L"where is everyone, dumbass", L"nobody here. go figure", L"it's quiet. i hate it", L"fine. come back. i guess", L"finally some peace. ...it sucks", L"more milk for me i guess", L"not like i miss you idiots", L"somebody come back so i can complain" },
+    /* maxi       */ { L"Hallå? Where is everyone?", L"Oj, it's so quiet", L"Nobody to talk trains with", L"Hej? Anyone?", L"One passenger on the whole train.", L"Fika for one. So sad.", L"The next departure is... nobody.", L"I will wait on the platform." },
+    /* aaden      */ { L"where are all my friends at", L"bro where is everyone", L"guys? get jumpline on itch.io? guys?", L"nobody here to hear about jumpline", L"guess i'll play jumpline. alone. it's on itch.io btw", L"zero players online", L"trey? bro?", L"telling the wall about jumpline. it's into it" },
+    /* singus     */ { L"where is everyone", L"the gc is dead", L"ok. just me then", L"anyone have suggestions... no?", L"ping. nobody pongs", L"i could fork myself some friends", L"writing a suggestion to nobody", L"server uptime good. friends uptime bad" },
+    /* burrito    */ { L"burrito alone", L"just me and the void", L"hello??", L"nobody to orbit", L"no gravity from anyone", L"floating. that's it. that's the plan", L"a burrito with no plate", L"space is mostly empty. same" },
+    /* jason      */ { L"party of one i guess", L"nobody to show the shirt to", L"its quiet. too quiet", L"bring someone, i look too good to be alone", L"i'd ask how i look but. well", L"dressed up, nowhere to go", L"the mirror says hi", L"saving my best line for when someone's here" },
+    /* seth       */ { L"An army of one. Technically a valid army.", L"No allies detected. Morale: declining.", L"I've briefed the empty chair twice.", L"Requesting reinforcements. Or just company.", L"Playing both sides. I am winning and losing.", L"The supply line is just me carrying a sandwich.", L"No one to flank. No one to be flanked by.", L"Holding the taskbar. Alone. Forever, if needed." },
+    /* mace       */ { L"All Alone (With A Can)", L"Party Of One (Two With The Can)", L"Too Quiet (I Can Hear The Clock)", L"Bring Someone (Anyone)", L"Talking To The Can (It Listens)", L"Nobody Here (Checked Twice)", L"Solo Shift (Unpaid)", L"Echo (Echo) (Echo)" },
+    /* affection  */ { L"Nobody to watch Dr. Stone with", L"It's quiet. Like a stone world.", L"Can you bring Elena. Oki?", L"Uhm. Hello? Anyone?", L"I sorted the stones again. By friendship.", L"Maybe everybody got petrified.", L"I'll keep a seat warm. For science.", L"Elena said soon. That was a while ago." },
+    /* elena      */ { L"solo live i guess", L"where is everyone", L"fishing alone again", L"bring someone bro", L"full combo and nobody saw it", L"minesweeper it is", L"the fish are my friends now", L"afk friends smh" },
+    /* pink       */ { L"No one to scam 😭😭", L"5 vbucks to whoever comes back 👌", L"Solo queue is crazy 🥶", L"I'M NOT LONELY. ok maybe 😿", L"Trading with myself. I got scammed 😭", L"The mango iPod has one listener 🥭", L"Giveaway! ...0 entries 💀", L"My bell is the loudest thing here 🔔" },
+    /* plum gubby */ { L"where the fuck is everyone", L"yo hello?? fockin nobody", L"its just me and my four legs bro", L"bring somebody i got shit to say", L"i been yelling for ten minutes bro", L"who the hell turned off everybody", L"even my legs are bored", L"im the funniest guy here. im the only guy here" },
+    /* sebita     */ { L"A gathering of one. Hoo.", L"bro where is everybody", L"Hello gentleman? ...Gentleman?", L"Solitude is not very golden.", L"Hoo. Hoo. Even the echo left.", L"I raise a golden glass to the empty chair.", L"A gentleman alone is still a gentleman.", L"bro I'd even talk to the taskbar" },
+    /* bad things guy */ { L"nobody left to do bad things to", L"its so quiet. i can hear the saw think", L"bring me someone", L"just my face and me", L"i did a bad thing. nobody noticed", L"the saw misses you guys", L"practicing my evil laugh. heh", L"who am i supposed to be bad to" },
+    /* coconut    */ { L"I am one coconut", L"Hello? Hello.", L"I am a lonely coconut. Still tuff.", L"Please bring a friend or a coconut", L"I rolled left. Then I rolled right.", L"Nobody to be tuff for.", L"I told a joke. The coconut laughed. That is me.", L"One coconut. Zero palm trees." },
+    /* aiden      */ { L"where is everyone gng", L"chat is dead 😭", L"just me and the cheese fr", L"bro bring someone im bored", L"talking to my cheese rn no cap", L"solo lobby again 💀", L"aint nobody here gng", L"someone get on fr" },
+    /* cryogen    */ { L"Hi guys? ...guys?", L"it's kinda cold in here. oh wait that's me", L"bring someone or you're banned", L"talking to myself atp =3", L"0 online. 1 frozen. =3", L"muted everyone by accident? no they're just gone", L"i'd ban someone but there's nobody left", L"ice is good company. it doesn't talk" },
+    /* octagon    */ { L"hi. hi? hi.", L"no other shapes detected", L"network: 1 device", L"running a vm of a friend", L"pinging friends. request timed out", L"eight sides and nobody on any of them", L"loopback only", L"hi me. hi." },
+    /* normal guy */ { L"nobody is here btw", L"Loneliness is an unpleasant emotional response.", L"its a normal amount of quiet", L"i will edit an article about it", L"i am standing here normally", L"it is common to talk to yourself. i looked it up", L"nobody is watching me be normal", L"citation needed: friends" },
+    /* gurt       */ { L"nobody to watch it with 😔", L"yo? anyone", L"it's just me and the reruns ✌️", L"ts is so lonely 💀", L"gurt: yo. ...nobody said gurt", L"laugh track on, nobody laughing 😔", L"episode where everyone leaves 💀", L"just me and the couch ✌️" },
+    /* skull dude */ { L"no souls in sight", L"boo. ...nobody to boo", L"im so hungry and nobody is here", L"talking to my candy corn again", L"ill eat my own soul at this rate", L"haunting an empty screen", L"my bones are so loud when its quiet", L"come back i only want ONE soul" },
+    /* bread      */ { L"Hello. ...hello?", L"nobody here. no robux either", L"i am bread, alone", L"is this server empty", L"maybe the robux are with everybody else", L"Hello. i am still here", L"getting a bit stale here", L"who vibecoded this silence" },
+    /* s button   */ { L"nobody to press me", L"He did what now? ...oh. nobody is here", L"i will invent a friend", L"just me and the cheese. where is the cheese", L"Somebody could press me. Just saying", L"I pressed myself. Nothing", L"Am i even on?", L"Well i do say, quiet" },
+    /* websim bot */ { L"zero concurrent users. cool cool", L"hello? is this thing deployed", L"talking to my side-sandboxes", L"404, nobody found", L"ok i'm back, what'd i- oh nobody's here", L"spinning a swirl for an audience of zero", L"rate limited by loneliness lol", L"generated 3 friends, none of them loaded" },
+    /* sarah */ { L"There is no god. Only me.", L"Everyone left. They always come back.", L"I'm not lonely. I'm waiting.", L"Where is everybody? ...Lily?", L"They'll come back. They don't get a choice.", L"Finally quiet. ...Too quiet.", L"If I can't go home, I'll just stand here.", L"I'm supposed to look after somebody." }
 };

@@ -27,7 +27,8 @@ static void pointer_pos(int *x, int *y) { *x = g_cx; *y = g_cy; }
 static void plat_present(Pet *p, const uint32_t *bits, int W, int H, int x, int y, int alpha)
 {
     Shot *s = &g_img[p->who];
-    s->buf = (uint32_t *)realloc(s->buf, (size_t)W * H * 4); memcpy(s->buf, bits, (size_t)W * H * 4);
+    if (g_pdirty[2] > 0 && s->buf && s->w == W && s->h == H) { for (int r = g_pdirty[1]; r < g_pdirty[3]; r++) memcpy(s->buf + (size_t)r * W + g_pdirty[0], bits + (size_t)r * W + g_pdirty[0], (size_t)(g_pdirty[2] - g_pdirty[0]) * 4); }        /* like Windows: only what changed */
+    else {s->buf = (uint32_t *)realloc(s->buf, (size_t)W * H * 4); memcpy(s->buf, bits, (size_t)W * H * 4); }
     s->w = W; s->h = H; s->x = x; s->y = y; s->alpha = alpha;
 }
 static void plat_move(Pet *p, int x, int y) { g_img[p->who].x = x; g_img[p->who].y = y; }
@@ -51,7 +52,11 @@ static int ini_get(const wchar_t *sec, const wchar_t *key, int def) { (void)sec;
 static void ini_put(const wchar_t *sec, const wchar_t *key, int v) { (void)sec; (void)key; (void)v; }
 static void ini_gets(const wchar_t *sec, const wchar_t *key, wchar_t *out, int cap) { (void)sec; (void)key; (void)cap; out[0] = 0; }
 static void ini_puts(const wchar_t *sec, const wchar_t *key, const wchar_t *v) { (void)sec; (void)key; (void)v; }
+#ifdef CW_MODS
+static int plat_custom_file(int slot, char *path, int cap) { if (!g_dir[0]) return 0; snprintf(path, (size_t)cap, "%s/custom%d.cwc", g_dir, slot); return 1; }
+#else
 static int plat_custom_file(int slot, char *path, int cap) { (void)slot; (void)path; (void)cap; return 0; }
+#endif
 static void plat_win_nudge(Window w, int dx, int dy, int dw, int dh) { (void)w; (void)dx; (void)dy; (void)dw; (void)dh; }
 static void plat_evil_sound(int which) { (void)which; }
 static void plat_quit(void) { g_quit_flag = 1; }

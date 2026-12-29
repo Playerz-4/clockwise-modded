@@ -5,20 +5,29 @@ use crate::{art, App, Tab};
 use eframe::egui::{self, pos2, vec2, Align, Align2, Color32, FontId, Layout, RichText, Sense, Stroke, TextureHandle, Ui};
 use std::collections::HashMap;
 
-/// the switches: the bit in the engine, the name, what it does
-const SWITCHES: [(i64, &str, &str); 12] = [
-    (1, "You can talk to pets", "Right-click one and pick Talk to. Write in the box above them and press Enter. They answer in their bubble."),
-    (512, "Pets talk to each other", "Now and then two of them get into a conversation of their own, and others join in when you talk to one."),
-    (32, "Pets comment on their own", "Every few minutes somebody has something to say."),
-    (2, "Pets can see window names", "The titles of your open windows are sent along with what you say."),
-    (4, "Pets can view window content", "Buttons and text in the window in front are sent too. Never password boxes."),
-    (8, "Pets can do things for you", "Tell them what to do and they press buttons and type. Needs the two above."),
-    (2048, "Pets can look at the screen", "They can take a picture of your whole screen when you ask about it, or to find a button in a game. Everything on it goes to the API address, so close what is private first. Pictures are not saved."),
-    (16, "No approval mode", "They click and type right away, without showing you the list first. They can get things wrong, so watch them. Stop is in their menu."),
-    (1024, "Show off", "Backflips, grapples, wall kicks, cannonballs... a different way to every button. Off: they just jump there."),
-    (128, "Stack up for high buttons", "If a button is too high, friends climb on each other."),
-    (256, "Tricks when asked", "Wave, sit, hug, build a tower and so on."),
-    (64, "Memory", "Each of them keeps a notebook of their own and sees the last 200 things you two said. Off: nothing is written down or looked at."),
+/// the switches in groups: the bit in the engine, the name, what it does
+type Switch = (i64, &'static str, &'static str);
+const GROUPS: [(&str, &[Switch]); 4] = [
+    ("Talking", &[
+        (1, "You can talk to pets", "Right-click one and pick Talk to. Write in the box above them and press Enter. They answer in their bubble."),
+        (512, "Pets talk to each other", "Now and then two of them get into a conversation of their own, and others join in when you talk to one."),
+        (32, "Pets comment on their own", "Every few minutes somebody has something to say."),
+    ]),
+    ("What they can see", &[
+        (2, "Pets can see window names", "The titles of your open windows are sent along with what you say."),
+        (4, "Pets can view window content", "Buttons and text in the window in front are sent too. Never password boxes."),
+        (2048, "Pets can look at the screen", "They can take a picture of your whole screen when you ask about it, or to find a button in a game. Everything on it goes to the API address, so close what is private first. Pictures are not saved."),
+    ]),
+    ("What they can do", &[
+        (8, "Pets can do things for you", "Tell them what to do and they press buttons and type. Needs the two above."),
+        (16, "No approval mode", "They click and type right away, without showing you the list first. They can get things wrong, so watch them. Stop is in their menu."),
+        (1024, "Show off", "Backflips, grapples, wall kicks, cannonballs... a different way to every button. Off: they just jump there."),
+        (128, "Stack up for high buttons", "If a button is too high, friends climb on each other."),
+        (256, "Tricks when asked", "Wave, sit, hug, build a tower and so on."),
+    ]),
+    ("Memory", &[
+        (64, "Memory", "Each of them keeps a notebook of their own and sees the last 200 things you two said. Off: nothing is written down or looked at."),
+    ]),
 ];
 
 pub struct Slide {
@@ -40,6 +49,8 @@ pub struct Ai {
     count: i64,
     /// "Forget all" was pressed once: until when the second press counts
     sure: f64,
+    /// the same for "Turn everything on"
+    sure_on: f64,
 }
 
 impl Ai {
@@ -122,18 +133,44 @@ pub fn page(app: &mut App, ui: &mut Ui) {
         (app.ai.url, app.ai.model) = now.clone();
         app.ai.had = now;
     }
-    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 62.0), Sense::click());
-    let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
-    let fill = if resp.hovered() { Color32::from_rgb(0x33, 0x82, 0x68) } else { Color32::from_rgb(0x2a, 0x6d, 0x57) };
-    ui.painter().rect_filled(rect, 12.0, fill);
-    ui.painter().text(pos2(rect.left() + 18.0, rect.top() + 21.0), Align2::LEFT_CENTER, "Need a free API?", FontId::proportional(16.0), Color32::WHITE);
-    ui.painter().text(pos2(rect.left() + 18.0, rect.top() + 43.0), Align2::LEFT_CENTER, "A short guide with pictures. It takes about two minutes.", FontId::proportional(12.0), Color32::from_rgb(0xd6, 0xef, 0xe4));
-    arrow(ui, pos2(rect.right() - if resp.hovered() { 24.0 } else { 28.0 }, rect.center().y));
-    if resp.clicked() {
-        open_slide(app, 1);
+    let has_key = !text(&a["key"]).is_empty();
+    // how it stands, first of all
+    let sw = num(&a["sw"]);
+    let on = GROUPS.iter().flat_map(|g| g.1).filter(|s| (sw & s.0 != 0) != (s.0 == 16)).count();
+    card().show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        ui.horizontal(|ui| {
+            ui.set_min_height(44.0);
+            let (dot, _) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::hover());
+            ui.painter().circle_filled(dot.center(), 5.0, if has_key { theme::LIVE } else { Color32::from_rgb(0xe8, 0xa3, 0x3d) });
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if has_key && ui.button("How to get a key").clicked() {
+                    open_slide(app, 1);
+                }
+                ui.with_layout(Layout::top_down(Align::Min), |ui| {
+                    ui.add_space(3.0);
+                    ui.spacing_mut().item_spacing.y = 1.0;
+                    ui.label(RichText::new(if has_key { "Your pets can think" } else { "One thing is missing: a key" }).size(16.0).strong());
+                    let line = if has_key { format!("{} of 12 switches are on. Right-click a pet and pick Talk to.", on) } else { "It is free. The guide below shows where to get one.".into() };
+                    ui.label(dim(line));
+                });
+            });
+        });
+    });
+    if !has_key {
+        let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 62.0), Sense::click());
+        let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+        let fill = if resp.hovered() { Color32::from_rgb(0x33, 0x82, 0x68) } else { Color32::from_rgb(0x2a, 0x6d, 0x57) };
+        ui.painter().rect_filled(rect, 12.0, fill);
+        ui.painter().text(pos2(rect.left() + 18.0, rect.top() + 21.0), Align2::LEFT_CENTER, "Need a free API?", FontId::proportional(16.0), Color32::WHITE);
+        ui.painter().text(pos2(rect.left() + 18.0, rect.top() + 43.0), Align2::LEFT_CENTER, "A short guide with pictures. It takes about two minutes.", FontId::proportional(12.0), Color32::from_rgb(0xd6, 0xef, 0xe4));
+        arrow(ui, pos2(rect.right() - if resp.hovered() { 24.0 } else { 28.0 }, rect.center().y));
+        if resp.clicked() {
+            open_slide(app, 1);
+        }
     }
 
-    let has_key = !text(&a["key"]).is_empty();
+    section(ui, "Connection");
     list(ui, |ui| {
         if field(ui, "API URL", &mut app.ai.url, "https://www.freeai.com/api/v1", false) {
             app.link.send(format!("aiurl\n{}", app.ai.url.trim()));
@@ -173,15 +210,40 @@ pub fn page(app: &mut App, ui: &mut Ui) {
         });
     });
 
-    section(ui, "What they may do");
-    let sw = num(&a["sw"]);
-    list(ui, |ui| {
-        for (bit, name, about) in SWITCHES {
-            if explained(ui, name, about, (sw & bit != 0) != (bit == 16)) /* the engine's 16 is "ask first" */ {
-                app.link.send(format!("aisw {bit}"));
+    ui.add_space(6.0);
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("What they may do").size(17.0).strong());
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            if ui.add_enabled(on > 0, egui::Button::new("Turn everything off")).clicked() {
+                app.link.send("aiall 0");
+                app.ai.sure_on = 0.0;
+                app.toast("Everything is off");
             }
-        }
+            let now = ui.input(|i| i.time);
+            let sure = now < app.ai.sure_on;
+            if ui.add_enabled(on < 12, egui::Button::new(if sure { "Yes, everything" } else { "Turn everything on" })).clicked() {
+                if sure {
+                    app.link.send("aiall 1");
+                    app.toast("Everything is on");
+                }
+                app.ai.sure_on = if sure { 0.0 } else { now + 8.0 };
+            }
+        });
     });
+    if ui.input(|i| i.time) < app.ai.sure_on {
+        ui.label(RichText::new("Everything means they can see your screen, and click and type without asking first. Press again if that is fine.").color(Color32::from_rgb(0xf0, 0xb4, 0x5a)).size(12.5));
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(500));
+    }
+    for (title, switches) in GROUPS {
+        section(ui, title);
+        list(ui, |ui| {
+            for (bit, name, about) in switches {
+                if explained(ui, name, about, (sw & bit != 0) != (*bit == 16)) /* the engine's 16 is "ask first" */ {
+                    app.link.send(format!("aisw {bit}"));
+                }
+            }
+        });
+    }
     list(ui, |ui| {
         setting(ui, "Memory files", |ui| {
             let now = ui.input(|i| i.time);
@@ -202,7 +264,7 @@ pub fn page(app: &mut App, ui: &mut Ui) {
     let caps = num(&a["caps"]);
     if caps & 4 == 0 {
         ui.label(dim(if cfg!(target_os = "macos") {
-            "To see and press things they need Accessibility: System Settings, Privacy and Security, Accessibility, Clockwise."
+            "To see and press things they need Accessibility: allow it in Permissions."
         } else {
             "On Wayland no program may look at or press things in other windows, so here they can only talk. Log in with an X11 session to use the rest."
         }));
@@ -360,6 +422,7 @@ pub fn tab_named(name: &str) -> Option<Tab> {
     match name {
         "ai" => Some(Tab::Ai),
         "updates" => Some(Tab::Updates),
+        "perms" => Some(Tab::Perms),
         _ => None,
     }
 }

@@ -1,0 +1,238 @@
+//! The Mods page, and on a Mac the Permissions page.
+use crate::pages::{heading, num, text};
+use crate::theme::{self, dim, primary, section, switch};
+use crate::App;
+use eframe::egui::{self, vec2, Align, Color32, Layout, RichText, Ui};
+use serde_json::Value;
+use std::collections::HashMap;
+use std::time::{Duration, Instant};
+
+#[derive(Default)]
+pub struct Mods {
+    /// numbers and texts being changed: not overwritten by the engine's answers meanwhile
+    edit: HashMap<String, String>,
+    slide: HashMap<String, f64>,
+    armed: Option<(String, Instant)>,
+}
+
+/// a mod is broken: the menu shows a dot
+pub fn broken(state: &Value) -> bool {
+    state["mods"].as_array().into_iter().flatten().any(|m| num(&m["on"]) == 1 && !text(&m["err"]).is_empty())
+}
+
+pub fn import(app: &mut App, path: &std::path::Path) {
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    match std::fs::read(path) {
+        Ok(d) if d.len() < 1_000_000 => {
+            app.link.send(format!("modadd\n{name}\n{}", crate::art::b64(&d)));
+            app.tab = crate::Tab::Mods;
+        }
+        Ok(_) => app.toast("That file is too big to be a mod."),
+        Err(_) => app.toast("Could not read that file."),
+    }
+}
+
+fn boxed(ui: &mut Ui, inside: impl FnOnce(&mut Ui)) {
+    theme::card().show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        inside(ui);
+    });
+}
+
+/// a row: a name with a line of explanation, and something on the right
+fn row(ui: &mut Ui, name: &str, about: &str, right: impl FnOnce(&mut Ui)) {
+    ui.horizontal(|ui| {
+        ui.set_min_height(38.0);
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            right(ui);
+            ui.with_layout(Layout::top_down(Align::Min), |ui| {
+                ui.spacing_mut().item_spacing.y = 1.0;
+                ui.label(name);
+                if !about.is_empty() {
+                    ui.add(egui::Label::new(RichText::new(about).color(theme::DIM).size(12.0)).wrap());
+                }
+            });
+        });
+    });
+}
+
+fn option(app: &mut App, ui: &mut Ui, id: &str, o: &Value) {
+    let (key, name) = (text(&o["id"]), text(&o["name"]));
+    let set = |app: &App, v: String| app.link.send(format!("modset\n{id}\n{key}\n{v}"));
+    let slot = format!("{id}\n{key}");
+    row(ui, name, text(&o["about"]), |ui| match text(&o["kind"]) {
+        "switch" => {
+            let on = o["value"] == true;
+            if switch(ui, on).clicked() {
+                set(app, if on { "0" } else { "1" }.into());
+            }
+        }
+        "choice" => {
+            let now = text(&o["value"]).to_owned();
+            egui::ComboBox::from_id_salt(&slot).selected_text(&now).show_ui(ui, |ui| {
+                for c in o["choices"].as_array().into_iter().flatten() {
+                    if ui.selectable_label(text(c) == now, text(c)).clicked() {
+                        set(app, text(c).into());
+                    }
+                }
+            });
+        }
+        "number" => {
+            let mut v = app.mods.slide.get(&slot).copied().or(o["value"].as_f64()).unwrap_or(0.0);
+            let r = ui.add(egui::Slider::new(&mut v, o["min"].as_f64().unwrap_or(0.0)..=o["max"].as_f64().unwrap_or(100.0)).step_by(o["step"].as_f64().unwrap_or(1.0)));
+            if r.changed() {
+                app.mods.slide.insert(slot.clone(), v);
+            }
+            if app.mods.slide.contains_key(&slot) && !r.dragged() && !r.has_focus() {
+                app.mods.slide.remove(&slot);
+                set(app, format!("{v}"));
+            }
+        }
+        _ => {
+            let had = text(&o["value"]).to_owned();
+            let v = app.mods.edit.entry(slot.clone()).or_insert_with(|| had.clone());
+            let r = ui.add(egui::TextEdit::singleline(v).desired_width(200.0));
+            let v = v.clone();
+            if !r.has_focus() {
+                app.mods.edit.remove(&slot);
+                if r.lost_focus() && v != had {
+                    set(app, v);
+                }
+            }
+        }
+    });
+}
+
+pub fn page(app: &mut App, ui: &mut Ui) {
+    heading(ui, "Mods", |ui| {
+        if ui.button("How to make one").clicked() {
+            app.link.send("modhelp");
+        }
+        if ui.button("Open folder").clicked() {
+            app.link.send("modfolder");
+        }
+        if primary(ui, "Add a mod").clicked() {
+            if let Some(path) = rfd::FileDialog::new().add_filter("Clockwise mods", &["lua"]).pick_file() {
+                import(app, &path);
+            }
+        }
+    });
+    ui.add(egui::Label::new(dim("A mod is a small .lua file that teaches your friends something new. Mods can do anything with the pets and nothing with your computer: no files, no internet, no clicking or typing.")).wrap());
+    ui.add_space(6.0);
+    let mods = app.state["mods"].as_array().cloned().unwrap_or_default();
+    if mods.is_empty() {
+        boxed(ui, |ui| {
+            ui.label(RichText::new("No mods yet").strong());
+            ui.add(egui::Label::new(dim("Try one of the examples below, drop a .lua file on this window, or put it in the mods folder. It starts right away.")).wrap());
+        });
+    }
+    if app.mods.armed.as_ref().is_some_and(|(_, at)| at.elapsed() > Duration::from_secs(4)) {
+        app.mods.armed = None;
+    }
+    for m in &mods {
+        let (id, on, err) = (text(&m["id"]).to_owned(), num(&m["on"]) == 1, text(&m["err"]));
+        ui.push_id(&id, |ui| boxed(ui, |ui| {
+            let name = [text(&m["name"]), text(&m["version"])].join(" ");
+            let by = if text(&m["author"]).is_empty() { String::new() } else { format!("by {}", text(&m["author"])) };
+            let about = [text(&m["about"]), &by].join(" ");
+            row(ui, name.trim(), about.trim(), |ui| {
+                if switch(ui, on).clicked() {
+                    app.link.send(format!("modtog\n{id}"));
+                }
+            });
+            if on && !err.is_empty() {
+                ui.add(egui::Label::new(RichText::new(err).color(Color32::from_rgb(0xff, 0x8a, 0x8a))).wrap());
+            }
+            if on {
+                for o in m["opts"].as_array().into_iter().flatten() {
+                    option(app, ui, &id, o);
+                }
+            }
+            if num(&m["dir"]) == 0 {
+                ui.horizontal(|ui| ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    let armed = app.mods.armed.as_ref().is_some_and(|(a, _)| *a == id);
+                    if ui.button(if armed { "Sure?" } else { "Delete" }).clicked() {
+                        if armed {
+                            app.mods.armed = None;
+                            app.link.send(format!("moddel\n{id}"));
+                        } else {
+                            app.mods.armed = Some((id.clone(), Instant::now()));
+                            app.toast(format!("Press again to delete the file {id}.lua for good."));
+                        }
+                    }
+                }));
+            }
+        }));
+        ui.add_space(8.0);
+    }
+    let examples: Vec<(usize, Value)> = app.state["modex"].as_array().into_iter().flatten().cloned().enumerate().filter(|(_, x)| num(&x["have"]) == 0).collect();
+    if !examples.is_empty() {
+        section(ui, "Examples");
+        boxed(ui, |ui| {
+            for (i, x) in &examples {
+                row(ui, text(&x["name"]), text(&x["about"]), |ui| {
+                    if ui.button("Add").clicked() {
+                        app.link.send(format!("modex {i}"));
+                    }
+                });
+            }
+        });
+    }
+    let log = app.state["modlog"].as_array().cloned().unwrap_or_default();
+    if !log.is_empty() {
+        section(ui, "What they said");
+        boxed(ui, |ui| {
+            for l in log.iter().rev() {
+                ui.add(egui::Label::new(RichText::new(text(l)).monospace().size(11.5).color(theme::DIM)).wrap());
+            }
+        });
+    }
+}
+
+/// what is switched on but cannot work without a permission
+pub fn needs(state: &Value) -> (bool, bool) {
+    let (m, sw) = (&state["mac"], num(&state["ai"]["sw"]));
+    (m.is_object() && num(&m["ax"]) == 0 && (num(&state["winmove"]) == 1 || sw & 12 != 0), m.is_object() && num(&m["rec"]) == 0 && sw & 2050 != 0)
+}
+
+pub fn permissions(app: &mut App, ui: &mut Ui) {
+    heading(ui, "Permissions", |ui| {
+        if ui.button("Check again").clicked() {
+            app.link.send("state");
+        }
+    });
+    ui.add(egui::Label::new(dim("macOS asks before a program may do these things. Everything else works without them.")).wrap());
+    ui.add_space(6.0);
+    let m = app.state["mac"].clone();
+    let (ax, rec) = needs(&app.state);
+    let note = num(&m["note"]);
+    boxed(ui, |ui| {
+        for (id, name, about, ok, need, button) in [
+            ("ax", "Accessibility", "So they can push, pull and climb your windows, and read, press and type if you switch that on in Pet AI.", num(&m["ax"]) == 1, ax, "Open settings"),
+            ("rec", "Screen Recording", "Called Screen and System Audio Recording on newer Macs. For the names of your windows and for \"Pets can look at the screen\" in Pet AI. Nothing is recorded or saved.", num(&m["rec"]) == 1, rec, "Open settings"),
+            ("note", "Notifications", "To hear about new versions.", note == 1, false, if note == 2 { "Open settings" } else { "Allow" }),
+        ] {
+            let title = if need { format!("{name}  -  needed") } else { name.to_owned() };
+            row(ui, &title, about, |ui| {
+                if ok {
+                    ui.label(RichText::new("Allowed").strong().color(theme::LIVE));
+                } else if (if need { primary(ui, button) } else { ui.button(button) }).clicked() {
+                    app.link.send(format!("perm {id}"));
+                }
+            });
+            ui.add_space(4.0);
+        }
+    });
+    section(ui, "How");
+    boxed(ui, |ui| {
+        for t in [
+            "1.  Press Open settings and switch Clockwise on in the list.",
+            "2.  After Screen Recording, quit Clockwise and open it again: macOS only tells it then.",
+            "3.  It is on but still not allowed here? Take Clockwise out of the list with the minus button and press Open settings again.",
+            "4.  Clockwise is not in the list? Press the plus button there and pick it in Applications.",
+        ] {
+            ui.add(egui::Label::new(dim(t)).wrap());
+        }
+    });
+    ui.allocate_space(vec2(1.0, 4.0));
+}

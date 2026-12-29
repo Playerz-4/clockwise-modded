@@ -1131,7 +1131,7 @@ static Menu *build_menu(Pet *p)
     SUB(m, L"Rope on my cursor", rope_menu());
     SUB(m, L"Physics toys", physics_menu());
     int any = 0;
-    for (int i = 0; i < WHO_COUNT; i++) if (!g_pets[i].alive && who_exists(i)) { ITEM(fr, CHARS[i].name, IDM_BRING + i, 0); any = 1; }
+    for (int k = 0, i; k < WHO_COUNT; k++) if (i = who_nth(k), !g_pets[i].alive && who_exists(i)) { ITEM(fr, CHARS[i].name, IDM_BRING + i, 0); any = 1; }
     if (!any) LABEL(fr, L"Everyone's here");
     else { SEP(fr); ITEM(fr, L"Bring all friends", IDM_BRING_ALL, 0); }
     SUB(m, L"Bring a friend", fr);

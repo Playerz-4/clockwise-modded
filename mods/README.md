@@ -1,0 +1,228 @@
+# How to make a mod
+
+A mod is a small text file that teaches the pets something new: new moves, new things to say, new props they draw in the air, games
+that run by themselves, lines in the right-click menu, new skills for the Pet AI. It is written in [Lua](https://www.lua.org/manual/5.4/),
+which is an easy language to start with.
+
+## Your first mod, in one minute
+
+1. Open the settings, go to **Mods** and press **Open folder**.
+2. Make a new text file there called `hello.lua` and put this in it:
+
+```lua
+cw.on("click", function(pet)
+  pet:say("hey, stop poking me")
+  pet:jump()
+end)
+```
+
+3. Save it. That's all: it is running already. Click a pet.
+
+Change the file and save it again, and the mod starts again with the new version. If something is wrong with it, the Mods page shows
+what and in which line. `cw.log("anything", 123)` writes to the bottom of that page.
+
+The folder `examples` holds four finished mods to look at. Copy one next to this file (or press Add on the Mods page) to run it.
+
+| Where the folder is | |
+|---|---|
+| Windows, Mac, Linux | Settings, Mods, **Open folder** |
+| Android | there is no folder to open: press **Add a mod** and pick the `.lua` file |
+| In the browser, Haiku | no mods there |
+
+A mod can also be a whole folder: `mods/mymod/main.lua`, with more files next to it that `require "name"` loads.
+Send your `.lua` file to a friend and they can drop it on the settings window. This README and nothing else in the folder is written anew
+when Clockwise starts, so don't keep notes in it.
+
+## What a mod can't do
+
+No files, no internet, no programs, no clicking or typing, no window titles, nothing you wrote elsewhere. So trying out somebody's mod
+can't hurt your computer; the worst it can do is annoy you. A mod that gets stuck or eats too much memory (32 MB) is stopped and
+the pets carry on.
+
+## Pets
+
+Get one:
+
+```lua
+local trey = cw.pet("Trey")      -- by name, even if they are not on screen
+for _, p in ipairs(cw.pets()) do end      -- everybody on screen
+for _, p in ipairs(cw.everyone()) do end  -- everybody there is, also your own characters
+local p = cw.random_pet()        -- anybody on screen, nil if there is nobody
+cw.spawn("Kai")                  -- bring somebody out
+```
+
+Tell them what to do. Note the `:`. These answer `true` if they could and `false` if not (being held, dead, in the air...).
+
+| | |
+|---|---|
+| `p:say("text", seconds)` | a speech bubble (3 seconds if you don't say) |
+| `p:walk_to(x, run)` `p:walk(steps, run)` | walk to a place, or some way right (or left: `-200`); `true` as the last one runs |
+| `p:walk_to(other)` | over to another pet |
+| `p:jump()` `p:leap(x, y)` | jump; jump exactly there |
+| `p:throw(right, up)` | flying through the air, about 500 to 3000 |
+| `p:ragdoll()` | fall over |
+| `p:teleport(x, y)` | be somewhere else (without `y`: same height) |
+| `p:sit()` `p:sleep()` `p:wake()` `p:stand()` | |
+| `p:dance()` `p:unique()` `p:trick()` | `unique` is what only this one can do |
+| `p:wave()` `p:stretch()` `p:shake()` `p:chatter()` | `chatter` says one of their own lines |
+| `p:hang()` `p:edge()` `p:climb_up()` `p:climb_down()` `p:ceiling()` `p:underside()` | windows and the top of the screen |
+| `p:boost()` `p:group()` `p:pull()` | things that need friends nearby |
+| `p:follow()` | follow the mouse |
+| `p:hug(o)` `p:talk(o)` `p:tag(o)` `p:greet(o)` | with another pet `o` on the same floor |
+| `p:chat(o, {"hi", "hello", "bye"})` | a conversation, line by line, up to 8 |
+| `p:laser(o)` | laser eyes |
+| `p:shoot()` `p:patch()` `p:revive()` | |
+| `p:evil()` | evil mode on or off |
+| `p:wear("Crown")` `p:take_off("Crown")` `p:undress()` | a wrong name shows the list of everything there is. `p:wearing("Crown")` asks |
+| `p:look_at(o)` or `p:look_at(x)` | turn that way |
+| `p:poke()` `p:bye()` `p:spawn()` | |
+| `p:distance(o)` `p:is("Trey")` | |
+
+Look at them: `p.x` `p.y` (the feet; y grows downwards) `p.vx` `p.vy` `p.name` `p.state` `p.facing` (-1 left, 1 right) `p.out` `p.dead`
+`p.on_ground` `p.on_window` `p.floating` `p.sleeping` `p.held` `p.busy` `p.saying` `p.wounds` `p.evil` `p.partner` (a name)
+`p.head_x` `p.head_y` `p.width` `p.height` `p.size` `p.left` `p.right` (how far they can walk here) `p.slot` (your own characters).
+Only `p.facing = 1` can be set just like that.
+
+You can keep your own notes on a pet: `p.score = 5`.
+
+## When something happens
+
+`cw.on(name, function)`:
+
+| Name | Your function gets | |
+|---|---|---|
+| `"click"` `"rub"` | pet | poked with the mouse, petted |
+| `"grab"` `"drop"` `"thrown"` | pet | the mouse picks them up, lets go, throws |
+| `"land"` `"window"` | pet | back on their feet; on top of a window |
+| `"spawn"` `"leave"` `"die"` `"revive"` | pet | |
+| `"state"` | pet, new, old | every change of what they do: `"walk"`, `"sit"`, `"climb"`, `"ragdoll"`... |
+| `"say"` | pet, text | about to say something. Return other text to change it, `false` to keep them quiet |
+| `"talk"` | pet, text | the user wrote to them. Return an answer, `true` if you dealt with it, or nothing to leave it to the AI |
+| `"option"` | id, value | the user changed a setting of your mod |
+| `"tick"` | seconds since the last one | many times a second |
+| `"second"` `"minute"` | | |
+| `"stop"` | | the mod is being switched off: tidy up |
+
+It returns a function that stops listening again.
+
+## Time
+
+```lua
+cw.after(5, function() end)            -- once, in 5 seconds
+local stop = cw.every(60, function() end)   -- again and again; stop() ends it
+
+cw.run(function()                      -- a little film
+  local a, b = cw.pet("Trey"), cw.pet("Kai")
+  a:say("watch this") cw.wait(2)
+  a:throw(800, 1500)  cw.wait(3)
+  b:say("ok wow")
+end)
+```
+
+`cw.time()` is seconds since the mod started. `cw.clock()` has `.hour .minute .second .day .month .year .weekday` (1 is Sunday).
+
+## Moves of your own
+
+`p:act{ ... }` lets a pet do something nobody has ever done. Everything in it is optional:
+
+```lua
+p:act{
+  seconds = 6,
+  pose = "cheer",                 -- or step
+  step = function(p, t)           -- many times a second, t = seconds so far
+    p.lift = math.abs(math.sin(t * 5)) * 40     -- how high above the floor
+    p.angle = t * 360                           -- turned, in degrees
+    p.x = p.x + 2                               -- sliding along
+    return "flex", math.floor(t * 4)            -- which pose, which picture of it. return false: finished
+  end,
+  draw = function(g, t, p)        -- things in the air
+    g.disc(0, 150, 12, "red")
+  end,
+  done = function(p, finished) p:say("tada") end,   -- finished is false if something came in between
+}
+```
+
+`p.x`, `p.lift`, `p.angle` and `p.hidden` can only be set in there. `p:stop()` ends it.
+
+**Poses:** stand walk run sit sleep wave fall leap clap cheer balance jacks point dab flex kick punch shrug guitar march stretch disco
+sneeze shiver pull swing hold sip broom bop think conga.
+
+**Drawing.** `0, 0` is between the feet, x goes the way the pet looks and y goes up. Most pets are about 120 high. The hand is at
+`g.hand_x, g.hand_y`, the head at `g.head_x, g.head_y` and `g.head_r` big. Draw close to the pet; far away is cut off.
+
+| | |
+|---|---|
+| `g.line(x1, y1, x2, y2, color, width)` `g.disc(x, y, radius, color)` `g.box(x, y, w, h, color)` | with the dark outline the pets have |
+| `g.ink(...)` `g.dot(...)` `g.fill(...)` | the same three without it |
+| `g.text(x, y, "TEXT", size, color)` | small capital letters and digits |
+| `g.sprite(picture, x, y, size)` | pixel art |
+
+Colours: `"red"` and other plain names, `"#ff8800"` or `0xff8800`.
+
+```lua
+local fish = cw.sprite([[
+  ..bbb..b
+  .bwbbbbb
+  ..bbb..b
+]], { b = "blue", w = "white" })      -- any other letter or a dot is see-through
+```
+
+## Menu, settings, remembering
+
+```lua
+cw.mod{ name = "My mod", about = "What it does", author = "you", version = "1" }
+
+local line = cw.menu("Do the thing", function(pet) pet:dance() end)   -- in everybody's right-click menu
+line:label("Do it again")  line:check(true)  line:remove()
+
+-- on the Mods page, under your mod. Each gives a function that returns the value, also cw.opt.speed and so on
+local loud  = cw.option{ id = "loud",  name = "Loud", default = true }
+local speed = cw.option{ id = "speed", name = "Speed", default = 5, min = 1, max = 10, step = 1 }
+local mood  = cw.option{ id = "mood",  name = "Mood", choices = { "happy", "sad" }, default = "happy" }
+local words = cw.option{ id = "words", name = "Greeting", default = "hi", about = "Said every morning" }
+
+cw.store.points = (cw.store.points or 0) + 1      -- still there tomorrow. Text, numbers, true/false and tables of those
+```
+
+## New skills for the Pet AI
+
+```lua
+cw.tool{
+  name = "juggle",                       -- letters, digits and _
+  about = "you juggle some balls",       -- how the AI knows when to use it
+  run = function(pet, text) pet:act{ pose = "hold", seconds = 5 } end,   -- text is what the AI wants to add, maybe ""
+}
+```
+
+Now "can you juggle?" works. **Pets can do things** has to be on in Pet AI. Up to 16 for all mods together.
+
+## The world
+
+| | |
+|---|---|
+| `cw.screen()` | `.left .top .right .bottom .width .height` |
+| `cw.windows()` | the places to stand on: a list of `.left .right .y` |
+| `local x, y = cw.mouse()` | |
+| `cw.gravity(1)` `cw.bounce(1)` `cw.speed(1)` | gravity 0 to 5, bounce 0 to 2.4, speed 0.05 to 1. Without a number: what it is. `cw.gravity(false)` gives it back to the user |
+| `cw.notify("title", "text")` | a notification, one a minute at most (not on Android) |
+| `cw.log(...)` or `print(...)` | |
+| `cw.version` `cw.api` | of Clockwise; `cw.api` is 1 |
+
+From Lua itself there are `string`, `table`, `math`, `utf8`, `coroutine`, `pcall`, `load` for text, and so on, but no `io` or `os`.
+
+## If it doesn't work
+
+- **"has to be a pet (did you write . instead of : ?)"**: `p:say("hi")`, not `p.say("hi")`.
+- **"took too long"**: a loop that never ends. Use `cw.every` or `cw.run` with `cw.wait`.
+- **Nothing happens**: they were busy. Look at what the call returned, and try again later.
+- **It worked and then stopped**: a mod that keeps failing is stopped. The Mods page says why; saving the file starts it again.
+
+---
+Mods run on Lua 5.4. Copyright (C) 1994-2024 Lua.org, PUC-Rio. Permission is hereby granted, free of charge, to any person obtaining a
+copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without
+limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
+persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission
+notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
+KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN
+ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

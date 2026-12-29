@@ -74,7 +74,8 @@ for i in 1 2 3 4; do
 done
 log | grep -q "touched " || { echo "no touch reached a pet"; exit 1; }
 [ -n "$menu" ] || { shot failed-menu; echo "the menu did not open"; exit 1; }
-sleep 3; adb shell input text "open%sthe%sphone"; sleep 1; shot 3-talk
+sleep 3; for w in open%s the%s phone; do adb shell input text "$w"; sleep 1; done;        # in one go a slow emulator loses the end of it
+ shot 3-talk
 python3 android/tap.py --awake --enter "open the phone"   # what was typed is in the box above the pet; Enter sends it
 sleep 12; shot 4-asks
 python3 android/tap.py --awake "Do it"

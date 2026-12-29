@@ -16,7 +16,7 @@ impl Shots {
     }
 
     pub fn step(&mut self, app: &mut App, ctx: &egui::Context) {
-        const PAGES: [(&str, Tab, usize); 13] = [("tut1", Tab::Ai, 1), ("tut10", Tab::Ai, 10), ("ai", Tab::Ai, 0), ("updates", Tab::Updates, 0), ("credits", Tab::Credits, 0), ("friends", Tab::Friends, 0), ("general", Tab::General, 0), ("play", Tab::Play, 0),
+        const PAGES: [(&str, Tab, usize); 15] = [("mods", Tab::Mods, 0), ("perms", Tab::Perms, 0), ("tut1", Tab::Ai, 1), ("tut10", Tab::Ai, 10), ("ai", Tab::Ai, 0), ("updates", Tab::Updates, 0), ("credits", Tab::Credits, 0), ("friends", Tab::Friends, 0), ("general", Tab::General, 0), ("play", Tab::Play, 0),
             ("physics", Tab::Physics, 0), ("gallery", Tab::Gallery, 0), ("parts", Tab::Creator, 0), ("pose", Tab::Creator, 1), ("lines", Tab::Creator, 2)];
         ctx.request_repaint();
         if app.state.is_null() || app.faces.is_empty() {

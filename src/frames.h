@@ -68,6 +68,8 @@ enum {
     SET_SKULLDUDE,
     SET_BREAD,
     SET_SBUTTON,
+    SET_WEBSIMBOT,
+    SET_SARAH,
     SET_PLAYERZ,
     SET_DEW,
     SET_KAI,
@@ -107,6 +109,7 @@ typedef struct {
     unsigned int loff[6][L_COUNT];       /* ragdoll layers: [facing] falling pose, [2+facing] sitting, [4+facing] standing */
     short ljoint[6][LJ_COUNT][2];        /* neck, shoulders, hips of those poses, grid units x10 */
     unsigned char rigid;                 /* one-piece body (Mina's robe): no separate legs */
+    short legs_under;                    /* poses made of the parts: the legs come out from under the torso instead of going over it */
     short acc_r10, acc_top10, acc_eye10; /* accessory fit: head radius, head top above centre, eye line below centre */
 } FrameSet;
 #define ACC_RREF 20

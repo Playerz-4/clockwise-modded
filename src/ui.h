@@ -64,7 +64,7 @@ static const struct { int id; const char *name; } UI_ACTIONS[] = {
     { UQ_SANDWICH, "Make a sandwich" }, { UQ_REBOOT, "Reboot the laptop" }, { UQ_VISOR, "Visor test" }, { UQ_CAT, "Cat tree" },
     { UQ_CASTLE, "Build a castle (needs a friend)" }, { UQ_TRAIN, "Ride the train" }, { UQ_RAM, "RAM upgrade" },
     { UQ_FISH, "Go fishing" }, { UQ_MINES, "Play minesweeper" }, { UQ_PJSK, "Rhythm game (may throw the tablet)" }, { UQ_MILK, "Drink a whole milk carton" }, { UQ_IPOD, "Dance to an iPod" },
-    { UQ_BOOK, "Read a book (may throw it)" }, { UQ_BOOM, "Explode" }, { UQ_GOLD, "Admire some gold" }, { UQ_SAW, "Saw a plank" }, { UQ_COCO, "Juggle coconuts" }, { UQ_CHEESE, "Eat some cheese" }, { UQ_ICE, "Freeze into an ice block" }, { UQ_VOLLEY, "Fire every cannon" }, { UQ_BOGO, "Bogo sort" }, { UQ_TV, "Watch TV" }, { UQ_BOP, "Bop dance" }, { UQ_SOULS, "Eat souls" }, { UQ_ROBUX, "Look for robux" }, { UQ_PRESS, "Press the button" } };
+    { UQ_BOOK, "Read a book (may throw it)" }, { UQ_BOOM, "Explode" }, { UQ_GOLD, "Admire some gold" }, { UQ_SAW, "Saw a plank" }, { UQ_COCO, "Juggle coconuts" }, { UQ_CHEESE, "Eat some cheese" }, { UQ_ICE, "Freeze into an ice block" }, { UQ_VOLLEY, "Fire every cannon" }, { UQ_BOGO, "Bogo sort" }, { UQ_TV, "Watch TV" }, { UQ_BOP, "Bop dance" }, { UQ_SOULS, "Eat souls" }, { UQ_ROBUX, "Look for robux" }, { UQ_PRESS, "Press the button" }, { UQ_SWIRL, "Throw a rainbow swirl" }, { UQ_MANGOS, "Juggle mangos" } };
 
 static void ui_b64(UiStr *u, const unsigned char *d, size_t n)
 {
@@ -76,6 +76,9 @@ static void ui_b64(UiStr *u, const unsigned char *d, size_t n)
 }
 static const char *g_ui_goto = "";      /* the page it should show then ("" = whichever it is on) */
 #include "ai.h"
+#ifdef CW_MODS
+#include "mods.h"
+#endif
 /* a small picture of everyone: their first standing frame, cut to what is drawn, 64x80 straight RGBA */
 #define UI_FW 64
 #define UI_FH 80
@@ -122,6 +125,10 @@ static void ui_faces(UiStr *u)
     free(src);
 }
 
+#ifdef __APPLE__
+static void mac_perms(UiStr *u);            /* ai_mac.h: "mac":{...}, what macOS allows us */
+static void mac_perm(const char *what);
+#endif
 static int g_ui_front;      /* goes up each time the open settings window should come to the front */
 static void ui_state(UiStr *u)
 {
@@ -130,7 +137,7 @@ static void ui_state(UiStr *u)
     ai_state(u);
     up_state(u);
 #ifdef __APPLE__
-    ui_add(u, "\"mac\":1,");
+    mac_perms(u);
 #endif
     ui_add(u, "\"size\":%d,\"gun\":%d,\"gunSound\":%d,\"weapon\":%d,\"winmove\":%d,\"discord\":%d,\"launch\":%d,",
            g_size == SIZE_TINY ? 0 : g_size == SIZE_MEDIUM ? 1 : 2, g_gun, g_gun_sound, g_weapon, g_winmove,
@@ -150,6 +157,9 @@ static void ui_state(UiStr *u)
     ui_add(u, "\"ropeLen\":%d,\"ropeLens\":[", g_rope_k);
     for (int i = 0; i < ROPE_LENS; i++) { if (i) ui_raw(u, ",", 1); ui_wstr(u, ROPE_LEN_NAME[i]); }
     ui_add(u, "],");
+#endif
+#ifdef CW_MODS
+    mods_state(u);
 #endif
     ui_add(u, "\"weapons\":[");
     for (int i = 0; i < GUN_COUNT; i++) { if (i) ui_raw(u, ",", 1); ui_wstr(u, WEAPONS[i].name); }
@@ -175,8 +185,8 @@ static void ui_state(UiStr *u)
 #endif
     ui_add(u, "},\"friends\":[");
     int first = 1;
-    for (int i = 0; i < WHO_COUNT; i++) {
-        if (!who_exists(i)) continue;
+    for (int k = 0; k < WHO_COUNT; k++) {
+        int i = who_nth(k); if (!who_exists(i)) continue;
         ui_add(u, "%s{\"who\":%d,\"out\":%d,\"def\":%d,\"slot\":%d,\"rope\":%d,\"action\":%d,\"name\":", first ? "" : ",", i,
                g_pets[i].alive && g_pets[i].st != ST_BYE, is_starter(i), i >= WHO_CUSTOM0 ? i - WHO_CUSTOM0 : -1,
 #ifdef CW_ROPE
@@ -212,11 +222,18 @@ static char *cw_ui_call(const char *req)
     if (!strncmp(req, "ai", 2) || !strncmp(req, "up", 2)) {
         const char *err = req[0] == 'a' ? ai_request(req, body) : up_request(req);
         if (err) { ui_add(&u, "{\"error\":\"%s\"}", err); return u.s; }
-    } else if (sscanf(req, "cmd %d %d", &a, &b) >= 1) {
+    }
+#ifdef CW_MODS
+    else if (!strncmp(req, "mod", 3)) { const char *err = mods_request(req, body); if (err) { ui_add(&u, "{\"error\":\"%s\"}", err); return u.s; } }
+#endif
+    else if (sscanf(req, "cmd %d %d", &a, &b) >= 1) {
         Pet *p = b >= 0 && b < WHO_COUNT && g_pets[b].alive ? &g_pets[b] : NULL;
         if (a >= IDM_BRING && a < IDM_BRING + WHO_COUNT) handle_cmd(NULL, a);
         else if (b < 0 || p) handle_cmd(p, a);
     } else if (!strncmp(req, "bringall", 8)) g_bring = 1;
+#ifdef __APPLE__
+    else if (!strncmp(req, "perm ", 5)) mac_perm(req + 5);
+#endif
 #ifdef CW_TILT
     else if (!strncmp(req, "tilt", 4)) { tilt_set(!g_tilt_on); ini_put(L"General", L"tilt", g_tilt_on); }
 #endif

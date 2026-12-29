@@ -9,6 +9,8 @@ pub fn page(app: &mut App, ui: &mut Ui) {
     match app.tab {
         Tab::Friends => friends(app, ui),
         Tab::Ai => crate::ai::page(app, ui),
+        Tab::Mods => crate::mods::page(app, ui),
+        Tab::Perms => crate::mods::permissions(app, ui),
         Tab::Updates => crate::ai::updates(app, ui),
         Tab::Credits => crate::ai::credits(app, ui),
         Tab::General => general(app, ui),
@@ -101,7 +103,13 @@ fn friends(app: &mut App, ui: &mut Ui) {
             let (rect, resp) = ui.allocate_exact_size(vec2(width, 80.0), Sense::click());
             ui.painter().rect_filled(rect, 10.0, if resp.hovered() { theme::RAISED } else { theme::CARD });
             app.paint_face(ui.painter(), who, egui::Rect::from_center_size(pos2(rect.center().x, rect.top() + 33.0), vec2(42.0, 52.0)));
-            ui.painter().with_clip_rect(rect).text(pos2(rect.center().x, rect.bottom() - 11.0), Align2::CENTER_CENTER, text(&f["name"]), FontId::proportional(12.0), theme::INK);
+            // a long name gets smaller letters
+            let name = |size: f32| ui.painter().layout_no_wrap(text(&f["name"]).to_owned(), FontId::proportional(size), theme::INK);
+            let mut line = name(12.0);
+            if line.size().x > width - 8.0 {
+                line = name((12.0 * (width - 8.0) / line.size().x).max(8.0));
+            }
+            ui.painter().with_clip_rect(rect).galley(pos2(rect.center().x, rect.bottom() - 11.0) - line.size() / 2.0, line, theme::INK);
             if resp.clicked() {
                 app.cmd(app.id("bring") + who, -1);
             }
