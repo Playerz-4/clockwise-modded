@@ -162,7 +162,7 @@ static struct {
     struct { int who; wchar_t t[120]; } talk[8]; int ntalk, talki; unsigned talkt;       /* what the others say to it, one after the other */
     char *ask; int asks, open; unsigned tried, prefer_t, asked_t; int prefer;                /* the request without its model; a number for each round; answers still to come; AI_SPARE used (bit), the one that worked last */
     struct { int x, y, w, h; } win_r, canvas;                                            /* the window in front, and the part of it to draw on if the front end knows */
-    struct { float x, y; } pt[AI_PTS]; int line[AI_LINES + 1], nline; int pen, pen_line, pen_i, was_x, was_y, at_x, at_y; double pen_v;      /* line[i] .. line[i + 1] are the points of line i */
+    struct { float x, y; } pt[AI_PTS]; int line[AI_LINES + 1], nline; int pen, pen_line, pen_i, pen_wait, was_x, was_y, at_x, at_y; double pen_v;      /* line[i] .. line[i + 1] are the points of line i */
     wchar_t pair[6][120]; int pa, pb;                                                    /* a conversation of two friends */
 } g_ai;
 
@@ -780,16 +780,21 @@ static int ai_draw(Pet *p, int first, int count)
     if (g_ai.sub == 2) {                                 /* above the start of a line */
         if (g_ai.pen_line >= first + count) { plat_ai_pen(PEN_HOVER, g_ai.was_x, g_ai.was_y); g_ai.sub = 4; g_ai.t0 = g_tick; return 0; }
         x = (int)g_ai.pt[a].x; y = (int)g_ai.pt[a].y;
-        plat_ai_pen(PEN_HOVER, x, y); g_ai.at_x = x; g_ai.at_y = y; g_ai.pen_i = a; g_ai.sub = 3;
+        plat_ai_pen(PEN_HOVER, x, y); g_ai.at_x = x; g_ai.at_y = y; g_ai.pen_i = a; g_ai.pen_wait = 0; g_ai.sub = 3;
     } else if (!g_ai.pen) {
         if (!plat_ai_pen(PEN_DOWN, g_ai.at_x, g_ai.at_y)) { snprintf(g_ai.note, sizeof g_ai.note, "Stopped drawing: the window to draw in is not in front any more."); ai_end(); return 0; }
-        g_ai.pen = 1; if (a + 1 == b) plat_ai_pen(PEN_MOVE, ++g_ai.at_x, g_ai.at_y);             /* a dot */
-    } else if (g_ai.pen_i + 1 >= b) { plat_ai_pen(PEN_UP, g_ai.at_x, g_ai.at_y); g_ai.pen = 0; g_ai.pen_line++; g_ai.sub = 2; }
+        g_ai.pen = 1; g_ai.pen_wait = 1; if (a + 1 == b) plat_ai_pen(PEN_MOVE, ++g_ai.at_x, g_ai.at_y);             /* a dot */
+    } else if (g_ai.pen_wait > 0) { g_ai.pen_wait--; plat_ai_pen(PEN_MOVE, g_ai.at_x, g_ai.at_y); }       /* paint programs look at the mouse now and then: a corner has to last */
+    else if (g_ai.pen_i + 1 >= b) { plat_ai_pen(PEN_UP, g_ai.at_x, g_ai.at_y); g_ai.pen = 0; g_ai.pen_line++; g_ai.sub = 2; }
     else {                                               /* up to the next corner, at most as far as he gets in this tick */
         double nx = g_ai.pt[g_ai.pen_i + 1].x, ny = g_ai.pt[g_ai.pen_i + 1].y, x0 = g_ai.at_x, y0 = g_ai.at_y, d = hypot(nx - x0, ny - y0), go = d > g_ai.pen_v ? g_ai.pen_v / d : 1;
         int n = (int)(d * go / 9) + 1;
         for (int i = 1; i <= n; i++) plat_ai_pen(PEN_MOVE, g_ai.at_x = (int)(x0 + (nx - x0) * go * i / n + 0.5), g_ai.at_y = (int)(y0 + (ny - y0) * go * i / n + 0.5));
-        if (go >= 1 || (g_ai.at_x == (int)x0 && g_ai.at_y == (int)y0)) g_ai.pen_i++;
+        if (go >= 1 || (g_ai.at_x == (int)x0 && g_ai.at_y == (int)y0)) {
+            int k = ++g_ai.pen_i;
+            if (k + 1 >= b) g_ai.pen_wait = 1;
+            else { double ax = nx - g_ai.pt[k - 1].x, ay = ny - g_ai.pt[k - 1].y, bx = g_ai.pt[k + 1].x - nx, by = g_ai.pt[k + 1].y - ny; if (ax * bx + ay * by < 0.85 * hypot(ax, ay) * hypot(bx, by)) g_ai.pen_wait = 2; }
+        }
     }
     if (g_aim[p->who].on == 2 && p->st == ST_CARRY) { if (abs(g_ai.at_x - (int)p->px) > 6) p->facing = g_ai.at_x < p->px ? -1 : 1; p->px = g_ai.at_x; p->py = g_ai.at_y; }
     return 0;
