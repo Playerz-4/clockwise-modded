@@ -1,4 +1,4 @@
-"""A stand-in for the AI service, for tests: python3 tests/fake_ai.py PORT "Name to press" ["text to type" "Name of the text box"]
+"""A stand-in for the AI service, for tests: python3 tests/fake_ai.py PORT "Name to press|or this one" ["text to type" "Name of the text box"]
 It answers like an OpenAI-compatible API: first a plan for the named things in the list the pet sent, then done. Prints what it was asked."""
 import json, re, sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -16,7 +16,7 @@ class H(BaseHTTPRequestHandler):
         said = q["messages"][-1]["content"]
         print(said, flush=True)
         here = {m[2].strip(): m for m in re.findall(r"^(\d+) ([a-z ]+): (.*?)(?: @(-?\d+),(-?\d+))?$", said, re.M)}
-        find = lambda want: next((m for n, m in here.items() if n.startswith(want)), None)
+        find = lambda want: next((m for n, m in here.items() if n.startswith(tuple(want.split("|")))), None)
         a, b = find(press), find(box) if box else None
         if a and not planned[0]:
             planned[0] = True

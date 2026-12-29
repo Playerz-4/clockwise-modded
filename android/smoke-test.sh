@@ -27,7 +27,7 @@ adb shell am force-stop mod.clockwise
 # with it: opening the app brings them out. The AI is a stand-in on this computer
 adb shell appops set mod.clockwise SYSTEM_ALERT_WINDOW allow
 adb shell pm grant mod.clockwise android.permission.POST_NOTIFICATIONS
-python3 tests/fake_ai.py 8123 "Apps" > ai.txt 2>&1 &
+python3 tests/fake_ai.py 8123 "Phone|Messages|Chrome|Gmail|Photos|YouTube" > ai.txt 2>&1 &
 adb reverse tcp:8123 tcp:8123
 U=$(adb shell stat -c %u:%g /data/data/mod.clockwise | tr -d '\r')
 printf 'AI.url=http://127.0.0.1:8123/v1\nAI.key=test-key-1234\nAI.switches=1503\n' > settings.txt      # everything a pet needs to press buttons, and to ask first
@@ -45,14 +45,14 @@ adb shell settings put secure accessibility_enabled 1
 sleep 12
 adb shell dumpsys accessibility | grep -iE "Bound services|Enabled services|Binding services|Crashed" || true
 log | grep "layer="; log | grep -q "layer=accessibility" || { echo "no solid layer"; exit 1; }
-# over another app: press and hold a pet, Talk to, and have him open Apps
-adb shell am start -W -a android.settings.SETTINGS; sleep 6
+# on the home screen (Android's Settings app hides everyone's overlays): press and hold a pet, Talk to, and have him open an app
+adb shell input keyevent HOME; sleep 6; shot 3-home
 # (he walks about and this emulator is slow: his place is read and touched on the device in one go)
 cat > hold.sh <<'H'
 seen() { logcat -d -s Clockwise | grep -c "touched "; }
 n=$(seen)
 for i in 1 2 3 4 5 6 7 8; do
-    am start -W --activity-clear-task -a android.settings.SETTINGS >/dev/null; sleep 1
+    input keyevent HOME; sleep 1
     set -- $(logcat -d -s Clockwise | grep -o "at=[0-9-]*,[0-9-]*" | tail -1 | cut -c4- | tr , " ")
     input swipe $1 $2 $1 $2 1200
     [ "$(seen)" -gt "$n" ] && { echo "held him at $1 $2"; exit 0; }
@@ -74,7 +74,7 @@ for i in 1 2 3 4; do
 done
 log | grep -q "touched " || { echo "no touch reached a pet"; exit 1; }
 [ -n "$menu" ] || { shot failed-menu; echo "the menu did not open"; exit 1; }
-sleep 3; adb shell input text "open%sapps"; sleep 1; shot 3-talk
+sleep 3; adb shell input text "open%sthe%sphone"; sleep 1; shot 3-talk
 python3 android/tap.py "Send"
 sleep 8; shot 4-asks
 python3 android/tap.py "Do it"
@@ -83,7 +83,7 @@ for i in 1 2 3 4 5 6 7 8 9 10 11 12; do shot 5-doing-$i; sleep 1; if log | grep 
 sleep 3; shot 6-after; cat ai.txt | tail -60
 log | grep "pressed " || { echo "nothing was pressed"; exit 1; }
 adb shell dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity"
-adb shell dumpsys activity activities | grep -E "topResumedActivity" | grep -qE "SubSettings|AppDashboard|ManageApplications" || { echo "Apps did not open"; exit 1; }
+adb shell dumpsys activity activities | grep -E "topResumedActivity" | grep -qviE "launcher|mod.clockwise" || { echo "no app opened"; exit 1; }
 # how fast is it with everyone out?
 app; sleep 4
 python3 android/tap.py "Bring everyone"
