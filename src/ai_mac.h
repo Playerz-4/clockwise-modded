@@ -99,7 +99,7 @@ static int plat_update(const char *url)
         /* In a session of its own: what belongs to an app can go down together with it. macOS may still count the old one as
          * running for a moment and then "open" only wakes that, so ask for a new one (-n) and look whether it is there. */
         static const char *const SH = "i=0; while kill -0 \"$1\" 2>/dev/null && [ $i -lt 50 ]; do sleep 0.2; i=$((i+1)); done; kill -9 \"$1\" 2>/dev/null; sleep 0.5; "
-            "for n in 1 2 3 4 5; do /usr/bin/open -n \"$0\"; sleep 2; /usr/bin/pgrep -f \"$0/Contents/MacOS/Clockwise\" >/dev/null && exit; done";
+            "for n in 1 2 3 4 5; do /usr/bin/open -n \"$0\"; sleep 2; /usr/bin/pgrep -f \"$0/Contents/MacOS/Clockwise\\$\" >/dev/null && exit; done";
         char pid[16]; snprintf(pid, sizeof pid, "%d", getpid());
         char *av[] = { (char *)"/bin/sh", (char *)"-c", (char *)SH, (char *)NSBundle.mainBundle.bundlePath.fileSystemRepresentation, pid, NULL };
         extern char **environ; posix_spawnattr_t a; pid_t child; posix_spawnattr_init(&a); posix_spawnattr_setflags(&a, POSIX_SPAWN_SETSID | POSIX_SPAWN_CLOEXEC_DEFAULT);
