@@ -305,9 +305,8 @@ jobs:
           Clockwise is by Cici. This is a mod by Trey6383, with more by PrinceSingus.
 
           **New in this version**
-          - When a friend presses something you see their hand reach out and land right on it. When they draw, the pen is in their hand
-          - New switch, off until you want it: Pets can look at the screen. They can tell you what they see, and find buttons in games by looking
-          - They no longer fall over after pressing something high up, so the next press comes sooner
+          - Fixed a crash: asking a friend to click or draw while Clockwise was not on screen
+          - Fixed: double-clicking Update or Restart now opened the installer or the download page twice
 
           **Downloads** (under Assets below)
           - Windows: `windows-x64.zip`

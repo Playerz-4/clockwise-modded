@@ -124,7 +124,9 @@ static DWORD WINAPI update_thread(LPVOID a)
 static int plat_update(const char *url)
 {
     if (url) { aw_thread(update_thread, _strdup(url)); return 1; }
-    if (g_new_run[0]) { ShellExecuteW(NULL, L"open", g_new_run, NULL, NULL, SW_SHOWNORMAL); plat_quit(); }
+    if (g_new_run[0]) {
+        if ((INT_PTR)ShellExecuteW(NULL, L"open", g_new_run, NULL, NULL, SW_SHOWNORMAL) > 32) plat_quit(); else g_up.st = UP_FAILED;
+    }
     return 1;
 }
 static void update_tidy(void)                            /* what the last update left behind */

@@ -12,7 +12,7 @@
 #define CW_ASSET ""
 #endif
 enum { UP_IDLE, UP_CHECKING, UP_CURRENT, UP_NEW, UP_ERROR, UP_LOADING, UP_READY, UP_FAILED };
-static struct { int st; char tag[32]; time_t at, tried; } g_up;
+static struct { int st; char tag[32]; time_t at, tried, opened; } g_up;
 static const char *up_version(void);
 static int up_num(const char **s) { int v = 0; while (**s && (**s < '0' || **s > '9')) (*s)++; while (**s >= '0' && **s <= '9') v = v * 10 + *(*s)++ - '0'; return v; }
 static int up_newer(const char *a, const char *b)
@@ -65,17 +65,23 @@ static void up_answer(int status, const char *text)
     plat_notify("Clockwise update", m);
     for (int k = 0; k < WHO_COUNT; k++) if (g_pets[k].alive && !g_pets[k].dead) { say(&g_pets[k], L"there's a new version of us!", 100); break; }
 }
+static void up_open(const char *url)               /* a double click opens one page, not two */
+{
+    time_t now = time(NULL);
+    if (now - g_up.opened >= 0 && now - g_up.opened < 3) return;
+    g_up.opened = now; plat_open_url(url);
+}
 static const char *up_request(const char *req)
 {
     if (!strncmp(req, "upcheck", 7)) up_check(5);
     else if (!strncmp(req, "upfocus", 7)) up_check(60);          /* GitHub allows 60 questions an hour */
     else if (!strncmp(req, "upnotify", 8)) ini_put(L"General", L"update_notify", !ini_get(L"General", L"update_notify", 1));
-    else if (!strncmp(req, "uppage", 6)) plat_open_url(UP_REPO "/latest");
-    else if (!strncmp(req, "upget", 5) && g_up.tag[0]) {
+    else if (!strncmp(req, "uppage", 6)) up_open(UP_REPO "/latest");
+    else if (!strncmp(req, "upget", 5) && g_up.tag[0] && g_up.st != UP_LOADING && g_up.st != UP_READY) {
         char url[256]; snprintf(url, sizeof url, UP_REPO "/download/%s/%s", g_up.tag, CW_ASSET);
         if (plat_update(url)) g_up.st = UP_LOADING;
-        else plat_open_url(CW_ASSET[0] ? url : UP_REPO "/latest");
-    } else if (!strncmp(req, "uprestart", 9) && g_up.st == UP_READY) plat_update(NULL);
+        else up_open(CW_ASSET[0] ? url : UP_REPO "/latest");
+    } else if (!strncmp(req, "uprestart", 9) && g_up.st == UP_READY) { g_up.st = UP_LOADING; plat_update(NULL); }       /* once: the installer would open again for every click */
     return NULL;
 }
 #endif

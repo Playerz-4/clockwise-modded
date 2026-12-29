@@ -21,9 +21,18 @@ static void plat_ai_key(const char *k) { (void)k; }
 static void plat_ai_talk(Pet *p) { (void)p; }
 static void plat_ai_confirm(const char *plan) { (void)plan; g_yes = 1; }
 static void plat_ai_settings(void) { }
-static void plat_open_url(const char *u) { (void)u; }
+static int g_opened, g_updates, g_restarts, g_replaces = 1;
+static void plat_open_url(const char *u) { (void)u; g_opened++; }
 static void plat_notify(const char *a, const char *b) { (void)a; (void)b; }
-static int plat_update(const char *u) { (void)u; return 0; }
+static int plat_update(const char *u) { if (!u) { g_restarts++; return 1; } g_updates++; return g_replaces; }
+#define TWICE(what, n) do { up_request(what); up_request(what); if ((n) != 1) { printf("a double click on %s did it %d times\n", what, n); bad = 1; } } while (0)
+static int updates_once(void)          /* every button of the Updates page, clicked twice */
+{
+    int bad = 0; strcpy(g_up.tag, "v99.0");
+    g_up.st = UP_NEW; TWICE("upget", g_updates); g_up.st = UP_READY; TWICE("uprestart", g_restarts);
+    TWICE("uppage", g_opened); g_opened = 0; g_up.opened = 0; g_replaces = 0; g_up.st = UP_NEW; TWICE("upget", g_opened);
+    g_up.st = UP_IDLE; return bad;
+}
 static double g_ac;
 static void frame(void)
 {
@@ -54,6 +63,7 @@ int main(int c, char **v)
     int seed = c > 1 ? atoi(v[1]) : 1, secs = c > 2 ? atoi(v[2]) : 30, jobs = 0; time_t end = time(NULL) + secs;
     srand(seed); work_r = SW; work_b = WORK_B; nwins = 0; core_init(); g_size = SIZE_MEDIUM; bl_init(&g_blood, SW, WORK_B, 1.0f); refresh_plats(); g_cx = 5; g_cy = 5;
     ai_load(); strcpy(g_ai.key, "k"); g_ai.sw = 4095 & ~AI_MEMORY & ~AI_CHATTER;
+    if (updates_once()) return 1;
     while (time(NULL) < end) {
         if (rnd(0, 3) == 0) for (int i = 0; i < WHO_CUSTOM0; i++) if (g_pets[i].alive && rnd(0, 1)) despawn(&g_pets[i]);
         int who = rnd(0, 2) ? rnd(0, WHO_CUSTOM0 - 1) : WHO_CCW; int busy = 0; for (int i = 0; i < WHO_COUNT; i++) busy += g_pets[i].alive;
