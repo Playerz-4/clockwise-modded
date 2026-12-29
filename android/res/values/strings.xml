@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="smooth">Draws Clockwise pets fully solid. If you switch it on in Pet AI, it also lets them see what is on the screen, press buttons and type for you when you tell them to. With those switches off, nothing on your screen is read. Password boxes are never read or filled in.</string>
+    <string name="smooth">Draws Clockwise pets fully solid. If you switch it on in Pet AI, it also lets them see what is on the screen, press buttons and type for you when you tell them to. A switch of its own lets them take a picture of the screen when they need to look. With those switches off, nothing on your screen is read. Password boxes are never read or filled in.</string>
 </resources>

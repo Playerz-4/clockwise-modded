@@ -715,7 +715,18 @@ final class Overlay {
         }, "web").start();
     }
 
-    static int caps() { return SmoothService.instance == null ? 0 : 15; }
+    static int caps() { return SmoothService.instance == null ? 0 : Build.VERSION.SDK_INT >= 30 ? 31 : 15; }
+
+    /** A picture of the screen: the pixels and the place they show go to the engine (null: there is none). */
+    static void shot() {
+        SmoothService s = SmoothService.instance;
+        if (s != null && Build.VERSION.SDK_INT >= 30) s.shot(); else shotDone(null, 0, 0);
+    }
+    static void shotDone(int[] px, int w, int h) {
+        ui.post(() -> { if (!running()) return; int[] b = toEngine(new Rect(0, 0, full[0], full[1])); aiShot(px, w, h, b[0], b[1], b[2], b[3]); });
+    }
+    static final int[] full = new int[2];                   // the size of the screen that the last picture shows
+    static native void aiShot(int[] px, int w, int h, int x, int y, int sw, int sh);
 
     static void look(boolean content, boolean act) {
         SmoothService s = SmoothService.instance;

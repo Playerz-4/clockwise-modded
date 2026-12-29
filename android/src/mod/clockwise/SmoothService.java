@@ -50,6 +50,23 @@ public class SmoothService extends AccessibilityService {
     }
 
     /* ---------- looking ---------- */
+    @android.annotation.TargetApi(30) void shot() {
+        takeScreenshot(android.view.Display.DEFAULT_DISPLAY, back::post, new TakeScreenshotCallback() {
+            @Override public void onSuccess(ScreenshotResult r) {
+                int[] px = null; int w = 0, h = 0;
+                try (android.hardware.HardwareBuffer hb = r.getHardwareBuffer()) {
+                    android.graphics.Bitmap hard = android.graphics.Bitmap.wrapHardwareBuffer(hb, r.getColorSpace());
+                    android.graphics.Bitmap b = hard == null ? null : hard.copy(android.graphics.Bitmap.Config.ARGB_8888, false);
+                    if (b != null) {
+                        w = b.getWidth(); h = b.getHeight(); Overlay.full[0] = w; Overlay.full[1] = h;
+                        px = new int[w * h]; b.getPixels(px, 0, w, 0, 0, w, h);
+                    }
+                } catch (RuntimeException e) { android.util.Log.w("Clockwise", "shot", e); px = null; }
+                Overlay.shotDone(px, w, h);
+            }
+            @Override public void onFailure(int code) { android.util.Log.w("Clockwise", "no screenshot: " + code); Overlay.shotDone(null, 0, 0); }
+        });
+    }
     void look(boolean content) {
         back.post(() -> {
             StringBuilder o = new StringBuilder();

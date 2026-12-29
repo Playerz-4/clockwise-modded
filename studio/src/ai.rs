@@ -6,13 +6,14 @@ use eframe::egui::{self, pos2, vec2, Align, Align2, Color32, FontId, Layout, Ric
 use std::collections::HashMap;
 
 /// the switches: the bit in the engine, the name, what it does
-const SWITCHES: [(i64, &str, &str); 11] = [
+const SWITCHES: [(i64, &str, &str); 12] = [
     (1, "You can talk to pets", "Right-click one and pick Talk to. Write in the box above them and press Enter. They answer in their bubble."),
     (512, "Pets talk to each other", "Now and then two of them get into a conversation of their own, and others join in when you talk to one."),
     (32, "Pets comment on their own", "Every few minutes somebody has something to say."),
     (2, "Pets can see window names", "The titles of your open windows are sent along with what you say."),
     (4, "Pets can view window content", "Buttons and text in the window in front are sent too. Never password boxes."),
     (8, "Pets can do things for you", "Tell them what to do and they press buttons and type. Needs the two above."),
+    (2048, "Pets can look at the screen", "They can take a picture of your whole screen when you ask about it, or to find a button in a game. Everything on it goes to the API address, so close what is private first. Pictures are not saved."),
     (16, "No approval mode", "They click and type right away, without showing you the list first. They can get things wrong, so watch them. Stop is in their menu."),
     (1024, "Show off", "Backflips, grapples, wall kicks, cannonballs... a different way to every button. Off: they just jump there."),
     (128, "Stack up for high buttons", "If a button is too high, friends climb on each other."),

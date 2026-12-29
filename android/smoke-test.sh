@@ -27,10 +27,10 @@ adb shell am force-stop mod.clockwise
 # with it: opening the app brings them out. The AI is a stand-in on this computer
 adb shell appops set mod.clockwise SYSTEM_ALERT_WINDOW allow
 adb shell pm grant mod.clockwise android.permission.POST_NOTIFICATIONS
-python3 tests/fake_ai.py 8123 "Phone|Messages|Chrome|Gmail|Photos|YouTube" > ai.txt 2>&1 &
+EYES=shots/4-seen-by-the-pet.jpg python3 tests/fake_ai.py 8123 "Phone|Messages|Chrome|Gmail|Photos|YouTube" > ai.txt 2>&1 &
 adb reverse tcp:8123 tcp:8123
 U=$(adb shell stat -c %u:%g /data/data/mod.clockwise | tr -d '\r')
-printf 'AI.url=http://127.0.0.1:8123/v1\nAI.key=test-key-1234\nAI.switches=1503\n' > settings.txt      # everything a pet needs to press buttons, and to ask first
+printf 'AI.url=http://127.0.0.1:8123/v1\nAI.key=test-key-1234\nAI.switches=3551\n' > settings.txt      # everything a pet needs to press buttons, and to ask first
 adb shell mkdir -p /data/data/mod.clockwise/files
 adb push settings.txt /data/data/mod.clockwise/files/settings.txt >/dev/null
 adb shell chown -R "$U" /data/data/mod.clockwise/files
@@ -76,11 +76,12 @@ log | grep -q "touched " || { echo "no touch reached a pet"; exit 1; }
 [ -n "$menu" ] || { shot failed-menu; echo "the menu did not open"; exit 1; }
 sleep 3; adb shell input text "open%sthe%sphone"; sleep 1; shot 3-talk
 python3 android/tap.py --awake --enter "open the phone"   # what was typed is in the box above the pet; Enter sends it
-sleep 8; shot 4-asks
+sleep 12; shot 4-asks
 python3 android/tap.py --awake "Do it"
 done=
 for i in 1 2 3 4 5 6 7 8 9 10 11 12; do shot 5-doing-$i; sleep 1; if log | grep -q "pressed "; then done=1; break; fi; done
 sleep 3; shot 6-after; cat ai.txt | tail -60
+grep PICTURE ai.txt || { echo "the pet got no picture of the screen"; exit 1; }
 log | grep "pressed " || { echo "nothing was pressed"; exit 1; }
 adb shell dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity"
 adb shell dumpsys activity activities | grep -E "topResumedActivity" | grep -qviE "launcher|mod.clockwise" || { echo "no app opened"; exit 1; }

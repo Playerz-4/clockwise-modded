@@ -9,7 +9,7 @@ exe = shutil.copy(sys.argv[1], os.path.join(work, "Clockwise.exe"))      # alone
 result, conf = os.path.join(work, "pressed.txt"), os.path.join(os.environ["APPDATA"], "ClockwiseFamily")
 os.makedirs(conf, exist_ok=True)
 ini = os.path.join(conf, "settings.ini")
-SW = 1 | 2 | 4 | 8 | 16 | 64 | 128 | 256 | 1024
+SW = (1 | 2 | 4 | 8 | 16 | 64 | 128 | 256 | 1024) | 2048
 with open(ini, "w") as f:
     f.write("[AI]\nurl=http://127.0.0.1:8123/v1\nkey=test-key-1234\nswitches=%d\n[General]\nstudio_open=1\n" % SW)
 FORM = r'''
@@ -31,7 +31,7 @@ def shot(name):
        "$g=[Drawing.Graphics]::FromImage($i); $g.CopyFromScreen($b.Location,[Drawing.Point]::Empty,$b.Size); $i.Save('%s')" % os.path.join(shots, name + ".png"))
 
 log = open(os.path.join(work, "ai.txt"), "w+", encoding="utf-8", errors="replace")
-started = [subprocess.Popen([sys.executable, "-X", "utf8", os.path.join(here, "fake_ai.py"), "8123", "Sign", "Trey", "Your name"], stdout=log, stderr=log)]
+started = [subprocess.Popen([sys.executable, "-X", "utf8", os.path.join(here, "fake_ai.py"), "8123", "Sign", "Trey", "Your name"], stdout=log, stderr=log, env={**os.environ, "EYES": os.path.join(shots, "0-seen-by-the-pet.jpg")})]
 ok = False
 try:
     pet = subprocess.Popen([exe], cwd=work); started.append(pet)
@@ -90,5 +90,6 @@ try:
 finally:
     log.flush(); log.seek(0); seen = log.read(); print(seen[-3500:])
     for p in reversed(started): p.kill()
+if "PICTURE" not in seen: sys.exit("the pet got no picture of the screen")
 if "hunter2" in seen or "Secret" in seen: sys.exit("a password box was read")
 sys.exit(0 if ok else "it did not work")

@@ -136,7 +136,7 @@ static void update_tidy(void)                            /* what the last update
 /* ------------------------------------------------------------------ seeing */
 static HWND g_wins[AI_WINS], g_mins[AI_WINS]; static int g_nwins, g_nmins; static UiStr g_look_m;      /* the W and M lines */
 static HWND g_target; static DWORD g_target_pid; static char *g_look_w; static unsigned g_look_n;
-static int plat_ai_caps(void) { return AIC_NAMES | AIC_CONTENT | AIC_ACT; }
+static int plat_ai_caps(void) { return AIC_NAMES | AIC_CONTENT | AIC_ACT | AIC_SEE; }
 static BOOL aw_ours(HWND h)
 {
     DWORD pid; GetWindowThreadProcessId(h, &pid); if (pid == GetCurrentProcessId()) return TRUE;
@@ -253,6 +253,20 @@ static void plat_ai_look(int content)
     if ((g_ai.sw & AI_ACT) && !g_ai.chatter) aw_front(g_target);
     LookReq *q = (LookReq *)malloc(sizeof *q); q->h = g_target; q->n = ++g_look_n;
     aw_thread(look_thread, q);
+}
+static void plat_ai_shot(void)
+{
+    Pet *p = ai_pet(); int x = p ? p->mon_l : 0, y = p ? p->mon_t : 0, w = p ? p->mon_r - x : 0, h = p ? p->mon_b - y : 0; void *px = NULL;
+    HDC s = GetDC(NULL), m = CreateCompatibleDC(s);
+    BITMAPINFO bi; memset(&bi, 0, sizeof bi); bi.bmiHeader.biSize = sizeof bi.bmiHeader; bi.bmiHeader.biWidth = w; bi.bmiHeader.biHeight = -h; bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32;
+    HBITMAP b = w > 0 && h > 0 ? CreateDIBSection(s, &bi, DIB_RGB_COLORS, &px, NULL, 0) : NULL;
+    HGDIOBJ old = b ? SelectObject(m, b) : NULL;
+    int ok = b && px && BitBlt(m, 0, 0, w, h, s, x, y, SRCCOPY | CAPTUREBLT);
+    GdiFlush();
+    ai_shot(ok ? (uint32_t *)px : NULL, w, h, x, y, w, h);
+    if (old) SelectObject(m, old);
+    if (b) DeleteObject(b);
+    DeleteDC(m); ReleaseDC(NULL, s);
 }
 static void ai_message(AiMsg *m)
 {

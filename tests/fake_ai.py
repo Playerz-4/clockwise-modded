@@ -1,11 +1,13 @@
 """A stand-in for the AI service, for tests: python3 tests/fake_ai.py PORT "Name to press|or this one" ["text to type" "Name of the text box"]
-It answers like an OpenAI-compatible API: first a plan for the named things in the list the pet sent, then done. Prints what it was asked."""
-import json, re, sys
+It answers like an OpenAI-compatible API: first a plan for the named things in the list the pet sent, then done. Prints what it was asked.
+With EYES=file.jpg it first asks to look at the screen, and keeps the picture it gets there."""
+import base64, json, os, re, sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 port, press = int(sys.argv[1]), sys.argv[2]
 write, box = (sys.argv[3], sys.argv[4]) if len(sys.argv) > 4 else (None, None)
 planned = [False]
+eyes = os.environ.get("EYES")
 
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
@@ -14,11 +16,16 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self):
         q = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         said = q["messages"][-1]["content"]
+        if isinstance(said, list):
+            pic = base64.b64decode(said[1]["image_url"]["url"].split("base64,")[1]); said = said[0]["text"]
+            open(eyes, "wb").write(pic); print("PICTURE", len(pic), "bytes", flush=True)
         print(said, flush=True)
         here = {m[2].strip(): m for m in re.findall(r"^(\d+) ([a-z ]+): (.*?)(?: @(-?\d+),(-?\d+))?$", said, re.M)}
         find = lambda want: next((m for n, m in here.items() if n.startswith(tuple(want.split("|")))), None)
         a, b = find(press), find(box) if box else None
-        if "draw a house" in said:
+        if eyes and not os.path.exists(eyes):
+            answer = {"say": "let me look", "actions": [{"do": "look"}], "done": False}
+        elif "draw a house" in said:
             answer = {"say": "a house", "actions": [{"do": "draw", "lines": [[10, 90, 10, 50, 90, 50, 90, 90, 10, 90], [10, 50, 50, 15, 90, 50], [40, 90, 40, 70, 55, 70, 55, 90]], "circles": [[72, 68, 8]]}], "done": True}
         elif a and not planned[0]:
             planned[0] = True

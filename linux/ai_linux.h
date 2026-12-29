@@ -54,9 +54,16 @@ static void plat_http(int tag, const char *url, const char *key, const char *bod
     UiStr c = { NULL, 0, 0 };
     ui_add(&c, "silent\nmax-time = 70\nconnect-timeout = 12\nuser-agent = \"Clockwise\"\nwrite-out = \"\\n%%{http_code}\"\nurl = "); curl_quote(&c, url);
     if (key && key[0]) { char h[340]; snprintf(h, sizeof h, "Authorization: Bearer %s", key); ui_add(&c, "header = "); curl_quote(&c, h); }
-    if (body) { ui_add(&c, "header = \"Content-Type: application/json\"\ndata-binary = "); curl_quote(&c, body); }
+    int m = -1;
+    if (body && strlen(body) > 60000) {                  /* a picture: some versions of curl do not take lines that long, so it gets a file of its own, in memory */
+        m = memfd_create("clockwise", 0); size_t n = strlen(body), k = 0; ssize_t w;
+        while (m >= 0 && k < n && (w = write(m, body + k, n - k)) > 0) k += (size_t)w;
+        if (m >= 0) ui_add(&c, "header = \"Content-Type: application/json\"\ndata-binary = \"@/proc/self/fd/%d\"\n", m);
+    } else if (body) { ui_add(&c, "header = \"Content-Type: application/json\"\ndata-binary = "); curl_quote(&c, body); }
     char *av[] = { (char *)"curl", (char *)"-q", (char *)"-K", (char *)"-", NULL };
-    if (!job_run(JB_HTTP, tag, av, c.s)) cw_http_done(tag, 0, "");
+    int ran = job_run(JB_HTTP, tag, av, c.s);
+    if (m >= 0) close(m);
+    if (!ran) cw_http_done(tag, 0, "");
     free(c.s);
 }
 static void run_quiet(char *const *av)
@@ -135,7 +142,7 @@ static int plat_ai_caps(void)
     static void *a; static int tried;
     if (g_wayland) return 0;
     if (!tried) { tried = 1; a = dlopen("libatspi.so.0", RTLD_LAZY); if (a) dlclose(a); }
-    return AIC_NAMES | AIC_ACT | (a ? AIC_CONTENT : 0);
+    return AIC_NAMES | AIC_ACT | AIC_SEE | (a ? AIC_CONTENT : 0);
 }
 static void activate(Window w)
 {
@@ -147,6 +154,24 @@ static void activate(Window w)
 }
 static Window g_wins[AI_WINS]; static int g_nwins;       /* the W and M lines */
 static void plat_ai_front(int i, const char *name) { (void)name; if (i >= 0 && i < g_nwins) { XMapWindow(dpy, g_wins[i]); activate(g_target = g_wins[i]); } }
+static void plat_ai_shot(void)
+{
+    Pet *p = ai_pet(); XWindowAttributes ra; uint32_t *px = NULL;
+    int x = p ? p->mon_l : 0, y = p ? p->mon_t : 0, w = p ? p->mon_r - x : 0, h = p ? p->mon_b - y : 0;
+    XGetWindowAttributes(dpy, root_win, &ra);
+    if (x < 0) { w += x; x = 0; }
+    if (y < 0) { h += y; y = 0; }
+    if (x + w > ra.width) w = ra.width - x;
+    if (y + h > ra.height) h = ra.height - y;
+    XImage *im = w > 0 && h > 0 ? XGetImage(dpy, root_win, x, y, (unsigned)w, (unsigned)h, AllPlanes, ZPixmap) : NULL;
+    if (im && im->bits_per_pixel == 32 && im->red_mask == 0xff0000 && im->blue_mask == 0xff && im->byte_order == LSBFirst) {
+        px = (uint32_t *)malloc((size_t)w * h * 4);
+        for (int j = 0; j < h; j++) memcpy(px + (size_t)j * w, im->data + (size_t)j * im->bytes_per_line, (size_t)w * 4);
+    }
+    if (im) XDestroyImage(im);
+    ai_shot(px, w, h, x, y, w, h);
+    free(px);
+}
 static void plat_ai_look(int content)
 {
     int n, desk = current_desktop(); UiStr u = { NULL, 0, 0 }; ui_raw(&u, "", 0);

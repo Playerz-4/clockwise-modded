@@ -83,8 +83,9 @@ static int plat_update(const char *url)
 }
 
 /* ------------------------------------------------------------------ seeing */
+#include <dlfcn.h>
 static pid_t g_target; static unsigned g_look_n;
-static int plat_ai_caps(void) { return AIC_NAMES | (AXIsProcessTrusted() ? AIC_CONTENT | AIC_ACT : 0); }
+static int plat_ai_caps(void) { return AIC_NAMES | (AXIsProcessTrusted() ? AIC_CONTENT | AIC_ACT : 0) | AIC_SEE; }
 static void mac_clean(NSMutableString *o, NSString *s, NSUInteger cap)
 {
     if (s.length > cap) s = [s substringWithRange:[s rangeOfComposedCharacterSequencesForRange:NSMakeRange(0, cap)]];
@@ -165,6 +166,34 @@ static void plat_ai_look(int content)
         CFRelease(app);
         dispatch_async(dispatch_get_main_queue(), ^{ if (n == g_look_n) ai_seen(o.UTF8String); });
     });
+}
+
+/* the system asks the user once whether we may; without that a picture would only show the wallpaper */
+static void plat_ai_shot(void)
+{
+    Pet *p = ai_pet(); CGImageRef im = NULL; CGRect r = CGRectZero;
+    if (@available(macOS 11.0, *)) if (!CGPreflightScreenCaptureAccess()) {
+        CGRequestScreenCaptureAccess();
+        ai_shot(NULL, 0, 0, 0, 0, 0, 0);
+        snprintf(g_ai.note, sizeof g_ai.note, "To look at the screen: System Settings, Privacy and Security, Screen Recording, switch Clockwise on, then start it again.");
+        return;
+    }
+    CGImageRef (*shoot)(CGDirectDisplayID) = (CGImageRef (*)(CGDirectDisplayID))dlsym(RTLD_DEFAULT, "CGDisplayCreateImage");
+    CGDirectDisplayID d = CGMainDisplayID(); uint32_t n = 0;
+    if (p) CGGetDisplaysWithPoint(CGPointMake((p->mon_l + p->mon_r) / 2.0, (p->mon_t + p->mon_b) / 2.0), 1, &d, &n);
+    if (shoot) im = shoot(d);
+    r = CGDisplayBounds(d);
+    int w = (int)r.size.width, h = (int)r.size.height; uint32_t *px = im && w > 0 && h > 0 ? calloc((size_t)w * h, 4) : NULL;
+    if (px) {
+        CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
+        CGContextRef c = CGBitmapContextCreate(px, (size_t)w, (size_t)h, 8, (size_t)w * 4, cs, (CGBitmapInfo)kCGImageAlphaNoneSkipFirst | kCGBitmapByteOrder32Little);
+        if (c) { CGContextSetInterpolationQuality(c, kCGInterpolationHigh); CGContextDrawImage(c, CGRectMake(0, 0, w, h), im); CGContextRelease(c); }
+        else { free(px); px = NULL; }
+        CGColorSpaceRelease(cs);
+    }
+    if (im) CGImageRelease(im);
+    ai_shot(px, w, h, (int)r.origin.x, (int)r.origin.y, w, h);
+    free(px);
 }
 
 /* ------------------------------------------------------------------ doing */
