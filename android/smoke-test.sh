@@ -93,6 +93,7 @@ adb emu sensor set acceleration 0:9.8:0; sleep 5; shot 7-tilt-back
 log | grep "floor side" || { echo "tilting did nothing"; exit 1; }
 # how fast is it with everyone out?
 app; sleep 4
+python3 android/tap.py "Friends"; sleep 1          # (it was left on General)
 python3 android/tap.py "Bring everyone"
 adb shell input keyevent HOME
 sleep 45; shot 7-everyone
