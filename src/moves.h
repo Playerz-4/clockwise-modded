@@ -133,7 +133,7 @@ static void aim_drop(Pet *p, double vx, double vy)
 {
     g_aim[p->who].on = 0; g_aim[p->who].rope = 0;
     p->cg = 0; p->plat = 0; p->hop = 0; p->angle = 0; p->vx = vx; p->vy = vy; p->frame = F_FALL0;
-    p->flight = FLIGHT_ANY; p->tgt_kind = TGT_NONE; p->tgt_win = 0;
+    p->flight = FLIGHT_ANY; p->tgt_kind = TGT_NONE; p->tgt_win = 0; p->hop_soft = 2;       /* (lands on his feet) */
     set_state(p, ST_FALL, 0);
 }
 static void aim_frame(Pet *p)
@@ -178,5 +178,5 @@ static void aim_frame(Pet *p)
     g_aim[w].rope = 0;
     if (g_aim[w].feet) { g_aim[w].on = 2; p->frame = F_STAND; return; }
     if (g_aim[w].stood) { g_aim[w].on = 0; p->cg = 0; p->plat = 0; p->hop = 0; p->py = p->work_b - frame_low(p, F_STAND); set_state(p, ST_STAND, 50); p->frame = F_STAND; }
-    else { aim_drop(p, 0, -90); p->hop_soft = 2; }
+    else aim_drop(p, 0, -90);
 }

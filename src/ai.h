@@ -824,7 +824,7 @@ static int ai_draw(Pet *p, int first, int count)
 {
     int t = (int)(g_tick - g_ai.t0), x, y;
     if (g_ai.sub == 0) {                                 /* over to where it starts */
-        if (!ai_free(p) && t < 60) { ai_ready(p); return 0; }
+        if (!ai_free(p) && t < 220) { ai_ready(p); return 0; }
         double len = 0; for (int i = first; i < first + count; i++) for (int k = g_ai.line[i] + 1; k < g_ai.line[i + 1]; k++) len += hypot(g_ai.pt[k].x - g_ai.pt[k - 1].x, g_ai.pt[k].y - g_ai.pt[k - 1].y);
         g_ai.pen_v = fmax(1100, len / 12) / TPS; g_ai.pen_line = first; pointer_pos(&g_ai.was_x, &g_ai.was_y);
         if (ai_free(p)) aim_go(p, g_ai.pt[g_ai.line[first]].x, g_ai.pt[g_ai.line[first]].y, 1, ai_solo(p, g_ai.pt[g_ai.line[first]].y));
