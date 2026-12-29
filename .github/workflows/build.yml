@@ -309,6 +309,7 @@ jobs:
           - Friends no longer close or minimize your windows and tabs, unless you ask them to
           - They can draw: open Paint and ask for a house. Move your mouse to stop them
           - Fixed: long thinking that ended in an empty answer, and instructions to the AI that were cut off in the middle
+          - Pet AI memory: everyone keeps a notebook (treymemory.txt) and the last 200 things you two said (treychat.txt), also after a restart. Only they see their own
           - Builds from between releases say which version they are, and offer the release when it is out
 
           **Downloads** (under Assets below)

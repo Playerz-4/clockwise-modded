@@ -17,7 +17,7 @@ const SWITCHES: [(i64, &str, &str); 11] = [
     (1024, "Show off", "Backflips, grapples, wall kicks, cannonballs... a different way to every button. Off: they just jump there."),
     (128, "Stack up for high buttons", "If a button is too high, friends climb on each other."),
     (256, "Tricks when asked", "Wave, sit, hug, build a tower and so on."),
-    (64, "Remember the conversation", "Each of them remembers the last things you two said. Switch it off to make them forget."),
+    (64, "Memory", "Each of them keeps a notebook of their own and sees the last 200 things you two said. Off: nothing is written down or looked at."),
 ];
 
 pub struct Slide {
@@ -37,6 +37,8 @@ pub struct Ai {
     pub tut: Option<i64>,
     slides: HashMap<i64, Slide>,
     count: i64,
+    /// "Forget all" was pressed once: until when the second press counts
+    sure: f64,
 }
 
 impl Ai {
@@ -178,6 +180,23 @@ pub fn page(app: &mut App, ui: &mut Ui) {
                 app.link.send(format!("aisw {bit}"));
             }
         }
+    });
+    list(ui, |ui| {
+        setting(ui, "Memory files", |ui| {
+            let now = ui.input(|i| i.time);
+            let sure = now < app.ai.sure;
+            if ui.button(if sure { "Really? All of them forget" } else { "Forget all" }).clicked() {
+                if sure {
+                    app.link.send("aiforget");
+                    app.toast("They forgot everything.");
+                }
+                app.ai.sure = if sure { 0.0 } else { now + 5.0 };
+            }
+            if ui.button("Open folder").clicked() {
+                app.link.send("aifolder");
+            }
+        });
+        ui.label(dim("Everyone has two text files that only they see: treymemory.txt is what Trey wrote down, treychat.txt is what you two said."));
     });
     let caps = num(&a["caps"]);
     if caps & 4 == 0 {

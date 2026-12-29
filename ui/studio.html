@@ -292,7 +292,7 @@ const AI_SW = [
   [1024, 'Show off', 'Backflips, grapples, wall kicks, cannonballs... a different way to every button. Off: they just jump there.'],
   [128, 'Stack up for high buttons', 'If a button is too high, friends climb on each other.'],
   [256, 'Tricks when asked', 'Wave, sit, hug, build a tower and so on.'],
-  [64, 'Remember the conversation', 'Each of them remembers the last things you two said. Switch it off to make them forget.']];
+  [64, 'Memory', 'Each of them keeps a notebook of their own and sees the last 200 things you two said. Off: nothing is written down or looked at.']];
 const aiSave = {};
 /* the text on the clipboard; null: the browser does not let us look */
 async function clipText() {
@@ -323,6 +323,9 @@ function pageAI() {
     el('h4', {}, 'What they may do'),
     el('div', { className: 'card list' }, AI_SW.map(([bit, name, text]) => el('div', { className: 'setting' }, el('span', {}, name, el('small', {}, text)),
       el('button', { className: 'switch', role: 'switch', 'aria-label': name, 'data-bit': bit, onclick: () => send('aisw ' + bit) })))),
+    el('div', { className: 'card list' }, el('div', { className: 'setting' }, el('span', {}, 'Memory files', el('small', {}, 'Everyone has two text files that only they see: treymemory.txt is what Trey wrote down, treychat.txt is what you two said.')),
+      el('div', { className: 'row', style: 'flex:none' }, !window.cwAndroid && el('button', { onclick: () => send('aifolder') }, 'Open folder'),
+        el('button', { onclick: async e => { const b = e.currentTarget; if (b.dataset.sure) { delete b.dataset.sure; b.textContent = 'Forget all'; if (await send('aiforget')) toast('They forgot everything.'); } else { b.dataset.sure = 1; b.textContent = 'Really? All of them forget'; setTimeout(() => { delete b.dataset.sure; b.textContent = 'Forget all'; }, 5000); } } }, 'Forget all')))),
     el('p', { className: 'dim', id: 'ai-caps' }),
     el('p', { className: 'dim' }, 'What you say, and what the switches above allow, goes to the API address you put in and nowhere else. The key stays on this device.'));
   box.querySelector('.arrow').outerHTML = '<svg viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></svg>';
