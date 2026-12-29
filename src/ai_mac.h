@@ -1,0 +1,254 @@
+/* Pet AI and updates on the Mac: NSURLSession for the web, the accessibility API to see what is on the screen (on a queue of its own: a slow
+ * program must not hold up the pets), CGEvent to press and type, and the panels that ask. Included by main_macos.m. */
+#pragma once
+#import <ApplicationServices/ApplicationServices.h>
+#import <UserNotifications/UserNotifications.h>
+#import <Carbon/Carbon.h>          /* IsSecureEventInputEnabled */
+
+/* ------------------------------------------------------------------ the web, notifications */
+static NSURLSession *mac_web(void)
+{
+    static NSURLSession *s;
+    if (!s) { NSURLSessionConfiguration *c = NSURLSessionConfiguration.ephemeralSessionConfiguration; c.timeoutIntervalForRequest = 75; s = [NSURLSession sessionWithConfiguration:c]; }
+    return s;
+}
+static void plat_http(int tag, const char *url, const char *key, const char *body)
+{
+    NSURL *u = [NSURL URLWithString:@(url)];
+    if (!u.host) { dispatch_async(dispatch_get_main_queue(), ^{ cw_http_done(tag, 0, ""); }); return; }
+    NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:u];
+    [r setValue:@"Clockwise" forHTTPHeaderField:@"User-Agent"];
+    if (body) { r.HTTPMethod = @"POST"; r.HTTPBody = [NSData dataWithBytes:body length:strlen(body)]; [r setValue:@"application/json" forHTTPHeaderField:@"Content-Type"]; }
+    if (key && key[0]) [r setValue:[NSString stringWithFormat:@"Bearer %s", key] forHTTPHeaderField:@"Authorization"];
+    [[mac_web() dataTaskWithRequest:r completionHandler:^(NSData *d, NSURLResponse *resp, NSError *e) {
+        int st = e || ![resp isKindOfClass:NSHTTPURLResponse.class] ? 0 : (int)((NSHTTPURLResponse *)resp).statusCode;
+        NSMutableData *z = [NSMutableData dataWithData:d ? d : NSData.data]; [z appendBytes:"" length:1];
+        dispatch_async(dispatch_get_main_queue(), ^{ cw_http_done(tag, st, (const char *)z.bytes); });
+    }] resume];
+}
+static void plat_open_url(const char *url) { NSURL *u = [NSURL URLWithString:@(url)]; if (u) [NSWorkspace.sharedWorkspace openURL:u]; }
+@interface CWNote : NSObject <UNUserNotificationCenterDelegate>
+@end
+@implementation CWNote
+- (void)userNotificationCenter:(UNUserNotificationCenter *)c didReceiveNotificationResponse:(UNNotificationResponse *)r withCompletionHandler:(void (^)(void))done
+{
+    (void)c; (void)r;
+    dispatch_async(dispatch_get_main_queue(), ^{ g_ui_goto = "updates"; open_studio(); }); done();
+}
+@end
+static void plat_notify(const char *title, const char *text)
+{
+    if (!NSBundle.mainBundle.bundleIdentifier) return;                 /* the bare program: there is nobody to notify as */
+    static CWNote *del; if (!del) del = [CWNote new];
+    NSString *t = @(title), *b = @(text); UNUserNotificationCenter *c = UNUserNotificationCenter.currentNotificationCenter;
+    c.delegate = del;
+    [c requestAuthorizationWithOptions:UNAuthorizationOptionAlert completionHandler:^(BOOL ok, NSError *e) {
+        (void)e; if (!ok) return;
+        UNMutableNotificationContent *n = [UNMutableNotificationContent new]; n.title = t; n.body = b;
+        [c addNotificationRequest:[UNNotificationRequest requestWithIdentifier:@"update" content:n trigger:nil] withCompletionHandler:nil];
+    }];
+}
+
+/* ------------------------------------------------------------------ updates: the new app takes the place of this one */
+static int mac_unpack(NSURL *zip)
+{
+    NSFileManager *fm = NSFileManager.defaultManager; NSString *me = NSBundle.mainBundle.bundlePath;
+    if (![me hasSuffix:@".app"] || [me containsString:@"/AppTranslocation/"]) return 0;       /* macOS runs it from a read-only copy until it has been moved */
+    NSURL *tmp = [fm URLForDirectory:NSItemReplacementDirectory inDomain:NSUserDomainMask appropriateForURL:NSBundle.mainBundle.bundleURL create:YES error:NULL];
+    if (!tmp) return 0;
+    NSTask *t = [NSTask new]; t.executableURL = [NSURL fileURLWithPath:@"/usr/bin/ditto"]; t.arguments = @[ @"-x", @"-k", zip.path, tmp.path ];
+    if (![t launchAndReturnError:NULL]) return 0;
+    [t waitUntilExit];
+    NSURL *app = nil;
+    for (NSURL *u in [fm enumeratorAtURL:tmp includingPropertiesForKeys:nil options:NSDirectoryEnumerationSkipsPackageDescendants errorHandler:nil]) if ([u.lastPathComponent isEqualToString:@"Clockwise.app"]) { app = u; break; }
+    int ok = !t.terminationStatus && app && [[NSBundle bundleWithURL:app].bundleIdentifier isEqualToString:NSBundle.mainBundle.bundleIdentifier] &&
+             [fm isExecutableFileAtPath:[app.path stringByAppendingPathComponent:@"Contents/MacOS/Clockwise"]] &&
+             [fm replaceItemAtURL:NSBundle.mainBundle.bundleURL withItemAtURL:app backupItemName:nil options:0 resultingItemURL:NULL error:NULL];
+    [fm removeItemAtURL:tmp error:NULL];
+    return ok;
+}
+static int plat_update(const char *url)
+{
+    if (!url) {
+        NSTask *t = [NSTask new]; t.executableURL = [NSURL fileURLWithPath:@"/bin/sh"];
+        t.arguments = @[ @"-c", @"while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; open \"$0\"", NSBundle.mainBundle.bundlePath, [NSString stringWithFormat:@"%d", getpid()] ];
+        if ([t launchAndReturnError:NULL]) [NSApp terminate:nil];
+        return 1;
+    }
+    [[mac_web() downloadTaskWithURL:[NSURL URLWithString:@(url)] completionHandler:^(NSURL *file, NSURLResponse *r, NSError *e) {
+        int ok = !e && file && [r isKindOfClass:NSHTTPURLResponse.class] && ((NSHTTPURLResponse *)r).statusCode == 200 && mac_unpack(file);
+        dispatch_async(dispatch_get_main_queue(), ^{ g_up.st = ok ? UP_READY : UP_FAILED; });
+    }] resume];
+    return 1;
+}
+
+/* ------------------------------------------------------------------ seeing */
+static pid_t g_target; static unsigned g_look_n;
+static int plat_ai_caps(void) { return AIC_NAMES | (AXIsProcessTrusted() ? AIC_CONTENT | AIC_ACT : 0); }
+static void mac_clean(NSMutableString *o, NSString *s, NSUInteger cap)
+{
+    if (s.length > cap) s = [s substringWithRange:[s rangeOfComposedCharacterSequencesForRange:NSMakeRange(0, cap)]];
+    [o appendString:[[s componentsSeparatedByCharactersInSet:NSCharacterSet.controlCharacterSet] componentsJoinedByString:@" "]];
+}
+static const char *mac_role(NSString *r)
+{
+    static NSDictionary *d; static dispatch_once_t once;
+    dispatch_once(&once, ^{ d = @{ @"AXButton" : @"button", @"AXCheckBox" : @"check box", @"AXRadioButton" : @"radio button", @"AXTextField" : @"text box", @"AXTextArea" : @"text box", @"AXComboBox" : @"text box",
+        @"AXPopUpButton" : @"combo box", @"AXMenuButton" : @"button", @"AXLink" : @"link", @"AXMenuItem" : @"menu item", @"AXStaticText" : @"text", @"AXHeading" : @"text", @"AXSlider" : @"slider", @"AXDisclosureTriangle" : @"button" }; });
+    return [d[r] UTF8String];
+}
+typedef struct { int nodes, out; CFAbsoluteTime until; CGRect win; } MacLook;
+static void mac_walk(AXUIElementRef e, NSMutableString *o, MacLook *l, int depth)
+{
+    if (depth > 45 || l->nodes++ > 5000 || l->out >= AI_ELS || CFAbsoluteTimeGetCurrent() > l->until) return;
+    static NSArray *want; static dispatch_once_t once;
+    dispatch_once(&once, ^{ want = @[ @"AXRole", @"AXSubrole", @"AXTitle", @"AXDescription", @"AXValue", @"AXPosition", @"AXSize", @"AXEnabled", @"AXChildren", @"AXPlaceholderValue" ]; });
+    CFArrayRef got = NULL;
+    if (AXUIElementCopyMultipleAttributeValues(e, (__bridge CFArrayRef)want, 0, &got) != kAXErrorSuccess || !got) return;
+    NSArray *v = CFBridgingRelease(got);
+    if (v.count < want.count) return;
+    NSString *(^str)(int) = ^NSString *(int i) { return [v[(NSUInteger)i] isKindOfClass:NSString.class] ? v[(NSUInteger)i] : @""; };
+    CGPoint at = CGPointZero; CGSize size = CGSizeZero; id pv = v[5], sv = v[6];
+    if (CFGetTypeID((__bridge CFTypeRef)pv) == AXValueGetTypeID()) AXValueGetValue((__bridge AXValueRef)pv, kAXValueTypeCGPoint, &at);
+    if (CFGetTypeID((__bridge CFTypeRef)sv) == AXValueGetTypeID()) AXValueGetValue((__bridge AXValueRef)sv, kAXValueTypeCGSize, &size);
+    CGRect r = CGRectIntersection(CGRectMake(at.x, at.y, size.width, size.height), l->win);
+    const char *role = mac_role(str(0)); int text = role && !strcmp(role, "text"), box = role && !strcmp(role, "text box");
+    BOOL secret = [str(1) isEqualToString:@"AXSecureTextField"], on = ![v[7] isKindOfClass:NSNumber.class] || [v[7] boolValue];
+    if (role && !secret && (on || text) && !CGRectIsNull(r) && r.size.width > 3 && r.size.height > 3) {
+        NSString *n = str(2).length ? str(2) : str(3).length ? str(3) : text ? str(4) : box ? str(9) : @"";
+        if (box && !n.length) n = @"text box";
+        if (n.length) {
+            [o appendFormat:@"E\t%s\t", role]; mac_clean(o, n, 90);
+            if (box) { if (str(4).length) { [o appendString:@" (contains: "]; mac_clean(o, str(4), 80); [o appendString:@")"]; } else [o appendString:@" (empty)"]; }
+            [o appendFormat:@"\t%d\t%d\t%d\t%d\n", (int)r.origin.x, (int)r.origin.y, (int)r.size.width, (int)r.size.height]; l->out++;
+        }
+    }
+    if (secret || ![v[8] isKindOfClass:NSArray.class]) return;
+    for (id k in v[8]) if (CFGetTypeID((__bridge CFTypeRef)k) == AXUIElementGetTypeID()) mac_walk((__bridge AXUIElementRef)k, o, l, depth + 1);
+}
+static void plat_ai_look(int content)
+{
+    NSMutableString *o = [NSMutableString new]; pid_t egui = g_egui.running ? g_egui.processIdentifier : -1; g_target = 0;
+    NSArray *list = CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID));
+    NSMutableSet *seen = [NSMutableSet new];
+    for (NSDictionary *w in list) {                                    /* front to back */
+        pid_t pid = [w[(id)kCGWindowOwnerPID] intValue];
+        if ([w[(id)kCGWindowLayer] intValue] || pid == getpid() || pid == egui) continue;
+        NSString *own = w[(id)kCGWindowOwnerName], *t = w[(id)kCGWindowName];          /* (the title is only there with the screen recording permission) */
+        if (!g_target) g_target = pid;
+        NSString *line = t.length ? [NSString stringWithFormat:@"%@ - %@", t, own] : own;
+        if (!line.length || [seen containsObject:line]) continue;
+        [seen addObject:line]; [o appendString:@"W\t"]; mac_clean(o, line, 150); [o appendString:@"\n"];
+    }
+    if (!content || !g_target || !AXIsProcessTrusted()) { ai_seen(o.UTF8String); return; }
+    pid_t pid = g_target; unsigned n = ++g_look_n;
+    if ((g_ai.sw & AI_ACT) && !g_ai.chatter) [[NSRunningApplication runningApplicationWithProcessIdentifier:pid] activateWithOptions:0];
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        AXUIElementRef app = AXUIElementCreateApplication(pid); CFTypeRef win = NULL;
+        AXUIElementSetMessagingTimeout(app, 1.0f);
+        if (AXUIElementCopyAttributeValue(app, kAXFocusedWindowAttribute, &win) != kAXErrorSuccess || !win) { win = NULL; AXUIElementCopyAttributeValue(app, kAXMainWindowAttribute, &win); }
+        if (win) {
+            CGPoint at = CGPointZero; CGSize size = CGSizeZero; CFTypeRef v = NULL;
+            if (AXUIElementCopyAttributeValue(win, kAXPositionAttribute, &v) == kAXErrorSuccess && v) { AXValueGetValue(v, kAXValueTypeCGPoint, &at); CFRelease(v); v = NULL; }
+            if (AXUIElementCopyAttributeValue(win, kAXSizeAttribute, &v) == kAXErrorSuccess && v) { AXValueGetValue(v, kAXValueTypeCGSize, &size); CFRelease(v); }
+            MacLook l = { 0, 0, CFAbsoluteTimeGetCurrent() + 3, CGRectMake(at.x, at.y, size.width, size.height) };
+            mac_walk(win, o, &l, 0); CFRelease(win);
+        }
+        CFRelease(app);
+        dispatch_async(dispatch_get_main_queue(), ^{ if (n == g_look_n) ai_seen(o.UTF8String); });
+    });
+}
+
+/* ------------------------------------------------------------------ doing */
+static void mac_after(double s, dispatch_block_t b) { dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(s * NSEC_PER_SEC)), dispatch_get_main_queue(), b); }
+static void mac_mouse(CGEventType t, CGPoint at) { CGEventRef e = CGEventCreateMouseEvent(NULL, t, at, kCGMouseButtonLeft); if (e) { if (t != kCGEventMouseMoved) CGEventSetIntegerValueField(e, kCGMouseEventClickState, 1); CGEventPost(kCGHIDEventTap, e); CFRelease(e); } }
+static void plat_ai_click(int i, int x, int y)
+{
+    (void)i;
+    if (mouse_buttons()) return;                                       /* never while the user is holding a button */
+    CGPoint at = CGPointMake(x, y); int wx, wy; pointer_pos(&wx, &wy);
+    g_hands_off = CACurrentMediaTime() + 0.25;                           /* the pet is right on it: let the click through */
+    for (int k = 0; k < WHO_COUNT; k++) if (g_pets[k].alive && g_pets[k].pdat) PANEL(PW(&g_pets[k])->wnd).ignoresMouseEvents = YES;
+    mac_after(0.04, ^{ mac_mouse(kCGEventMouseMoved, at); mac_mouse(kCGEventLeftMouseDown, at); });
+    mac_after(0.09, ^{ mac_mouse(kCGEventLeftMouseUp, at); });
+    mac_after(0.14, ^{ cursor_warp(wx, wy); });
+}
+static int typing_ok(void) { return g_target && NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier == g_target; }     /* only into the program they were looking at */
+static void mac_key(CGKeyCode k, const UniChar *u, int n)
+{
+    for (int down = 1; down >= 0; down--) {
+        CGEventRef e = CGEventCreateKeyboardEvent(NULL, k, down); if (!e) return;
+        CGEventSetFlags(e, 0); if (n) CGEventKeyboardSetUnicodeString(e, (UniCharCount)n, u);
+        CGEventPostToPid(g_target, e); CFRelease(e);
+    }
+}
+static void plat_ai_key(const char *k)
+{
+    static const CGKeyCode V[] = { 36, 48, 53, 51, 49, 126, 125, 123, 124, 116, 121 };        /* in the order of AI_KEYS */
+    if (!typing_ok()) return;
+    for (size_t i = 0; i < sizeof V / sizeof *V; i++) if (!strcmp(AI_KEYS[i], k)) mac_key(V[i], NULL, 0);
+}
+static void plat_ai_type(const char *t)
+{
+    if (!typing_ok() || IsSecureEventInputEnabled()) { snprintf(g_ai.note, sizeof g_ai.note, "Stopped typing: another window came to the front."); ai_end(); return; }      /* (secure input: a password box) */
+    NSString *s = @(t);
+    [s enumerateSubstringsInRange:NSMakeRange(0, s.length) options:NSStringEnumerationByComposedCharacterSequences usingBlock:^(NSString *c, NSRange r, NSRange er, BOOL *stop) {
+        (void)r; (void)er; (void)stop;
+        if ([c isEqualToString:@"\n"]) { mac_key(36, NULL, 0); return; }
+        if ([c isEqualToString:@"\t"]) { mac_key(48, NULL, 0); return; }
+        UniChar u[20]; int n = c.length > 20 ? 20 : (int)c.length; [c getCharacters:u range:NSMakeRange(0, (NSUInteger)n)]; mac_key(0, u, n);
+    }];
+}
+
+/* ------------------------------------------------------------------ the box you write to a pet in, and the one that asks */
+@interface CWBox : NSObject <NSWindowDelegate> { @public int who; BOOL plan; }
+@property (strong) NSPanel *panel;
+@property (strong) NSTextField *field;
+@end
+static CWBox *g_box;
+@implementation CWBox
+- (void)finish:(BOOL)yes
+{
+    if (g_box != self) return;
+    g_box = nil; self.panel.delegate = nil; NSString *t = self.field.stringValue; [self.panel orderOut:nil];
+    if (g_target && plan && yes) [[NSRunningApplication runningApplicationWithProcessIdentifier:g_target] activateWithOptions:0];
+    if (plan) { BOOL y = yes; mac_after(y ? 0.3 : 0, ^{ ai_confirm(y); }); }
+    else if (yes && t.length) ai_talk(who, t.UTF8String);
+}
+- (void)yes:(id)s { (void)s; [self finish:YES]; }
+- (void)no:(id)s { (void)s; [self finish:NO]; }
+- (BOOL)windowShouldClose:(NSWindow *)w { (void)w; [self finish:NO]; return NO; }
+@end
+static void box_open(Pet *p, const char *plan)
+{
+    if (g_box) { [g_box.panel orderOut:nil]; g_box = nil; }
+    CWBox *b = [CWBox new]; b->who = p->who; b->plan = plan != NULL;
+    NSTextField *l = [NSTextField wrappingLabelWithString:plan ? @(plan) : @"Say something, or tell them what to do"];
+    CGFloat W = 420, lh = plan ? ceil([l sizeThatFits:NSMakeSize(W - 32, 2000)].height) : 18, H = lh + (plan ? 76 : 106);
+    NSPanel *w = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, W, H) styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable backing:NSBackingStoreBuffered defer:NO];
+    w.title = [NSString stringWithFormat:plan ? @"%@ wants to do this for you" : @"Talk to %@", wstr(CHARS[p->who].name)];
+    w.level = g_level + 2; w.hidesOnDeactivate = NO; w.releasedWhenClosed = NO; w.delegate = b; b.panel = w;
+    w.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorFullScreenAuxiliary;
+    l.frame = NSMakeRect(16, H - 14 - lh, W - 32, lh); [w.contentView addSubview:l];
+    if (!plan) { NSTextField *f = [[NSTextField alloc] initWithFrame:NSMakeRect(16, 54, W - 32, 24)]; b.field = f; [w.contentView addSubview:f]; }
+    NSButton *yes = [NSButton buttonWithTitle:plan ? @"Do it" : @"Send" target:b action:@selector(yes:)], *no = [NSButton buttonWithTitle:plan ? @"No" : @"Close" target:b action:@selector(no:)];
+    yes.keyEquivalent = @"\r"; no.keyEquivalent = @"\033";
+    yes.frame = NSMakeRect(W - 106, 12, 92, 30); no.frame = NSMakeRect(W - 200, 12, 92, 30); [w.contentView addSubview:yes]; [w.contentView addSubview:no];
+    NSRect f = w.frame; f.origin.x = fmax(p->work_l + 8, fmin(p->work_r - 8 - f.size.width, p->px - f.size.width / 2));
+    f.origin.y = primary_height() - fmax(p->work_t + 8 + f.size.height, p->py - stand_height(p) - 60);
+    [w setFrameOrigin:f.origin];
+    g_box = b;
+    if (!NSApp.mainMenu) add_edit_menu();
+    [NSApp activateIgnoringOtherApps:YES]; [w makeKeyAndOrderFront:nil];
+    if (b.field) [w makeFirstResponder:b.field];
+}
+static void plat_ai_talk(Pet *p) { box_open(p, NULL); }
+static void plat_ai_confirm(const char *plan) { Pet *p = ai_pet(); if (p) box_open(p, plan); }
+static void plat_ai_settings(void) { open_studio(); }
+static void ai_mac_tick(void)
+{
+    if (g_box && g_box->plan && g_ai.phase != AP_CONFIRM) { [g_box.panel orderOut:nil]; g_box = nil; }        /* answered in the settings window */
+    static int asked, was; int on = (g_ai.sw & (AI_CONTENT | AI_ACT)) != 0;
+    if (on && !was && !asked && !AXIsProcessTrusted()) { asked = 1; AXIsProcessTrustedWithOptions((__bridge CFDictionaryRef)@{ (__bridge id)kAXTrustedCheckOptionPrompt : @YES }); }     /* macOS shows where to allow it */
+    was = on;
+}

@@ -28,11 +28,13 @@ public class PetService extends Service {
         NotificationManager nm = getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel("pets", "Pets", NotificationManager.IMPORTANCE_LOW));
         PendingIntent stop = PendingIntent.getService(this, 0, new Intent(this, PetService.class).setAction("stop"), PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent show = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE);
         Notification n = new Notification.Builder(this, "pets")
                 .setSmallIcon(R.drawable.icon)
                 .setContentTitle("Clockwise is out")
-                .setContentText("Tap to send everyone home")
-                .setContentIntent(stop)
+                .setContentText("Tap for settings")
+                .setContentIntent(show)
+                .addAction(new Notification.Action.Builder(null, "Send everyone home", stop).build())
                 .build();
         if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         else startForeground(1, n);

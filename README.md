@@ -1,8 +1,16 @@
 # Clockwise & family (mod)
 
-**Clockwise is by Cici. This is a mod of it.**
-
 Desktop pets for Windows, macOS, Linux and the web. Grab the latest downloads from [Releases](https://github.com/gigachadtrey/clockwise-modded/releases/latest).
+
+**Clockwise is by Cici. This mod is by Trey6383, with more by [PrinceSingus](https://github.com/PrinceSingus/clockwise-modded).**
+
+## Pet AI
+
+Settings > Pet AI takes any OpenAI-style API address, a key and a model. "Need a free API?" shows how to get a key. Then right-click a friend (press and hold on Android) and pick "Talk to".
+
+Switches decide what they may see and do. Window names, window contents and doing things are off at first. When you switch on doing things, they press buttons and type by climbing, stacking up, jumping or flying there, and can plan several timed clicks in one answer. They show you the list of clicks first, unless you switch on No approval mode. They skip password boxes. What they are allowed to see is sent to the API you chose. The web version has no Pet AI; on Linux, seeing and pressing needs X11 (on Wayland they only talk) and `curl` must be installed; on a Mac, allow Accessibility.
+
+`src/ai.h` holds the shared part, `src/ai_win.h`, `src/ai_mac.h`, `linux/ai_linux.h` and `android/` the rest. `src/update.h` is the updater. After changing the tutorial in `ui/tutorial/`, run `python3 tools/embed_tutorial.py`.
 
 ---
 
@@ -83,7 +91,7 @@ Every character has one of their own (`src/uniques.h`); there are two-, three- a
 
 ## Android
 
-`android/` is the Android version: the same engine (`core.h`) with every pet in its own overlay window over your other apps, including on Samsung DeX (open the app on the monitor). Install `Clockwise-android.apk`, open it, allow "Display over other apps", press Start. Drag and throw with a finger, tap to poke, double tap, press and hold or right-click for the menu; the app itself has friends, settings and each pet's menu; tap the notification to send everyone home. Pets are slightly see-through unless you turn on the optional "Clockwise solid pets" accessibility service (it reads nothing). There are no windows to stand on, pets cannot carry your pointer off, and custom images are not supported. GitHub Actions builds it with `android/build-apk.sh` (plain SDK + NDK, no Gradle).
+`android/` is the Android version: the same engine (`core.h`) with every pet in its own overlay window over your other apps, including on Samsung DeX (open the app on the monitor). Install `Clockwise-android.apk`, open it, press Allow in the red Permissions tab, and they come out. Drag and throw with a finger, tap to poke, double tap, press and hold or right-click for the menu; the app itself has friends, settings and each pet's menu; tap the notification to send everyone home. Pets are slightly see-through unless you turn on the optional "Clockwise" accessibility service. That service also lets them read and press buttons, but only when the matching switches in Pet AI are on. Android's own Settings app hides everyone while it is open. There are no windows to stand on, pets cannot carry your pointer off, and custom images are not supported. GitHub Actions builds it with `android/build-apk.sh` (plain SDK + NDK, no Gradle).
 
 ## Mac: permission that survives updates
 

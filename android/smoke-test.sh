@@ -1,7 +1,9 @@
 #!/bin/sh
-# CI only: install the APK on a throwaway emulator, let the pets out, poke one, and fail if the app died.
+# CI only: install the APK on a throwaway emulator and use it like a person would: the permissions page, the pets, the menu, and a pet
+# pressing something in another app (with a stand-in AI, tests/fake_ai.py). Pictures go to shots/. Fails if the app died or a step did not work.
 set -e
-trap 'rc=$?; [ $rc = 0 ] || { echo "---- why"; adb logcat -d | grep -A30 -E "FATAL EXCEPTION|Fatal signal|>>> mod.clockwise" | head -60; adb logcat -d | grep -E "mod.clockwise|AndroidRuntime|Clockwise|DEBUG   |ActivityTaskManager" | tail -60; }; exit $rc' EXIT
+trap 'rc=$?; [ $rc = 0 ] || { echo "---- why"; adb exec-out screencap -p > shots/failed.png || true; cat ai.txt || true; adb logcat -d | grep -A30 -E "FATAL EXCEPTION|Fatal signal|>>> mod.clockwise" | head -60; adb logcat -d | grep -E "mod.clockwise|AndroidRuntime|Clockwise|DEBUG   |ActivityTaskManager|chromium" | tail -60; }; exit $rc' EXIT
+mkdir -p shots
 SDK=$ANDROID_HOME; IMG="system-images;android-34;google_apis;x86_64"
 yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" "$IMG" emulator platform-tools >/dev/null
 export ANDROID_AVD_HOME="$HOME/avd"; mkdir -p "$ANDROID_AVD_HOME"
@@ -11,69 +13,82 @@ export PATH="$SDK/platform-tools:$PATH"
 timeout 300 adb wait-for-device || { cat emu.log; exit 1; }
 timeout 600 sh -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done' || { cat emu.log; exit 1; }
 sleep 20
+shot() { adb exec-out screencap -p > "shots/$1.png"; }
+log() { adb logcat -d -s Clockwise; }
+app() { adb shell am start -W -n mod.clockwise/.MainActivity; }
+adb root; sleep 3; adb wait-for-device
 adb install Clockwise-android.apk
+adb logcat -c
+# without the permission: the Permissions page, and no pets
+app; sleep 10; shot 1-permissions
+adb shell pidof mod.clockwise >/dev/null || { echo "the app died without the permission"; exit 1; }
+! log | grep -q "started " || { echo "started without the permission"; exit 1; }
+adb shell am force-stop mod.clockwise
+# with it: opening the app brings them out. The AI is a stand-in on this computer
 adb shell appops set mod.clockwise SYSTEM_ALERT_WINDOW allow
 adb shell pm grant mod.clockwise android.permission.POST_NOTIFICATIONS
-adb logcat -c
-adb shell am start -W -n mod.clockwise/.MainActivity
-sleep 3
-python3 android/tap.py "Start"
-sleep 25
+python3 tests/fake_ai.py 8123 "Phone|Messages|Chrome|Gmail|Photos|YouTube" > ai.txt 2>&1 &
+adb reverse tcp:8123 tcp:8123
+U=$(adb shell stat -c %u:%g /data/data/mod.clockwise | tr -d '\r')
+printf 'AI.url=http://127.0.0.1:8123/v1\nAI.key=test-key-1234\nAI.switches=1503\n' > settings.txt      # everything a pet needs to press buttons, and to ask first
+adb shell mkdir -p /data/data/mod.clockwise/files
+adb push settings.txt /data/data/mod.clockwise/files/settings.txt >/dev/null
+adb shell chown -R "$U" /data/data/mod.clockwise/files
+adb shell restorecon -R /data/data/mod.clockwise/files
+app; sleep 25; shot 2-friends
+log | grep "started " || { echo "the pets did not start"; exit 1; }
+log | grep -q "studio state" && echo "the page got an answer" || { echo "the page got no answer"; exit 1; }
 adb shell dumpsys window windows | grep -A14 "Window #.*mod.clockwise" | grep -E "Window #|mAttrs|Requested" | head -20
-# drag whichever little window is a pet across the screen
-P=$(adb shell dumpsys window windows | grep -A30 "Window #.*mod.clockwise" | grep -oE " frame=\[[0-9-]+,[0-9-]+\]\[[0-9-]+,[0-9-]+\]" | tail -1 | grep -oE "[0-9-]+" | python3 -c 'import sys; a=[int(v) for v in sys.stdin.read().split()]; print((a[0]+a[2])//2,(a[1]+a[3])//2)' || echo "540 1800")
-echo "pet at $P"
-adb shell input swipe $P 300 600 250
-sleep 20
-# the invisible window over the pet must receive touches
-sleep 5
-AT=$(adb logcat -d -s Clockwise | grep -oE "at=[0-9-]+,[0-9-]+" | tail -1 | cut -c4- | tr , " ")
-echo "touching the pet at $AT"
-adb shell input swipe $AT $AT 100
-sleep 2
-adb logcat -d -s Clockwise | grep -q "touched " && echo "touch reached the pet" || { echo "touch did not reach the pet"; exit 1; }
-# the app's settings button must open the menu
-adb shell am start -W -n mod.clockwise/.MainActivity
-sleep 3
-python3 android/tap.py "Friends and settings"
-sleep 5
-timeout 30 adb shell uiautomator dump /sdcard/u.xml >/dev/null || true
-timeout 15 adb shell cat /sdcard/u.xml | grep -q "Bring a friend" && echo "settings menu opened" || { echo "settings menu did not open"; exit 1; }
-# the settings and character creator screen must open and get an answer from the engine
-adb shell input keyevent BACK
-adb shell am start -W -n mod.clockwise/.MainActivity
-sleep 3
-python3 android/tap.py "Settings and character creator"
-sleep 12
-adb logcat -d -s Clockwise | grep -q "studio state" && echo "studio screen answered" || { echo "studio screen did not answer"; exit 1; }
-adb shell input keyevent BACK
-sleep 2
-adb shell am start -W -n mod.clockwise/.MainActivity
-sleep 3
-python3 android/tap.py "Friends and settings"
-sleep 5
-# how fast is it with everyone out?
-python3 android/tap.py "Bring a friend"
-sleep 2
-for i in 1 2 3 4 5 6; do adb shell input swipe 540 1700 540 700 200; done
-python3 android/tap.py "Bring all friends"
-adb shell input keyevent HOME
-sleep 60
-echo "---- speed"; adb logcat -d -s Clockwise | grep fps= | tail -8
-adb logcat -d -s Clockwise AndroidRuntime DEBUG libc | tail -40
-# the solid layer (accessibility service) must start too
-adb shell am force-stop mod.clockwise
-adb shell am start -W -n mod.clockwise/.MainActivity
-sleep 5
+# the accessibility service: the layer must become a solid one while they are out
 adb shell settings put secure enabled_accessibility_services mod.clockwise/mod.clockwise.SmoothService
 adb shell settings put secure accessibility_enabled 1
-sleep 15
+sleep 12
 adb shell dumpsys accessibility | grep -iE "Bound services|Enabled services|Binding services|Crashed" || true
-python3 android/tap.py "Start"
-sleep 20
-adb logcat -d -s Clockwise | grep "layer=" 
-adb logcat -d -s Clockwise | grep -q "layer=accessibility"
+log | grep "layer="; log | grep -q "layer=accessibility" || { echo "no solid layer"; exit 1; }
+# on the home screen (Android's Settings app hides everyone's overlays): press and hold a pet, Talk to, and have him open an app
+adb shell input keyevent HOME; sleep 6; shot 3-home
+# (he walks about and this emulator is slow: his place is read and touched on the device in one go)
+cat > hold.sh <<'H'
+seen() { logcat -d -s Clockwise | grep -c "touched "; }
+n=$(seen)
+for i in 1 2 3 4 5 6 7 8; do
+    input keyevent HOME; sleep 1
+    set -- $(logcat -d -s Clockwise | grep -o "at=[0-9-]*,[0-9-]*" | tail -1 | cut -c4- | tr , " ")
+    input swipe $1 $2 $1 $2 1200
+    [ "$(seen)" -gt "$n" ] && { echo "held him at $1 $2"; exit 0; }
+    echo "missed him at $1 $2"
+done
+H
+adb push hold.sh /data/local/tmp/hold.sh >/dev/null
+menu=
+for i in 1 2 3 4; do
+    adb shell sh /data/local/tmp/hold.sh; sleep 1
+    # a submenu, its heading (not a button), back, and then Talk to
+    if python3 android/tap.py --once "Accessories"; then
+        sleep 2; shot 3-submenu; python3 android/tap.py "Head"; sleep 1
+        python3 android/tap.py "*back" || { echo "the submenu closed or has no way back"; exit 1; }
+        sleep 2; shot 3-menu; python3 android/tap.py "Talk to*" && menu=1; break
+    fi
+    shot 3-no-menu-$i
+    adb shell input keyevent BACK
+done
+log | grep -q "touched " || { echo "no touch reached a pet"; exit 1; }
+[ -n "$menu" ] || { shot failed-menu; echo "the menu did not open"; exit 1; }
+sleep 3; adb shell input text "open%sthe%sphone"; sleep 1; shot 3-talk
+python3 android/tap.py "Send"
+sleep 8; shot 4-asks
+python3 android/tap.py "Do it"
+done=
+for i in 1 2 3 4 5 6 7 8 9 10 11 12; do shot 5-doing-$i; sleep 1; if log | grep -q "pressed "; then done=1; break; fi; done
+sleep 3; shot 6-after; cat ai.txt | tail -60
+log | grep "pressed " || { echo "nothing was pressed"; exit 1; }
+adb shell dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity"
+adb shell dumpsys activity activities | grep -E "topResumedActivity" | grep -qviE "launcher|mod.clockwise" || { echo "no app opened"; exit 1; }
+# how fast is it with everyone out?
+app; sleep 4
+python3 android/tap.py "Bring everyone"
+adb shell input keyevent HOME
+sleep 45; shot 7-everyone
+echo "---- speed"; log | grep fps= | tail -8
 adb shell pidof mod.clockwise || { echo "the app is not running"; exit 1; }
 ! adb logcat -d | grep -E "FATAL EXCEPTION|Fatal signal|ANR in mod.clockwise"
-adb logcat -d -s Clockwise | grep -q "started"
-adb logcat -d -s Clockwise | grep -q "alive frames"

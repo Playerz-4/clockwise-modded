@@ -8,16 +8,18 @@ use std::time::{Duration, Instant};
 pub fn page(app: &mut App, ui: &mut Ui) {
     match app.tab {
         Tab::Friends => friends(app, ui),
+        Tab::Ai => crate::ai::page(app, ui),
+        Tab::Updates => crate::ai::updates(app, ui),
+        Tab::Credits => crate::ai::credits(app, ui),
         Tab::General => general(app, ui),
         Tab::Play => play(app, ui),
         Tab::Physics => physics(app, ui),
         Tab::Gallery => gallery(app, ui),
-        Tab::Creator => {},
-        Tab::Update => update_page(app, ui),
+        Tab::Creator => {}
     }
 }
 
-fn heading(ui: &mut Ui, title: &str, right: impl FnOnce(&mut Ui)) {
+pub fn heading(ui: &mut Ui, title: &str, right: impl FnOnce(&mut Ui)) {
     ui.horizontal(|ui| {
         ui.label(RichText::new(title).heading().strong().color(theme::INK));
         ui.with_layout(Layout::right_to_left(Align::Center), right);
@@ -25,11 +27,11 @@ fn heading(ui: &mut Ui, title: &str, right: impl FnOnce(&mut Ui)) {
     ui.add_space(8.0);
 }
 
-fn text(v: &Value) -> &str {
+pub fn text(v: &Value) -> &str {
     v.as_str().unwrap_or("")
 }
 
-fn num(v: &Value) -> i64 {
+pub fn num(v: &Value) -> i64 {
     v.as_i64().unwrap_or(0)
 }
 
@@ -108,7 +110,7 @@ fn friends(app: &mut App, ui: &mut Ui) {
 }
 
 /// one line of a settings list: the name on the left, the control on the right
-fn setting(ui: &mut Ui, label: &str, control: impl FnOnce(&mut Ui)) {
+pub fn setting(ui: &mut Ui, label: &str, control: impl FnOnce(&mut Ui)) {
     ui.horizontal(|ui| {
         ui.set_min_height(34.0);
         ui.label(label);
@@ -124,7 +126,7 @@ fn toggle(app: &App, ui: &mut Ui, label: &str, on: bool, id: &str) {
     });
 }
 
-fn list(ui: &mut Ui, content: impl FnOnce(&mut Ui)) {
+pub fn list(ui: &mut Ui, content: impl FnOnce(&mut Ui)) {
     card().show(ui, |ui| {
         ui.set_width(ui.available_width());
         content(ui);
@@ -286,123 +288,4 @@ fn mine_card(app: &mut App, ui: &mut Ui, rect: egui::Rect, f: &Value) {
             app.toast(format!("Press again to remove {} for good.", text(&f["name"])));
         }
     }
-}
-
-fn update_page(app: &mut App, ui: &mut Ui) {
-    // current Clockwise version – the studio is a UI front-end; we compare against
-    // the last released client version so the check is meaningful even though
-    // the studio's own Cargo version (0.1.0) is different.
-    const CURRENT_VERSION: &str = "2.5";
-
-    ui.horizontal(|ui| {
-        ui.label(RichText::new("Update").heading().strong().color(theme::INK));
-        if ui.button("Check for updates").clicked() {
-            // fetch latest release tag from GitHub using ureq
-            let tag_result = github_latest_tag();
-            match tag_result {
-                Ok(latest_tag) => {
-                    if version_gt(&latest_tag, CURRENT_VERSION) {
-                        // a newer Clockwise release exists
-                        ui.label(RichText::new(format!("A new Clockwise {} is available (you have {}).", latest_tag, CURRENT_VERSION)).color(theme::INK));
-                        if ui.button("Download and install").clicked() {
-                            // TODO: trigger the C auto-updater (src/main.c already does direct download+install)
-                            // For now just show release info
-                            ui.label(RichText::new("Release notes: See GitHub release.").color(theme::DIM));
-                        }
-                    } else {
-                        ui.label(RichText::new("You have the latest version of Clockwise.").color(theme::DIM));
-                    }
-                }
-                Err(e) => {
-                    ui.label(RichText::new(format!("Error checking updates: {e}")).color(theme::DIM));
-                }
-            }
-        }
-    });
-
-    ui.add_space(8.0);
-
-    // Display current version and update status
-    let current_version = env!("CARGO_PKG_VERSION");
-    ui.label(RichText::new(format!("Studio version: {current_version}")).color(theme::DIM));
-
-    // exhaustive match on Tab (must cover all variants)
-    match app.tab {
-        Tab::Friends => friends(app, ui),
-        Tab::General => general(app, ui),
-        Tab::Play => play(app, ui),
-        Tab::Physics => physics(app, ui),
-        Tab::Gallery => gallery(app, ui),
-        Tab::Creator => {},
-        Tab::Update => {
-            if ui.button("Refresh").clicked() {
-                // re-run the check
-            }
-        }
-    }
-}
-
-/// Fetch the latest release tag from GitHub's releases API for the repo.
-fn github_latest_tag() -> Result<String, String> {
-    // minreq API: minreq::get(url).send()  (GitHub requires a User-Agent)
-    let url = "https://api.github.com/repos/gigachadtrey/clockwise-modded/releases/latest";
-    let resp = minreq::get(url)
-        .with_header("User-Agent", "clockwise-studio")
-        .with_header("Accept", "application/vnd.github+json")
-        .send()
-        .map_err(|e| format!("HTTP error: {e}"))?;
-    if resp.status_code != 200 {
-        return Err(format!("GitHub answered {}", resp.status_code));
-    }
-    let body = resp.as_str().map_err(|e| format!("Read error: {e}"))?;
-    // GitHub returns {"tag_name":"v2.6.0", ...}; extract the tag_name value
-    let search = "\"tag_name\"";
-    if let Some(pos) = body.find(search) {
-        let after = &body[pos + search.len()..];
-        let mut tag = String::new();
-        let mut in_quotes = false;
-        for ch in after.chars() {
-            if ch == '"' {
-                in_quotes = !in_quotes;
-                if tag.is_empty() && !in_quotes {
-                    // we just closed the tag_name value
-                    break;
-                }
-                if in_quotes {
-                    continue;
-                }
-                tag.push(ch);
-            } else if in_quotes {
-                tag.push(ch);
-            }
-        }
-        // strip leading 'v'
-        let tag = tag.trim_start_matches('v').to_owned();
-        if !tag.is_empty() {
-            return Ok(tag);
-        }
-    }
-    Err("Could not parse tag_name from GitHub response".to_owned())
-}
-
-/// Compare two version strings (e.g., "2.5" vs "2.6").
-/// Returns true if `a` is greater than `b` using simple numeric comparison
-/// of major.minor.patch segments.
-fn version_gt(a: &str, b: &str) -> bool {
-    fn parse_parts(s: &str) -> (u32, u32, u32) {
-        let parts: Vec<&str> = s.split('.').collect();
-        let major = parts.first().and_then(|p| p.parse::<u32>().ok()).unwrap_or(0);
-        let minor = parts.get(1).and_then(|p| p.parse::<u32>().ok()).unwrap_or(0);
-        let patch = parts.get(2).and_then(|p| p.parse::<u32>().ok()).unwrap_or(0);
-        (major, minor, patch)
-    }
-    let (amajor, aminor, apatch) = parse_parts(a);
-    let (bmajor, bminor, bpatch) = parse_parts(b);
-    if amajor != bmajor {
-        return amajor > bmajor;
-    }
-    if aminor != bminor {
-        return aminor > bminor;
-    }
-    return apatch > bpatch;
 }

@@ -57,7 +57,7 @@ What changed in `src/main.c` for Windows: it defines `CW_CURSOR_GRAB`, provides 
 `linux/legacy/main_linux_legacy.c` if you ever need it). Install the build packages, then:
 
     # Debian/Ubuntu
-    sudo apt install build-essential pkg-config libx11-dev libxext-dev libxrender-dev libxft-dev libfontconfig1-dev libfreetype6-dev
+    sudo apt install build-essential pkg-config libx11-dev libxext-dev libxrandr-dev libxrender-dev libxft-dev libfontconfig1-dev libfreetype6-dev
     sh linux/build-linux.sh        # -> ./Clockwise
     ./Clockwise                    # or: ./Clockwise tiny|medium|big
 

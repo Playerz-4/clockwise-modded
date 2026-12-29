@@ -11,3 +11,4 @@ web-out/
 *.apk
 android-out/
 studio/target/
+*.idsig

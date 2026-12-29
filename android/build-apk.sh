@@ -7,15 +7,17 @@ cd "$(dirname "$0")/.."
 BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
 JAR=$(ls "$ANDROID_HOME"/platforms/android-3[4-9]*/android.jar | sort -V | head -1)
 TC=$(ls -d "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/* | head -1)/bin
-VERSION=${VERSION:-1.0}; CODE=${CODE:-1}
+CWV=${VERSION:+-DCW_VERSION="\"$VERSION\""}; VERSION=${VERSION:-1.0}; CODE=${CODE:-1}
 rm -rf android-out && mkdir -p android-out/gen android-out/classes android-out/dex
 
 for pair in arm64-v8a:aarch64-linux-android26 armeabi-v7a:armv7a-linux-androideabi26 x86_64:x86_64-linux-android26; do
     abi=${pair%:*}; t=${pair#*:}
     mkdir -p "android-out/lib/$abi"
-    "$TC/clang" --target="$t" -O3 -shared -fPIC -Wno-comment -Isrc android/main_android.c src/frames_data.c src/art_blobs.c src/puff.c \
-        -lm -Wl,-z,max-page-size=16384 -s -o "android-out/lib/$abi/libclockwise.so"
+    "$TC/clang" --target="$t" -O3 -shared -fPIC -Wno-comment $CWV -Isrc android/main_android.c src/frames_data.c src/art_blobs.c src/puff.c \
+        -lm -Wl,-z,max-page-size=16384 -s -o "android-out/lib/$abi/libclockwise.so" &
 done
+wait
+for abi in arm64-v8a armeabi-v7a x86_64; do [ -f "android-out/lib/$abi/libclockwise.so" ] || { echo "the $abi version did not build"; exit 1; }; done
 
 "$BT/aapt2" compile --dir android/res -o android-out/res.zip
 "$BT/aapt2" link -I "$JAR" --manifest android/AndroidManifest.xml --min-sdk-version 26 --target-sdk-version 34 \

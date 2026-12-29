@@ -1,98 +1,136 @@
 package mod.clockwise;
 
+import android.Manifest;
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.util.Base64;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import android.content.Intent;
-import android.net.Uri;
+import android.content.pm.PackageManager;
 import android.os.Build;
-import android.os.Bundle;
+import android.os.PowerManager;
 import android.provider.Settings;
-import android.view.Gravity;
-import android.widget.Button;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
-import android.widget.TextView;
-import android.widget.Toast;
+import org.json.JSONException;
+import org.json.JSONObject;
+import android.os.Bundle;
+import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.net.Uri;
+import android.util.Log;
 
-/** The only screen: ask for the permission, start the pets, send them home. */
+/** The app's only screen: the same page every version of Clockwise shows (ui/studio.html), plus the permissions. */
 public class MainActivity extends Activity {
-    private Button start;
+    private WebView web;
+    private ValueCallback<Uri[]> picking;
+    private boolean asked;
+    static MainActivity open;           // while it is in front
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setGravity(Gravity.CENTER_HORIZONTAL);
-        int pad = (int) (24 * getResources().getDisplayMetrics().density);
-        box.setPadding(pad, pad * 2, pad, pad);
-        TextView text = new TextView(this);
-        text.setText("Clockwise & family\n\nClockwise is by Cici. This is a mod of it.\n\n"
-                + "Drag and throw a pet with your finger. Tap to poke. Double tap, press and hold "
-                + "or right-click for the menu.\n\n"
-                + "On Samsung DeX, open this app on the monitor and the pets appear there.\n");
-        text.setTextSize(16);
-        box.addView(text);
-        start = new Button(this);
-        start.setOnClickListener(v -> go());
-        box.addView(start);
-        Button studio = new Button(this);
-        studio.setText("Settings and character creator");
-        studio.setOnClickListener(v -> { if (ready()) startActivity(new Intent(this, StudioActivity.class)); });
-        box.addView(studio);
-        Button settings = new Button(this);
-        settings.setText("Friends and settings");
-        settings.setOnClickListener(v -> { if (ready()) Overlay.settings(this); });
-        box.addView(settings);
-        Button each = new Button(this);
-        each.setText("Pick a pet (actions, accessories)");
-        each.setOnClickListener(v -> { if (ready()) Overlay.pets(this); });
-        box.addView(each);
-        TextView note = new TextView(this);
-        note.setText("\nPets are a little see-through. To make them solid, turn on \"Clockwise solid pets\" in "
-                + "Accessibility settings, then send everyone home and press Start. It does not read your screen. "
-                + "If Android says the setting is restricted: App info, the three dots, Allow restricted settings.");
-        box.addView(note);
-        Button solid = new Button(this);
-        solid.setText("Accessibility settings");
-        solid.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
-        box.addView(solid);
-        Button numbers = new Button(this);
-        numbers.setText("Show or hide speed numbers");
-        numbers.setOnClickListener(v -> {
-            boolean on = !getSharedPreferences("app", 0).getBoolean("speed", false);
-            getSharedPreferences("app", 0).edit().putBoolean("speed", on).apply();
-            Overlay.showSpeed = on;
+        web = new WebView(this);
+        web.setBackgroundColor(0xff1c1c1c);
+        web.getSettings().setJavaScriptEnabled(true);
+        web.getSettings().setAllowFileAccess(false);
+        web.setWebViewClient(new WebViewClient() {          // only our own page, nowhere else
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return true; }
         });
-        box.addView(numbers);
-        Button stop = new Button(this);
-        stop.setText("Send everyone home");
-        stop.setOnClickListener(v -> stopService(new Intent(this, PetService.class)));
-        box.addView(stop);
-        ScrollView scroll = new ScrollView(this);
-        scroll.addView(box);
-        setContentView(scroll);
-        if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[] { "android.permission.POST_NOTIFICATIONS" }, 1);
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> done, FileChooserParams p) {
+                if (picking != null) picking.onReceiveValue(null);
+                picking = done;
+                try { startActivityForResult(p.createIntent(), 1); }
+                catch (Exception e) { picking = null; return false; }
+                return true;
+            }
+        });
+        web.addJavascriptInterface(new Object() {
+            @JavascriptInterface public void post(int id, String request) {
+                runOnUiThread(() -> {
+                    if (web == null) return;
+                    String word = request.split("[ \n]", 2)[0];
+                    boolean mine = word.equals("android") || word.equals("perm") || word.equals("start") || word.equals("stop") || word.equals("speed");
+                    if (!mine && !Overlay.running()) return;
+                    if (!word.equals("android")) Log.i("Clockwise", "studio " + word);
+                    String reply = mine ? own(request) : request.equals("paste") ? "{data:'" + clipboard() + "'}" : Overlay.studio(request);
+                    web.evaluateJavascript("cwReply(" + id + "," + reply + ")", null);
+                });
+            }
+        }, "cwAndroid");
+        setContentView(web);
+        web.loadDataWithBaseURL("https://clockwise.invalid/", Overlay.studio("html"), "text/html", "utf-8", null);
     }
 
     @Override protected void onResume() {
         super.onResume();
-        start.setText(Settings.canDrawOverlays(this) ? "Start" : "Allow \"Display over other apps\"");
+        open = this;
+        if (!asked && Settings.canDrawOverlays(this)) { asked = true; start(); }     // opening the app brings them out
     }
 
-    private boolean ready() {
-        if (Overlay.running()) return true;
-        Toast.makeText(this, "Press Start first", Toast.LENGTH_SHORT).show();
-        return false;
+    @Override protected void onPause() { if (open == this) open = null; super.onPause(); }
+
+    private void start() {
+        if (Overlay.running() || !Settings.canDrawOverlays(this)) return;
+        startForegroundService(new Intent(this, PetService.class).putExtra("display", getWindowManager().getDefaultDisplay().getDisplayId()));
     }
 
-    @Override protected void onPause() { super.onPause(); if (Overlay.running()) Overlay.left(); }
-
-    private void go() {
-        if (!Settings.canDrawOverlays(this)) {
-            startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
-            return;
-        }
-        Intent i = new Intent(this, PetService.class);
-        i.putExtra("display", getWindowManager().getDefaultDisplay().getDisplayId());
-        startForegroundService(i);
+    /** What the page asks the app itself: the permissions, start and stop. Always answers with how things are. */
+    private String own(String request) {
+        try {
+            switch (request) {
+                case "start": start(); break;
+                case "stop": finishAndRemoveTask(); stopService(new Intent(this, PetService.class)); break;
+                case "speed": Overlay.showSpeed = !speed(); getSharedPreferences("app", 0).edit().putBoolean("speed", Overlay.showSpeed).apply(); break;
+                case "perm overlay": asked = false; go(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, true); break;
+                case "perm access": go(Settings.ACTION_ACCESSIBILITY_SETTINGS, false); break;
+                case "perm battery": go(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, true); break;
+                case "perm notif":
+                    boolean before = getSharedPreferences("app", 0).getBoolean("notif", false);
+                    if (Build.VERSION.SDK_INT >= 33 && (!before || shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS))) {
+                        getSharedPreferences("app", 0).edit().putBoolean("notif", true).apply();
+                        requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, 2);
+                    } else startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+                    break;
+                default:
+            }
+            return new JSONObject().put("overlay", Settings.canDrawOverlays(this)).put("running", Overlay.running())
+                    .put("notif", Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
+                    .put("access", SmoothService.instance != null).put("speed", speed())
+                    .put("battery", getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName())).toString();
+        } catch (JSONException e) { return "{}"; }
     }
+
+    private boolean speed() { return getSharedPreferences("app", 0).getBoolean("speed", false); }
+
+    private void go(String action, boolean us) {
+        try { startActivity(us ? new Intent(action, Uri.parse("package:" + getPackageName())) : new Intent(action)); }
+        catch (Exception e) { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); }
+    }
+
+    /** The picture on the clipboard, base64 encoded, or nothing. */
+    private String clipboard() {
+        try {
+            ClipData clip = ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).getPrimaryClip();
+            Uri uri = clip == null ? null : clip.getItemAt(0).getUri();
+            if (uri == null) return "";
+            try (InputStream in = getContentResolver().openInputStream(uri)) {
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                byte[] b = new byte[65536];
+                for (int n; (n = in.read(b)) > 0 && out.size() < 20_000_000; ) out.write(b, 0, n);
+                return Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
+            }
+        } catch (Exception e) { return ""; }
+    }
+
+    @Override protected void onActivityResult(int code, int result, Intent data) {
+        if (picking != null) picking.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
+        picking = null;
+    }
+
+    @Override protected void onDestroy() { if (web != null) { web.destroy(); web = null; } super.onDestroy(); }
 }

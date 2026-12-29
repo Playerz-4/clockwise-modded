@@ -19,9 +19,9 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 # shellcheck disable=SC2086
-clang $ARCHFLAGS -O2 -std=gnu11 -fobjc-arc -Isrc \
+clang $ARCHFLAGS -O2 -std=gnu11 -fobjc-arc -Isrc ${VERSION:+-DCW_VERSION="\"$VERSION\""} \
     src/main_macos.m src/frames_data.c src/art_blobs.c src/puff.c \
-    -framework Cocoa -framework QuartzCore -framework WebKit \
+    -framework Cocoa -framework QuartzCore -framework WebKit -framework UserNotifications -framework Carbon \
     -o "$APP/Contents/MacOS/Clockwise"
 
 # the settings window (Rust, egui). Without cargo the app still works and shows the web page instead.

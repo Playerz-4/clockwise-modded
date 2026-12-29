@@ -16,7 +16,7 @@ impl Shots {
     }
 
     pub fn step(&mut self, app: &mut App, ctx: &egui::Context) {
-        const PAGES: [(&str, Tab, usize); 8] = [("friends", Tab::Friends, 0), ("general", Tab::General, 0), ("play", Tab::Play, 0),
+        const PAGES: [(&str, Tab, usize); 13] = [("tut1", Tab::Ai, 1), ("tut10", Tab::Ai, 10), ("ai", Tab::Ai, 0), ("updates", Tab::Updates, 0), ("credits", Tab::Credits, 0), ("friends", Tab::Friends, 0), ("general", Tab::General, 0), ("play", Tab::Play, 0),
             ("physics", Tab::Physics, 0), ("gallery", Tab::Gallery, 0), ("parts", Tab::Creator, 0), ("pose", Tab::Creator, 1), ("lines", Tab::Creator, 2)];
         ctx.request_repaint();
         if app.state.is_null() || app.faces.is_empty() {
@@ -43,6 +43,10 @@ impl Shots {
         let (_, tab, step) = PAGES[self.page];
         if self.frames == 0 {
             app.tab = tab;
+            app.ai.tut = None;
+            if tab == Tab::Ai && step > 0 {
+                crate::ai::open_slide(app, step as i64);
+            }
             if tab == Tab::Creator {
                 let sheet = std::env::var_os("CLOCKWISE_SHOT_SHEET").and_then(|p| std::fs::read(p).ok()).and_then(|d| crate::art::decode(&d));
                 if step == 0 {
@@ -54,6 +58,10 @@ impl Shots {
                 }
                 app.creator.demo(step, if step == 0 { sheet } else { None });
             }
+        }
+        if app.ai.tut.is_some_and(|n| !app.ai.ready(n)) {
+            self.frames = 1;
+            return;
         }
         self.frames += 1;
         if self.frames == 20 {
