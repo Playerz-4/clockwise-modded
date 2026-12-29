@@ -3,16 +3,39 @@
 #pragma once
 enum { MV_LEAP, MV_RUNUP, MV_HOPS, MV_WALLKICK, MV_FLIP, MV_SKYDIVE, MV_ZOOM, MV_BALLOON, MV_GRAPPLE, MV_CANNONBALL, MV_PINBALL, MV_MISS, MV_CLIMB,
        MV_LOOP, MV_POGO, MV_MOONWALK, MV_CREEP, MV_COUNT, MV_FLY /* only Kai: see aim_go */ };
-enum { SG_ARC, SG_LINE, SG_RUN, SG_DRIFT, SG_WAIT, SG_CIRCLE, SG_CLIMB, SG_ROPE };
+enum { SG_ARC, SG_LINE, SG_RUN, SG_DRIFT, SG_WAIT, SG_CIRCLE, SG_CLIMB, SG_ROPE, SG_PRESS };
 typedef struct { int k; double x, y, d, spin; const wchar_t *say; int back; } Seg;
 /* on: 1 on his way, 2 arrived. feet: (x,y) is where his feet go, and he stays there (others can stand on him) until on is 0;
-   otherwise it is where his hand hits, and he drops off */
-static struct { int on, feet, n, i, rope, wings; double x, y, fx, fy, sx, sy; Seg s[14]; } g_aim[WHO_COUNT];
+   otherwise it is where his fingertip goes: he ends next to it, pulls his arm back and presses (hit), and drops off */
+static struct { int on, feet, n, i, rope, wings, dir, rk, stood, hit, pose; double x, y, fx, fy, sx, sy; Seg s[15]; } g_aim[WHO_COUNT];
 
 static void aim_wings_out(Pet *p);                       /* uniques.h */
+#define PRESS_D 0.6                                      /* one press, and when in it the finger arrives */
+#define PRESS_HIT 0.4
+/* where his feet have to be, which way he looks and which of the XF_REACH poses, so that his fingertip is on (x,y) */
+static void aim_reach(Pet *p, double x, double y, double *fx, double *fy)
+{
+    int w = p->who, dir = fabs(x - p->px) > 4 ? (x > p->px ? 1 : -1) : p->facing > 0 ? 1 : -1;
+    double L = p->work_l + 20 * p->s, R = p->work_r - 20 * p->s;
+    for (int turn = 0; ; turn++) {
+        int fi = dir > 0, mid = XF_REACH(4, 1), k = 4, stood = 0; need_frame(p, fi, mid);
+        double *h = p->xhand[fi][mid - F_COUNT], (*J)[2] = p->jnt[4 + fi], jy = J[limb_joint(L_ARM_FAR)][1], len = hypot(h[0] - J[limb_joint(L_ARM_FAR)][0], h[1] - jy);
+        if (!FS(p)->rigid && p->lay[4 + fi][L_TORSO]) {
+            double fl = p->work_b - frame_low(p, F_STAND) - as_y(p) + jy, best = 1e9;          /* his shoulder, when he stands on the floor */
+            for (int i = 0; i < RC_AIR; i++) { double d = fabs(fl + len * cos(reach_deg(i) * M_PI / 180) - y); if (d < best) { best = d; k = i; } }
+            stood = best < 5 * p->s;
+            if (!stood) k = y < fl ? RC_AIR + rnd(0, 1) : RC_LOW;
+        }
+        int fr = XF_REACH(k, 1); need_frame(p, fi, fr); need_frame(p, fi, fr - 1); h = p->xhand[fi][fr - F_COUNT];
+        *fx = x - (h[0] - as_x(p)); *fy = y - (h[1] - as_y(p));
+        g_aim[w].dir = dir; g_aim[w].rk = k; g_aim[w].stood = stood || k == RC_LOW;
+        if (turn || (*fx >= L && *fx <= R)) return;
+        dir = -dir;                                      /* no room on this side of it */
+    }
+}
 static void aim_seg(int who, int k, double x, double y, double d, double spin, const wchar_t *say_)
 {
-    if (g_aim[who].n >= 14) return;
+    if (g_aim[who].n >= 14 + (k == SG_PRESS)) return;
     Seg *q = &g_aim[who].s[g_aim[who].n++];
     q->k = k; q->x = x; q->y = y; q->d = d < 0.05 ? 0.05 : d; q->spin = spin; q->say = say_; q->back = 0;
 }
@@ -25,13 +48,14 @@ static int aim_go(Pet *p, double x, double y, int feet, int mv)
     end_inter(p);
     if (fabs(x - p->px) > 4) p->facing = x < p->px ? -1 : 1;
     double tx = x, ty = y, x0 = p->px, y0 = p->py;
-    if (!feet) cg_feet_for(p, (int)x, (int)y, &tx, &ty);
-    if (ty > floor_) ty = floor_;
     memset(&g_aim[w], 0, sizeof g_aim[w]);
+    if (!feet) aim_reach(p, x, y, &tx, &ty); else if (ty > floor_) ty = floor_;
+    int stood = !feet && g_aim[w].stood;
     g_aim[w].on = 1; g_aim[w].feet = feet; g_aim[w].x = x; g_aim[w].y = y; g_aim[w].fx = tx; g_aim[w].fy = ty; g_aim[w].sx = x0; g_aim[w].sy = y0;
     double dx = fabs(tx - x0), up = y0 - ty, fly = 0.45 + dx / 1800.0 + (up > 500 ? 0.12 : 0), rs = 620 * s;       /* rs: px a second at a run */
     double H = stand_height(p), side = tx > (L + R) / 2 ? R : L, other = side == R ? L : R, sg = tx < x0 ? -1 : 1;
     if (!low && (mv == MV_RUNUP || mv == MV_HOPS || mv == MV_MISS || mv == MV_CLIMB || mv == MV_POGO || mv == MV_MOONWALK || mv == MV_CREEP)) mv = MV_FLIP;
+    if (stood && low && (mv == MV_LEAP || (mv != MV_MOONWALK && mv != MV_CREEP && rnd(0, 99) < 55))) mv = MV_COUNT;          /* it is right there: he just walks up to it */
     if (w == WHO_KAI && !feet && mv != MV_LEAP && mv != MV_ZOOM && rnd(0, 99) < 45) mv = MV_FLY;
 #define SEG(k, x, y, d, spin, t) aim_seg(w, k, x, y, d, spin, t)
     switch (mv) {
@@ -92,8 +116,10 @@ static int aim_go(Pet *p, double x, double y, int feet, int mv)
         for (int i = 0; i < 3; i++) { double b = x0 + (tx - x0) * (i + 1) / 3; SEG(SG_RUN, b, floor_, fabs(b - a) / rs, 0, i == 2 ? L"shhh..." : NULL); SEG(SG_WAIT, b, floor_, 0.22, 0, NULL); a = b; }
         SEG(SG_ARC, tx, ty, 0.45, 0, L"GOTCHA!"); break; }
     case MV_FLY: g_aim[w].wings = 1; SEG(SG_WAIT, x0, y0, 0.25, 0, L"wings!"); SEG(SG_DRIFT, tx, ty, 0.9 + hypot(dx, up) / 1100, 0, NULL); break;
+    case MV_COUNT: if (fabs(tx - x0) > 4) SEG(SG_RUN, tx, floor_, fabs(tx - x0) / (rs * 0.6), 0, NULL); break;
     default: SEG(SG_WAIT, x0, y0, 0.2, 0, NULL); SEG(SG_ARC, tx, ty, fly, 0, NULL); break;
     }
+    if (!feet) SEG(SG_PRESS, tx, ty, PRESS_D, 0, NULL);
 #undef SEG
     p->cg = 2; p->cg_mode = 0; p->cg_ph = 4; p->cg_t = 0; p->plat = 0; p->hop = 0;
     p->walk_follow = 0; p->walk_to = -1; p->pending = 0; p->run_t = 0; p->angvel = 0;
@@ -114,7 +140,7 @@ static void aim_frame(Pet *p)
 {
     int w = p->who;
     if (!g_aim[w].on) { aim_drop(p, rnd(-60, 60), 0); return; }                  /* let go (or called off on the way) */
-    if (g_aim[w].on == 2) { p->frame = F_STAND; return; }                        /* part of a stack */
+    if (g_aim[w].on == 2) { p->frame = g_aim[w].pose ? g_aim[w].pose : F_STAND; return; }                        /* part of a stack, or drawing */
     Seg *q = &g_aim[w].s[g_aim[w].i];
     double x0 = g_aim[w].sx, y0 = g_aim[w].sy, g = GRAV * TPS * TPS, X = x0, Y = y0, H = stand_height(p);
     if (p->cg_t == 0) { if (q->say) say(p, q->say, 40); if (q->k != SG_WAIT && q->k != SG_ROPE && fabs(q->x - x0) > 4) p->facing = (q->x < x0) == !q->back ? -1 : 1; }
@@ -131,6 +157,11 @@ static void aim_frame(Pet *p)
     case SG_CLIMB: { double st = floor(u * 9) / 9, in = (u * 9 - floor(u * 9)) * 2; if (in > 1) in = 1;           /* hand over hand */
         X = q->x; Y = y0 + (q->y - y0) * (st + in / 9); p->angle = (((int)(u * 9)) & 1 ? 0.12 : -0.12) * (u < 1); break; }
     case SG_ROPE: p->frame = F_WAVE0; break;
+    case SG_PRESS: {                                     /* arm back, and a poke that lands exactly on it */
+        double in = clampd((u - 0.24) / (PRESS_HIT - 0.24), 0, 1); p->facing = g_aim[w].dir;
+        X = q->x - p->facing * 7 * p->s * (1 - in * in); Y = q->y; p->frame = XF_REACH(g_aim[w].rk, u >= 0.27);
+        if (u >= PRESS_HIT) g_aim[w].hit = 1;
+        break; }
     }
     if (q->k == SG_ARC && q->spin) p->angle = -u * 2 * M_PI * q->spin * p->facing;
     if (p->angle != 0) { X += H / 2 * sin(p->angle); Y += H / 2 * (cos(p->angle) - 1); }              /* turns about his middle, not his feet */
@@ -146,6 +177,6 @@ static void aim_frame(Pet *p)
     if (++g_aim[w].i < g_aim[w].n) { g_aim[w].sx = q->x; g_aim[w].sy = q->y; p->cg_t = 0; return; }
     g_aim[w].rope = 0;
     if (g_aim[w].feet) { g_aim[w].on = 2; p->frame = F_STAND; return; }
-    aim_drop(p, (q->x - x0) / q->d * 0.12, -160);
-    g_aim[w].on = 2;
+    if (g_aim[w].stood) { g_aim[w].on = 0; p->cg = 0; p->plat = 0; p->hop = 0; p->py = p->work_b - frame_low(p, F_STAND); set_state(p, ST_STAND, 50); p->frame = F_STAND; }
+    else { aim_drop(p, 0, -90); p->hop_soft = 2; }
 }

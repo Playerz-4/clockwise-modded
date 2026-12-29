@@ -226,6 +226,7 @@ static void ai_say(Pet *p, const char *t)
     if (n >= 176) wcscpy(w + 175, L"...");
     if (p && n) ai_sayw(p, w);
 }
+static void ai_helpers_go(int but) { for (int i = 0; i < WHO_COUNT; i++) if (i != but) g_aim[i].on = 0; g_ai.nhelp = 0; }
 static void ai_let_go(void) { for (int i = 0; i < WHO_COUNT; i++) g_aim[i].on = 0; g_ai.nhelp = 0; }
 static void ai_end(void) { if (g_ai.pen) { plat_ai_pen(PEN_UP, g_ai.at_x, g_ai.at_y); g_ai.pen = 0; } g_ai.phase = AP_IDLE; g_ai.pa = -1; g_ai.nact = g_ai.at = 0; ai_let_go(); }
 static void ai_fail(const char *why) { ai_end(); if (!g_ai.chatter) { snprintf(g_ai.note, sizeof g_ai.note, "%s", why); ai_say(ai_pet(), "my brain isn't answering..."); } }
@@ -636,7 +637,7 @@ static int ai_click(Pet *p, int n, double x, double y)
             if (t == 1) ai_ready(p);
             Pet *o = NULL; if (t > 40) for (int i = 0; i < WHO_COUNT; i++) if (ai_free(&g_pets[i])) o = &g_pets[i];
             if (o) { g_ai.team = TM_RELAY; g_ai.doer = o->who; g_ai.nhelp = 0; g_ai.sub = 3; g_ai.t0 = g_tick; say(o, L"i got this one", 45); aim_go(o, x, y, 0, ai_solo(o, y)); return 0; }
-            if (t > 90) { plat_ai_click(n, (int)x, (int)y); g_ai.sub = 4; g_ai.t0 = g_tick; } return 0; }
+            if (t > 220) { plat_ai_click(n, (int)x, (int)y); g_ai.sub = 4; g_ai.t0 = g_tick; } return 0; }
         int f[WHO_COUNT], nf = 0;
         for (int i = 0; i < WHO_COUNT; i++) { Pet *o = &g_pets[i]; if (o != p && ai_free(o) && !o->plat && !p->plat && o->work_l == p->work_l && o->work_b == p->work_b) f[nf++] = i; }
         for (int i = nf - 1; i > 0; i--) { int j = rnd(0, i), q = f[i]; f[i] = f[j]; f[j] = q; }
@@ -676,9 +677,9 @@ static int ai_click(Pet *p, int n, double x, double y)
         if (g_aim[p->who].on == 2 || t > 100) { g_ai.sub = 3; g_ai.t0 = g_tick; aim_go(p, x, y, 0, g_ai.team == TM_BOOST ? MV_FLIP : MV_LEAP); }
         return 0;
     case 3:
-        if (g_aim[d->who].on == 1 && d->st == ST_CARRY && t < 9 * TPS) return 0;
-        plat_ai_click(n, (int)x, (int)y);
-        ai_let_go();
+        if (g_aim[d->who].on == 1 && d->st == ST_CARRY && !g_aim[d->who].hit && t < 9 * TPS) return 0;
+        plat_ai_click(n, (int)x, (int)y);              /* his finger is on it. He keeps it there for a moment */
+        ai_helpers_go(d->who);
         g_ai.sub = 4; g_ai.t0 = g_tick;
         return 0;
     default: if (g_ai.at + 1 < g_ai.nact && g_ai.act[g_ai.at + 1].after >= 0) return 1;       /* the next one is timed from this click */
@@ -689,6 +690,13 @@ static int ai_click(Pet *p, int n, double x, double y)
 static int ai_timed(Pet *p, int n, double x, double y, int after, int times)
 {
     double due = after / (double)TICK_MS; int t = (int)(g_tick - g_ai.t0);
+    Pet *on = g_ai.doer >= 0 && g_ai.doer < WHO_COUNT ? &g_pets[g_ai.doer] : NULL;
+    if (!g_ai.sub && on && g_aim[on->who].on == 1 && g_aim[on->who].hit && on->st == ST_CARRY && due < 1.2 * TPS && fabs(g_aim[on->who].x - x) < 3 && fabs(g_aim[on->who].y - y) < 3) {
+        double h = due * TICK_MS / 1000.0; Seg *q = &g_aim[on->who].s[g_aim[on->who].i];       /* still on it: tap, tap, tap */
+        if (h >= PRESS_D * PRESS_HIT) { q->d = PRESS_D; on->cg_t = PRESS_D * PRESS_HIT - h; } else { q->d = fmax(h, 0.05) / PRESS_HIT; on->cg_t = 0.001; }
+        if (on->cg_t < 0.001) on->cg_t = fmin(-0.001, on->cg_t);
+        g_aim[on->who].hit = 0; g_ai.sub = 1;
+    }
     if (!g_ai.sub) {
         double lead = due < 1.2 * TPS ? due : 1.2 * TPS;                   /* waits first if there is long to go */
         if (t >= (int)(due - lead)) {
@@ -697,15 +705,22 @@ static int ai_timed(Pet *p, int n, double x, double y, int after, int times)
             g_ai.doer = d ? d->who : -1;
             if (d && due > 3) {                                            /* quick clicks: straight at it, otherwise any way he likes, at the right speed */
                 aim_go(d, x, y, 0, due < 0.7 * TPS ? (rnd(0, 1) ? MV_ZOOM : MV_LEAP) : ai_solo(d, y));
-                double sum = 0; for (int i = 0; i < g_aim[d->who].n; i++) sum += g_aim[d->who].s[i].d;
-                if (sum > 0) for (int i = 0; i < g_aim[d->who].n; i++) g_aim[d->who].s[i].d *= (due - t) * TICK_MS / 1000.0 / sum;
+                int m = g_aim[d->who].n - 1; double sum = 0, all = (due - t) * TICK_MS / 1000.0, c = fmin(PRESS_D * PRESS_HIT, all * 0.4);       /* the last one is the press */
+                for (int i = 0; i < m; i++) sum += g_aim[d->who].s[i].d;
+                if (sum > 0) for (int i = 0; i < m; i++) g_aim[d->who].s[i].d *= (all - c) / sum;
+                else c = all;
+                if (m >= 0) g_aim[d->who].s[m].d = c / PRESS_HIT;
             }
             g_ai.sub = 1;
         }
     }
     if (t < (int)(due + 0.5)) return 0;
     plat_ai_click(n, (int)x, (int)y);
-    if (g_ai.doer >= 0) { Pet *d = &g_pets[g_ai.doer]; if (g_aim[d->who].on == 1 && d->st == ST_CARRY) aim_drop(d, 0, -160); g_aim[d->who].on = 0; }
+    if (g_ai.doer >= 0) {                                /* (his finger is on it, and stays there a moment; if he is late, he lets it be) */
+        int w = g_ai.doer; Seg *q = &g_aim[w].s[g_aim[w].i];
+        if (g_aim[w].on == 1 && g_pets[w].st == ST_CARRY && q->k == SG_PRESS) { g_aim[w].hit = 1; if (g_pets[w].cg_t < q->d * PRESS_HIT) g_pets[w].cg_t = q->d * PRESS_HIT; if (q->d < PRESS_D && g_ai.reps + 1 >= times) { q->d = PRESS_D; g_pets[w].cg_t = PRESS_D * PRESS_HIT; } }
+        else { if (g_aim[w].on == 1 && g_pets[w].st == ST_CARRY) aim_drop(&g_pets[w], 0, -160); g_aim[w].on = 0; }
+    }
     g_ai.sub = 0; g_ai.t0 = g_tick;
     return ++g_ai.reps >= times;
 }
@@ -757,7 +772,7 @@ static int ai_type(Pet *p, const char *text)
     }
     return 0;
 }
-/* drawing: he skates along every line, and the pen is at his feet. 1 = finished */
+/* drawing: he floats along every line with the pen in his hand. 1 = finished */
 static int ai_draw(Pet *p, int first, int count)
 {
     int t = (int)(g_tick - g_ai.t0), x, y;
@@ -796,7 +811,10 @@ static int ai_draw(Pet *p, int first, int count)
             else { double ax = nx - g_ai.pt[k - 1].x, ay = ny - g_ai.pt[k - 1].y, bx = g_ai.pt[k + 1].x - nx, by = g_ai.pt[k + 1].y - ny; if (ax * bx + ay * by < 0.85 * hypot(ax, ay) * hypot(bx, by)) g_ai.pen_wait = 2; }
         }
     }
-    if (g_aim[p->who].on == 2 && p->st == ST_CARRY) { if (abs(g_ai.at_x - (int)p->px) > 6) p->facing = g_ai.at_x < p->px ? -1 : 1; p->px = g_ai.at_x; p->py = g_ai.at_y; }
+    if (g_aim[p->who].on == 2 && p->st == ST_CARRY) {
+        int fr = XF_REACH(3, 1), fi = p->facing > 0; need_frame(p, fi, fr);
+        g_aim[p->who].pose = p->frame = fr; p->px = g_ai.at_x - (p->xhand[fi][fr - F_COUNT][0] - as_x(p)); p->py = g_ai.at_y - (p->xhand[fi][fr - F_COUNT][1] - as_y(p));
+    }
     return 0;
 }
 /* everyone on top of each other, just because */
@@ -869,7 +887,7 @@ static void ai_do(void)
             g_ai.t0 = g_tick; g_ai.sub = 1;
             if (e && ai_free(p) && rnd(0, 2)) { aim_go(p, e->x + e->w / 2.0, e->y + e->h / 2.0, 0, WAY[rnd(0, 3)]); return; }
         }
-        if (g_ai.sub == 1) { if (g_aim[p->who].on == 1 && p->st == ST_CARRY && t < 4 * TPS) return; plat_ai_key(g_ai.act[g_ai.at].t); ai_let_go(); if (ai_free(p)) p->hop = -13 * p->s; g_ai.sub = 2; g_ai.t0 = g_tick; }
+        if (g_ai.sub == 1) { if (g_aim[p->who].on == 1 && p->st == ST_CARRY && !g_aim[p->who].hit && t < 4 * TPS) return; plat_ai_key(g_ai.act[g_ai.at].t); ai_helpers_go(p->who); if (ai_free(p)) p->hop = -13 * p->s; g_ai.sub = 2; g_ai.t0 = g_tick; }
         else next = t > 15;
         break;
     default: {

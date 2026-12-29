@@ -132,10 +132,14 @@ enum { ST_STAND, ST_WALK, ST_SIT, ST_FALL, ST_LAND, ST_DRAG, ST_WAVE, ST_SURPRIS
    with one arm raised. They keep the head and torso of the standing pose, so head / joint tables are the standing ones. */
 enum { AN_CLAP, AN_CHEER, AN_BALANCE, AN_JACKS, AN_POINT, AN_DAB, AN_FLEX, AN_KICK, AN_PUNCH, AN_SHRUG, AN_GUITAR, AN_MARCH, AN_STRETCH, AN_DISCO, AN_SNEEZE, AN_SHIVER, AN_PULL, AN_SWING, AN_HOLD, AN_SIP, AN_BROOM, AN_BOP, AN_BOP2, AN_THINK, AN_COUNT };
 #define AN_IDLE AN_SNEEZE            /* the ones before this are also done just for fun */
-#define XF_COUNT (23 + AN_COUNT * 2)
+/* pressing something: 0..RC_AIR-1 on his feet with the arm 30, 45, 60 ... degrees up, then hanging in the air, then squatting for something low.
+   Two of each: the arm pulled back, and the finger on it */
+enum { RC_AIR = 10, RC_LOW = 12, RC_COUNT };
+#define XF_COUNT (23 + AN_COUNT * 2 + RC_COUNT * 2)
 #define NF (F_COUNT + XF_COUNT)
 enum { XF_LEAP = F_COUNT, XF_RUN0, XF_CONGA0 = XF_RUN0 + 6, XF_SPRINT0 = XF_CONGA0 + 8, XF_ANIM0 = XF_SPRINT0 + 8 };
 #define XF_ANIM(a, f) (XF_ANIM0 + (a) * 2 + (f))
+#define XF_REACH(k, out) (XF_ANIM0 + (AN_COUNT + (k)) * 2 + (out))
 #define TBL(fr) ((fr) >= F_COUNT ? F_STAND : (fr))
 enum { IT_NONE, IT_TALK, IT_HUG, IT_TAG, IT_COMFORT, IT_WAVE, IT_MOURN };
 enum { SLOT_HEAD, SLOT_FACE, SLOT_NECK, SLOT_COUNT };
@@ -884,6 +888,7 @@ static void xf_draw(uint32_t *out, int fw, int fh, const uint32_t *src, Xf m, do
         out[(size_t)y * fw + x] = v;
     }
 }
+static int g_xarm = L_ARM_NEAR;                          /* whose hand goes into xhand */
 static void compose_bent(Pet *p, int fi, int xf, const BentPose *b)
 {
     int fw = p->fw, fh = p->fh, f = 4 + fi; double d = fi ? 1 : -1, R = M_PI / 180;
@@ -904,7 +909,7 @@ static void compose_bent(Pet *p, int fi, int xf, const BentPose *b)
         Xf up = xf_turn(arm ? body : id, -d * (a_up + (arm ? b->lean : 0)) * R, jx, jy), lo = xf_turn(up, -d * a_lo * R, jx + ux * m, jy + uy * m);
         if (arm) { xf_draw(out, fw, fh, src, up, jx, jy, ux, uy, -1e9, m + lap); xf_draw(out, fw, fh, src, lo, jx, jy, ux, uy, m - lap, 1e9); }
         else     { xf_draw(out, fw, fh, src, lo, jx, jy, ux, uy, m - lap, 1e9); xf_draw(out, fw, fh, src, up, jx, jy, ux, uy, -1e9, m + lap); }
-        if (l == L_ARM_NEAR) { p->xhand[fi][xf][0] = lo.c * tx - lo.s * ty + lo.x; p->xhand[fi][xf][1] = lo.s * tx + lo.c * ty + lo.y; }
+        if (l == g_xarm) { p->xhand[fi][xf][0] = lo.c * tx - lo.s * ty + lo.x; p->xhand[fi][xf][1] = lo.s * tx + lo.c * ty + lo.y; }
     }
     cw_rim(out, fw, fh);
     p->frm[fi][F_COUNT + xf] = out;
@@ -913,6 +918,16 @@ static void build_extra_frames(Pet *p)          /* forget them all: need_frame d
 {
     for (int f = 0; f < 2; f++)
         for (int i = F_COUNT; i < NF; i++) { free(p->frm[f][i]); p->frm[f][i] = NULL; rb_free(&p->shp[f][i]); p->low[f][i] = 0; }
+}
+static double reach_deg(int k) { return k < RC_AIR ? 30 + 15 * k : k < RC_LOW ? 122 + 26 * (k - RC_AIR) : 40; }
+static void compose_reach(Pet *p, int fi, int x, int k, int out)
+{
+    double a = reach_deg(k); BentPose b = { out ? 3 : -4, k == RC_LOW ? 14 : a > 90 ? -10 : 0, { a, -12 }, { 0, 14 }, { 0, 0 }, { 0, 0 } };
+    if (!out) { b.arm_up[0] = a - 62; b.arm_lo[0] = 104; }
+    if (k >= RC_AIR && k < RC_LOW) { b.leg_up[0] = 24; b.leg_lo[0] = -44; b.leg_up[1] = -8; b.leg_lo[1] = -26; b.arm_up[1] = -38; }
+    if (k == RC_LOW) { b.lean = out ? 10 : 4; b.leg_up[0] = 74; b.leg_lo[0] = -122; b.leg_up[1] = 62; b.leg_lo[1] = -112; }
+    g_xarm = L_ARM_FAR; compose_bent(p, fi, x, &b); g_xarm = L_ARM_NEAR;               /* the arm on the side he looks to: it reaches past him */
+    if (FS(p)->rigid || !p->lay[4 + fi][L_TORSO]) { p->xhand[fi][x][0] = p->fw * 0.5 + (fi ? 1 : -1) * FS(p)->half_w * p->s; p->xhand[fi][x][1] = CV_GROUND * p->s * 0.62; }       /* no arms: he bumps into it */
 }
 static void need_frame(Pet *p, int fi, int i)
 {
@@ -943,6 +958,7 @@ static void need_frame(Pet *p, int fi, int i)
     else if (x < 7) { double ph = 2 * M_PI * (x - 1) / 6; compose_pose(p, fi, x, 14 + 30 * sin(ph), 205 + 6 * sin(2 * ph), 30 * sin(ph), -30 * sin(ph)); }   /* one hand held up high */
     else if (x < 15) compose_pose(p, fi, x, cg[x - 7][0], cg[x - 7][1], cg[x - 7][2], cg[x - 7][3]);
     else if (x < 23) { double ph = 2 * M_PI * (x - 15) / 8; compose_pose(p, fi, x, -62 * sin(ph) + 18, 62 * sin(ph) + 18, 52 * sin(ph), -52 * sin(ph)); }   /* sprint */
+    else if (x >= 23 + AN_COUNT * 2) { int k = x - 23 - AN_COUNT * 2; compose_reach(p, fi, x, k / 2, k & 1); }
     else if (x >= 23 + AN_BOP * 2) compose_bent(p, fi, x, &bop[x - 23 - AN_BOP * 2]);
     else { int k = (x - 23) / 2, q = (x - 23) % 2; compose_pose(p, fi, x, an[k][q][0], an[k][q][1], an[k][q][2], an[k][q][3]); }
     uint32_t *fr = p->frm[fi][i];
@@ -2070,7 +2086,8 @@ static void fall_frame(Pet *p)
         attach_plat(p, sw, sb);
         p->popping = p->jumping = 0;
         p->py = ground_y(p) - frame_low(p, F_LAND);
-        double hardv = p->hop_soft ? 1800.0 : HARD_LANDING;       /* a hop he chose himself is landed on his feet from higher up */
+        double hardv = p->hop_soft == 2 ? 1e9 : p->hop_soft ? 1800.0 : HARD_LANDING;       /* 2: after pressing something, always, he may have more to do */
+               /* a hop he chose himself is landed on his feet from higher up */
         p->hop_soft = 0;
         if (imp > hardv || fabs(wrap_pi(p->angle)) > 0.45) {
             /* a hard landing: he crumples, topples and tumbles (real rigid-body bounce) */
