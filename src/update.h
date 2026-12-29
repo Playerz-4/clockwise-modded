@@ -17,8 +17,9 @@ static const char *up_version(void);
 static int up_num(const char **s) { int v = 0; while (**s && (**s < '0' || **s > '9')) (*s)++; while (**s >= '0' && **s <= '9') v = v * 10 + *(*s)++ - '0'; return v; }
 static int up_newer(const char *a, const char *b)
 {
+    int a_test = strstr(a, "test") != NULL, b_test = strstr(b, "test") != NULL;
     for (int i = 0; i < 4; i++) { int x = up_num(&a), y = up_num(&b); if (x != y) return x > y; }
-    return 0;
+    return !a_test && b_test;               /* 3.0 is newer than 3.0-test */
 }
 static void up_state(UiStr *u)
 {

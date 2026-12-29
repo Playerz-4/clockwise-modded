@@ -76,7 +76,7 @@ jobs:
               -luser32 -lgdi32 -lshell32 -ldwmapi -lcomdlg32 -lwinmm -lgdiplus -lshcore -lwininet -lws2_32
             cp src/License.rtf License.rtf
             cp studio/target/${arch%:*}-pc-windows-gnullvm/release/clockwise-studio.exe src/ClockwiseStudio.exe
-            wixl --ext ui -D Version="${V:-0.0.1}" -o Clockwise.msi src/app.wxs
+            wixl --ext ui -D Version="${V%-test}" -o Clockwise.msi src/app.wxs
             zip -q Clockwise-windows-installer-$n.zip Clockwise.msi
             rm -f src/Clockwise.exe src/ClockwiseStudio.exe Clockwise.msi License.rtf app_res.o
           done
@@ -305,15 +305,9 @@ jobs:
           Clockwise is by Cici. This is a mod by Trey6383, with more by PrinceSingus.
 
           **New in this version**
-          - Fixed: the second message to a friend failed with "The API said 400"
-          - If the FreeAI model refuses or is slow, another free one there is asked
-          - Everyone ponders, hand on the chin, while the AI is thinking
-          - What a friend answers stays in the bubble until you have read it, instead of being replaced by "you do it!"
-          - They can switch windows for you, minimized ones too ("switch to Notepad"). On Android they can open apps by name
-          - They walk left or right when you say so, and jump as many times as you ask
-          - They no longer click around in Clockwise's own settings window
-          - Dead friends cannot talk, and an answer that arrives late does not bring them back
-          - They leave the window you are using alone, and a window they stretched goes back to its size
+          - What a friend says with Pet AI stays up until you have had time to read it
+          - Friends no longer close or minimize your windows and tabs, unless you ask them to
+          - Builds from between releases say which version they are, and offer the release when it is out
 
           **Downloads** (under Assets below)
           - Windows: `windows-x64.zip`
