@@ -1,7 +1,7 @@
 /* affection_render: draws Affection from their Roblox avatar: long brown hair worn down, a wink and a tongue poking out,
    a black and white frilled maid dress with little bows, white cuffs and long white socks.
    Same skeleton, poses and output as the other tools/_render.m files; writes src/affection_data.h.
-     clang -fobjc-arc -framework Cocoa tools/affection_render.m -o /tmp/affection_render && /tmp/affection_render src/affection_data.h [sheet.png] */
+     sh tools/render.sh affection   (Linux or Mac) */
 #import <Cocoa/Cocoa.h>
 
 #define GW 120

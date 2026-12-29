@@ -1,7 +1,7 @@
 /* badthings_render: draws Does Bad Things Guy from the picture: stooped, short red hair and moustache, a big nose, one dark eye socket, a jaw hanging
    open in an enormous toothy grin, a black T-shirt, brown flared trousers, heavy shoes and a circular saw for a hand.
    Same skeleton, poses and output as the other tools/_render.m files; writes src/badthings_data.h.
-     clang -fobjc-arc -framework Cocoa tools/badthings_render.m -o /tmp/badthings_render && /tmp/badthings_render src/badthings_data.h [sheet.png] */
+     sh tools/render.sh badthings   (Linux or Mac) */
 #import <Cocoa/Cocoa.h>
 
 #define GW 120

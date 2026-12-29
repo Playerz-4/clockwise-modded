@@ -1,7 +1,7 @@
 /* cryogen_render: draws Cryogen from their Roblox avatar: a snow leopard with a wild white mane over the eyes, two huge ears with black
    cuffs, a cat mouth, a black cropped shirt with a paw print, rosettes on the arms and legs, and one long striped sock.
    Same skeleton, poses and output as the other tools/_render.m files; writes src/cryogen_data.h.
-     clang -fobjc-arc -framework Cocoa tools/cryogen_render.m -o /tmp/cryogen_render && /tmp/cryogen_render src/cryogen_data.h [sheet.png] */
+     sh tools/render.sh cryogen   (Linux or Mac) */
 #import <Cocoa/Cocoa.h>
 
 #define GW 120

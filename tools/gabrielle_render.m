@@ -1,7 +1,7 @@
 /* gabrielle_render: draws Gabrielle from the owner's painting: long rabbit ears leaning back, a great sweep of purple hair down one side,
    an unimpressed look, a dusky top with pearly sleeves, a pleated skirt, pale pink stockings and strapped shoes.
    Same skeleton, poses and output as the other tools/_render.m files; writes src/gabrielle_data.h.
-     clang -fobjc-arc -framework Cocoa tools/gabrielle_render.m -o /tmp/gabrielle_render && /tmp/gabrielle_render src/gabrielle_data.h [sheet.png] */
+     sh tools/render.sh gabrielle   (Linux or Mac) */
 #import <Cocoa/Cocoa.h>
 
 #define GW 120

@@ -1,7 +1,7 @@
 /* jason_render: draws Jason Duval from their Roblox avatar: a blocky body turned three-quarters, fluffy pale blue hair,
    black shades, a grin with a sparkle, white earbuds, a lavender "WEAPON PARTY!" top, a silver cross and black trousers.
    Same skeleton, poses and output as the other tools/_render.m files; writes src/jason_data.h.
-     clang -fobjc-arc -framework Cocoa tools/jason_render.m -o /tmp/jason_render && /tmp/jason_render src/jason_data.h [sheet.png] */
+     sh tools/render.sh jason   (Linux or Mac) */
 #import <Cocoa/Cocoa.h>
 
 #define GW 120
@@ -215,13 +215,18 @@ static void draw_torso(const Pose *P, const Skel *s)
     CGContextRestoreGState(C); CGPathRelease(b);
     /* the lettering, readable whichever way they face */
     CGContextSaveGState(C); CGContextTranslateCTM(C, -1.2, -14.2); if (FLIP) CGContextScaleCTM(C, -1, 1); CGContextRotateCTM(C, D2R(-9));
+#ifdef __APPLE__
     NSGraphicsContext *old = NSGraphicsContext.currentContext; NSGraphicsContext.currentContext = [NSGraphicsContext graphicsContextWithCGContext:C flipped:YES];
     NSFont *font = [NSFont fontWithName:@"MarkerFelt-Wide" size:7.4]; if (!font) font = [NSFont boldSystemFontOfSize:6.6];
     NSDictionary *at = @{ NSFontAttributeName: font, NSForegroundColorAttributeName: [NSColor colorWithSRGBRed:0x1f / 255.0 green:0x2c / 255.0 blue:0x78 / 255.0 alpha:1] };
     NSString *l1 = @"WEAPON", *l2 = @"PARTY!"; NSSize z1 = [l1 sizeWithAttributes:at], z2 = [l2 sizeWithAttributes:at];
     double fit = 23.0 / z1.width; CGContextScaleCTM(C, fit, 1);
     [l1 drawAtPoint:NSMakePoint(-z1.width / 2, -z1.height + 1.4) withAttributes:at]; [l2 drawAtPoint:NSMakePoint(-z2.width / 2 + 0.6, -1.6) withAttributes:at];
-    NSGraphicsContext.currentContext = old; CGContextRestoreGState(C);
+    NSGraphicsContext.currentContext = old;
+#else
+    fillc(0x1f2c78); cg_text(C, "WEAPON", "Marker Felt", 7.4, 0, -0.6, 23); cg_text(C, "PARTY!", "Marker Felt", 7.4, 0.6, 5.6, 19.5);
+#endif
+    CGContextRestoreGState(C);
     star4(-11, -26, 2.7, 0.9, C_STAR, 0); star4(8.8, -9.4, 1.9, 0.6, C_STAR, 0);
     /* chain and cross */
     strand(-7.5, top + 0.4, -3.5, -26.5, -1, -26.6, 0.9, C_SILV); strand(6.5, top + 0.4, 2, -26.5, -1, -26.6, 0.9, C_SILV);

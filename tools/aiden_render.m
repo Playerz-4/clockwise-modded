@@ -1,7 +1,7 @@
 /* aiden_render: draws Aiden from their Roblox avatar: a grey blocky head with a sideways :P for a face, two round black mouse ears, a black
    zip jacket with jagged white lettering over a grey top, and scuffed black jeans with a studded belt.
    Same skeleton, poses and output as the other tools/_render.m files; writes src/aiden_data.h.
-     clang -fobjc-arc -framework Cocoa tools/aiden_render.m -o /tmp/aiden_render && /tmp/aiden_render src/aiden_data.h [sheet.png] */
+     sh tools/render.sh aiden   (Linux or Mac) */
 #import <Cocoa/Cocoa.h>
 
 #define GW 120

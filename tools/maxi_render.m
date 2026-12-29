@@ -1,7 +1,7 @@
 /* maxi_render: draws Maxi (an original gray-skinned kid with short orange horns in a purple hoodie) in the
    same flat, outlined style as the rest of the family, in every pose the game has, and writes src/maxi_data.h
    (run-length frames, ragdoll parts and joint tables in the format of frames_data.c).
-     clang -fobjc-arc -framework Cocoa tools/maxi_render.m -o /tmp/maxi_render && /tmp/maxi_render src/maxi_data.h [sheet.png] */
+     sh tools/render.sh maxi   (Linux or Mac) */
 #import <Cocoa/Cocoa.h>
 
 #define GW 120

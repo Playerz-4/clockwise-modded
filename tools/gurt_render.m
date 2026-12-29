@@ -1,7 +1,7 @@
 /* gurt_render: draws Gurt from the picture: a fluffy orange and white cat with round tortoiseshell glasses, a dark checked tie over a
    big white chest, white paws and an enormous dark-tipped tail.
    Same skeleton, poses and output as the other tools/_render.m files; writes src/gurt_data.h.
-     clang -fobjc-arc -framework Cocoa tools/gurt_render.m -o /tmp/gurt_render && /tmp/gurt_render src/gurt_data.h [sheet.png] */
+     sh tools/render.sh gurt   (Linux or Mac) */
 #import <Cocoa/Cocoa.h>
 
 #define GW 120

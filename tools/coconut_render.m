@@ -1,6 +1,6 @@
 /* coconut_render: draws Coconut from the picture: a slim figure in a navy suit with a white shirt and an olive tie, and a coconut for a head.
    Same skeleton, poses and output as the other tools/_render.m files; writes src/coconut_data.h.
-     clang -fobjc-arc -framework Cocoa tools/coconut_render.m -o /tmp/coconut_render && /tmp/coconut_render src/coconut_data.h [sheet.png] */
+     sh tools/render.sh coconut   (Linux or Mac) */
 #import <Cocoa/Cocoa.h>
 
 #define GW 120

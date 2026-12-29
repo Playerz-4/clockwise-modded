@@ -30,7 +30,7 @@ Nine characters: Clockwise (with his teen head), Counterclockwise, Mina, Yottsu,
 | `src/gore.h` | Blood: droplets, stains on the taskbar and window tops, pools, wounds, the weapons table |
 | `src/wear.h`, `src/sprites.h` | Where accessories sit on the head/face/neck; rotated sprite drawing |
 | `src/pixels.h`, `src/puff.*` | Image helpers (RLE, resizing, bubble shape) and Mark Adler's inflate |
-| `src/frames.h`, `src/frames_data.c` | **Generated** by `art/export.py`: every frame, the six ragdoll layers per pose, joints, accessories. The pixels live in `res/Clockwise.dat` and `res/art/*.bin`; `src/art_blobs.c` builds them in (Windows uses resources). After running a `tools/*_render.m`, run `python3 tools/pack.py` |
+| `src/frames.h`, `src/frames_data.c` | **Generated** by `art/export.py`: every frame, the six ragdoll layers per pose, joints, accessories. The pixels live in `res/Clockwise.dat` and `res/art/*.bin`; `src/art_blobs.c` builds them in (Windows uses resources). To draw a character again, on Linux or a Mac: `sh tools/render.sh brandon` (or `all`; Linux needs `libcairo2-dev`). `tools/draw/` is the stand-in for Apple's drawing library that makes that work |
 | `res/Clockwise.dat` | **Generated** by `art/export.py` too: the same compressed art, which `res/app.rc` embeds into the exe as resource 100 (an old `Clockwise.dat` next to the exe is still accepted as a fallback) |
 | `art/render.py`, `art/poses.py` | The vector rig and the pose library |
 | `art/newchars.py` | Brandon, Gabrielle, Cici, Elia, No Name: clothes, bodies, heads |

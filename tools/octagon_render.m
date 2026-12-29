@@ -1,7 +1,7 @@
 /* octagon_render: draws Elite Octagon from the picture: a purple eight-sided fortress seen from above, with a ring of cannons round the
    middle and a turret on each corner. No arms, no legs; it hovers over a small shadow.
    Same skeleton, poses and output as the other tools/_render.m files; writes src/octagon_data.h.
-     clang -fobjc-arc -framework Cocoa tools/octagon_render.m -o /tmp/octagon_render && /tmp/octagon_render src/octagon_data.h [sheet.png] */
+     sh tools/render.sh octagon   (Linux or Mac) */
 #import <Cocoa/Cocoa.h>
 
 #define GW 120

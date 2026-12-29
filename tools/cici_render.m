@@ -1,7 +1,7 @@
 /* cici_render: draws Cici from the owner's picture: a cardboard box head with lashes and flaps, tall tufted fox ears, a big black
    off-the-shoulder sweater over cream fur, long dark socks and a huge fox tail.
    Same skeleton, poses and output as the other tools/_render.m files; writes src/cici_data.h.
-     clang -fobjc-arc -framework Cocoa tools/cici_render.m -o /tmp/cici_render && /tmp/cici_render src/cici_data.h [sheet.png] */
+     sh tools/render.sh cici   (Linux or Mac) */
 #import <Cocoa/Cocoa.h>
 
 #define GW 120

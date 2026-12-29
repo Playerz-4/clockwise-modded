@@ -1,7 +1,7 @@
 /* brandon_render: draws Brandon again, larger and cleaner: long messy brown hair falling over one eye, a tired freckled face, a chunky
    olive turtleneck with sleeves over his hands, and baggy blue-grey jeans over dark sneakers.
    Same skeleton, poses and output as the other tools/_render.m files; writes src/brandon_data.h.
-     clang -fobjc-arc -framework Cocoa tools/brandon_render.m -o /tmp/brandon_render && /tmp/brandon_render src/brandon_data.h [sheet.png] */
+     sh tools/render.sh brandon   (Linux or Mac) */
 #import <Cocoa/Cocoa.h>
 
 #define GW 120

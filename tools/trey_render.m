@@ -1,7 +1,7 @@
 /* trey_render: draws Trey from their Roblox avatar: a blocky body turned three-quarters, green leafy hair, two tall black
    crown spikes, a neon visor band over silver shades, a black jacket with neon trim over a green shirt, and green flame
    gloves. Same skeleton, poses and output as the other tools/_render.m files; writes src/trey_data.h.
-     clang -fobjc-arc -framework Cocoa tools/trey_render.m -o /tmp/trey_render && /tmp/trey_render src/trey_data.h [sheet.png] */
+     sh tools/render.sh trey   (Linux or Mac) */
 #import <Cocoa/Cocoa.h>
 
 #define GW 120

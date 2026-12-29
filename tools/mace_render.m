@@ -1,7 +1,7 @@
 /* mace_render: draws Mace from his Roblox avatar: a red top hat, dark red hair, pixel shades, a dark red suit with a
    bright waistcoat and a striped tie, white shoes, and a drink can on spider legs sitting on his shoulder.
    Same skeleton, poses and output as the other tools/_render.m files; writes src/mace_data.h.
-     clang -fobjc-arc -framework Cocoa tools/mace_render.m -o /tmp/mace_render && /tmp/mace_render src/mace_data.h [sheet.png] */
+     sh tools/render.sh mace   (Linux or Mac) */
 #import <Cocoa/Cocoa.h>
 
 #define GW 120

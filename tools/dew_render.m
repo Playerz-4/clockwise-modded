@@ -1,7 +1,7 @@
 /* dew_render: draws Dew from their Roblox avatar: a black devil duck sitting on a red "Got Milk?" visor, one green and one red lens, white
    headphones, a long striped scarf with a fringe, a red shirt, blocky white arms, black trousers with keys and a chocolate milk.
    Same skeleton, poses and output as the other tools/_render.m files; writes src/dew_data.h.
-     clang -fobjc-arc -framework Cocoa tools/dew_render.m -o /tmp/dew_render && /tmp/dew_render src/dew_data.h [sheet.png] */
+     sh tools/render.sh dew   (Linux or Mac) */
 #import <Cocoa/Cocoa.h>
 
 #define GW 120
@@ -170,12 +170,17 @@ static void carton(const Pose *P)                                       /* the m
 static void draw_back(const Pose *P, const Skel *s) { (void)s; if (ONLY < 0 || ONLY == P_TORSO) carton(P); }
 static void word(const char *t, double x, double y, double size, double ang, uint32_t c)
 {
+#ifdef __APPLE__
     CTFontRef f = CTFontCreateWithName(CFSTR("ArialRoundedMTBold"), size, NULL);
     CGColorRef col = CGColorCreateSRGB(((c >> 16) & 255) / 255.0, ((c >> 8) & 255) / 255.0, (c & 255) / 255.0, 1);
     NSAttributedString *a = [[NSAttributedString alloc] initWithString:@(t) attributes:@{ (id)kCTFontAttributeName: (__bridge id)f, (id)kCTForegroundColorAttributeName: (__bridge id)col }];
     CTLineRef l = CTLineCreateWithAttributedString((CFAttributedStringRef)a); double w = CTLineGetTypographicBounds(l, NULL, NULL, NULL);
     CGContextSaveGState(C); CGContextTranslateCTM(C, x, y); CGContextRotateCTM(C, ang); CGContextScaleCTM(C, 1, -1); CGContextSetTextMatrix(C, CGAffineTransformIdentity); CGContextSetTextPosition(C, -w / 2, 0); CTLineDraw(l, C);
     CGContextRestoreGState(C); CFRelease(l); CFRelease(f); CGColorRelease(col);
+#else
+    CGContextSaveGState(C); CGContextTranslateCTM(C, x, y); CGContextRotateCTM(C, ang); CGContextSetRGBFillColor(C, ((c >> 16) & 255) / 255.0, ((c >> 8) & 255) / 255.0, (c & 255) / 255.0, 1);
+    cg_text(C, t, "Arial Rounded MT Bold", size, 0, 0, 0); CGContextRestoreGState(C);
+#endif
 }
 static void draw_head(const Pose *P, const Skel *s)
 {

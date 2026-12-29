@@ -1,7 +1,7 @@
 /* normalguy_render: draws The Normal Guy from the picture: a big hand-drawn white circle with two happy closed eyes, a grey L for a nose, a
    wide black grin, stick limbs and round black fists.
    Same skeleton, poses and output as the other tools/_render.m files; writes src/normalguy_data.h.
-     clang -fobjc-arc -framework Cocoa tools/normalguy_render.m -o /tmp/normalguy_render && /tmp/normalguy_render src/normalguy_data.h [sheet.png] */
+     sh tools/render.sh normalguy   (Linux or Mac) */
 #import <Cocoa/Cocoa.h>
 
 #define GW 120

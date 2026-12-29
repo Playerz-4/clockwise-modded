@@ -1,7 +1,7 @@
 /* plumgubby_render: draws Plum Gubby from the picture: a big plum-purple furry thing on four short legs, tall blunt ears, small bat wings,
    a stub of a tail, two shiny black eyes and a wide worried mouth. He has his own four-legged skeleton.
    Same skeleton, poses and output as the other tools/_render.m files; writes src/plumgubby_data.h.
-     clang -fobjc-arc -framework Cocoa tools/plumgubby_render.m -o /tmp/plumgubby_render && /tmp/plumgubby_render src/plumgubby_data.h [sheet.png] */
+     sh tools/render.sh plumgubby   (Linux or Mac) */
 #import <Cocoa/Cocoa.h>
 
 #define GW 120

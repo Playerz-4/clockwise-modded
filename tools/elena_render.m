@@ -1,7 +1,7 @@
 /* elena_render: draws Elena from their Roblox avatar: very long wavy black hair parted in the middle, a big pale bow on top, a sleepy smile
    with blush, a soft pink cardigan over white, and ripped blue jeans.
    Same skeleton, poses and output as the other tools/_render.m files; writes src/elena_data.h.
-     clang -fobjc-arc -framework Cocoa tools/elena_render.m -o /tmp/elena_render && /tmp/elena_render src/elena_data.h [sheet.png] */
+     sh tools/render.sh elena   (Linux or Mac) */
 #import <Cocoa/Cocoa.h>
 
 #define GW 120

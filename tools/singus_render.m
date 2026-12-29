@@ -1,7 +1,7 @@
 /* singus_render: draws Singus (a white bunny with big ears, a pink tummy, noodle limbs, a puff of a tail and a flat little
    off-centre mouth, after their own drawing) in the same outlined style as the rest of the family, in every pose the game has,
    and writes src/singus_data.h (run-length frames, ragdoll parts and joint tables in the format of frames_data.c).
-     clang -fobjc-arc -framework Cocoa tools/singus_render.m -o /tmp/singus_render && /tmp/singus_render src/singus_data.h [sheet.png]
+     sh tools/render.sh singus   (Linux or Mac)
      python3 tools/pack.py */
 #import <Cocoa/Cocoa.h>
 

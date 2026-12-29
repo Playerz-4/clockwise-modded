@@ -1,7 +1,7 @@
 /* rock_render: draws Rock: a blond kid with big blue eyes and pink cheeks inside a thick fur-lined hood, a pale blue parka with flap pockets
    and a sleeve patch, fur cuffs over white mittens, blue snow trousers and fuzzy brown boots.
    Same skeleton, poses and output as the other tools/_render.m files; writes src/rock_data.h.
-     clang -fobjc-arc -framework Cocoa tools/rock_render.m -o /tmp/rock_render && /tmp/rock_render src/rock_data.h [sheet.png] */
+     sh tools/render.sh rock   (Linux or Mac) */
 #import <Cocoa/Cocoa.h>
 
 #define GW 120

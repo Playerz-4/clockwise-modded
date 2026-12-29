@@ -1,7 +1,7 @@
 /* kai_render: draws Kai: a protogen with shaggy pale-green fur, tall swept-back ears, a dark visor with a sly gold eye and a zigzag
    mouth, a gold ear dial, an olive suit jacket over a big chest fluff, brown gloves and a huge fluffy tail.
    Same skeleton, poses and output as the other tools/_render.m files; writes src/kai_data.h.
-     clang -fobjc-arc -framework Cocoa tools/kai_render.m -o /tmp/kai_render && /tmp/kai_render src/kai_data.h [sheet.png] */
+     sh tools/render.sh kai   (Linux or Mac) */
 #import <Cocoa/Cocoa.h>
 
 #define GW 120

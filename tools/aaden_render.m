@@ -1,7 +1,7 @@
 /* aaden_render: draws Aaden (a round cream-faced kid with a brown fringe, whiskers and a red shirt, after his own doodle) in the
    same flat, outlined style as the rest of the family, in every pose the game has, and writes src/aaden_data.h
    (run-length frames, ragdoll parts and joint tables in the format of frames_data.c).
-     clang -fobjc-arc -framework Cocoa tools/aaden_render.m -o /tmp/aaden_render && /tmp/aaden_render src/aaden_data.h [sheet.png] */
+     sh tools/render.sh aaden   (Linux or Mac) */
 #import <Cocoa/Cocoa.h>
 
 #define GW 120

@@ -1,7 +1,7 @@
 /* seth_render: draws Seth (the repo owner's own character: long purple hair with a tuft, big round glasses, a magenta
    coat with a diamond tie, lilac trousers and big white shoes), facing the viewer. Same skeleton, poses and output as the
    other tools/_render.m files; writes src/seth_data.h.
-     clang -fobjc-arc -framework Cocoa tools/seth_render.m -o /tmp/seth_render && /tmp/seth_render src/seth_data.h [sheet.png] */
+     sh tools/render.sh seth   (Linux or Mac) */
 #import <Cocoa/Cocoa.h>
 
 #define GW 120

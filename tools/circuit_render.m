@@ -1,7 +1,7 @@
 /* circuit_render: draws Circuit from their own drawing: messy dark brown hair, a black visor with two angry white eyes scribbled on it, a black
    uniform with a stand-up collar, crossed gold ammo belts, a gold pouch belt, one bandaged forearm and heeled black boots.
    Same skeleton, poses and output as the other tools/_render.m files; writes src/circuit_data.h.
-     clang -fobjc-arc -framework Cocoa tools/circuit_render.m -o /tmp/circuit_render && /tmp/circuit_render src/circuit_data.h [sheet.png] */
+     sh tools/render.sh circuit   (Linux or Mac) */
 #import <Cocoa/Cocoa.h>
 
 #define GW 120

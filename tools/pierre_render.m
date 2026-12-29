@@ -1,7 +1,7 @@
 /* pierre_render: draws Pierre, an original shaggy white creature: one long furry shape from head to hips, heavy sleepy pink eyelids, a wide
    crooked lip, a striped scarf, long arms with pink fingers and big pink-toed feet.
    Same skeleton, poses and output as the other tools/_render.m files; writes src/pierre_data.h.
-     clang -fobjc-arc -framework Cocoa tools/pierre_render.m -o /tmp/pierre_render && /tmp/pierre_render src/pierre_data.h [sheet.png] */
+     sh tools/render.sh pierre   (Linux or Mac) */
 #import <Cocoa/Cocoa.h>
 
 #define GW 120

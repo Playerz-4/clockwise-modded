@@ -1,7 +1,7 @@
 /* playerz_render: draws Playerz from their Roblox avatar: a yellow head under a big daisy crown, an open red and black plaid jacket over a
    black shirt with a silver chain, chunky light-blue jeans, a grey cat on the shoulder and a gadget in each hand.
    Same skeleton, poses and output as the other tools/_render.m files; writes src/playerz_data.h.
-     clang -fobjc-arc -framework Cocoa tools/playerz_render.m -o /tmp/playerz_render && /tmp/playerz_render src/playerz_data.h [sheet.png] */
+     sh tools/render.sh playerz   (Linux or Mac) */
 #import <Cocoa/Cocoa.h>
 
 #define GW 120

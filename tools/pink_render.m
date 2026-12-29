@@ -1,7 +1,7 @@
 /* pink_render: draws Pink from their pixel picture: pink hair with two big feathery bunches held by yellow bows, fluffy white-tipped cat ears,
    a raspberry dress with a gold bell and a frilly pale apron skirt, raspberry tights and white boots with gold buckles.
    Same skeleton, poses and output as the other tools/_render.m files; writes src/pink_data.h.
-     clang -fobjc-arc -framework Cocoa tools/pink_render.m -o /tmp/pink_render && /tmp/pink_render src/pink_data.h [sheet.png] */
+     sh tools/render.sh pink   (Linux or Mac) */
 #import <Cocoa/Cocoa.h>
 
 #define GW 120

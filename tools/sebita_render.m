@@ -1,7 +1,7 @@
 /* sebita_render: draws Sebita from the owner's character sheet: a round brown owl of a thing with a squared-off tail corner, a tilted black top
    hat, a monocle, slit pupils, a small striped beak and leaf-shaped wings. The little feet are ours, so he can walk.
    Same skeleton, poses and output as the other tools/_render.m files; writes src/sebita_data.h.
-     clang -fobjc-arc -framework Cocoa tools/sebita_render.m -o /tmp/sebita_render && /tmp/sebita_render src/sebita_data.h [sheet.png] */
+     sh tools/render.sh sebita   (Linux or Mac) */
 #import <Cocoa/Cocoa.h>
 
 #define GW 120
