@@ -1,0 +1,151 @@
+/* Ways to get to a place on the screen, for ai.h: a pet who has to press a button never takes the same road twice in a row.
+ * A move is a list of steps (run there, fly there, drift there ...), so a new one is a few lines in aim_go(). Included by core.h. */
+#pragma once
+enum { MV_LEAP, MV_RUNUP, MV_HOPS, MV_WALLKICK, MV_FLIP, MV_SKYDIVE, MV_ZOOM, MV_BALLOON, MV_GRAPPLE, MV_CANNONBALL, MV_PINBALL, MV_MISS, MV_CLIMB,
+       MV_LOOP, MV_POGO, MV_MOONWALK, MV_CREEP, MV_COUNT, MV_FLY /* only Kai: see aim_go */ };
+enum { SG_ARC, SG_LINE, SG_RUN, SG_DRIFT, SG_WAIT, SG_CIRCLE, SG_CLIMB, SG_ROPE };
+typedef struct { int k; double x, y, d, spin; const wchar_t *say; int back; } Seg;
+/* on: 1 on his way, 2 arrived. feet: (x,y) is where his feet go, and he stays there (others can stand on him) until on is 0;
+   otherwise it is where his hand hits, and he drops off */
+static struct { int on, feet, n, i, rope, wings; double x, y, fx, fy, sx, sy; Seg s[14]; } g_aim[WHO_COUNT];
+
+static void aim_wings_out(Pet *p);                       /* uniques.h */
+static void aim_seg(int who, int k, double x, double y, double d, double spin, const wchar_t *say_)
+{
+    if (g_aim[who].n >= 14) return;
+    Seg *q = &g_aim[who].s[g_aim[who].n++];
+    q->k = k; q->x = x; q->y = y; q->d = d < 0.05 ? 0.05 : d; q->spin = spin; q->say = say_; q->back = 0;
+}
+static int aim_go(Pet *p, double x, double y, int feet, int mv)
+{
+    int w = p->who;
+    if (!p->alive || p->dead || p->rb_on || p->pressed || p->dragging || (!on_ground(p) && !(p->st == ST_CARRY && g_aim[w].on == 2))) return 0;
+    double floor_ = p->work_b - frame_low(p, F_STAND), L = p->work_l + 60 * p->s, R = p->work_r - 60 * p->s, s = p->s;
+    int low = p->py > floor_ - 30 * s && p->st != ST_CARRY;                          /* on the floor (and not on a window or a friend) */
+    end_inter(p);
+    if (fabs(x - p->px) > 4) p->facing = x < p->px ? -1 : 1;
+    double tx = x, ty = y, x0 = p->px, y0 = p->py;
+    if (!feet) cg_feet_for(p, (int)x, (int)y, &tx, &ty);
+    if (ty > floor_) ty = floor_;
+    memset(&g_aim[w], 0, sizeof g_aim[w]);
+    g_aim[w].on = 1; g_aim[w].feet = feet; g_aim[w].x = x; g_aim[w].y = y; g_aim[w].fx = tx; g_aim[w].fy = ty; g_aim[w].sx = x0; g_aim[w].sy = y0;
+    double dx = fabs(tx - x0), up = y0 - ty, fly = 0.45 + dx / 1800.0 + (up > 500 ? 0.12 : 0), rs = 620 * s;       /* rs: px a second at a run */
+    double H = stand_height(p), side = tx > (L + R) / 2 ? R : L, other = side == R ? L : R, sg = tx < x0 ? -1 : 1;
+    if (!low && (mv == MV_RUNUP || mv == MV_HOPS || mv == MV_MISS || mv == MV_CLIMB || mv == MV_POGO || mv == MV_MOONWALK || mv == MV_CREEP)) mv = MV_FLIP;
+    if (w == WHO_KAI && !feet && mv != MV_LEAP && mv != MV_ZOOM && rnd(0, 99) < 45) mv = MV_FLY;
+#define SEG(k, x, y, d, spin, t) aim_seg(w, k, x, y, d, spin, t)
+    switch (mv) {
+    case MV_RUNUP: {                                                /* takes a run from the far side of it */
+        double a = clampd(tx - sg * 330 * s, L, R);
+        SEG(SG_RUN, a, floor_, fabs(a - x0) / rs, 0, L"run up...");
+        double b = clampd(tx - sg * 110 * s, L, R);
+        SEG(SG_RUN, b, floor_, fabs(b - a) / rs, 0, NULL);
+        SEG(SG_ARC, tx, ty, 0.5, 0, L"HYAH!"); break; }
+    case MV_HOPS: {                                                 /* hop, hop, HOP */
+        for (int i = 1; i <= 3; i++) SEG(SG_ARC, x0 + (tx - x0) * i / 4, floor_, 0.26 + 0.05 * i, 0, i == 1 ? L"hop," : i == 2 ? L"hop," : L"and...");
+        SEG(SG_ARC, tx, ty, 0.5, 0, L"HOP!"); break; }
+    case MV_WALLKICK: {                                             /* off the side of the screen */
+        double hy = floor_ - clampd(up * 0.7, 120 * s, 700);
+        SEG(SG_ARC, side, hy, 0.4 + fabs(side - x0) / 2000, 0, NULL);
+        SEG(SG_WAIT, side, hy, 0.12, 0, L"wall kick!");
+        SEG(SG_ARC, tx, ty, 0.45 + fabs(side - tx) / 2200, 1, NULL); break; }
+    case MV_FLIP: SEG(SG_WAIT, x0, y0, 0.18, 0, NULL); SEG(SG_ARC, tx, ty, fly + 0.15, up > 500 ? 3 : 2, L"flip!"); break;
+    case MV_SKYDIVE: {                                              /* off the top of the screen, and down on it from above */
+        double top = p->mon_t - 60 * s;
+        SEG(SG_WAIT, x0, y0, 0.2, 0, L"going up!");
+        SEG(SG_LINE, x0 + (tx - x0) * 0.3, top, 0.4, 0, NULL);
+        SEG(SG_WAIT, tx, top, 0.45, 0, NULL);
+        SEG(SG_LINE, tx, ty, 0.3 + (ty - top) / 3500, 0, L"BOMBS AWAY!"); break; }
+    case MV_ZOOM: SEG(SG_WAIT, x0, y0, 0.45, 0.04, L"charging..."); SEG(SG_LINE, tx, ty, 0.16 + hypot(dx, up) / 7000, 0, L"ZOOM!"); break;
+    case MV_BALLOON: SEG(SG_DRIFT, tx, ty, 1.2 + hypot(dx, up) / 900, 0, L"floating~"); break;
+    case MV_GRAPPLE: SEG(SG_ROPE, x0, y0, 0.35, 0, L"grapple!"); SEG(SG_LINE, tx, ty, 0.25 + hypot(dx, up) / 2600, 0, NULL); break;
+    case MV_CANNONBALL: {
+        double hy = ty - 260 * s; if (hy < p->mon_t + H) hy = p->mon_t + H;
+        SEG(SG_ARC, tx, hy, fly + 0.1, 2, L"CANNONBALL!"); SEG(SG_LINE, tx, ty, 0.14, 0, NULL); break; }
+    case MV_PINBALL: {                                              /* wall to wall, higher every time */
+        SEG(SG_LINE, other, floor_ - up * 0.35, 0.12 + fabs(other - x0) / 4200, 0, L"boing!");
+        SEG(SG_LINE, side, floor_ - up * 0.7, 0.12 + (R - L) / 4200, 0, L"boing!");
+        SEG(SG_ARC, tx, ty, 0.35 + fabs(side - tx) / 2600, 1, L"bing!"); break; }
+    case MV_MISS: {                                                 /* misses it, lands on the floor, tries again */
+        double mx = clampd(tx + sg * 110 * s, L, R);
+        SEG(SG_ARC, mx, ty + 40 * s, fly, 0, NULL);
+        SEG(SG_ARC, mx, floor_, 0.4 + up / 3500, 1, L"missed!!");
+        SEG(SG_WAIT, mx, floor_, 0.3, 0, L"again."); SEG(SG_ARC, tx, ty, 0.5, 0, NULL); break; }
+    case MV_CLIMB: {                                                /* up the side of the screen, and off it */
+        double hy = ty - 60 * s; if (hy < p->mon_t + H) hy = p->mon_t + H;
+        SEG(SG_RUN, side, floor_, fabs(side - x0) / rs, 0, NULL);
+        SEG(SG_CLIMB, side, hy, 0.3 + fabs(floor_ - hy) / (720 * s), 0, L"climbing...");
+        SEG(SG_ARC, tx, ty, 0.35 + fabs(side - tx) / 2000, 0, L"wheee!"); break; }
+    case MV_LOOP: {                                                 /* a loop in the air on the way */
+        double mx = (x0 + tx) / 2, my = (y0 + ty) / 2;
+        SEG(SG_ARC, mx, my, 0.38, 0, L"loop the loop!"); SEG(SG_CIRCLE, mx, my, 0.6, sg * 80 * s, NULL); SEG(SG_ARC, tx, ty, 0.4, 0, NULL); break; }
+    case MV_POGO: {                                                 /* bounces under it, higher and higher */
+        SEG(SG_RUN, tx, floor_, fabs(tx - x0) / rs, 0, NULL);
+        SEG(SG_ARC, tx, floor_, 0.35, 0, L"boing"); SEG(SG_ARC, tx, floor_, 0.5, 0, L"boing"); SEG(SG_ARC, tx, floor_, 0.62, 0, L"BOING");
+        SEG(SG_ARC, tx, ty, 0.45, 0, NULL); break; }
+    case MV_MOONWALK: {
+        double a = clampd(tx - sg * 60 * s, L, R);
+        SEG(SG_RUN, a, floor_, fabs(a - x0) / (rs * 0.7), 0, L"check this out"); g_aim[w].s[0].back = 1;
+        SEG(SG_ARC, tx, ty, 0.5, 1, L"hee hee!"); break; }
+    case MV_CREEP: {                                                /* sneaks up on it */
+        double a = x0;
+        for (int i = 0; i < 3; i++) { double b = x0 + (tx - x0) * (i + 1) / 3; SEG(SG_RUN, b, floor_, fabs(b - a) / rs, 0, i == 2 ? L"shhh..." : NULL); SEG(SG_WAIT, b, floor_, 0.22, 0, NULL); a = b; }
+        SEG(SG_ARC, tx, ty, 0.45, 0, L"GOTCHA!"); break; }
+    case MV_FLY: g_aim[w].wings = 1; SEG(SG_WAIT, x0, y0, 0.25, 0, L"wings!"); SEG(SG_DRIFT, tx, ty, 0.9 + hypot(dx, up) / 1100, 0, NULL); break;
+    default: SEG(SG_WAIT, x0, y0, 0.2, 0, NULL); SEG(SG_ARC, tx, ty, fly, 0, NULL); break;
+    }
+#undef SEG
+    p->cg = 2; p->cg_mode = 0; p->cg_ph = 4; p->cg_t = 0; p->plat = 0; p->hop = 0;
+    p->walk_follow = 0; p->walk_to = -1; p->pending = 0; p->run_t = 0; p->angvel = 0;
+    set_state(p, ST_CARRY, 0);
+    p->frame = F_LAND;
+    if (g_aim[w].wings && !p->uq) aim_wings_out(p);
+    return 1;
+}
+static int aim_wings(Pet *p) { return p->st == ST_CARRY && g_aim[p->who].on == 1 && g_aim[p->who].wings; }
+static void aim_drop(Pet *p, double vx, double vy)
+{
+    g_aim[p->who].on = 0; g_aim[p->who].rope = 0;
+    p->cg = 0; p->plat = 0; p->hop = 0; p->angle = 0; p->vx = vx; p->vy = vy; p->frame = F_FALL0;
+    p->flight = FLIGHT_ANY; p->tgt_kind = TGT_NONE; p->tgt_win = 0;
+    set_state(p, ST_FALL, 0);
+}
+static void aim_frame(Pet *p)
+{
+    int w = p->who;
+    if (!g_aim[w].on) { aim_drop(p, rnd(-60, 60), 0); return; }                  /* let go (or called off on the way) */
+    if (g_aim[w].on == 2) { p->frame = F_STAND; return; }                        /* part of a stack */
+    Seg *q = &g_aim[w].s[g_aim[w].i];
+    double x0 = g_aim[w].sx, y0 = g_aim[w].sy, g = GRAV * TPS * TPS, X = x0, Y = y0, H = stand_height(p);
+    if (p->cg_t == 0) { if (q->say) say(p, q->say, 40); if (q->k != SG_WAIT && q->k != SG_ROPE && fabs(q->x - x0) > 4) p->facing = (q->x < x0) == !q->back ? -1 : 1; }
+    p->cg_t += FRAME_DT;
+    double t = p->cg_t < q->d ? p->cg_t : q->d, u = t / q->d;
+    p->frame = XF_LEAP; p->angle = 0;
+    switch (q->k) {
+    case SG_ARC: { double vy = (q->y - y0) / q->d - 0.5 * g * q->d; X = x0 + (q->x - x0) * u; Y = y0 + vy * t + 0.5 * g * t * t; break; }
+    case SG_LINE: { double e = u * u * (2 - u); X = x0 + (q->x - x0) * e; Y = y0 + (q->y - y0) * e; break; }
+    case SG_RUN: X = x0 + (q->x - x0) * u; Y = q->y; p->frame = XF_RUN0 + ((int)(p->cg_t * TPS) / 2) % 6; Y += frame_low(p, F_STAND) - frame_low(p, p->frame); break;
+    case SG_DRIFT: { double e = u * u * (3 - 2 * u), a = sin(u * 3 * M_PI); X = x0 + (q->x - x0) * e + a * 34 * p->s * (1 - u); Y = y0 + (q->y - y0) * e; p->angle = a * 0.16 * (1 - u); break; }
+    case SG_WAIT: X = q->x; Y = q->y; p->frame = F_LAND; if (q->spin) X += rnd(-3, 3); break;
+    case SG_CIRCLE: { double a = u * 2 * M_PI; X = x0 + q->spin * sin(a); Y = y0 - fabs(q->spin) * (1 - cos(a)); p->angle = -a * (q->spin < 0 ? -1 : 1); break; }
+    case SG_CLIMB: { double st = floor(u * 9) / 9, in = (u * 9 - floor(u * 9)) * 2; if (in > 1) in = 1;           /* hand over hand */
+        X = q->x; Y = y0 + (q->y - y0) * (st + in / 9); p->angle = (((int)(u * 9)) & 1 ? 0.12 : -0.12) * (u < 1); break; }
+    case SG_ROPE: p->frame = F_WAVE0; break;
+    }
+    if (q->k == SG_ARC && q->spin) p->angle = -u * 2 * M_PI * q->spin * p->facing;
+    if (p->angle != 0) { X += H / 2 * sin(p->angle); Y += H / 2 * (cos(p->angle) - 1); }              /* turns about his middle, not his feet */
+    p->px = X; p->py = Y;
+    g_aim[w].rope = q->k == SG_ROPE || (g_aim[w].i > 0 && q[-1].k == SG_ROPE);
+    if (g_aim[w].rope) {
+        double hx = p->px, hy = p->py - H * 0.8, out = q->k == SG_ROPE ? u : 1;                       /* thrown out to the button, then he is pulled along it */
+        double ex = hx + (g_aim[w].x - hx) * out, ey = hy + (g_aim[w].y - hy) * out;
+        for (int i = 0; i < ROPE_N; i++) { double v = i / (double)(ROPE_N - 1); p->rope_x[i] = ex + (hx - ex) * v; p->rope_y[i] = ey + (hy - ey) * v + sin(v * 9 + p->cg_t * 30) * 10 * (1 - out); }
+    }
+    if (p->cg_t < q->d) return;
+    p->angle = 0; p->px = q->x; p->py = q->y;
+    if (++g_aim[w].i < g_aim[w].n) { g_aim[w].sx = q->x; g_aim[w].sy = q->y; p->cg_t = 0; return; }
+    g_aim[w].rope = 0;
+    if (g_aim[w].feet) { g_aim[w].on = 2; p->frame = F_STAND; return; }
+    aim_drop(p, (q->x - x0) / q->d * 0.12, -160);
+    g_aim[w].on = 2;
+}

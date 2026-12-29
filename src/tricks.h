@@ -1,8 +1,6 @@
 /* Airborne tricks, as puppets (ST_BRIDGE): Kai flies with wings and can carry up to four; Trey hops from head to head; and
  * anyone may jump at somebody hanging from a window, to hang on them, swing off them or drag them down. Grabbing, hitting
  * or shooting a puppet takes it out of ST_BRIDGE, which ends its part (tricks_tick lets go of anyone depending on it). */
-#define UQ_WINGS 36            /* (one past UQ_PARTNER in uniques.h: Kai's wings) */
-static struct { int on, kai, t, n, m[4]; double wx, wy, vx, vy, mx[4], my[4], mvx[4], mvy[4]; } g_fly;
 static int g_uq_hold_random;             /* the tests: nothing starts by itself */
 static double grav_px(void) { return g_world.g > 100 ? g_world.g : 100; }
 
@@ -31,79 +29,7 @@ static int near_walk(Pet *p, double x, double range)
 }
 static void jump_from_here(Pet *p) { p->from_x = p->px; p->from_y = p->py; p->pup_t = 0; p->pup_phase = 1; }
 
-/* ---- Kai takes off */
-static int start_fly(Pet *p)
-{
-    if (g_fly.on || !sc_free(p) || p->uq || p->st == ST_SIT) return 0;
-    double h = stand_height(p);
-    int want = rnd(0, 4), n = 0, c[WHO_COUNT], nc = 0;
-    for (int i = 0; i < WHO_COUNT; i++) if (i != p->who && sc_free(&g_pets[i]) && !g_pets[i].uq && fabs(g_pets[i].px - p->px) < 500 * p->s && fabs(g_pets[i].py - p->py) < 20) c[nc++] = i;
-    while (n < want && nc) { int k = rand() % nc; g_fly.m[n++] = c[k]; c[k] = c[--nc]; }
-    pup_begin(p, PUP_FLY);
-    g_fly.on = 1; g_fly.kai = p->who; g_fly.t = 0; g_fly.n = n; g_fly.wx = p->px; g_fly.vx = 0; g_fly.vy = -260 * p->s;
-    g_fly.wy = p->work_b - h * (n > 2 ? 2.45 : n ? 1.5 : 0.8) - 120 * p->s;           /* high enough for whoever dangles below */
-    if (g_fly.wy < p->work_t + h * 1.2) g_fly.wy = p->work_t + h * 1.2;
-    p->uq = UQ_WINGS; p->uq_t = 0; p->gen++;
-    for (int k = 0; k < n; k++) { Pet *o = &g_pets[g_fly.m[k]]; pup_begin(o, PUP_CARRIED); g_fly.mx[k] = o->px; g_fly.my[k] = o->py - stand_height(o) * 0.3; g_fly.mvx[k] = g_fly.mvy[k] = 0; }
-    say(p, n ? L"hold on tight!" : L"wings!", 55);
-    return 1;
-}
-static void fly_end(void)
-{
-    for (int k = 0; k < g_fly.n; k++) if (puppet_of(g_fly.m[k], PUP_CARRIED)) { Pet *o = &g_pets[g_fly.m[k]]; o->angle = 0; pup_drop(o, g_fly.mvx[k] * 0.5, g_fly.mvy[k] * 0.5); }
-    Pet *p = &g_pets[g_fly.kai];
-    if (puppet_of(g_fly.kai, PUP_FLY)) { p->angle = 0; pup_drop(p, g_fly.vx, 0); }
-    g_fly.on = 0;
-}
-static void fly_tick(void)
-{
-    if (!g_fly.on) return;
-    if (!puppet_of(g_fly.kai, PUP_FLY)) { fly_end(); return; }
-    Pet *p = &g_pets[g_fly.kai];
-    double s = p->s, h = stand_height(p), floor = p->work_b - frame_low(p, F_STAND);
-    if (!g_fly.t) {                                     /* waits for the passengers to get to them */
-        int here = 1;
-        p->frame = F_STAND;
-        for (int k = 0; k < g_fly.n; k++) {
-            if (!puppet_of(g_fly.m[k], PUP_CARRIED)) continue;
-            Pet *o = &g_pets[g_fly.m[k]];
-            if (near_walk(o, p->px, 110 * s)) o->frame = F_STAND; else here = 0;
-            g_fly.mx[k] = o->px; g_fly.my[k] = o->py - stand_height(o) * 0.3;
-        }
-        if (!here && ++p->pup_t < 12 * TPS) return;
-        for (int k = 0; k < g_fly.n; k++) if (puppet_of(g_fly.m[k], PUP_CARRIED)) jump_from_here(&g_pets[g_fly.m[k]]);
-    }
-    int t = ++g_fly.t, landing = t > 8 * TPS;
-    double aim = landing ? floor : g_fly.wy + sin(t * 0.07) * 26 * s;
-    if (t % 9 == 0 && p->py > aim) g_fly.vy -= (landing ? 80 : 190) * s;           /* a wingbeat */
-    g_fly.vy += grav_px() * 0.28 / TPS; g_fly.vy *= 0.94;
-    g_fly.vy = clampd(g_fly.vy, -420 * s, landing ? 180 * s : 300 * s);
-    g_fly.vx += (sin(t * 0.031 + p->who) * 190 * s - g_fly.vx) * 0.04;
-    if (p->px < p->work_l + 90 * s) g_fly.vx = fabs(g_fly.vx); else if (p->px > p->work_r - 90 * s) g_fly.vx = -fabs(g_fly.vx);
-    p->px += g_fly.vx / TPS; p->py += g_fly.vy / TPS;
-    if (p->py < p->work_t + h) { p->py = p->work_t + h; g_fly.vy = 0; }
-    p->facing = g_fly.vx < 0 ? -1 : 1; p->angle = 0; p->frame = XF_ANIM(AN_SHRUG, (t / 5) % 2);
-    for (int k = 0; k < g_fly.n; k++) {
-        if (!puppet_of(g_fly.m[k], PUP_CARRIED)) continue;                          /* grabbed or shot off */
-        Pet *o = &g_pets[g_fly.m[k]];
-        double oh = stand_height(o), L = oh * 0.55, ax, ay, avx = g_fly.vx, avy = g_fly.vy;
-        int up = k - 2;                                                             /* the third and fourth hang from the first two */
-        if (up >= 0 && puppet_of(g_fly.m[up], PUP_CARRIED)) {
-            Pet *u = &g_pets[g_fly.m[up]]; double ux = g_fly.mx[up] - u->sx[0], uy = g_fly.my[up] - u->sy[0], d = hypot(ux, uy); if (d < 1) d = 1;
-            ax = u->sx[0] + ux / d * stand_height(u) * 0.86; ay = u->sy[0] + uy / d * stand_height(u) * 0.86; avx = g_fly.mvx[up]; avy = g_fly.mvy[up];
-        } else { ax = p->px + (k % 2 ? 22 : -22) * s; ay = p->py - h * 0.04; }
-        if (t <= TPS * 3 / 4) {                                                     /* leaps up to grab hold */
-            double u = t / (TPS * 0.75), ox, oy; hand_off(o, XF_ANIM(AN_SWING, 0), 0, &ox, &oy);
-            br_fly(o, ax - ox, ay - oy, u, 30 * o->s); o->frame = XF_ANIM(AN_SWING, 0);
-            g_fly.mx[k] = ax; g_fly.my[k] = ay + L; g_fly.mvx[k] = avx; g_fly.mvy[k] = avy; o->sx[0] = ax; o->sy[0] = ay;
-            continue;
-        }
-        hang_step(&g_fly.mx[k], &g_fly.my[k], &g_fly.mvx[k], &g_fly.mvy[k], ax, ay, avx, avy, L);
-        o->sx[0] = ax; o->sy[0] = ay;
-        hang_by_hand(o, XF_ANIM(AN_SWING, 0), ax, ay, (g_fly.mx[k] - ax) / L, (g_fly.my[k] - ay) / L);
-    }
-    if ((landing && p->py >= floor - 2) || t > 14 * TPS) fly_end();
-}
+#include "wings.h"
 
 /* ---- Trey: head, to head, to head, until it goes wrong */
 static int hop_next(Pet *p, int not_who, double reach)

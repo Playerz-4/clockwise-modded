@@ -104,7 +104,7 @@ enum { IDM_SAY = 100, IDM_WAVE, IDM_SIT, IDM_FOLLOW, IDM_HEAD, IDM_TINY, IDM_MED
        IDM_BYE_ONE, IDM_BYE_ALL, IDM_JUMP, IDM_HANG, IDM_EDGE, IDM_ACC_CLEAR, IDM_CUSTOM_LOAD, IDM_CUSTOM_DEL,
        IDM_GUN, IDM_GUNSND, IDM_CLEAN, IDM_REVIVE, IDM_PATCH, IDM_REVIVE_ALL, IDM_CGRAB,
        IDM_BRING = 200, IDM_SET = 300, IDM_ACT = 400, IDM_ACC = 500, IDM_CSLOT = 600, IDM_CSIZE = 610, IDM_WEAPON = 620, IDM_BYE_OTHERS = 701, IDM_MAKE_DEFAULT = 702, IDM_DISCORD = 703, IDM_STUDIO = 704, IDM_QUIT = 705,   /* 704: the front ends open the settings window */
-       IDM_WITH = 950 /* + who */, IDM_WITH_N = 990 /* + 2,3,4, or 0 for a lot */ };     /* (700 is the front ends' "bring all") */
+       IDM_TALKTO = 710, IDM_AISTOP = 711, IDM_WITH = 950 /* + who */, IDM_WITH_N = 990 /* + 2,3,4, or 0 for a lot */ };     /* (700 is the front ends' "bring all") */
 #define IDM_ROPE 850            /* + who: tie / untie that friend to the cursor */
 #define IDM_ROPE_CLEAR 880
 #define IDM_ROPE_LEN 890          /* + 0..4: rope length */
@@ -2768,6 +2768,7 @@ static void cg_feet_for(Pet *p, int cx, int cy, double *fx, double *fy)
 static const wchar_t *CG_GRAB[]  = { L"Got it!", L"Mine now!", L"Gotcha!", L"Hehe, caught it!" };
 static const wchar_t *CG_LET[]   = { L"Okay, you can have it back.", L"Fine, take it.", L"That was fun!", L"Here you go." };
 static const wchar_t *CG_LOST[]  = { L"Hey! Come back!", L"No! Give it back!", L"It got away!", L"Ack, it slipped!" };
+#include "moves.h"
 #define CG_SAY(a) a[rand() % (int)(sizeof a / sizeof a[0])]
 
 /* a shake is the pointer reversing hard over and over; (cx,cy) is where the pointer is now, cg_lx/cg_ly where it was
@@ -2866,6 +2867,7 @@ static void cg_start_swing(Pet *p, int cx, int cy, double vx)
 static void cg_frame(Pet *p)
 {
     double dt = FRAME_DT, g = GRAV * TPS * TPS, s = p->s;
+    if (p->cg_ph == 4) { aim_frame(p); return; }                        /* off somewhere else: moves.h */
     int cx, cy; pointer_pos(&cx, &cy);
     p->cg_t += dt;
     double floor_py = p->work_b - frame_low(p, F_STAND);
@@ -4282,6 +4284,9 @@ static void fx_frame(void)
 static void laser_beams(Pet *w, Pet *v) { (void)w; (void)v; plat_evil_sound(1); }
 #endif
 
+#ifdef CW_AI
+static void ai_tick(void);          /* ai.h */
+#endif
 /* one 60 Hz frame for everyone. legacy: a 30 ms behaviour tick is due too; refreshed: the window list is new */
 static void core_frame(int legacy, int refreshed)
 {
@@ -4294,7 +4299,11 @@ static void core_frame(int legacy, int refreshed)
         phys_frame(p);
         if (p->st == ST_BYE && p->alpha <= 0) { despawn(p); continue; }
     }
-    if (legacy) { static int once; if (!once) { once = 1; g_winmove = ini_get(L"General", L"move_windows", 1); } bring_tick(); ev_tick(); wp_tick(); }
+    if (legacy) { static int once; if (!once) { once = 1; g_winmove = ini_get(L"General", L"move_windows", 1); } bring_tick(); ev_tick(); wp_tick();
+#ifdef CW_AI
+        ai_tick();
+#endif
+    }
     pets_collide();
     for (int i = 0; i < WHO_COUNT; i++) {
         Pet *p = &g_pets[i];
@@ -4309,7 +4318,7 @@ static void core_frame(int legacy, int refreshed)
     {   static char on[WHO_COUNT];
         for (int i = 0; i < WHO_COUNT; i++) {
             Pet *p = &g_pets[i];
-            if (p->alive && ((p->rope && p->rope_init) || p->web)) {
+            if (p->alive && ((p->rope && p->rope_init) || p->web || g_aim[i].rope)) {
                 int xy[ROPE_N * 2];
                 for (int k = 0; k < ROPE_N; k++) { xy[k * 2] = (int)lround(p->rope_x[k]); xy[k * 2 + 1] = (int)lround(p->rope_y[k]); }
                 plat_rope(i, xy, ROPE_N); on[i] = 1;

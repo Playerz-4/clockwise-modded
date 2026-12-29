@@ -503,12 +503,7 @@ static void uq_draw(Pet *p, uint32_t *buf, int fr)
     double hx = uq_hx(p, fr), hy = uq_hy(p, fr), ex = uq_headx(p, fr), ey = uq_heady(p, fr), er = uq_headr(p);
     switch (p->uq) {
     case UQ_WINGS: {
-        double flap = sin(p->uq_t * 0.7) * 26;
-        for (int side = -1; side <= 1; side += 2) {
-            double sx = side * 6, sy = 92, tx = side * 66, ty = sy + 22 + flap;
-            pic_line(&c, sx, sy, side * 34, sy + 30 + flap * 0.6, 3.5, 0xffb8d8c0u); pic_line(&c, side * 34, sy + 30 + flap * 0.6, tx, ty, 3, 0xffb8d8c0u);
-            for (int i = 1; i <= 4; i++) { double u = i / 4.0, x = sx + (tx - sx) * u, y = sy + 30 * sin(u * M_PI * 0.6) + flap * u; pic_line(&c, x, y, x - side * 6, y - 30 + 8 * u, 4 - u * 1.5, 0xff8ac8a0u); }
-        }
+        wings_draw(buf, p->fw, p->fh, p->s, c.ox, c.oy);
         break; }
     case UQ_ROTOR:
         if (p->uq_t > TPS) for (int i = 0; i < 3; i++) {      /* the whoosh of the blades */
@@ -788,6 +783,11 @@ static void uq_draw(Pet *p, uint32_t *buf, int fr)
     }
 }
 
+#ifndef CW_CURSOR_GRAB
+static int aim_wings(Pet *p) { (void)p; return 0; }
+#else
+static void aim_wings_out(Pet *p) { if (g_fly.on) return; g_wing.phi = 2; g_wing.beat = g_wing.open = g_wing.lift = 0; p->uq = UQ_WINGS; p->uq_t = 0; p->gen++; }
+#endif
 static void uq_tick(void)
 {
     for (int i = 0; i < WHO_COUNT; i++) {
@@ -796,7 +796,7 @@ static void uq_tick(void)
         if (!p->alive) { p->uq = 0; continue; }
         if (p->uq >= GX_HIGHFIVE) { if (!g_ga.kind) uq_end(p); continue; }                            /* (ga_tick runs those) */
         if (p->uq == UQ_ROTOR) { if (p->st != ST_BRIDGE || p->pup != PUP_HELI) uq_end(p); continue; }
-        if (p->uq == UQ_WINGS) { if (p->st != ST_BRIDGE || p->pup != PUP_FLY) uq_end(p); else { p->uq_t++; p->gen++; } continue; }
+        if (p->uq == UQ_WINGS) { if ((p->st != ST_BRIDGE || p->pup != PUP_FLY) && !aim_wings(p)) uq_end(p); else { p->uq_t++; p->gen++; if (aim_wings(p)) wings_beat(0.8, 1); } continue; }
         if (p->st != ST_EVENT || p->act != ACT_SCENE) { uq_end(p); continue; }   /* grabbed, hit, thrown, its window gone... */
         if (!uq_step(p)) { uq_end(p); continue; }
         p->gen++;                                                               /* the props moved: redraw */

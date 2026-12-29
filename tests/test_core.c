@@ -50,6 +50,9 @@ static int ini_get(const wchar_t *sec, const wchar_t *key, int def) { (void)sec;
 static void ini_put(const wchar_t *sec, const wchar_t *key, int v) { (void)sec; (void)key; (void)v; }
 static void ini_gets(const wchar_t *sec, const wchar_t *key, wchar_t *out, int cap) { (void)sec; (void)key; (void)cap; out[0] = 0; }
 static void ini_puts(const wchar_t *sec, const wchar_t *key, const wchar_t *v) { (void)sec; (void)key; (void)v; }
+static int plat_custom_file(int slot, char *path, int cap) { (void)slot; (void)path; (void)cap; return 0; }
+static void plat_win_nudge(Window w, int dx, int dy, int dw, int dh) { (void)w; (void)dx; (void)dy; (void)dw; (void)dh; }
+static void plat_evil_sound(int which) { (void)which; }
 static void plat_quit(void) { g_quit_flag = 1; }
 static void refresh_plats(void)
 {

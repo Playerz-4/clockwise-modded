@@ -30,6 +30,8 @@
 static int g_wayland;                  /* running under XWayland: the pointer is only known over X windows, and cannot be moved */
 typedef unsigned long Window;          /* the X11 type too: other apps' windows and ours */
 #define CW_CURSOR_GRAB 1
+#define CW_AI 1
+#define CW_ASSET "Clockwise-linux-x64-debian-arch.AppImage"
 #define CW_CAN_CARRY (!g_wayland)
 #define CW_ROPE 1
 #define CW_ROPE_RASTER 1
@@ -41,6 +43,7 @@ typedef unsigned long Window;          /* the X11 type too: other apps' windows 
 #include <X11/Xutil.h>
 #include <X11/Xatom.h>
 #include <X11/keysym.h>
+#include <X11/XKBlib.h>
 #include <X11/extensions/shape.h>
 #include <X11/extensions/Xrandr.h>
 #include <X11/Xft/Xft.h>
@@ -293,7 +296,8 @@ static void ini_save(void)                  /* written beside the old file and t
     if (!g_ini_path[0] || !g_kv_dirty) return;
     g_kv_dirty = 0;
     char tmp[540]; snprintf(tmp, sizeof tmp, "%s.new", g_ini_path);
-    FILE *f = fopen(tmp, "w"); if (!f) return;
+    int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);      /* there can be an API key in it: nobody else's business */
+    FILE *f = fd < 0 ? NULL : fdopen(fd, "w"); if (!f) return;
     for (int i = 0; i < g_nkv; i++) fprintf(f, "%s=%s\n", g_kv[i].k, g_kv[i].v);
     int ok = !ferror(f);
     if (fclose(f) || !ok || rename(tmp, g_ini_path)) unlink(tmp);
@@ -493,6 +497,7 @@ static void plat_say(Pet *p, const wchar_t *text, int ticks)
         font_px = px;
     }
     char u8[600]; wc2u8(text, u8, sizeof u8, font);
+    if (!u8[strspn(u8, " ")]) return;                   /* nothing in it that this font can show: no empty bubble */
     /* word wrap at ~190 px */
     char lines[16][240]; int nl = 0, lw[16], maxlw = 0;
     char cur[240] = ""; int have = 0;
@@ -1228,6 +1233,8 @@ static Menu *build_menu(Pet *p)
         LABEL(m, CHARS[p->who].name);
         SEP(m);
         if (p->nwounds) { swprintf(buf, 128, L"Patch up %ls", CHARS[p->who].name); ITEM(m, buf, IDM_PATCH, 0); }
+        swprintf(buf, 128, L"Talk to %ls...", CHARS[p->who].name); ITEM(m, buf, IDM_TALKTO, 0);
+        if (ai_busy()) ITEM(m, L"Stop what you're doing", IDM_AISTOP, 0);
         ITEM(m, L"Say something", IDM_SAY, 0);
         ITEM(m, L"Wave", IDM_WAVE, 0);
         ITEM(m, L"Sit down", IDM_SIT, 0);
@@ -1361,10 +1368,14 @@ static void level_close_to(int n)
 static void housekeeping(void);
 static void on_event(XEvent *ev);
 static double now_s(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec * 1e-9; }
-static int menu_run(Menu *root, int x, int y)
+static int menu_font(void)
 {
     if (!g_mfont) { char nm[64]; snprintf(nm, sizeof nm, "Sans:pixelsize=%d", (int)(14 * g_dpi)); g_mfont = XftFontOpenName(dpy, scr_n, nm); }
-    if (!g_mfont) return 0;
+    return g_mfont != NULL;
+}
+static int menu_run(Menu *root, int x, int y)
+{
+    if (!menu_font()) return 0;
     int result = 0, done = 0, armed = 0, ox = x, oy = y, grab = -1;
     double left_at = 0;
     g_nlv = 0;
@@ -1427,9 +1438,11 @@ static int plat_custom_file(int slot, char *path, int cap)
     snprintf(path, (size_t)cap, "%.*s/custom%d.cwc", (int)(cut - g_ini_path), g_ini_path, slot);
     return 1;
 }
+static pid_t g_studio_pid; static double g_studio_at; static int g_egui_broken;
+static struct { Window w; XIC ic; Pixmap pm; XftDraw *d; int wd, ht, who; char text[1000], plan[2000]; } g_box;       /* ai_linux.h */
+#include "ai_linux.h"
 /* the settings and character creator window: a browser in app mode, or whatever opens web pages */
 /* the egui window (studio/), if its program is next to ours; 0 = it is not */
-static pid_t g_studio_pid; static double g_studio_at; static int g_egui_broken;
 static int open_egui(const char *url)
 {
     if (g_studio_pid > 0) { g_ui_front++; return 1; }      /* it raises itself when it reads this */
@@ -1492,6 +1505,8 @@ static void show_menu(Pet *p)
     if (!cmd || (p && !p->alive)) return;
     if (cmd == IDM_BRING_ALL) { g_bring = 1; return; }
     if (cmd == IDM_STUDIO) { open_studio(); return; }
+    if (cmd == IDM_TALKTO) { if (p) ai_menu_talk(p); return; }
+    if (cmd == IDM_AISTOP) { ai_request("aistop", ""); return; }
     if (cmd == IDM_CUSTOM_LOAD) { if (p) choose_custom_image(p); return; }
     handle_cmd(p, cmd);
 }
@@ -1552,6 +1567,7 @@ static void poll_pointer(void)
 }
 static void on_event(XEvent *ev)
 {
+    if (XFilterEvent(ev, None) || box_event(ev)) return;
     if (ev->type == ButtonPress) handle_press(&ev->xbutton);
     else if (ev->type == Expose && !ev->xexpose.count) {             /* uncovered (without a compositor X forgets what was there) */
         for (int i = 0; i < WHO_COUNT; i++) {
@@ -1644,6 +1660,8 @@ static void housekeeping(void)
     discord_tick();
     cw_http_poll();
     picker_poll();
+    jobs_poll();
+    if (g_box.plan[0] && g_ai.phase != AP_CONFIRM) box_close();      /* answered in the settings window */
     reap();
     ini_save();
 }
@@ -1671,6 +1689,8 @@ static int already_running(void)
 int main(int argc, char **argv)
 {
     g_debug = getenv("CLOCKWISE_DEBUG") != NULL;
+    if (argc == 8 && !strcmp(argv[1], "--read-window")) return read_window(argv + 2);
+    setlocale(LC_CTYPE, "");                         /* typing in the "Talk to" box */
     double size_arg = 0;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "tiny")) size_arg = SIZE_TINY;
@@ -1747,5 +1767,10 @@ int main(int argc, char **argv)
     discord_shutdown();
     sound_cleanup();
     XCloseDisplay(dpy);
+    if (g_relaunch[0]) {                                 /* the update is in place: start it */
+        for (int f = 3; f < 256; f++) close(f);
+        unsetenv("LD_LIBRARY_PATH"); unsetenv("APPIMAGE"); unsetenv("APPDIR");
+        execl(g_relaunch, g_relaunch, (char *)NULL);
+    }
     return 0;
 }
