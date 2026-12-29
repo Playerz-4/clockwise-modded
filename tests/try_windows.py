@@ -71,17 +71,21 @@ try:
     paint = shutil.which("mspaint")
     print("Paint:", paint)
     if ok and paint:
+        started[-1].kill(); time.sleep(1)                    # the form stands in front of everything
         subprocess.Popen([paint]); time.sleep(9); shot("6-paint")
         ask("aisay 0\ndraw a house")
-        for i in range(60):
-            time.sleep(0.5)
-            if i in (6, 9): shot("7-drawing-%d" % i)
-            if i > 6 and json.loads(ask("state"))["ai"]["phase"] == 0: break
-        time.sleep(2); shot("8-drawn")
-        print("drawing", json.loads(ask("state"))["ai"]["note"])
+        begun = 0
+        for i in range(100):
+            time.sleep(0.4); phase = json.loads(ask("state"))["ai"]["phase"]
+            if phase == 3 and not begun: ask("aiyes"); begun = i
+            if begun and i in (begun + 5, begun + 9): shot("7-drawing-%d" % (i - begun))
+            if begun and i > begun + 3 and phase == 0: break
+        print("drawing, approved:", bool(begun), "note:", json.loads(ask("state"))["ai"]["note"])
+        shot("8-drawn"); pet.kill(); time.sleep(2); shot("9-picture")       # without the pet: what is dark now and was white before is ink
         ink = ps("Add-Type -AssemblyName System.Drawing; $a=[Drawing.Bitmap]::FromFile('%s'); $b=[Drawing.Bitmap]::FromFile('%s'); $n=0;"
-                 "for($y=0;$y -lt $a.Height;$y+=2){for($x=0;$x -lt $a.Width;$x+=2){if($a.GetPixel($x,$y).GetBrightness() -gt 0.95 -and $b.GetPixel($x,$y).GetBrightness() -lt 0.2){$n++}}}; $n" % tuple(os.path.join(shots, n + ".png") for n in ("6-paint", "8-drawn")))
+                 "for($y=0;$y -lt $a.Height;$y+=2){for($x=0;$x -lt $a.Width;$x+=2){if($a.GetPixel($x,$y).GetBrightness() -gt 0.95 -and $b.GetPixel($x,$y).GetBrightness() -lt 0.2){$n++}}}; $n" % tuple(os.path.join(shots, n + ".png") for n in ("6-paint", "9-picture")))
         print("ink:", ink.strip())
+        ok = int(ink.strip() or 0) > 300
         subprocess.run(["taskkill", "/IM", "mspaint.exe", "/F"], capture_output=True)
 finally:
     log.flush(); log.seek(0); seen = log.read(); print(seen[-3500:])
