@@ -8,6 +8,9 @@ use std::time::{Duration, Instant};
 pub fn page(app: &mut App, ui: &mut Ui) {
     match app.tab {
         Tab::Friends => friends(app, ui),
+        Tab::Ai => crate::ai::page(app, ui),
+        Tab::Updates => crate::ai::updates(app, ui),
+        Tab::Credits => crate::ai::credits(app, ui),
         Tab::General => general(app, ui),
         Tab::Play => play(app, ui),
         Tab::Physics => physics(app, ui),
@@ -16,7 +19,7 @@ pub fn page(app: &mut App, ui: &mut Ui) {
     }
 }
 
-fn heading(ui: &mut Ui, title: &str, right: impl FnOnce(&mut Ui)) {
+pub fn heading(ui: &mut Ui, title: &str, right: impl FnOnce(&mut Ui)) {
     ui.horizontal(|ui| {
         ui.label(RichText::new(title).heading().strong().color(theme::INK));
         ui.with_layout(Layout::right_to_left(Align::Center), right);
@@ -24,11 +27,11 @@ fn heading(ui: &mut Ui, title: &str, right: impl FnOnce(&mut Ui)) {
     ui.add_space(8.0);
 }
 
-fn text(v: &Value) -> &str {
+pub fn text(v: &Value) -> &str {
     v.as_str().unwrap_or("")
 }
 
-fn num(v: &Value) -> i64 {
+pub fn num(v: &Value) -> i64 {
     v.as_i64().unwrap_or(0)
 }
 
@@ -107,7 +110,7 @@ fn friends(app: &mut App, ui: &mut Ui) {
 }
 
 /// one line of a settings list: the name on the left, the control on the right
-fn setting(ui: &mut Ui, label: &str, control: impl FnOnce(&mut Ui)) {
+pub fn setting(ui: &mut Ui, label: &str, control: impl FnOnce(&mut Ui)) {
     ui.horizontal(|ui| {
         ui.set_min_height(34.0);
         ui.label(label);
@@ -123,7 +126,7 @@ fn toggle(app: &App, ui: &mut Ui, label: &str, on: bool, id: &str) {
     });
 }
 
-fn list(ui: &mut Ui, content: impl FnOnce(&mut Ui)) {
+pub fn list(ui: &mut Ui, content: impl FnOnce(&mut Ui)) {
     card().show(ui, |ui| {
         ui.set_width(ui.available_width());
         content(ui);

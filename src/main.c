@@ -22,6 +22,9 @@ typedef HWND Window;
 #define CW_CURSOR_GRAB 1
 #define CW_ROPE 1
 #define CW_ROPE_RASTER 1
+#define CW_AI 1
+#define CW_ASSET cw_asset()
+static const char *cw_asset(void);
 #include "core.h"
 #include "ui.h"
 #include "httpd.h"
@@ -32,7 +35,6 @@ typedef HWND Window;
 #define CW_VERSION ""      /* release builds: -DCW_VERSION="1.9", from the tag */
 #endif
 #define WM_TRAY (WM_APP + 1)
-#define WM_UPDATE (WM_APP + 2)
 
 /* ------------------------------------------------------------------ the art: built into the exe (resource 100) */
 const unsigned char *cw_z;
@@ -496,74 +498,6 @@ static void discord_tick(void)
         discord_send_activity();                  /* periodic refresh */
 }
 
-/* ------------------------------------------------------------------ auto updater */
-static char g_update_tag[64];
-
-static int next_ver_num(const char **s)
-{
-    while (**s && (**s < '0' || **s > '9')) (*s)++;
-    int v = 0;
-    while (**s >= '0' && **s <= '9') { v = v * 10 + (**s - '0'); (*s)++; }
-    return v;
-}
-static int version_gt(const char *a, const char *b)
-{
-    for (int i = 0; i < 4; i++) {
-        int x = next_ver_num(&a), y = next_ver_num(&b);
-        if (x != y) return x > y;
-    }
-    return 0;
-}
-
-static int fetch_latest_tag(char *out, size_t cap)
-{
-    out[0] = 0;
-    HINTERNET hs = InternetOpenW(L"Clockwise", INTERNET_OPEN_TYPE_PRECONFIG, NULL, NULL, 0);
-    if (!hs) return 0;
-    DWORD timeout = 8000;
-    InternetSetOptionW(hs, INTERNET_OPTION_CONNECT_TIMEOUT, &timeout, sizeof timeout);
-    InternetSetOptionW(hs, INTERNET_OPTION_RECEIVE_TIMEOUT, &timeout, sizeof timeout);
-    HINTERNET hc = InternetOpenUrlW(hs, L"https://api.github.com/repos/gigachadtrey/clockwise-modded/releases/latest", NULL, 0, INTERNET_FLAG_RELOAD | INTERNET_FLAG_NO_CACHE_WRITE, 0);
-    if (!hc) { InternetCloseHandle(hs); return 0; }
-    char buf[8192];
-    DWORD n = 0, total = 0;
-    while (total < sizeof(buf) - 1 && InternetReadFile(hc, buf + total, (DWORD)(sizeof(buf) - 1 - total), &n) && n > 0) total += n;
-    buf[total] = 0;
-    InternetCloseHandle(hc);
-    InternetCloseHandle(hs);
-    char *p = strstr(buf, "\"tag_name\"");
-    if (!p) return 0;
-    p = strchr(p + 10, '"'); if (!p) return 0;
-    p++;
-    char *e = strchr(p, '"'); if (!e) return 0;
-    size_t len = (size_t)(e - p);
-    if (len >= cap) len = cap - 1;
-    memcpy(out, p, len); out[len] = 0;
-    return out[0] != 0;
-}
-
-static DWORD WINAPI update_thread(LPVOID arg)
-{
-    (void)arg;
-    char tag[64];
-    if (!fetch_latest_tag(tag, sizeof tag)) return 0;
-    wchar_t seen[64] = L"", wtag[64];
-    MultiByteToWideChar(CP_UTF8, 0, tag, -1, wtag, 64);
-    ini_gets(L"General", L"last_update_tag", seen, 64);
-    if (version_gt(tag, CW_VERSION) && wcscmp(seen, wtag)) {     /* newer than this build, and not asked about yet */
-        snprintf(g_update_tag, sizeof g_update_tag, "%s", tag);
-        ini_puts(L"General", L"last_update_tag", wtag);
-        PostMessageW(g_ctl, WM_UPDATE, 1, 0);
-    }
-    return 0;
-}
-
-static void auto_check_update(void)
-{
-    if (!CW_VERSION[0]) return;              /* a local build has no version to compare */
-    HANDLE t = CreateThread(NULL, 0, update_thread, NULL, 0, NULL);
-    if (t) CloseHandle(t);
-}
 static void plat_say(Pet *p, const wchar_t *text, int ticks)
 {
     PetWin *w = PW(p);
@@ -636,6 +570,8 @@ static Pet *pet_of(HWND h)
     return NULL;
 }
 static void plat_quit(void) { g_quit = 1; PostQuitMessage(0); }
+
+#include "ai_win.h"
 
 /* ------------------------------------------------------------------ blood layer: a click-through window per screen */
 typedef struct { int used, idle; RECT rc; HWND wnd; HDC dc; HBITMAP dib, old; uint32_t *bits; Blood *b; } Gore;
@@ -996,6 +932,8 @@ static void show_menu(Pet *p)
         AppendMenuW(m, MF_STRING | MF_GRAYED, 0, CHARS[p->who].name);
         AppendMenuW(m, MF_SEPARATOR, 0, NULL);
         if (p->nwounds) { swprintf(buf, 128, L"Patch up %ls", CHARS[p->who].name); AppendMenuW(m, MF_STRING, IDM_PATCH, buf); }
+        { wchar_t t[96]; swprintf(t, 96, L"Talk to %ls...", CHARS[p->who].name); AppendMenuW(m, MF_STRING, IDM_TALKTO, t); }
+        if (ai_busy()) AppendMenuW(m, MF_STRING, IDM_AISTOP, L"Stop what you're doing");
         AppendMenuW(m, MF_STRING, IDM_SAY, L"Say something");
         AppendMenuW(m, MF_STRING, IDM_WAVE, L"Wave");
         AppendMenuW(m, MF_STRING, IDM_SIT, L"Sit down");
@@ -1048,6 +986,8 @@ static void show_menu(Pet *p)
     PostMessageW(owner, WM_NULL, 0, 0);
     DestroyMenu(m);
     if (!cmd) return;
+    if (cmd == IDM_TALKTO) { if (p) ai_menu_talk(p); return; }
+    if (cmd == IDM_AISTOP) { ai_request("aistop", ""); return; }
     if (cmd == IDM_CUSTOM_LOAD) { if (p) choose_custom_image(p); return; }
     if (cmd == IDM_BRING_ALL) { g_bring = 1; return; }
     if (cmd == IDM_STUDIO) { open_studio(); return; }
@@ -1110,6 +1050,7 @@ static void run_frames(void)
     /* Update Discord Rich Presence */
     discord_tick();
     cw_http_poll();
+    if (g_box && g_box_plan && g_ai.phase != AP_CONFIRM) { HWND b = g_box; g_box = g_box_edit = NULL; DestroyWindow(b); }      /* answered in the settings window */
 }
 
 /* ------------------------------------------------------------------ input */
@@ -1182,18 +1123,11 @@ static LRESULT CALLBACK ctl_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     case WM_TIMER:
         if (wp == TIMER_ID) run_frames();           /* keeps them moving while a menu or a dialog is open */
         return 0;
-    case WM_UPDATE:
-        if (wp && g_update_tag[0]) {
-            wchar_t wtag[64], msg[256];
-            MultiByteToWideChar(CP_UTF8, 0, g_update_tag, -1, wtag, 64);
-            swprintf(msg, 256, L"Clockwise %ls is available! Open the downloads page?", wtag);
-            if (MessageBoxW(NULL, msg, L"Clockwise Update", MB_YESNO | MB_ICONINFORMATION) == IDYES)
-                ShellExecuteW(NULL, L"open", L"https://github.com/gigachadtrey/clockwise-modded/releases/latest", NULL, NULL, SW_SHOW);
-        }
-        return 0;
+    case WM_AIDONE: ai_message((AiMsg *)lp); return 0;
     case WM_TRAY:
         if (lp == WM_RBUTTONUP || lp == WM_CONTEXTMENU) show_menu(NULL);
         else if (lp == WM_LBUTTONUP) open_studio();
+        else if (lp == NIN_BALLOONUSERCLICK) { g_ui_goto = "updates"; g_ui_front++; open_studio(); }
         return 0;
     case WM_QUERYENDSESSION:
         return TRUE;
@@ -1259,7 +1193,7 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE prev, LPSTR cmd, int show)
     g_frame_q = g_qpf.QuadPart / 60;
     LARGE_INTEGER now; QueryPerformanceCounter(&now); g_next = now.QuadPart;
     discord_init();
-    auto_check_update();
+    update_tidy();
     if (ini_get(L"General", L"studio_open", 1)) open_studio();
     SetTimer(g_ctl, TIMER_ID, 15, NULL);
 

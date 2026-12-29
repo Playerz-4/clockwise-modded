@@ -1,6 +1,7 @@
 """CI helper: tap the button with this label on the emulator; says what is on screen if it is not there."""
 import re, subprocess, sys, time
-want, seen = sys.argv[1].lower(), []
+once = "--once" in sys.argv                 # look one time only; "Talk to*" = starts with
+want, seen = sys.argv[-1].lower(), []
 
 def sh(cmd, timeout=25):
     """Run adb; never let a wedged uiautomator dump block CI forever (animating pets = never idle)."""
@@ -10,7 +11,7 @@ def sh(cmd, timeout=25):
         return ""
 
 deadline = time.time() + 240
-for attempt in range(8):
+for attempt in range(1 if once else 8):
     if time.time() > deadline:
         break
     sh("adb shell rm -f /sdcard/u.xml")
@@ -18,14 +19,15 @@ for attempt in range(8):
     xml = sh("adb shell cat /sdcard/u.xml")
     seen = []
     for node in re.findall(r'<node (?:[^>"]|"[^"]*")*>', xml):
-        label = re.search(r' text="([^"]*)"', node)
+        label = re.search(r' text="([^"]+)"', node) or re.search(r' content-desc="([^"]+)"', node)
         box = re.search(r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', node)
         if not label or not box:         # some views come without a label or a place: they are not the button
             continue
         text, a = label.group(1), list(map(int, box.groups()))
         if text:
             seen.append(text)
-        if text.lower().rstrip(" \u25b8") == want:
+        text = text.lower().rstrip(" \u25b8")
+        if text == want or (want[-1] == "*" and text.startswith(want[:-1])):
             sh("adb shell input tap %d %d" % ((a[0] + a[2]) // 2, (a[1] + a[3]) // 2))
             sys.exit(0)
     for t in seen:                       # a slow emulator likes to claim something "isn't responding"
@@ -34,6 +36,7 @@ for attempt in range(8):
                 subprocess.run([sys.executable, __file__, "Wait"], timeout=90)
             except subprocess.TimeoutExpired:
                 pass
-    time.sleep(4)
+    if not once:
+        time.sleep(4)
 print("no button '%s'; on screen: %s" % (want, seen))
 sys.exit(1)

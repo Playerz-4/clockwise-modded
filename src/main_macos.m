@@ -21,6 +21,9 @@
 typedef uintptr_t Window;          /* other apps: CGWindowID; our pets: a serial number */
 #define CW_CURSOR_GRAB 1
 #define CW_ROPE 1
+#define CW_AI 1
+#define CW_ASSET "Clockwise-macos-universal-intel-arm.zip"
+static double g_hands_off;           /* until then no pet takes clicks: one of them is pressing a button */
 #include "core.h"
 #include "ui.h"
 #include "httpd.h"
@@ -950,6 +953,8 @@ static NSMenu *build_menu(Pet *p)
         add_label(m, name);
         add_sep(m);
         if (p->nwounds) add_item(m, [@"Patch up " stringByAppendingString:name], IDM_PATCH, 0);
+        add_item(m, [NSString stringWithFormat:@"Talk to %@...", name], IDM_TALKTO, 0);
+        if (ai_busy()) add_item(m, @"Stop what you're doing", IDM_AISTOP, 0);
         add_item(m, @"Say something", IDM_SAY, 0);
         add_item(m, @"Wave", IDM_WAVE, 0);
         add_item(m, @"Sit down", IDM_SIT, 0);
@@ -1014,6 +1019,8 @@ static void show_menu(Pet *p)
     if (cmd == IDM_CUSTOM_LOAD) { if (p) choose_custom_image(p); return; }
     if (cmd == IDM_BRING_ALL) { bring_all(p); return; }
     if (cmd == IDM_STUDIO) { open_studio(); return; }
+    if (cmd == IDM_TALKTO) { if (p) ai_menu_talk(p); return; }
+    if (cmd == IDM_AISTOP) { ai_request("aistop", ""); return; }
     handle_cmd(p, cmd);
 }
 /* open the menu after the current event has been handled */
@@ -1138,6 +1145,8 @@ static void open_studio(void)
     [g_studio.window makeKeyAndOrderFront:nil];
 }
 
+#include "ai_mac.h"
+
 static void queue_menu(int who)
 {
     dispatch_async(dispatch_get_main_queue(), ^{ show_menu(who >= 0 ? &g_pets[who] : NULL); });
@@ -1190,7 +1199,7 @@ static void poll_pointer(void)
         if (r && !r_was) rope_key();
         r_was = r;
     }
-    Pet *over = pet_at(x, y);
+    Pet *over = CACurrentMediaTime() < g_hands_off ? NULL : pet_at(x, y);
     for (int i = 0; i < WHO_COUNT; i++) {
         Pet *p = &g_pets[i];
         if (!p->alive || !p->pdat) continue;
@@ -1246,7 +1255,7 @@ static void wave_all(void)
 @property (strong) NSStatusItem *status;
 @end
 @implementation CWApp
-- (void)tick:(NSTimer *)t { (void)t; run_frames(); cw_http_poll(); discord_tick(); }
+- (void)tick:(NSTimer *)t { (void)t; run_frames(); cw_http_poll(); discord_tick(); ai_mac_tick(); }
 - (void)statusClicked:(id)sender
 {
     (void)sender;

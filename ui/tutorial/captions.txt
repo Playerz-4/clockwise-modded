@@ -1,0 +1,10 @@
+Open freeai.com|Go to freeai.com in your browser and press Sign in at the top. The button below opens it for you.
+Pick Cheaper Inference|It asks how you want to sign in. Press Continue with Cheaper Inference. That is the service that hands out the free keys.
+Sign in or make an account|Use Google, GitHub or Slack, or type your email. It is free and it does not ask for a card.
+Click your name|You are in. Now click your name in the bottom left corner to open the menu.
+Open Preferences|Press Preferences in that menu.
+Go to API|In the list on the left, press API.
+Press Create token|A token is the same thing as an API key. Press Create token.
+Give it a name|Call it anything you like, for example Clockwise, and press Create token again.
+Copy your key|Copy it now: you only see it once. Do not show it to anyone, because whoever has it can use up your account.
+Paste it here|Come back to Clockwise, paste it into API key and press Save, then Test. The rest is filled in already. After that, open a friend's menu and pick Talk to.

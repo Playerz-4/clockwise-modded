@@ -1,0 +1,343 @@
+/* Pet AI and updates on Windows: web requests through WinINet, what is on the screen through UI Automation (in a thread, a slow program
+ * must not hold up the pets), clicks and keys through SendInput, and the boxes that ask. Included by main.c. */
+#pragma once
+#define COBJMACROS
+#include <objbase.h>
+#include <uiautomation.h>
+#define WM_AIDONE (WM_APP + 3)          /* a thread has finished: wp = what, lp = its answer (AiMsg) */
+enum { AW_HTTP, AW_LOOK, AW_UPDATE };
+typedef struct { int kind, tag, status; char *text; } AiMsg;
+static void ai_post(int kind, int tag, int status, char *text)
+{
+    AiMsg *m = (AiMsg *)calloc(1, sizeof *m); m->kind = kind; m->tag = tag; m->status = status; m->text = text;
+    if (!PostMessageW(g_ctl, WM_AIDONE, 0, (LPARAM)m)) { free(text); free(m); }
+}
+static void aw_thread(LPTHREAD_START_ROUTINE f, void *a) { HANDLE t = CreateThread(NULL, 0, f, a, 0, NULL); if (t) CloseHandle(t); }
+static wchar_t *aw_wide(const char *s) { int n = MultiByteToWideChar(CP_UTF8, 0, s, -1, NULL, 0); wchar_t *w = (wchar_t *)malloc((size_t)(n + 1) * 2); MultiByteToWideChar(CP_UTF8, 0, s, -1, w, n); return w; }
+
+/* ------------------------------------------------------------------ the web */
+typedef struct { int tag; char *url, *key, *body; } HttpReq;
+static DWORD WINAPI http_thread(LPVOID a)
+{
+    HttpReq *r = (HttpReq *)a; int status = 0; UiStr out = { NULL, 0, 0 }; ui_raw(&out, "", 0);
+    wchar_t *url = aw_wide(r->url), host[256] = L"", path[1024] = L"";
+    URL_COMPONENTSW u; memset(&u, 0, sizeof u); u.dwStructSize = sizeof u; u.lpszHostName = host; u.dwHostNameLength = 256; u.lpszUrlPath = path; u.dwUrlPathLength = 1024;
+    HINTERNET s = InternetOpenW(L"Clockwise", INTERNET_OPEN_TYPE_PRECONFIG, NULL, NULL, 0), c = NULL, q = NULL;
+    DWORD ms = 12000, long_ = 75000;
+    if (s) { InternetSetOptionW(s, INTERNET_OPTION_CONNECT_TIMEOUT, &ms, sizeof ms); InternetSetOptionW(s, INTERNET_OPTION_RECEIVE_TIMEOUT, &long_, sizeof long_); InternetSetOptionW(s, INTERNET_OPTION_SEND_TIMEOUT, &long_, sizeof long_); }
+    if (s && InternetCrackUrlW(url, 0, 0, &u)) c = InternetConnectW(s, host, u.nPort, NULL, NULL, INTERNET_SERVICE_HTTP, 0, 0);
+    if (c) q = HttpOpenRequestW(c, r->body ? L"POST" : L"GET", path, NULL, NULL, NULL, INTERNET_FLAG_RELOAD | INTERNET_FLAG_NO_CACHE_WRITE | INTERNET_FLAG_NO_COOKIES | INTERNET_FLAG_NO_UI | (r->body ? INTERNET_FLAG_NO_AUTO_REDIRECT : 0) | (u.nScheme == INTERNET_SCHEME_HTTPS ? INTERNET_FLAG_SECURE : 0), 0);
+    if (q) {
+        char h[460] = ""; if (r->body) strcpy(h, "Content-Type: application/json\r\n");
+        if (r->key[0]) snprintf(h + strlen(h), sizeof h - strlen(h), "Authorization: Bearer %s\r\n", r->key);
+        if (HttpSendRequestA(q, h[0] ? h : NULL, (DWORD)strlen(h), r->body, r->body ? (DWORD)strlen(r->body) : 0)) {
+            DWORD st = 0, n = sizeof st; if (HttpQueryInfoW(q, HTTP_QUERY_STATUS_CODE | HTTP_QUERY_FLAG_NUMBER, &st, &n, NULL)) status = (int)st;
+            char b[8192]; while (out.n < 4000000 && InternetReadFile(q, b, sizeof b, &n) && n) ui_raw(&out, b, n);
+        }
+    }
+    if (q) InternetCloseHandle(q);
+    if (c) InternetCloseHandle(c);
+    if (s) InternetCloseHandle(s);
+    SecureZeroMemory(r->key, strlen(r->key)); free(url); free(r->url); free(r->key); free(r->body);
+    ai_post(AW_HTTP, r->tag, status, out.s); free(r);
+    return 0;
+}
+static void plat_http(int tag, const char *url, const char *key, const char *body)
+{
+    HttpReq *r = (HttpReq *)calloc(1, sizeof *r); r->tag = tag; r->url = _strdup(url); r->key = _strdup(key ? key : ""); r->body = body ? _strdup(body) : NULL;
+    aw_thread(http_thread, r);
+}
+static void plat_open_url(const char *url) { wchar_t *w = aw_wide(url); ShellExecuteW(NULL, L"open", w, NULL, NULL, SW_SHOWNORMAL); free(w); }
+static void plat_notify(const char *title, const char *text)
+{
+    NOTIFYICONDATAW n = g_nid; n.uFlags = NIF_INFO; n.dwInfoFlags = NIIF_INFO;
+    MultiByteToWideChar(CP_UTF8, 0, title, -1, n.szInfoTitle, 64); MultiByteToWideChar(CP_UTF8, 0, text, -1, n.szInfo, 256);
+    Shell_NotifyIconW(NIM_MODIFY, &n);
+}
+
+/* ------------------------------------------------------------------ updates: the zip replaces this program where it stands; if it was installed, the new installer runs */
+static int aw_installed(void)
+{
+    wchar_t me[MAX_PATH], pf[MAX_PATH]; GetModuleFileNameW(NULL, me, MAX_PATH);
+    DWORD n = GetEnvironmentVariableW(L"ProgramFiles", pf, MAX_PATH);
+    if (n && n < MAX_PATH && !_wcsnicmp(me, pf, n)) return 1;
+    wchar_t *sl = wcsrchr(me, L'\\'); if (!sl) return 0;
+    wcscpy(sl + 1, L"update.tmp"); HANDLE f = CreateFileW(me, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_DELETE_ON_CLOSE, NULL);      /* cannot write next to us: same thing */
+    if (f == INVALID_HANDLE_VALUE) return 1;
+    CloseHandle(f); return 0;
+}
+static const char *cw_asset(void)
+{
+#ifdef __aarch64__
+    return aw_installed() ? "Clockwise-windows-installer-arm64.zip" : "Clockwise-windows-arm64.zip";
+#else
+    return aw_installed() ? "Clockwise-windows-installer-x64.zip" : "Clockwise-windows-x64.zip";
+#endif
+}
+static wchar_t g_new_run[MAX_PATH];
+static int aw_swap(const wchar_t *from, const wchar_t *dir, const wchar_t *name)       /* a running program can be renamed, not overwritten */
+{
+    wchar_t a[MAX_PATH * 2], b[MAX_PATH * 2], old[MAX_PATH * 2];
+    swprintf(a, MAX_PATH * 2, L"%ls\\%ls", from, name); swprintf(b, MAX_PATH * 2, L"%ls\\%ls", dir, name); swprintf(old, MAX_PATH * 2, L"%ls\\%ls.old", dir, name);
+    if (GetFileAttributesW(a) == INVALID_FILE_ATTRIBUTES) return 0;
+    DeleteFileW(old);
+    int had = MoveFileExW(b, old, MOVEFILE_REPLACE_EXISTING);
+    if (MoveFileExW(a, b, MOVEFILE_COPY_ALLOWED)) return 1;
+    if (had) MoveFileExW(old, b, 0);
+    return 0;
+}
+static DWORD WINAPI update_thread(LPVOID a)
+{
+    char *url = (char *)a; int ok = 0; wchar_t t[MAX_PATH], zip[MAX_PATH + 32], tar[MAX_PATH + 64], cmd[MAX_PATH * 4];
+    GetTempPathW(MAX_PATH - 40, t); swprintf(t + wcslen(t), 40, L"clockwise-%lu-%lu", GetCurrentProcessId(), GetTickCount());
+    CreateDirectoryW(t, NULL); swprintf(zip, MAX_PATH + 32, L"%ls\\u.zip", t);
+    HINTERNET s = InternetOpenW(L"Clockwise", INTERNET_OPEN_TYPE_PRECONFIG, NULL, NULL, 0), q = s ? InternetOpenUrlA(s, url, NULL, 0, INTERNET_FLAG_RELOAD | INTERNET_FLAG_SECURE | INTERNET_FLAG_NO_CACHE_WRITE, 0) : NULL;
+    DWORD st = 0, n = sizeof st, total = 0, w; HANDLE f = INVALID_HANDLE_VALUE;
+    if (q && HttpQueryInfoW(q, HTTP_QUERY_STATUS_CODE | HTTP_QUERY_FLAG_NUMBER, &st, &n, NULL) && st == 200 && (f = CreateFileW(zip, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL)) != INVALID_HANDLE_VALUE) {
+        static char b[65536]; ok = 1;
+        for (;;) { if (!InternetReadFile(q, b, sizeof b, &n)) { ok = 0; break; } if (!n) break; if (!WriteFile(f, b, n, &w, NULL) || w != n) { ok = 0; break; } total += n; }
+        CloseHandle(f);
+    }
+    if (q) InternetCloseHandle(q);
+    if (s) InternetCloseHandle(s);
+    ok = ok && total > 1000000;
+    if (ok) {                                            /* tar.exe has come with Windows since 2018 and opens zips */
+        GetSystemDirectoryW(tar, MAX_PATH); wcscat(tar, L"\\tar.exe"); swprintf(cmd, MAX_PATH * 4, L"\"%ls\" -xf \"%ls\" -C \"%ls\"", tar, zip, t);
+        STARTUPINFOW si; PROCESS_INFORMATION pi; memset(&si, 0, sizeof si); si.cb = sizeof si;
+        ok = CreateProcessW(tar, cmd, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, t, &si, &pi);
+        if (ok) { DWORD code = 1; WaitForSingleObject(pi.hProcess, 60000); GetExitCodeProcess(pi.hProcess, &code); ok = code == 0; CloseHandle(pi.hProcess); CloseHandle(pi.hThread); }
+        DeleteFileW(zip);
+    }
+    if (ok) {
+        wchar_t me[MAX_PATH], msi[MAX_PATH + 32]; GetModuleFileNameW(NULL, me, MAX_PATH);
+        swprintf(msi, MAX_PATH + 32, L"%ls\\Clockwise.msi", t);
+        if (GetFileAttributesW(msi) != INVALID_FILE_ATTRIBUTES) wcsncpy(g_new_run, msi, MAX_PATH - 1);
+        else {
+            wchar_t dir[MAX_PATH]; wcscpy(dir, me); wchar_t *sl = wcsrchr(dir, L'\\'); ok = sl && !_wcsicmp(sl, L"\\Clockwise.exe");       /* (renamed by the user: leave it alone) */
+            if (ok) { *sl = 0; aw_swap(t, dir, L"ClockwiseStudio.exe"); ok = aw_swap(t, dir, L"Clockwise.exe"); }
+            if (ok) wcscpy(g_new_run, me);
+        }
+    }
+    ai_post(AW_UPDATE, 0, ok, url);
+    return 0;
+}
+static int plat_update(const char *url)
+{
+    if (url) { aw_thread(update_thread, _strdup(url)); return 1; }
+    if (g_new_run[0]) { ShellExecuteW(NULL, L"open", g_new_run, NULL, NULL, SW_SHOWNORMAL); plat_quit(); }
+    return 1;
+}
+static void update_tidy(void)                            /* what the last update left behind */
+{
+    wchar_t p[MAX_PATH + 32]; GetModuleFileNameW(NULL, p, MAX_PATH); wchar_t *sl = wcsrchr(p, L'\\'); if (!sl) return;
+    wcscpy(sl + 1, L"Clockwise.exe.old"); DeleteFileW(p); wcscpy(sl + 1, L"ClockwiseStudio.exe.old"); DeleteFileW(p);
+}
+
+/* ------------------------------------------------------------------ seeing */
+static HWND g_target; static DWORD g_target_pid; static char *g_look_w; static unsigned g_look_n;
+static int plat_ai_caps(void) { return AIC_NAMES | AIC_CONTENT | AIC_ACT; }
+static BOOL aw_ours(HWND h)
+{
+    DWORD pid; GetWindowThreadProcessId(h, &pid); if (pid == GetCurrentProcessId()) return TRUE;
+    wchar_t t[64] = L""; GetWindowTextW(h, t, 64);
+    return !wcscmp(t, L"Clockwise settings") || !wcscmp(t, L"Clockwise");           /* the settings window is another program */
+}
+static BOOL CALLBACK look_enum(HWND h, LPARAM lp)
+{
+    UiStr *u = (UiStr *)lp; LONG_PTR ex = GetWindowLongPtrW(h, GWL_EXSTYLE); BOOL cloaked = FALSE; wchar_t t[200];
+    if (!IsWindowVisible(h) || IsIconic(h) || (ex & WS_EX_TOOLWINDOW) || aw_ours(h) || GetWindowTextW(h, t, 200) <= 0) return TRUE;
+    DwmGetWindowAttribute(h, DWMWA_CLOAKED, &cloaked, sizeof cloaked); if (cloaked) return TRUE;
+    wchar_t cls[64] = L""; GetClassNameW(h, cls, 64); if (!wcscmp(cls, L"Progman") || !wcscmp(cls, L"WorkerW")) return TRUE;
+    if (!g_target) { g_target = h; GetWindowThreadProcessId(h, &g_target_pid); }
+    for (wchar_t *c = t; *c; c++) if (*c < 32) *c = ' ';
+    ui_raw(u, "W\t", 2); ai_w8(u, t); ui_raw(u, "\n", 1);
+    return TRUE;
+}
+static void aw_front(HWND h)
+{
+    if (!h || GetForegroundWindow() == h) return;
+    DWORD me = GetCurrentThreadId(), fg = GetWindowThreadProcessId(GetForegroundWindow(), NULL);
+    if (fg && fg != me) AttachThreadInput(me, fg, TRUE);
+    SetForegroundWindow(h);
+    if (fg && fg != me) AttachThreadInput(me, fg, FALSE);
+}
+static const char *aw_role(CONTROLTYPEID t)
+{
+    switch (t) {
+    case UIA_ButtonControlTypeId: case UIA_SplitButtonControlTypeId: return "button";
+    case UIA_CheckBoxControlTypeId: return "check box";  case UIA_RadioButtonControlTypeId: return "radio button";
+    case UIA_EditControlTypeId: return "text box";       case UIA_ComboBoxControlTypeId: return "combo box";
+    case UIA_HyperlinkControlTypeId: return "link";      case UIA_MenuItemControlTypeId: return "menu item";
+    case UIA_ListItemControlTypeId: return "list item";  case UIA_TabItemControlTypeId: return "tab";
+    case UIA_TreeItemControlTypeId: return "tree item";  case UIA_TextControlTypeId: return "text";
+    case UIA_DataItemControlTypeId: return "item";       case UIA_SliderControlTypeId: return "slider";
+    case UIA_DocumentControlTypeId: return "text box";
+    }
+    return NULL;
+}
+typedef struct { HWND h; unsigned n; } LookReq;
+static DWORD WINAPI look_thread(LPVOID a)
+{
+    LookReq rq = *(LookReq *)a; free(a);
+    static const GUID CL = { 0xff48dba4, 0x60ef, 0x4201, { 0xaa, 0x87, 0x54, 0x10, 0x3e, 0xef, 0x59, 0x4e } }, II = { 0x30cbe57d, 0xd9d0, 0x452a, { 0xab, 0x13, 0x7a, 0xc5, 0xac, 0x48, 0x25, 0xee } };
+    HMODULE ole = LoadLibraryW(L"ole32.dll"), aut = LoadLibraryW(L"oleaut32.dll");
+    HRESULT (WINAPI *init)(LPVOID, DWORD) = (HRESULT (WINAPI *)(LPVOID, DWORD))(void *)GetProcAddress(ole, "CoInitializeEx");
+    HRESULT (WINAPI *make)(REFCLSID, LPUNKNOWN, DWORD, REFIID, LPVOID *) = (HRESULT (WINAPI *)(REFCLSID, LPUNKNOWN, DWORD, REFIID, LPVOID *))(void *)GetProcAddress(ole, "CoCreateInstance");
+    void (WINAPI *done)(void) = (void (WINAPI *)(void))(void *)GetProcAddress(ole, "CoUninitialize");
+    void (WINAPI *sfree)(BSTR) = (void (WINAPI *)(BSTR))(void *)GetProcAddress(aut, "SysFreeString");
+    UiStr u = { NULL, 0, 0 }; ui_raw(&u, "", 0); IUIAutomation *ui = NULL; IUIAutomationElement *root = NULL; IUIAutomationElementArray *all = NULL; IUIAutomationCacheRequest *cr = NULL; IUIAutomationCondition *cv = NULL;
+    init(NULL, COINIT_MULTITHREADED);
+    RECT wr = { 0, 0, 0, 0 }; GetWindowRect(rq.h, &wr);
+    if (SUCCEEDED(make(&CL, NULL, CLSCTX_INPROC_SERVER, &II, (void **)&ui)) && ui && SUCCEEDED(IUIAutomation_CreateCacheRequest(ui, &cr)) && SUCCEEDED(IUIAutomation_get_ControlViewCondition(ui, &cv)) &&
+        SUCCEEDED(IUIAutomation_ElementFromHandle(ui, rq.h, &root)) && root) {
+        static const PROPERTYID P[] = { UIA_NamePropertyId, UIA_ControlTypePropertyId, UIA_BoundingRectanglePropertyId, UIA_IsPasswordPropertyId, UIA_IsOffscreenPropertyId, UIA_IsEnabledPropertyId, UIA_ValueValuePropertyId };
+        for (size_t i = 0; i < sizeof P / sizeof *P; i++) IUIAutomationCacheRequest_AddProperty(cr, P[i]);
+        IUIAutomationCacheRequest_put_AutomationElementMode(cr, AutomationElementMode_None);
+        int n = 0, out = 0;
+        if (SUCCEEDED(IUIAutomationElement_FindAllBuildCache(root, TreeScope_Descendants, cv, cr, &all)) && all) IUIAutomationElementArray_get_Length(all, &n);
+        wchar_t last[160] = L"";
+        for (int i = 0; i < n && out < AI_ELS; i++) {
+            IUIAutomationElement *e = NULL; if (FAILED(IUIAutomationElementArray_GetElement(all, i, &e)) || !e) continue;
+            CONTROLTYPEID ct = 0; BOOL pass = FALSE, off = FALSE, en = TRUE; RECT r = { 0, 0, 0, 0 }; BSTR nm = NULL; const char *role;
+            IUIAutomationElement_get_CachedControlType(e, &ct); IUIAutomationElement_get_CachedIsPassword(e, &pass); IUIAutomationElement_get_CachedIsOffscreen(e, &off); IUIAutomationElement_get_CachedIsEnabled(e, &en); IUIAutomationElement_get_CachedBoundingRectangle(e, &r);
+            role = aw_role(ct);
+            if (r.left < wr.left) r.left = wr.left;
+            if (r.top < wr.top) r.top = wr.top;
+            if (r.right > wr.right) r.right = wr.right;
+            if (r.bottom > wr.bottom) r.bottom = wr.bottom;
+            if (role && !pass && !off && (en || ct == UIA_TextControlTypeId) && r.right - r.left > 3 && r.bottom - r.top > 3) {
+                IUIAutomationElement_get_CachedName(e, &nm); wchar_t t[160] = L""; if (nm) wcsncpy(t, nm, 110);
+                if (!strcmp(role, "text box")) {         /* and what is written in it */
+                    VARIANT v; memset(&v, 0, sizeof v); IUIAutomationElement_GetCachedPropertyValue(e, UIA_ValueValuePropertyId, &v);
+                    if (!t[0]) wcscpy(t, L"text box");
+                    t[50] = 0; if (v.vt == VT_BSTR && v.bstrVal && v.bstrVal[0]) { wcscat(t, L" (contains: "); wcsncat(t, v.bstrVal, 80); wcscat(t, L")"); } else wcscat(t, L" (empty)");
+                    if (v.vt == VT_BSTR) sfree(v.bstrVal);
+                }
+                for (wchar_t *c = t; *c; c++) if (*c < 32) *c = ' ';
+                if (t[wcsspn(t, L" ")] && !(ct == UIA_TextControlTypeId && !wcscmp(t, last))) {
+                    ui_add(&u, "E\t%s\t", role); ai_w8(&u, t); ui_add(&u, "\t%ld\t%ld\t%ld\t%ld\n", r.left, r.top, r.right - r.left, r.bottom - r.top); out++; wcscpy(last, t);
+                }
+                if (nm) sfree(nm);
+            }
+            IUIAutomationElement_Release(e);
+        }
+    }
+    if (all) IUIAutomationElementArray_Release(all);
+    if (root) IUIAutomationElement_Release(root);
+    if (cv) IUIAutomationCondition_Release(cv);
+    if (cr) IUIAutomationCacheRequest_Release(cr);
+    if (ui) IUIAutomation_Release(ui);
+    done();
+    ai_post(AW_LOOK, 0, (int)rq.n, u.s);
+    return 0;
+}
+static void plat_ai_look(int content)
+{
+    UiStr u = { NULL, 0, 0 }; ui_raw(&u, "", 0);
+    g_target = NULL; EnumWindows(look_enum, (LPARAM)&u);
+    free(g_look_w); g_look_w = u.s;
+    if (!content || !g_target) { ai_seen(g_look_w); return; }
+    if ((g_ai.sw & AI_ACT) && !g_ai.chatter) aw_front(g_target);
+    LookReq *r = (LookReq *)malloc(sizeof *r); r->h = g_target; r->n = ++g_look_n;
+    aw_thread(look_thread, r);
+}
+static void ai_message(AiMsg *m)
+{
+    if (m->kind == AW_HTTP) cw_http_done(m->tag, m->status, m->text);
+    else if (m->kind == AW_LOOK) { if ((unsigned)m->status == g_look_n) { UiStr u = { NULL, 0, 0 }; ui_raw(&u, g_look_w ? g_look_w : "", g_look_w ? strlen(g_look_w) : 0); ui_raw(&u, m->text, strlen(m->text)); ai_seen(u.s); free(u.s); } }
+    else { g_up.st = m->status ? UP_READY : UP_FAILED; }
+    free(m->text); free(m);
+}
+
+/* ------------------------------------------------------------------ doing */
+static HWND g_box, g_box_edit; static int g_box_who, g_box_plan; static WNDPROC g_edit_old;
+static void plat_ai_click(int i, int x, int y)
+{
+    (void)i;
+    if ((GetAsyncKeyState(VK_LBUTTON) | GetAsyncKeyState(VK_RBUTTON)) & 0x8000) return;      /* never while the user is holding a button */
+    for (int k = 0; k < WHO_COUNT; k++) if (g_pets[k].alive && g_pets[k].pdat) { HWND h = PW(&g_pets[k])->wnd; SetWindowLongPtrW(h, GWL_EXSTYLE, GetWindowLongPtrW(h, GWL_EXSTYLE) | WS_EX_TRANSPARENT); }     /* the pet is right on it: let the click through */
+    POINT was; GetCursorPos(&was);
+    SetCursorPos(x, y);
+    INPUT in[2]; memset(in, 0, sizeof in); in[0].type = in[1].type = INPUT_MOUSE;
+    int swap = GetSystemMetrics(SM_SWAPBUTTON); in[0].mi.dwFlags = swap ? MOUSEEVENTF_RIGHTDOWN : MOUSEEVENTF_LEFTDOWN; in[1].mi.dwFlags = swap ? MOUSEEVENTF_RIGHTUP : MOUSEEVENTF_LEFTUP;
+    SendInput(1, in, sizeof *in); Sleep(25); SendInput(1, in + 1, sizeof *in); Sleep(25);
+    SetCursorPos(was.x, was.y);
+    for (int k = 0; k < WHO_COUNT; k++) if (g_pets[k].alive && g_pets[k].pdat) { HWND h = PW(&g_pets[k])->wnd; SetWindowLongPtrW(h, GWL_EXSTYLE, GetWindowLongPtrW(h, GWL_EXSTYLE) & ~(LONG_PTR)WS_EX_TRANSPARENT); }
+}
+static int typing_ok(void) { HWND f = GetForegroundWindow(); DWORD pid = 0; if (f) GetWindowThreadProcessId(f, &pid); return f && !aw_ours(f) && (f == g_target || pid == g_target_pid); }      /* only into the program they were looking at */
+static void aw_key(WORD vk, WORD uni)
+{
+    INPUT in[2]; memset(in, 0, sizeof in); in[0].type = in[1].type = INPUT_KEYBOARD;
+    in[0].ki.wVk = in[1].ki.wVk = vk; in[0].ki.wScan = in[1].ki.wScan = uni ? uni : (WORD)MapVirtualKeyW(vk, MAPVK_VK_TO_VSC);
+    DWORD f = uni ? KEYEVENTF_UNICODE : (vk >= VK_PRIOR && vk <= VK_DOWN) ? KEYEVENTF_EXTENDEDKEY : 0;
+    in[0].ki.dwFlags = f; in[1].ki.dwFlags = f | KEYEVENTF_KEYUP;
+    SendInput(2, in, sizeof *in);
+}
+static void plat_ai_type(const char *t)
+{
+    if (!typing_ok()) { snprintf(g_ai.note, sizeof g_ai.note, "Stopped typing: another window came to the front."); ai_end(); return; }
+    wchar_t *w = aw_wide(t);
+    for (wchar_t *c = w; *c; c++) { if (*c == '\n') aw_key(VK_RETURN, 0); else if (*c == '\t') aw_key(VK_TAB, 0); else if (*c >= 32) aw_key(0, (WORD)*c); }
+    free(w);
+}
+static void plat_ai_key(const char *k)
+{
+    static const WORD V[] = { VK_RETURN, VK_TAB, VK_ESCAPE, VK_BACK, VK_SPACE, VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_PRIOR, VK_NEXT };
+    if (!typing_ok()) return;
+    for (size_t i = 0; i < sizeof V / sizeof *V; i++) if (!strcmp(AI_KEYS[i], k)) aw_key(V[i], 0);
+}
+
+/* ------------------------------------------------------------------ the box you write to a pet in, and the one that asks */
+static void box_done(int yes)
+{
+    if (!g_box) return;
+    wchar_t w[900] = L""; int who = g_box_who, plan = g_box_plan; HWND b = g_box;
+    if (g_box_edit) GetWindowTextW(g_box_edit, w, 900);
+    g_box = g_box_edit = NULL; DestroyWindow(b);
+    if (plan) { if (yes) aw_front(g_target); ai_confirm(yes); }
+    else if (yes && w[0]) { UiStr u = { NULL, 0, 0 }; ai_w8(&u, w); ai_talk(who, u.s); free(u.s); }
+}
+static LRESULT CALLBACK edit_proc(HWND h, UINT m, WPARAM wp, LPARAM lp)
+{
+    if (m == WM_KEYDOWN && wp == VK_RETURN) { box_done(1); return 0; }
+    if (m == WM_KEYDOWN && wp == VK_ESCAPE) { box_done(0); return 0; }
+    if (m == WM_CHAR && (wp == '\r' || wp == 27)) return 0;
+    return CallWindowProcW(g_edit_old, h, m, wp, lp);
+}
+static LRESULT CALLBACK box_proc(HWND h, UINT m, WPARAM wp, LPARAM lp)
+{
+    if (m == WM_COMMAND && (LOWORD(wp) == 1 || LOWORD(wp) == 2) && HIWORD(wp) == BN_CLICKED) { box_done(LOWORD(wp) == 1); return 0; }
+    if (m == WM_CLOSE) { box_done(0); return 0; }
+    if (m == WM_CTLCOLORSTATIC) { SetBkMode((HDC)wp, TRANSPARENT); return (LRESULT)GetSysColorBrush(COLOR_WINDOW); }
+    return DefWindowProcW(h, m, wp, lp);
+}
+static void box_open(Pet *p, const char *plan)
+{
+    static ATOM cls; static HFONT font; static int fdpi;
+    if (!cls) { WNDCLASSW c; memset(&c, 0, sizeof c); c.lpfnWndProc = box_proc; c.hInstance = g_inst; c.hCursor = LoadCursor(NULL, IDC_ARROW); c.hbrBackground = GetSysColorBrush(COLOR_WINDOW); c.hIcon = LoadIconW(g_inst, MAKEINTRESOURCEW(1)); c.lpszClassName = L"ClockwiseTalk"; cls = RegisterClassW(&c); }
+    if (g_box) { HWND b = g_box; g_box = g_box_edit = NULL; DestroyWindow(b); }
+    int dpi = (int)PW(p)->dpi; if (dpi < 96) dpi = 96;
+#define DX(v) MulDiv(v, dpi, 96)
+    if (fdpi != dpi) { if (font) DeleteObject(font); font = CreateFontW(-DX(15), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Segoe UI"); fdpi = dpi; }
+    int lines = 1; if (plan) for (const char *c = plan; *c; c++) lines += *c == '\n';
+    int W = DX(420), H = plan ? DX(92) + lines * DX(22) : DX(120); DWORD st = WS_POPUP | WS_CAPTION | WS_SYSMENU, ex = WS_EX_TOPMOST | WS_EX_DLGMODALFRAME;
+    RECT r = { 0, 0, W, H }; AdjustWindowRectEx(&r, st, FALSE, ex); int ww = r.right - r.left, wh = r.bottom - r.top, x = (int)p->px - ww / 2, y = (int)(p->py - stand_height(p)) - wh - DX(60);
+    if (x < p->work_l + 8) x = p->work_l + 8;
+    if (x + ww > p->work_r - 8) x = p->work_r - 8 - ww;
+    if (y < p->work_t + 8) y = p->work_t + 8;
+    wchar_t t[160]; swprintf(t, 160, plan ? L"%ls wants to do this for you" : L"Talk to %ls", CHARS[p->who].name);
+    g_box = CreateWindowExW(ex, L"ClockwiseTalk", t, st, x, y, ww, wh, NULL, NULL, g_inst, NULL);
+    if (!g_box) return;
+    g_box_who = p->who; g_box_plan = plan != NULL; HWND k[5]; int n = 0; wchar_t *w = plan ? aw_wide(plan) : NULL;
+    k[n++] = CreateWindowExW(0, L"STATIC", plan ? w : L"Say something, or tell them what to do", WS_CHILD | WS_VISIBLE | SS_NOPREFIX | (plan ? SS_LEFTNOWORDWRAP : 0), DX(16), DX(14), W - DX(32), plan ? lines * DX(22) : DX(22), g_box, NULL, g_inst, NULL);
+    if (!plan) { k[n++] = g_box_edit = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL, DX(16), DX(40), W - DX(32), DX(28), g_box, NULL, g_inst, NULL); SendMessageW(g_box_edit, EM_SETLIMITTEXT, 880, 0); g_edit_old = (WNDPROC)SetWindowLongPtrW(g_box_edit, GWLP_WNDPROC, (LONG_PTR)edit_proc); }
+    k[n++] = CreateWindowExW(0, L"BUTTON", plan ? L"No" : L"Close", WS_CHILD | WS_VISIBLE | WS_TABSTOP, W - DX(204), H - DX(42), DX(90), DX(30), g_box, (HMENU)2, g_inst, NULL);
+    k[n++] = CreateWindowExW(0, L"BUTTON", plan ? L"Do it" : L"Send", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON, W - DX(106), H - DX(42), DX(90), DX(30), g_box, (HMENU)1, g_inst, NULL);
+    for (int i = 0; i < n; i++) SendMessageW(k[i], WM_SETFONT, (WPARAM)font, TRUE);
+    free(w);
+    ShowWindow(g_box, SW_SHOW); aw_front(g_box); SetFocus(plan ? k[n - 1] : g_box_edit);
+#undef DX
+}
+static void plat_ai_talk(Pet *p) { box_open(p, NULL); }
+static void plat_ai_confirm(const char *plan) { Pet *p = ai_pet(); if (p) box_open(p, plan); }
+static void plat_ai_settings(void) { g_ui_front++; open_studio(); }

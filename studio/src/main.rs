@@ -1,6 +1,7 @@
 //! Clockwise's settings window and character creator.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod ai;
 mod art;
 mod creator;
 mod net;
@@ -17,20 +18,26 @@ use std::time::{Duration, Instant};
 #[derive(Clone, Copy, PartialEq)]
 pub enum Tab {
     Friends,
+    Ai,
     General,
     Play,
     Physics,
     Gallery,
     Creator,
+    Updates,
+    Credits,
 }
 
-const TABS: [(Tab, &str); 6] = [
+const TABS: [(Tab, &str); 9] = [
     (Tab::Friends, "Friends"),
+    (Tab::Ai, "Pet AI"),
     (Tab::General, "General"),
     (Tab::Play, "Gun and rope"),
     (Tab::Physics, "Physics"),
     (Tab::Gallery, "My characters"),
     (Tab::Creator, "Character creator"),
+    (Tab::Updates, "Updates"),
+    (Tab::Credits, "Credits"),
 ];
 
 pub struct App {
@@ -45,6 +52,8 @@ pub struct App {
     pub stamp: u64,
     toast: Option<(String, Instant)>,
     pub creator: creator::Creator,
+    pub ai: ai::Ai,
+    was_focused: bool,
     /// the slot just saved, lit up in the gallery
     pub fresh_slot: Option<usize>,
     pub delete_armed: Option<(usize, Instant)>,
@@ -89,6 +98,8 @@ impl App {
                 self.toast(e);
             } else if req == "faces" {
                 self.take_faces(ctx, &v);
+            } else if let Some(n) = req.strip_prefix("tut ") {
+                self.ai.take_slide(ctx, n.parse().unwrap_or(0), &v);
             } else if req.starts_with("get ") {
                 let data = art::unb64(v["data"].as_str().unwrap_or(""));
                 match art::Creature::open(&data) {
@@ -106,6 +117,10 @@ impl App {
                     ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
                 }
                 self.front = front;
+                if let Some(t) = ai::tab_named(v["goto"].as_str().unwrap_or("")) {
+                    self.tab = t;
+                    self.ai.tut = None;
+                }
                 self.state = v;
                 if req.starts_with("save ") {
                     self.saved();
@@ -185,7 +200,11 @@ impl App {
             let color = if on || resp.hovered() { theme::INK } else { theme::DIM };
             icon(ui.painter(), tab, egui::Rect::from_center_size(pos2(rect.left() + 19.0, rect.center().y), vec2(16.0, 16.0)), color);
             ui.painter().text(pos2(rect.left() + 38.0, rect.center().y), Align2::LEFT_CENTER, name, FontId::proportional(13.5), color);
+            if tab == Tab::Updates && matches!(self.state["up"]["st"].as_i64(), Some(3 | 6)) {
+                ui.painter().circle_filled(pos2(rect.right() - 16.0, rect.center().y), 4.5, theme::LIVE);
+            }
             if resp.clicked() {
+                self.ai.tut = None;
                 self.fresh_slot = None;
                 self.show(tab);
             }
@@ -231,6 +250,29 @@ fn icon(p: &egui::Painter, tab: Tab, r: egui::Rect, color: Color32) {
             ring(18., 9., 2.5);
             line((17., 15.), (21., 19.));
         }
+        Tab::Ai => {
+            for (a, b) in [((4., 5.), (20., 5.)), ((20., 5.), (20., 17.)), ((20., 17.), (12., 17.)), ((12., 17.), (7., 21.)), ((7., 21.), (7., 17.)), ((7., 17.), (4., 17.)), ((4., 17.), (4., 5.))] {
+                line(a, b);
+            }
+            line((12., 8.), (12., 14.));
+            line((9., 11.), (15., 11.));
+        }
+        Tab::Updates => {
+            let mut last = (19.5, 9.);
+            for i in 1..=14 {
+                let a = -0.4 - i as f32 * 0.38;
+                let next = (12. + 8. * a.cos(), 12. + 8. * a.sin());
+                line(last, next);
+                last = next;
+            }
+            line((20., 3.), (20., 9.));
+            line((20., 9.), (14., 9.));
+        }
+        Tab::Credits => {
+            for (a, b) in [((12., 20.), (4., 11.)), ((4., 11.), (4.5, 7.)), ((4.5, 7.), (8., 5.)), ((8., 5.), (12., 8.)), ((12., 8.), (16., 5.)), ((16., 5.), (19.5, 7.)), ((19.5, 7.), (20., 11.)), ((20., 11.), (12., 20.))] {
+                line(a, b);
+            }
+        }
         Tab::General => {
             line((3., 7.), (13., 7.));
             ring(16., 7., 2.5);
@@ -269,10 +311,21 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.answers(&ctx);
+        let focused = ctx.input(|i| i.focused);
+        if focused && !self.was_focused {
+            self.link.send("upfocus");         // coming back to the window looks for a new version
+        }
+        self.was_focused = focused;
         #[cfg(debug_assertions)]
         if let Some(mut s) = self.shots.take() {
             s.step(self, &ctx);
             self.shots = Some(s);
+        }
+        if let (Some(n), false) = (self.ai.tut, self.state.is_null()) {
+            egui::CentralPanel::default()
+                .frame(egui::Frame::new().fill(egui::Color32::from_rgb(0x10, 0x13, 0x12)).inner_margin(egui::Margin::symmetric(28, 22)))
+                .show(ui, |ui| ai::tutorial(self, ui, n));
+            return;
         }
         egui::Panel::left("nav")
             .exact_size(208.0)
@@ -336,6 +389,8 @@ fn main() -> eframe::Result {
                 stamp: 0,
                 toast: None,
                 creator: Default::default(),
+                ai: Default::default(),
+                was_focused: false,
                 fresh_slot: None,
                 delete_armed: None,
                 #[cfg(debug_assertions)]

@@ -1,0 +1,74 @@
+"""CI only (a Windows runner): lets the real Clockwise.exe out, gives it a stand-in AI, and has a pet fill in and press a button in another
+program. Fails unless the press and the text arrive. python tests/try_windows.py Clockwise.exe  -> shots-windows/*.png"""
+import os, re, shutil, subprocess, sys, tempfile, time, urllib.request
+
+here = os.path.dirname(os.path.abspath(__file__))
+shots = os.path.abspath("shots-windows"); os.makedirs(shots, exist_ok=True)
+work = tempfile.mkdtemp()
+exe = shutil.copy(sys.argv[1], os.path.join(work, "Clockwise.exe"))      # alone, so the settings open in the browser and we can see their address
+result, conf = os.path.join(work, "pressed.txt"), os.path.join(os.environ["APPDATA"], "ClockwiseFamily")
+os.makedirs(conf, exist_ok=True)
+ini = os.path.join(conf, "settings.ini")
+SW = 1 | 2 | 4 | 8 | 16 | 64 | 128 | 256 | 1024
+with open(ini, "w") as f:
+    f.write("[AI]\nurl=http://127.0.0.1:8123/v1\nkey=test-key-1234\nswitches=%d\n[General]\nstudio_open=1\n" % SW)
+FORM = r'''
+Add-Type -AssemblyName System.Windows.Forms
+$f = New-Object Windows.Forms.Form; $f.Text = 'Guest book'; $f.Size = '520,330'; $f.StartPosition = 'Manual'; $f.Location = '240,120'
+$t = New-Object Windows.Forms.TextBox; $t.AccessibleName = 'Your name'; $t.Location = '30,40'; $t.Width = 300
+$p = New-Object Windows.Forms.TextBox; $p.AccessibleName = 'Secret'; $p.Text = 'hunter2'; $p.UseSystemPasswordChar = $true; $p.Location = '30,90'; $p.Width = 300
+$b = New-Object Windows.Forms.Button; $b.Text = 'Sign'; $b.Location = '30,150'; $b.Size = '140,44'
+$b.Add_Click({ [IO.File]::WriteAllText('RESULT', $t.Text); $b.Text = 'Signed!' })
+$f.Controls.AddRange(@($t, $p, $b)); [void]$f.ShowDialog()
+'''.replace("RESULT", result)
+form = os.path.join(work, "form.ps1"); open(form, "w").write(FORM)
+
+def ps(cmd):
+    return subprocess.run(["powershell", "-NoProfile", "-Command", cmd], capture_output=True, text=True, timeout=60).stdout
+
+def shot(name):
+    ps("Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[Windows.Forms.SystemInformation]::VirtualScreen; $i=New-Object Drawing.Bitmap $b.Width,$b.Height;"
+       "$g=[Drawing.Graphics]::FromImage($i); $g.CopyFromScreen($b.Location,[Drawing.Point]::Empty,$b.Size); $i.Save('%s')" % os.path.join(shots, name + ".png"))
+
+log = open(os.path.join(work, "ai.txt"), "w+")
+started = [subprocess.Popen([sys.executable, os.path.join(here, "fake_ai.py"), "8123", "Sign", "Trey", "Your name"], stdout=log, stderr=log)]
+ok = False
+try:
+    pet = subprocess.Popen([exe], cwd=work); started.append(pet)
+    url = None
+    for _ in range(40):
+        time.sleep(1)
+        m = re.search(r"http://127\.0\.0\.1:\d+/\?t=\w+", ps("(Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*/?t=*' }).CommandLine"))
+        if m:
+            url = m[0]; break
+    assert url, "the settings did not open"
+    def ask(req):
+        base, t = url.split("/?t=")
+        return urllib.request.urlopen(urllib.request.Request(base + "/call?t=" + t, req.encode()), timeout=10).read().decode()
+    time.sleep(4); shot("1-settings")
+    import json
+    s = json.loads(ask("state"))
+    assert s["ai"]["key"] == "1234", s["ai"]                                # only its end is ever shown
+    assert json.loads(ask("tut 9"))["title"] and s["up"]
+    subprocess.run(["taskkill", "/IM", "msedge.exe", "/F"], capture_output=True)
+    started.append(subprocess.Popen(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", form], creationflags=0x08000000))
+    time.sleep(8); shot("2-form")
+    print(ask("aisay 0\nplease sign the guest book for me")[:200])
+    for i in range(60):
+        time.sleep(0.5)
+        a = json.loads(ask("state"))["ai"]
+        if a["phase"] == 3:
+            shot("3-asks"); ask("aiyes"); break
+    for i in range(80):
+        time.sleep(0.5)
+        if i % 4 == 0 and i < 32: shot("4-doing-%02d" % i)
+        if os.path.exists(result): break
+    time.sleep(1); shot("5-after")
+    print("state", json.loads(ask("state"))["ai"])
+    ok = os.path.exists(result) and open(result).read() == "Trey" and pet.poll() is None
+    print("pressed:", open(result).read() if os.path.exists(result) else None, "alive:", pet.poll() is None)
+finally:
+    log.flush(); log.seek(0); seen = log.read(); print(seen[-3500:])
+    for p in reversed(started): p.kill()
+if "hunter2" in seen or "Secret" in seen: sys.exit("a password box was read")
+sys.exit(0 if ok else "it did not work")

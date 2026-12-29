@@ -20,6 +20,8 @@ typedef unsigned long Window;
 #define CW_CURSOR_GRAB 1
 #define CW_NO_CARRY 1
 #define CW_ROPE 1
+#define CW_AI 1
+#define CW_ASSET "Clockwise-android.apk"
 static int g_draw = 1;
 #define CW_DRAW_NOW g_draw
 #include "core.h"
@@ -28,7 +30,8 @@ static int g_draw = 1;
 /* ------------------------------------------------------------------ calls into Java (Overlay.java) */
 static JNIEnv *g_env; static jclass g_cls;
 static jmethodID m_present, m_move, m_gone, m_bubble, m_bubbleAt, m_bubbleHide, m_rope, m_blood, m_bloodClear,
-                 m_store, m_load, m_soundLoad, m_soundPlay, m_menu, m_quit;
+                 m_store, m_load, m_soundLoad, m_soundPlay, m_menu, m_quit,
+                 m_http, m_caps, m_look, m_click, m_type, m_key, m_talk, m_confirm, m_hideBox, m_settings, m_open, m_notice;
 #define CALL(m, ...) (*g_env)->CallStaticVoidMethod(g_env, g_cls, m, ##__VA_ARGS__)
 
 static jintArray to_jints(const uint32_t *bits, int stride, int w, int h)   /* 0xAARRGGBB -> the byte order an Android bitmap wants, still premultiplied */
@@ -81,14 +84,15 @@ static void wc2u8(const wchar_t *w, char *o, int cap)
 }
 
 /* ------------------------------------------------------------------ settings: key=value lines kept in the page's localStorage */
-static struct { char k[96]; char v[300]; } g_kv[96]; static int g_nkv;
+#define KV 256
+static struct { char k[96]; char v[300]; } g_kv[KV]; static int g_nkv;
 static void kv_key(const wchar_t *sec, const wchar_t *key, char *o)
 {
     char a[64], b[64]; wc2u8(sec, a, 64); wc2u8(key, b, 64); snprintf(o, 96, "%s.%s", a, b);
 }
 static void ini_save(void)
 {
-    static char buf[96 * 400];
+    static char buf[KV * 400];
     int n = 0;
     for (int i = 0; i < g_nkv && n < (int)sizeof(buf) - 420; i++) n += snprintf(buf + n, sizeof(buf) - n, "%s=%s\n", g_kv[i].k, g_kv[i].v);
     jbyteArray a = (*g_env)->NewByteArray(g_env, n);
@@ -105,7 +109,7 @@ static int plat_custom_file(int slot, char *path, int cap)
 }
 static void ini_load(void)
 {
-    static char buf[96 * 400];
+    static char buf[KV * 400];
     jbyteArray a = (jbyteArray)(*g_env)->CallStaticObjectMethod(g_env, g_cls, m_load);
     if (!a) return;
     int n = (*g_env)->GetArrayLength(g_env, a);
@@ -114,7 +118,7 @@ static void ini_load(void)
     (*g_env)->DeleteLocalRef(g_env, a);
     buf[n] = 0;
     g_nkv = 0;
-    for (char *line = strtok(buf, "\n"); line && g_nkv < 96; line = strtok(NULL, "\n")) {
+    for (char *line = strtok(buf, "\n"); line && g_nkv < KV; line = strtok(NULL, "\n")) {
         char *eq = strchr(line, '='); if (!eq) continue;
         *eq = 0;
         snprintf(g_kv[g_nkv].k, 96, "%s", line); snprintf(g_kv[g_nkv].v, 300, "%s", eq + 1); g_nkv++;
@@ -124,7 +128,7 @@ static const char *kv_find(const char *k) { for (int i = 0; i < g_nkv; i++) if (
 static void kv_set(const char *k, const char *v)
 {
     for (int i = 0; i < g_nkv; i++) if (!strcmp(g_kv[i].k, k)) { snprintf(g_kv[i].v, 300, "%s", v); ini_save(); return; }
-    if (g_nkv < 96) { snprintf(g_kv[g_nkv].k, 96, "%s", k); snprintf(g_kv[g_nkv].v, 300, "%s", v); g_nkv++; ini_save(); }
+    if (g_nkv < KV) { snprintf(g_kv[g_nkv].k, 96, "%s", k); snprintf(g_kv[g_nkv].v, 300, "%s", v); g_nkv++; ini_save(); }
 }
 static int ini_get(const wchar_t *sec, const wchar_t *key, int def)
 {
@@ -454,6 +458,8 @@ static Menu *build_menu(Pet *p)
         LABEL(m, CHARS[p->who].name);
         SEP(m);
         if (p->nwounds) { swprintf(buf, 128, L"Patch up %ls", CHARS[p->who].name); ITEM(m, buf, IDM_PATCH, 0); }
+        swprintf(buf, 128, L"Talk to %ls...", CHARS[p->who].name); ITEM(m, buf, IDM_TALKTO, 0);
+        if (ai_busy()) ITEM(m, L"Stop what you're doing", IDM_AISTOP, 0);
         ITEM(m, L"Say something", IDM_SAY, 0);
         ITEM(m, L"Wave", IDM_WAVE, 0);
         ITEM(m, L"Sit down", IDM_SIT, 0);
@@ -487,6 +493,7 @@ static Menu *build_menu(Pet *p)
     if (p) { swprintf(buf, 128, L"Bye %ls", CHARS[p->who].name); ITEM(m, buf, IDM_BYE_ONE, 0); }
     if (p) ITEM(m, L"Starts with app", IDM_MAKE_DEFAULT, is_starter(p->who));
     if (p) ITEM(m, L"Bye friends (everyone but this one)", IDM_BYE_OTHERS, 0);
+    ITEM(m, L"Settings and character creator...", IDM_STUDIO, 0);
     ITEM(m, L"Bye everyone", IDM_BYE_ALL, 0);
     ITEM(m, L"Quit Clockwise", IDM_QUIT, 0);
     return m;
@@ -538,6 +545,47 @@ static void show_menu(Pet *p, int x, int y)
     (*g_env)->DeleteLocalRef(g_env, a);
 }
 static uint32_t *plat_load_image(const wchar_t *path, int *w, int *h) { (void)path; (void)w; (void)h; return NULL; }
+
+/* ------------------------------------------------------------------ Pet AI: all of it is done in Java (Overlay.java, SmoothService.java) */
+static jbyteArray jbytes(const char *s)
+{
+    jsize n = (jsize)strlen(s); jbyteArray a = (*g_env)->NewByteArray(g_env, n);
+    (*g_env)->SetByteArrayRegion(g_env, a, 0, n, (const jbyte *)s);
+    return a;
+}
+static char *cbytes(JNIEnv *env, jbyteArray a)
+{
+    jsize n = (*env)->GetArrayLength(env, a); char *s = (char *)calloc((size_t)n + 1, 1);
+    (*env)->GetByteArrayRegion(env, a, 0, n, (jbyte *)s);
+    return s;
+}
+#define DROP(a) do { if (a) (*g_env)->DeleteLocalRef(g_env, a); } while (0)
+static void plat_http(int tag, const char *url, const char *key, const char *body)
+{
+    jbyteArray u = jbytes(url), k = jbytes(key ? key : ""), b = body ? jbytes(body) : NULL;
+    CALL(m_http, tag, u, k, b); DROP(u); DROP(k); DROP(b);
+}
+static int plat_ai_caps(void) { return (*g_env)->CallStaticIntMethod(g_env, g_cls, m_caps); }
+static void plat_ai_look(int content) { CALL(m_look, (jboolean)(content != 0), (jboolean)((g_ai.sw & AI_ACT) && !g_ai.chatter)); }
+static void plat_ai_click(int i, int x, int y) { CALL(m_click, i, x, y); }
+static void plat_ai_type(const char *t)
+{
+    jbyteArray a = jbytes(t); jboolean ok = (*g_env)->CallStaticBooleanMethod(g_env, g_cls, m_type, a); DROP(a);
+    if (!ok) { snprintf(g_ai.note, sizeof g_ai.note, "Stopped typing: there was no text box to write in."); ai_end(); }
+}
+static void plat_ai_key(const char *k) { jbyteArray a = jbytes(k); CALL(m_key, a); DROP(a); }
+static void plat_ai_talk(Pet *p) { char n[80]; wc2u8(CHARS[p->who].name, n, sizeof n); jbyteArray a = jbytes(n); CALL(m_talk, p->who, a); DROP(a); }
+static int g_asking;
+static void plat_ai_confirm(const char *plan)
+{
+    Pet *p = ai_pet(); if (!p) return;
+    char n[80]; wc2u8(CHARS[p->who].name, n, sizeof n); jbyteArray a = jbytes(n), b = jbytes(plan);
+    CALL(m_confirm, a, b); DROP(a); DROP(b); g_asking = 1;
+}
+static void plat_ai_settings(void) { CALL(m_settings); }
+static void plat_open_url(const char *url) { jbyteArray a = jbytes(url); CALL(m_open, a); DROP(a); }
+static void plat_notify(const char *t, const char *x) { jbyteArray a = jbytes(t), b = jbytes(x); CALL(m_notice, a, b); DROP(a); DROP(b); g_ui_goto = "updates"; }
+static int plat_update(const char *url) { (void)url; return 0; }          /* the browser downloads it, Android installs it */
 
 /* ------------------------------------------------------------------ input and timing */
 static int g_bq[WHO_COUNT], g_bq_n, g_bq_t;
@@ -608,6 +656,7 @@ static void frame(double now)
         }
     }
     g_ex = g_px; g_ey = g_py;
+    if (g_asking && g_ai.phase != AP_CONFIRM) { g_asking = 0; CALL(m_hideBox); }      /* answered in the settings */
     if (now >= g_next) g_next = now + FRAME_REAL;
 }
 
@@ -621,6 +670,8 @@ JNI(void, boot)(JNIEnv *env, jclass cls, jint w, jint h, jfloat scale, jint slop
     M(m_bubble, "bubble", "(ILjava/lang/String;)I"); M(m_bubbleAt, "bubbleAt", "(IIII)V"); M(m_bubbleHide, "bubbleHide", "(I)V");
     M(m_rope, "rope", "(I[I)V"); M(m_blood, "blood", "([IIIII)V"); M(m_bloodClear, "bloodClear", "()V");
     M(m_store, "store", "([B)V"); M(m_load, "load", "()[B"); M(m_soundLoad, "soundLoad", "(I[B)V"); M(m_soundPlay, "soundPlay", "(I)V");
+    M(m_http, "http", "(I[B[B[B)V"); M(m_caps, "caps", "()I"); M(m_look, "look", "(ZZ)V"); M(m_click, "click", "(III)V"); M(m_type, "type", "([B)Z"); M(m_key, "key", "([B)V");
+    M(m_talk, "talk", "(I[B)V"); M(m_confirm, "confirm", "([B[B)V"); M(m_hideBox, "hideBox", "()V"); M(m_settings, "settings", "()V"); M(m_open, "open", "([B)V"); M(m_notice, "notice", "([B[B)V");
     M(m_menu, "menu", "([BI)V"); M(m_quit, "quit", "()V");
     g_vw = w; g_vh = h; g_dpr = scale; g_slop = slop; g_quit = 0; g_bq_n = 0;
     g_px = g_py = -100000; g_pdown = 0; g_ex = g_ey = -100000;
@@ -692,11 +743,10 @@ JNI(void, menu)(JNIEnv *env, jclass cls, jint who)     /* long press */
     stop_firing();
     if (p->st != ST_BYE) show_menu(p, 0, 0);
 }
-JNI(jstring, name)(JNIEnv *env, jclass cls, jint who)     /* NULL if he is not out */
-{
-    (void)cls; g_env = env;
-    return who >= 0 && who < WHO_COUNT && g_pets[who].alive ? jstr(CHARS[who].name) : NULL;
-}
+JNI(void, httpDone)(JNIEnv *env, jclass cls, jint tag, jint status, jbyteArray text) { (void)cls; g_env = env; char *t = cbytes(env, text); cw_http_done(tag, status, t); free(t); }
+JNI(void, aiSeen)(JNIEnv *env, jclass cls, jbyteArray lines) { (void)cls; g_env = env; char *t = cbytes(env, lines); ai_seen(t); free(t); }
+JNI(void, aiTalk)(JNIEnv *env, jclass cls, jint who, jbyteArray text) { (void)cls; g_env = env; char *t = cbytes(env, text); ai_talk(who, t); free(t); }
+JNI(void, aiConfirm)(JNIEnv *env, jclass cls, jboolean yes) { (void)cls; g_env = env; ai_confirm(yes); }
 JNI(void, command)(JNIEnv *env, jclass cls, jint who, jint cmd)
 {
     (void)cls; g_env = env;
@@ -707,5 +757,8 @@ JNI(void, command)(JNIEnv *env, jclass cls, jint who, jint cmd)
         for (int i = 0; i < WHO_COUNT; i++) if (!g_pets[i].alive) g_bq[g_bq_n++] = i;
         return;
     }
+    if (cmd == IDM_TALKTO) { if (p) ai_menu_talk(p); return; }
+    if (cmd == IDM_AISTOP) { ai_request("aistop", ""); return; }
+    if (cmd == IDM_STUDIO) { CALL(m_settings); return; }
     handle_cmd(p, cmd);
 }

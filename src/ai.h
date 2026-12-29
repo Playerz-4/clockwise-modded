@@ -429,6 +429,7 @@ static int ai_solo(Pet *p, double y)                  /* a move that makes sense
     if (up < 200 * p->s) ok[MV_PINBALL] = ok[MV_WALLKICK] = ok[MV_CLIMB] = ok[MV_LOOP] = 0;
     return ai_pick(ok, MV_COUNT);
 }
+static void ai_ready(Pet *p);
 /* the click: 1 = finished */
 static int ai_click(Pet *p, int n, double x, double y)
 {

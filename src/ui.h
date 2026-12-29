@@ -6,7 +6,9 @@
 #pragma once
 #include <stdarg.h>
 #include "ui_html.h"
+#ifdef CW_AI
 #include "tutorial_data.h"
+#endif
 
 typedef struct { char *s; size_t n, cap; } UiStr;
 static void ui_raw(UiStr *u, const char *s, size_t len)
@@ -122,8 +124,12 @@ static int g_ui_front;      /* goes up each time the open settings window should
 static void ui_state(UiStr *u)
 {
     ui_add(u, "{\"front\":%d,\"goto\":\"%s\",", g_ui_front, g_ui_goto);
+    g_ui_goto = "";
     ai_state(u);
     up_state(u);
+#ifdef __APPLE__
+    ui_add(u, "\"mac\":1,");
+#endif
     ui_add(u, "\"size\":%d,\"gun\":%d,\"gunSound\":%d,\"weapon\":%d,\"winmove\":%d,\"discord\":%d,\"launch\":%d,",
            g_size == SIZE_TINY ? 0 : g_size == SIZE_MEDIUM ? 1 : 2, g_gun, g_gun_sound, g_weapon, g_winmove,
 #ifdef CW_DISCORD
@@ -190,12 +196,14 @@ static char *cw_ui_call(const char *req)
     int a = 0, b = -1;
     if (!strncmp(req, "html", 4)) { ui_raw(&u, (const char *)UI_HTML, sizeof UI_HTML); return u.s; }
     if (!strncmp(req, "faces", 5)) { ui_faces(&u); return u.s; }
-    if (sscanf(req, "tut %d", &a) == 1 && a >= 1 && a <= CW_TUT_N) {      /* the pictures of the "free API" tutorial */
-        ui_add(&u, "{\"data\":\"");
+#ifdef CW_AI
+    if (sscanf(req, "tut %d", &a) == 1 && a >= 1 && a <= CW_TUT_N) {      /* a page of the "free API" tutorial */
+        ui_add(&u, "{\"n\":%d,\"title\":\"%s\",\"text\":\"%s\",\"data\":\"", CW_TUT_N, CW_TUT[a - 1].title, CW_TUT[a - 1].text);
         ui_b64(&u, CW_TUT[a - 1].d, CW_TUT[a - 1].n);
         ui_add(&u, "\"}");
         return u.s;
     }
+#endif
     if (!strncmp(req, "ai", 2) || !strncmp(req, "up", 2)) {
         const char *err = req[0] == 'a' ? ai_request(req, body) : up_request(req);
         if (err) { ui_add(&u, "{\"error\":\"%s\"}", err); return u.s; }

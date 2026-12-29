@@ -92,11 +92,13 @@ jobs:
       - name: Install build packages
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential pkg-config libx11-dev libxext-dev libxrandr-dev libxrender-dev libxft-dev libfontconfig1-dev libfreetype6-dev xvfb
+          sudo apt-get install -y build-essential pkg-config libx11-dev libxext-dev libxrandr-dev libxrender-dev libxft-dev libfontconfig1-dev libfreetype6-dev xvfb libxkbcommon-x11-0
       - name: Check the art is built in
         run: cc -O2 -Isrc tests/art_check.c src/art_blobs.c src/puff.c -o art_check && ./art_check
       - name: Build
-        run: sh linux/build-linux.sh
+        run: |
+          V=; case "$GITHUB_REF" in refs/tags/v*) V=${GITHUB_REF_NAME#v};; esac
+          VERSION=$V sh linux/build-linux.sh
       - name: Smoke test (runs for a few seconds on a virtual screen)
         continue-on-error: true
         run: timeout 12 xvfb-run -a -s "-screen 0 1280x800x24" ./Clockwise || test $? -eq 124
@@ -112,7 +114,8 @@ jobs:
           cp studio/target/release/clockwise-studio AppDir/usr/bin/
           cp res/clockwise.png AppDir/clockwise.png
           printf '[Desktop Entry]\nType=Application\nName=Clockwise\nComment=Clockwise and family desktop pets\nExec=Clockwise\nIcon=clockwise\nCategories=Game;\nTerminal=false\n' > AppDir/clockwise.desktop
-          printf '#!/bin/sh\nHERE="$(dirname "$(readlink -f "$0")")"\nexec "$HERE/usr/bin/Clockwise" "$@"\n' > AppDir/AppRun
+          cp linux/AppRun AppDir/AppRun
+          mkdir -p AppDir/usr/lib/spare && cp -L /usr/lib/x86_64-linux-gnu/libxkbcommon-x11.so.0 /usr/lib/x86_64-linux-gnu/libxkbcommon.so.0 /usr/lib/x86_64-linux-gnu/libxcb-xkb.so.1 AppDir/usr/lib/spare/
           chmod +x AppDir/AppRun
           wget -q https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
           chmod +x appimagetool-x86_64.AppImage
@@ -139,8 +142,20 @@ jobs:
         run: |
           rustup update stable --no-self-update
           rustup target add x86_64-apple-darwin aarch64-apple-darwin
-          sh build-macos.sh
+          V=; case "$GITHUB_REF" in refs/tags/v*) V=${GITHUB_REF_NAME#v};; esac
+          VERSION=$V sh build-macos.sh
           lipo -archs Clockwise.app/Contents/MacOS/ClockwiseStudio
+      - name: It starts and stays up
+        run: |
+          ./Clockwise.app/Contents/MacOS/Clockwise & P=$!
+          sleep 15; screencapture -x mac.png || true
+          kill -0 $P || { echo "it died"; exit 1; }
+          kill $P
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-shots-mac
+          path: mac.png
       - name: Zip the app (keeps it intact)
         run: |
           lipo -archs Clockwise.app/Contents/MacOS/Clockwise
@@ -179,7 +194,7 @@ jobs:
       - name: Build the APK
         run: |
           export ANDROID_NDK_HOME=${ANDROID_NDK_HOME:-$ANDROID_NDK_LATEST_HOME}
-          V=1.0; case "$GITHUB_REF" in refs/tags/v*) V=${GITHUB_REF_NAME#v};; esac
+          V=; case "$GITHUB_REF" in refs/tags/v*) V=${GITHUB_REF_NAME#v};; esac
           VERSION=$V CODE=$GITHUB_RUN_NUMBER sh android/build-apk.sh
       - uses: actions/upload-artifact@v4
         with:
@@ -189,7 +204,7 @@ jobs:
   android-emulator:
     needs: android
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -200,6 +215,31 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           sh android/smoke-test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-shots-android
+          path: shots
+
+  windows-try:                                # the exe on a real Windows: a pet fills in and presses a button in another program
+    needs: windows
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Clockwise-Windows
+      - name: Try it
+        shell: bash
+        run: |
+          mkdir exe && cd exe && unzip -q ../Clockwise-windows-x64.zip && cd ..
+          PYTHONIOENCODING=utf-8 python tests/try_windows.py exe/Clockwise.exe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-shots-windows
+          path: shots-windows
 
   haiku:
     runs-on: ubuntu-latest
@@ -223,7 +263,7 @@ jobs:
 
   release:                                    # pushing a v* tag publishes the Releases page
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [windows, windows-msi, linux, macos, web, android, android-emulator, haiku]
+    needs: [windows, windows-try, windows-msi, linux, macos, web, android, android-emulator, haiku]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -232,6 +272,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: art
+          pattern: Clockwise-*
           merge-multiple: true
       - name: Publish
         env:

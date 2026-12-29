@@ -1,7 +1,10 @@
 package mod.clockwise;
 
-import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
@@ -14,6 +17,7 @@ import android.graphics.RectF;
 import android.hardware.display.DisplayManager;
 import android.media.AudioAttributes;
 import android.media.SoundPool;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -34,6 +38,14 @@ import android.view.ViewConfiguration;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.view.WindowMetrics;
+import android.view.inputmethod.EditorInfo;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -58,7 +70,10 @@ final class Overlay {
     private static native void pointer(int x, int y, boolean down);
     private static native void menu(int who);
     private static native void command(int who, int cmd);
-    private static native String name(int who);
+    private static native void httpDone(int tag, int status, byte[] text);
+    private static native void aiSeen(byte[] lines);
+    private static native void aiTalk(int who, byte[] text);
+    private static native void aiConfirm(boolean yes);
 
     private static PetService service;
     private static Context ctx;
@@ -67,7 +82,8 @@ final class Overlay {
     private static float res = 1;       // screen pixels per engine pixel: the engine draws small and the GPU scales it up
     private static int offX, offY, vw, vh, slop;
     private static boolean paused, stopped;
-    private static Activity host;       // set while the app's own screen is asking for a menu
+    private static Display display;
+    private static AlertDialog asking;  // the box you write in, or the one that asks
     private static final Handler ui = new Handler(Looper.getMainLooper());
     private static final SparseArray<Item> pets = new SparseArray<>(), bubbles = new SparseArray<>();
     private static final SparseArray<Touch> touches = new SparseArray<>();
@@ -95,6 +111,7 @@ final class Overlay {
         pool = new SoundPool.Builder().setMaxStreams(6)
                 .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).build()).build();
         size();
+        display = d;
         addLayer(s, d);
         showSpeed = s.getSharedPreferences("app", 0).getBoolean("speed", false);
         dir(service.getFilesDir().getPath().getBytes(StandardCharsets.UTF_8));
@@ -138,6 +155,19 @@ final class Overlay {
         stopped = true;
         for (int i = 0; i < touches.size(); i++) touches.valueAt(i).remove();
         if (layer != null) { layerWm.removeViewImmediate(layer); layer = null; }
+    }
+
+    /** The accessibility service came or went: move to the layer that fits. */
+    static void relayer() {
+        ui.post(() -> {
+            if (!running() || layer == null) return;
+            Layer old = layer;
+            WindowManager oldWm = layerWm;
+            addLayer(service, display);
+            layer.blood = old.blood;
+            for (int i = 0; i < old.ropes.size(); i++) layer.ropes.put(old.ropes.keyAt(i), old.ropes.valueAt(i));
+            try { oldWm.removeViewImmediate(old); } catch (RuntimeException e) { Log.w("Clockwise", e); }       // went away with its service
+        });
     }
 
     /* With the optional accessibility service the layer is a trusted one and can be solid. Without it, Android 12+ blocks
@@ -297,7 +327,6 @@ final class Overlay {
             int x = (int) ((e.getRawX() - offX) / res), y = (int) ((e.getRawY() - offY) / res);
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
-                    host = null;
                     Log.i("Clockwise", "touched " + who);
                     if ((e.getButtonState() & MotionEvent.BUTTON_SECONDARY) != 0) { menu(who); return true; }
                     boolean dbl = e.getEventTime() - lastTap < 350;
@@ -455,23 +484,10 @@ final class Overlay {
     /* ---------- the app's own screen ---------- */
     static boolean running() { return ctx != null && !stopped; }
 
-    static void settings(Activity a) { host = a; menu(-1); }
-
-    static void pets(Activity a) {
-        List<Integer> ids = new ArrayList<>();
-        List<CharSequence> names = new ArrayList<>();
-        for (int i = 0; i < 64; i++) { String n = name(i); if (n != null) { ids.add(i); names.add(n); } }
-        new AlertDialog.Builder(a).setTitle("Who?")
-                .setItems(names.toArray(new CharSequence[0]), (d, i) -> { host = a; menu(ids.get(i)); })
-                .show();
-    }
-
-    static void left() { host = null; }
-
     /** The settings screen's requests; call on the main thread, where the pets run. */
     static String studio(String request) { return new String(ui(request.getBytes(StandardCharsets.UTF_8)), StandardCharsets.UTF_8); }
 
-    /* ---------- the menu: over other apps from a pet, or inside the app ---------- */
+    /* ---------- the menu, over other apps ---------- */
     static void menu(byte[] json, int who) {
         try { show(new JSONArray(new String(json, StandardCharsets.UTF_8)), who); }
         catch (JSONException e) { Log.w("Clockwise", e); }
@@ -489,7 +505,7 @@ final class Overlay {
             rows.add(o);
             names.add((o.getInt("k") != 0 ? "\u2713 " : "") + o.getString("t") + (kind == 3 ? "  \u25b8" : ""));
         }
-        AlertDialog.Builder b = new AlertDialog.Builder(host != null ? host : new ContextThemeWrapper(ctx, android.R.style.Theme_DeviceDefault_Dialog_Alert));
+        AlertDialog.Builder b = new AlertDialog.Builder(new ContextThemeWrapper(ctx, android.R.style.Theme_DeviceDefault_Dialog_Alert));
         if (title != null) b.setTitle(title);
         b.setItems(names.toArray(new CharSequence[0]), (d, i) -> {
             JSONObject o = rows.get(i);
@@ -499,7 +515,126 @@ final class Overlay {
             } catch (JSONException e) { Log.w("Clockwise", e); }
         });
         AlertDialog d = b.create();
-        if (host == null) d.getWindow().setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY);
+        d.getWindow().setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY);
         d.show();
+    }
+
+    /* ---------- Pet AI ---------- */
+    private static String str(byte[] b) { return new String(b, StandardCharsets.UTF_8); }
+    private static byte[] bytes(String s) { return s.getBytes(StandardCharsets.UTF_8); }
+
+    /** A place on the screen in the engine's pixels: x, y, width, height. */
+    static int[] toEngine(Rect r) {
+        return new int[] { Math.round((r.left - offX) / res), Math.round((r.top - offY) / res), Math.round(r.width() / res), Math.round(r.height() / res) };
+    }
+
+    static void http(int tag, byte[] url, byte[] key, byte[] body) {
+        new Thread(() -> {
+            int status = 0;
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            HttpURLConnection c = null;
+            try {
+                c = (HttpURLConnection) new URL(str(url)).openConnection();
+                c.setConnectTimeout(12000); c.setReadTimeout(75000);
+                c.setRequestProperty("User-Agent", "Clockwise");
+                if (key.length > 0) { c.setRequestProperty("Authorization", "Bearer " + str(key)); c.setInstanceFollowRedirects(false); }
+                if (body != null) {
+                    c.setRequestMethod("POST"); c.setDoOutput(true); c.setRequestProperty("Content-Type", "application/json");
+                    try (OutputStream o = c.getOutputStream()) { o.write(body); }
+                }
+                status = c.getResponseCode();
+                InputStream in = status >= 400 ? c.getErrorStream() : c.getInputStream();
+                byte[] b = new byte[16384];
+                if (in != null) for (int n; (n = in.read(b)) > 0 && out.size() < 4_000_000; ) out.write(b, 0, n);
+            } catch (Exception e) { Log.w("Clockwise", "web: " + e.getClass().getSimpleName()); status = 0; }
+            finally { if (c != null) c.disconnect(); }
+            int st = status;
+            ui.post(() -> { if (running()) httpDone(tag, st, out.toByteArray()); });
+        }, "web").start();
+    }
+
+    static int caps() { return SmoothService.instance == null ? 0 : 7; }
+
+    static void look(boolean content, boolean act) {
+        SmoothService s = SmoothService.instance;
+        if (s == null) { ui.post(() -> { if (running()) aiSeen(new byte[0]); }); return; }
+        boolean away = act && MainActivity.open != null;       // told from our own screen: get out of the way first
+        if (away) MainActivity.open.moveTaskToBack(true);
+        ui.postDelayed(() -> { if (SmoothService.instance != null) SmoothService.instance.look(content); else aiSeen(new byte[0]); }, away ? 900 : 0);
+    }
+    static void seen(String lines) { ui.post(() -> { if (running()) aiSeen(bytes(lines)); }); }
+
+    private static void letThrough(boolean on) {               // the pet stands right on the button: its touch window must not take the tap
+        for (int i = 0; i < touches.size(); i++) {
+            Touch t = touches.valueAt(i);
+            if (!t.shown) continue;
+            if (on) t.lp.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE; else t.lp.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+            wm.updateViewLayout(t, t.lp);
+        }
+    }
+    private static final Runnable solidAgain = () -> { if (running()) letThrough(false); };
+
+    static void click(int i, int x, int y) {
+        SmoothService s = SmoothService.instance;
+        if (s == null) return;
+        ui.removeCallbacks(solidAgain);
+        letThrough(true);
+        s.press(i, (int) (x * res) + offX, (int) (y * res) + offY);
+        ui.postDelayed(solidAgain, 400);
+    }
+    static boolean type(byte[] text) { return SmoothService.instance != null && SmoothService.instance.write(str(text), 0); }
+    static void key(byte[] k) { if (SmoothService.instance != null) SmoothService.instance.key(str(k)); }
+
+    static void hideBox() { if (asking != null) { AlertDialog d = asking; asking = null; d.dismiss(); } }
+
+    static void talk(int who, byte[] name) {
+        hideBox();
+        Context c = new ContextThemeWrapper(ctx, android.R.style.Theme_DeviceDefault_Dialog_Alert);
+        EditText e = new EditText(c);
+        e.setHint("Say something, or tell them what to do");
+        e.setSingleLine(true); e.setMaxLines(4); e.setHorizontallyScrolling(false);
+        e.setImeOptions(EditorInfo.IME_ACTION_SEND);
+        e.setFilters(new android.text.InputFilter[] { new android.text.InputFilter.LengthFilter(880) });
+        FrameLayout f = new FrameLayout(c);
+        int pad = (int) (20 * density);
+        f.setPadding(pad, pad / 2, pad, 0);
+        f.addView(e);
+        Runnable send = () -> { String t = e.getText().toString().trim(); hideBox(); if (!t.isEmpty() && running()) ui.postDelayed(() -> aiTalk(who, bytes(t)), 350); };
+        AlertDialog d = new AlertDialog.Builder(c).setTitle("Talk to " + str(name)).setView(f)
+                .setPositiveButton("Send", (q, w) -> send.run()).setNegativeButton("Close", null).create();
+        e.setOnEditorActionListener((v, a, k) -> { send.run(); return true; });
+        d.getWindow().setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY);
+        d.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        asking = d;
+        d.show();
+        e.requestFocus();
+    }
+
+    static void confirm(byte[] name, byte[] plan) {
+        hideBox();
+        boolean[] said = new boolean[1];
+        AlertDialog d = new AlertDialog.Builder(new ContextThemeWrapper(ctx, android.R.style.Theme_DeviceDefault_Dialog_Alert))
+                .setTitle(str(name) + " wants to do this for you").setMessage(str(plan))
+                .setPositiveButton("Do it", (q, w) -> { said[0] = true; asking = null; ui.postDelayed(() -> { if (running()) aiConfirm(true); }, 350); })
+                .setNegativeButton("No", null).create();
+        d.setOnDismissListener(q -> { if (!said[0] && asking == d) { asking = null; if (running()) aiConfirm(false); } });
+        d.getWindow().setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY);
+        asking = d;
+        d.show();
+    }
+
+    private static Intent app() { return new Intent(service, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); }
+    static void settings() { service.startActivity(app()); }
+
+    static void open(byte[] url) {
+        try { service.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(str(url))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+        catch (Exception e) { Log.w("Clockwise", "no browser"); }
+    }
+
+    static void notice(byte[] title, byte[] text) {
+        NotificationManager nm = service.getSystemService(NotificationManager.class);
+        nm.createNotificationChannel(new NotificationChannel("updates", "New versions", NotificationManager.IMPORTANCE_DEFAULT));
+        nm.notify(2, new Notification.Builder(service, "updates").setSmallIcon(R.drawable.icon).setContentTitle(str(title)).setContentText(str(text))
+                .setAutoCancel(true).setContentIntent(PendingIntent.getActivity(service, 2, app(), PendingIntent.FLAG_IMMUTABLE)).build());
     }
 }

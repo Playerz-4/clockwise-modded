@@ -1,16 +1,192 @@
 package mod.clockwise;
 
 import android.accessibilityservice.AccessibilityService;
+import android.accessibilityservice.GestureDescription;
 import android.content.Intent;
+import android.graphics.Path;
+import android.graphics.Rect;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.os.SystemClock;
 import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
+import java.util.ArrayList;
+import java.util.List;
 
-/** Optional "solid pets". It reads nothing and reacts to nothing: being an accessibility service is only what lets the
- *  pets' drawing layer be fully opaque without blocking touches underneath. */
+/** Optional. Being an accessibility service lets the pets' drawing layer be fully opaque without blocking touches underneath.
+ *  For Pet AI it also looks at the screen and presses and types, but only at the moment the engine asks (Overlay.aiLook and
+ *  friends), which it does only for the switches the user has turned on. It listens to no events. */
 public class SmoothService extends AccessibilityService {
     static SmoothService instance;
+    private static final int MAX = 160;                     // AI_ELS in ai.h
+    private HandlerThread thread;
+    private Handler back;
+    private volatile List<AccessibilityNodeInfo> seen = new ArrayList<>();
+    private volatile String target = "";
+    private AccessibilityNodeInfo box;                      // the text box pressed last
 
-    @Override protected void onServiceConnected() { instance = this; }
+    @Override protected void onServiceConnected() {
+        instance = this;
+        thread = new HandlerThread("look"); thread.start(); back = new Handler(thread.getLooper());
+        Overlay.relayer();
+    }
     @Override public void onAccessibilityEvent(AccessibilityEvent e) { }
     @Override public void onInterrupt() { }
-    @Override public boolean onUnbind(Intent i) { instance = null; return super.onUnbind(i); }
+    @Override public boolean onUnbind(Intent i) {
+        instance = null;
+        if (thread != null) thread.quitSafely();
+        Overlay.relayer();
+        return super.onUnbind(i);
+    }
+
+    private static String clean(CharSequence c, int cap) {
+        if (c == null) return "";
+        String s = c.toString().replaceAll("\\p{Cntrl}+", " ").trim();
+        if (s.length() <= cap) return s;
+        return s.substring(0, Character.isHighSurrogate(s.charAt(cap - 1)) ? cap - 1 : cap);
+    }
+
+    /* ---------- looking ---------- */
+    void look(boolean content) {
+        back.post(() -> {
+            StringBuilder o = new StringBuilder();
+            List<AccessibilityNodeInfo> found = new ArrayList<>();
+            String pkg = "";
+            try {
+                long until = SystemClock.uptimeMillis() + 2500;
+                for (AccessibilityWindowInfo w : getWindows()) {            // front to back
+                    if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+                    AccessibilityNodeInfo root = w.getRoot();
+                    if (root == null || root.getPackageName() == null || root.getPackageName().toString().equals(getPackageName())) continue;
+                    String title = clean(w.getTitle(), 150);
+                    o.append("W\t").append(title.isEmpty() ? root.getPackageName() : title).append('\n');
+                    if (!pkg.isEmpty()) continue;
+                    pkg = root.getPackageName().toString();
+                    if (content) walk(root, o, found, new int[1], until, 0);
+                }
+            } catch (RuntimeException e) { android.util.Log.w("Clockwise", "look", e); }        // the window went away while reading it
+            target = pkg; seen = found;
+            Overlay.seen(o.toString());
+        });
+    }
+
+    private void walk(AccessibilityNodeInfo n, StringBuilder o, List<AccessibilityNodeInfo> found, int[] count, long until, int depth) {
+        if (n == null || depth > 60 || ++count[0] > 2500 || found.size() >= MAX || SystemClock.uptimeMillis() > until || !n.isVisibleToUser()) return;
+        if (n.isPassword()) return;
+        String cls = n.getClassName() == null ? "" : n.getClassName().toString(), role = null, name = clean(n.getText(), 90);
+        if (n.isEditable()) role = "text box";
+        else if (n.isCheckable()) role = "check box";
+        else if (n.isClickable()) role = cls.endsWith("Button") ? "button" : "item";
+        else if (!name.isEmpty()) role = "text";
+        if (role != null) {
+            Rect r = new Rect(); n.getBoundsInScreen(r);
+            if (name.isEmpty()) name = clean(n.getContentDescription(), 90);
+            if (role.equals("text box")) {
+                boolean hint = n.isShowingHintText() || name.isEmpty();
+                String label = clean(n.getHintText(), 60);
+                name = (label.isEmpty() ? "text box" : label) + (hint ? " (empty)" : " (contains: " + name + ")");
+            } else if (name.isEmpty()) name = clean(inside(n, 0), 90);
+            if (name.isEmpty() && n.getViewIdResourceName() != null) name = n.getViewIdResourceName().replaceAll("^.*/", "").replace('_', ' ');
+            if (role.equals("check box") && !name.isEmpty()) name += n.isChecked() ? " (on)" : " (off)";
+            if (!name.isEmpty() && r.width() > 3 && r.height() > 3) {
+                int[] b = Overlay.toEngine(r);
+                o.append("E\t").append(role).append('\t').append(name).append('\t').append(b[0]).append('\t').append(b[1]).append('\t').append(b[2]).append('\t').append(b[3]).append('\n');
+                found.add(n);
+            }
+        }
+        for (int i = 0; i < n.getChildCount(); i++) walk(n.getChild(i), o, found, count, until, depth + 1);
+    }
+
+    /** What is written on something that can be pressed but has no name of its own. */
+    private static String inside(AccessibilityNodeInfo n, int depth) {
+        StringBuilder s = new StringBuilder();
+        for (int i = 0; i < n.getChildCount() && depth < 4 && s.length() < 90; i++) {
+            AccessibilityNodeInfo c = n.getChild(i);
+            if (c == null || c.isPassword()) continue;
+            CharSequence t = c.getText() != null ? c.getText() : c.getContentDescription();
+            String more = t != null ? t.toString() : inside(c, depth + 1);
+            if (!more.isEmpty()) s.append(s.length() > 0 ? ", " : "").append(more);
+        }
+        return s.toString();
+    }
+
+    /* ---------- pressing ---------- */
+    void press(int i, int x, int y) {                       // screen pixels
+        List<AccessibilityNodeInfo> list = seen;
+        if (i >= 0 && i < list.size()) {
+            AccessibilityNodeInfo n = list.get(i);
+            try {
+                if (n.refresh() && !n.isPassword()) {
+                    if (n.isEditable()) { box = n; if (n.performAction(AccessibilityNodeInfo.ACTION_FOCUS) | n.performAction(AccessibilityNodeInfo.ACTION_CLICK)) { android.util.Log.i("Clockwise", "pressed a text box"); return; } }
+                    for (AccessibilityNodeInfo c = n; c != null; c = c.getParent()) if (c.isClickable() && c.performAction(AccessibilityNodeInfo.ACTION_CLICK)) { android.util.Log.i("Clockwise", "pressed a button"); return; }
+                }
+            } catch (RuntimeException e) { android.util.Log.w("Clockwise", "press", e); }
+        }
+        if (x < 0 || y < 0) return;
+        Path p = new Path(); p.moveTo(x, y);
+        android.util.Log.i("Clockwise", "pressed the screen");
+        dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 120, 60)).build(), null, null);
+    }
+
+    /* ---------- typing ---------- */
+    private AccessibilityNodeInfo writing() {
+        AccessibilityNodeInfo n = null;
+        for (AccessibilityWindowInfo w : getWindows()) {
+            AccessibilityNodeInfo root = w.getType() == AccessibilityWindowInfo.TYPE_APPLICATION ? w.getRoot() : null;
+            if (root == null || root.getPackageName() == null || root.getPackageName().toString().equals(getPackageName())) continue;
+            if (!root.getPackageName().toString().equals(target)) return null;        // another app came to the front
+            n = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+            break;
+        }
+        if ((n == null || !n.isEditable()) && box != null && box.refresh()) n = box;
+        return n != null && n.isEditable() && !n.isPassword() && target.contentEquals(n.getPackageName()) ? n : null;
+    }
+
+    boolean write(String more, int cut) {                    // adds to what is there, or takes cut characters away
+        try {
+            AccessibilityNodeInfo n = writing();
+            if (n == null) return false;
+            n.refresh();
+            String t = n.getText() == null || n.isShowingHintText() ? "" : n.getText().toString();
+            if (cut > 0 && !t.isEmpty()) t = t.substring(0, t.offsetByCodePoints(t.length(), -1));
+            Bundle b = new Bundle();
+            b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, t + more);
+            return n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
+        } catch (RuntimeException e) { return false; }
+    }
+
+    void key(String k) {
+        try {
+            switch (k) {
+                case "enter":
+                    AccessibilityNodeInfo n = writing();
+                    if (n != null && Build.VERSION.SDK_INT >= 30) n.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId());
+                    break;
+                case "space": write(" ", 0); break;
+                case "backspace": write("", 1); break;
+                case "escape": performGlobalAction(GLOBAL_ACTION_BACK); break;
+                case "pagedown": case "down": scroll(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD); break;
+                case "pageup": case "up": scroll(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD); break;
+                default:
+            }
+        } catch (RuntimeException e) { android.util.Log.w("Clockwise", "key", e); }
+    }
+
+    private void scroll(int action) {
+        for (AccessibilityWindowInfo w : getWindows()) {
+            AccessibilityNodeInfo root = w.getType() == AccessibilityWindowInfo.TYPE_APPLICATION ? w.getRoot() : null;
+            if (root == null || !target.contentEquals(String.valueOf(root.getPackageName()))) continue;
+            scroll(root, action, new int[1]);
+            return;
+        }
+    }
+    private static boolean scroll(AccessibilityNodeInfo n, int action, int[] count) {
+        if (n == null || ++count[0] > 800) return false;
+        if (n.isScrollable() && n.performAction(action)) return true;
+        for (int i = 0; i < n.getChildCount(); i++) if (scroll(n.getChild(i), action, count)) return true;
+        return false;
+    }
 }
