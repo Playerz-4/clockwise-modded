@@ -1968,7 +1968,7 @@ static const wchar_t *CO_MOURN[] = { L"You were tuff", L"Please get up. Hello?",
 static const wchar_t *CO_REVIVE[] = { L"Coconut again", L"I grew back", L"Hello, I am tuff again" };
 static const wchar_t *CO_PATCH[] = { L"Now I do not leak", L"Thank you. Coconut.", L"You glued me" };
 
-/* ============================================================ Aiden: a mouse, mostly joking, always telling someone to lock in */
+/* ============================================================ anymousxe (AIDEN in the code): a mouse, mostly joking, always telling someone to lock in */
 static const wchar_t *AI_IDLE[] = { L"wait what", L"bro is NOT locking in 😭", L"idrk", L"this is lowkey peak", L"im literally a mouse bro", L"gng im joking", L"who let bro cook", L"thats the joke bro", L"i forgot what i was doing", L"nah thats crazy 😂✌️", L"someone get bro some help", L"cheese run anyone", L"cant be real rn", L"lock in chat", L"im him. im the mouse", L"whos got the aux", L"bro this desktop is wild", L"ok but why", L"yo theres a cursor behind you", L"i got big plans today. sleeping" };
 static const wchar_t *AI_CLICK[] = { L"what", L"wsp", L"bro", L"oh" };
 static const wchar_t *AI_DRAG[] = { L"BRO", L"where we going gng", L"not the ears 😭", L"put me down lil bro" };

@@ -168,7 +168,7 @@ static CharDef CHARS[WHO_COUNT] = {       /* custom ones are filled in by custom
     { L"Sebita", SET_SEBITA, CHAR_LINES(SB) },
     { L"Does Bad Things Guy", SET_BADTHINGS, CHAR_LINES(BT) },
     { L"Coconut", SET_COCONUT, CHAR_LINES(CO) },
-    { L"Aiden", SET_AIDEN, CHAR_LINES(AI) },
+    { L"anymousxe", SET_AIDEN, CHAR_LINES(AI) },
     { L"Cryogen", SET_CRYOGEN, CHAR_LINES(CG) },
     { L"Elite Octagon", SET_OCTAGON, CHAR_LINES(OC) },
     { L"The Normal Guy", SET_NORMALGUY, CHAR_LINES(NG) },
