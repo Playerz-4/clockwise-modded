@@ -1,12 +1,13 @@
 // Touch for the pets: drag and throw with a finger, tap, or hold still for the menu.
-// Clockwise 2.9 and later does this by itself (cw.touch); this file then does nothing.
+// Clockwise 2.9 and later does this by itself (cw.touch); this file then only helps with pets in front of the Clockwise app.
 (() => {
   const FAR = -100000;
   let touch = null;
-  const engine = () => {
+  const live = () => {
     const m = window.__clockwise;
-    return m && m.cw && !m.cw.touch && typeof m._cw_hit === 'function' ? m : null;
+    return m && m.cw && typeof m._cw_hit === 'function' ? m : null;
   };
+  const engine = () => { const m = live(); return m && !m.cw.touch ? m : null; };
   const scale = () => Math.min(devicePixelRatio || 1, window.CLOCKWISE_RENDER_SCALE || 1);
   let off = () => ({ left: 0, top: 0 });
   const mine = e => touch && Array.from(e.changedTouches).find(t => t.identifier === touch.id);
@@ -15,7 +16,7 @@
     clearTimeout(touch.hold);
     touch = null;
     m._cw_pointer(x, y, 0);
-    setTimeout(() => { if (!touch && engine()) m._cw_pointer(FAR, FAR, 0); }, 80);
+    setTimeout(() => { if (!touch && live()) m._cw_pointer(FAR, FAR, 0); }, 80);
   }
   const opt = { capture: true, passive: false };
 
@@ -48,8 +49,9 @@
 
   // The same for a window inside the page (the Clockwise app): at() says where it is.
   function listen(target, at) {
+  const get = target === window ? engine : live;
   target.addEventListener('touchstart', e => {
-    const m = engine();
+    const m = get();
     if (!m) return;
     if (touch) { e.preventDefault(); return; }
     if (e.target?.hasAttribute?.('data-clockwise')) return; // the pet's own menu
@@ -67,14 +69,14 @@
     touch.hold = setTimeout(() => { release(m, x, y); m._cw_context(x, y); }, 550);
   }, opt);
   target.addEventListener('touchmove', e => {
-    const m = engine(), t = mine(e);
+    const m = get(), t = mine(e);
     if (!m || !t) return;
     e.preventDefault();
     if (Math.abs(t.clientX - touch.x) + Math.abs(t.clientY - touch.y) > 12) clearTimeout(touch.hold);
     m._cw_pointer(...px(t), 1);
   }, opt);
   for (const type of ['touchend', 'touchcancel']) target.addEventListener(type, e => {
-    const m = engine(), t = mine(e);
+    const m = get(), t = mine(e);
     if (!m || !t) return;
     e.preventDefault();
     release(m, ...px(t));
