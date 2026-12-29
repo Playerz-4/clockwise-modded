@@ -37,6 +37,13 @@ extern "C" {
 #define IDM_EVIL 900
 #define FX_BEAMS 2
 #define FX_IDS (FX_BEAMS + 12)
+#ifndef CW_CAN_CARRY
+#ifdef CW_NO_CARRY
+#define CW_CAN_CARRY 0
+#else
+#define CW_CAN_CARRY 1
+#endif
+#endif
 #define ROPE_IDS (WHO_COUNT + FX_IDS)   /* overlay slots: ropes, then laser beams, then dust */
 static void plat_evil_sound(int which);        /* 0 the voice line, 1 the laser */
 #include "wear.h"
@@ -2801,12 +2808,9 @@ static int try_cgrab(Pet *p)
     double floor_py = p->work_b - frame_low(p, F_STAND), fx_, want; cg_feet_for(p, cx, cy, &fx_, &want);
     double tpy = want < floor_py ? want : floor_py;
     if (p->py - tpy > max_rise(p) * 1.15 || tpy - p->py > 900) return 0;           /* too high to reach / too far down */
-#ifdef CW_NO_CARRY                                                      /* (a browser cannot move the real pointer: swing only) */
-    int swing = want + H * 0.5 < floor_py;
-    if (!swing) return 0;
-#else
-    int swing = want + H * 0.5 < floor_py && (g_cg_force ? g_cg_force == 1 : rnd(0, 99) < 55);           /* room to hang below the pointer */
-#endif
+    int swing = want + H * 0.5 < floor_py;           /* room to hang below the pointer */
+    if (!CW_CAN_CARRY) { if (!swing) return 0; }     /* (a browser or Wayland cannot move the real pointer: swing only) */
+    else swing = swing && (g_cg_force ? g_cg_force == 1 : rnd(0, 99) < 55);
     p->facing = dx < 0 ? -1 : 1;
     p->cg = 2; p->cg_mode = swing ? 1 : 2; p->cg_ph = 0; p->cg_t = 0; p->cg_rev = 0;
     p->cg_lx = cx; p->cg_ly = cy; p->cg_dir[0] = p->cg_dir[1] = 0; p->cg_rt = 0;

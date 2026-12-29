@@ -12,7 +12,7 @@
  * Needs a compositor (almost every desktop has one) for smooth edges; without one the pets are drawn with
  * hard-edged shaped windows instead.
  * Gunshots play through paplay / pw-play / aplay; "Custom image" takes a PNG (file dialog from zenity or kdialog).
- * Not supported here (yet): the tray icon (use the right-click menu on a pet).
+ * Not supported here (yet): the tray icon (use the right-click menu on a pet, or start Clockwise again for the settings).
  */
 #define _GNU_SOURCE
 #include <stdint.h>
@@ -25,8 +25,12 @@
 #include <sys/wait.h>
 #include <sys/socket.h>
 #include <sys/un.h>
+#include <sys/file.h>
+#include <signal.h>
+static int g_wayland;                  /* running under XWayland: the pointer is only known over X windows, and cannot be moved */
 typedef unsigned long Window;          /* the X11 type too: other apps' windows and ours */
 #define CW_CURSOR_GRAB 1
+#define CW_CAN_CARRY (!g_wayland)
 #define CW_ROPE 1
 #define CW_ROPE_RASTER 1
 #include "core.h"                      /* before the X headers: they #define names such as None and Status */
@@ -38,6 +42,7 @@ typedef unsigned long Window;          /* the X11 type too: other apps' windows 
 #include <X11/Xatom.h>
 #include <X11/keysym.h>
 #include <X11/extensions/shape.h>
+#include <X11/extensions/Xrandr.h>
 #include <X11/Xft/Xft.h>
 
 /* ------------------------------------------------------------------ X connection */
@@ -49,8 +54,9 @@ static Colormap cmap32;
 static int g_comp;                     /* a compositing manager is running */
 static GC gc32;
 static Atom a_opacity, a_client_stack, a_workarea, a_wm_state, a_state_hidden, a_net_type, a_type_desktop, a_type_dock,
-            a_wm_name_net, a_frame_ext, a_gtk_ext;
-static int g_quit;
+            a_wm_name_net, a_frame_ext, a_gtk_ext, a_client_list, a_strut, a_cur_desktop, a_win_desktop, a_cm;
+static double g_dpi = 1;              /* screen scale, from the desktop's Xft.dpi */
+static volatile sig_atomic_t g_quit, g_want_studio;
 static int g_firing, g_fire_t, g_fire_who = -1;
 
 /* ------------------------------------------------------------------ Discord Rich Presence IPC */
@@ -276,17 +282,30 @@ static int text_w(XftFont *f, const char *s, int len)
 
 /* ------------------------------------------------------------------ settings (tiny key=value file) */
 static char g_ini_path[512];
-static struct { char k[96]; char v[300]; } g_kv[96]; static int g_nkv;
+typedef struct { char k[96]; char v[1100]; } KV;
+static KV *g_kv; static int g_nkv, g_kvcap, g_kv_dirty;
 static void kv_key(const wchar_t *sec, const wchar_t *key, char *o)
 {
     char a[64], b[64]; wc2u8(sec, a, 64, NULL); wc2u8(key, b, 64, NULL); snprintf(o, 96, "%s.%s", a, b);
 }
-static void ini_save(void)
+static void ini_save(void)                  /* written beside the old file and then swapped in, so a crash cannot leave half a file */
 {
-    if (!g_ini_path[0]) return;
-    FILE *f = fopen(g_ini_path, "w"); if (!f) return;
+    if (!g_ini_path[0] || !g_kv_dirty) return;
+    g_kv_dirty = 0;
+    char tmp[540]; snprintf(tmp, sizeof tmp, "%s.new", g_ini_path);
+    FILE *f = fopen(tmp, "w"); if (!f) return;
     for (int i = 0; i < g_nkv; i++) fprintf(f, "%s=%s\n", g_kv[i].k, g_kv[i].v);
-    fclose(f);
+    int ok = !ferror(f);
+    if (fclose(f) || !ok || rename(tmp, g_ini_path)) unlink(tmp);
+}
+static void kv_add(const char *k, const char *v)
+{
+    if (g_nkv == g_kvcap) {
+        KV *n = (KV *)realloc(g_kv, sizeof(KV) * (size_t)(g_kvcap + 128));
+        if (!n) return;
+        g_kv = n; g_kvcap += 128;
+    }
+    snprintf(g_kv[g_nkv].k, sizeof g_kv->k, "%s", k); snprintf(g_kv[g_nkv].v, sizeof g_kv->v, "%s", v); g_nkv++;
 }
 static void ini_load(void)
 {
@@ -300,19 +319,35 @@ static void ini_load(void)
     mkdir(cmd, 0755);
     snprintf(g_ini_path, sizeof g_ini_path, "%s/settings.ini", dir);
     FILE *f = fopen(g_ini_path, "r"); if (!f) return;
-    char line[420];
-    while (fgets(line, sizeof line, f) && g_nkv < 96) {
+    char line[1300];
+    while (fgets(line, sizeof line, f)) {
         char *eq = strchr(line, '='); if (!eq) continue;
         *eq = 0; char *v = eq + 1; v[strcspn(v, "\r\n")] = 0;
-        snprintf(g_kv[g_nkv].k, 96, "%s", line); snprintf(g_kv[g_nkv].v, 300, "%s", v); g_nkv++;
+        kv_add(line, v);
     }
     fclose(f);
 }
 static const char *kv_find(const char *k) { for (int i = 0; i < g_nkv; i++) if (!strcmp(g_kv[i].k, k)) return g_kv[i].v; return NULL; }
-static void kv_set(const char *k, const char *v)
+static void kv_set(const char *k, const char *v)          /* saved by ini_save() a moment later, many changes at once */
 {
-    for (int i = 0; i < g_nkv; i++) if (!strcmp(g_kv[i].k, k)) { snprintf(g_kv[i].v, 300, "%s", v); ini_save(); return; }
-    if (g_nkv < 96) { snprintf(g_kv[g_nkv].k, 96, "%s", k); snprintf(g_kv[g_nkv].v, 300, "%s", v); g_nkv++; ini_save(); }
+    for (int i = 0; i < g_nkv; i++) if (!strcmp(g_kv[i].k, k)) {
+        if (strcmp(g_kv[i].v, v)) { snprintf(g_kv[i].v, sizeof g_kv->v, "%s", v); g_kv_dirty = 1; }
+        return;
+    }
+    kv_add(k, v); g_kv_dirty = 1;
+}
+static int u82wc(const char *s, wchar_t *out, int cap)
+{
+    int n = 0;
+    for (const unsigned char *c = (const unsigned char *)s; *c && n < cap - 1;) {
+        unsigned u = *c++;
+        if (u >= 0xF0 && c[0] && c[1] && c[2]) { u = ((u & 7) << 18) | ((c[0] & 63u) << 12) | ((c[1] & 63u) << 6) | (c[2] & 63u); c += 3; }
+        else if (u >= 0xE0 && c[0] && c[1]) { u = ((u & 15) << 12) | ((c[0] & 63u) << 6) | (c[1] & 63u); c += 2; }
+        else if (u >= 0xC0 && c[0]) { u = ((u & 31) << 6) | (c[0] & 63u); c += 1; }
+        out[n++] = (wchar_t)u;
+    }
+    out[n] = 0;
+    return n;
 }
 static int ini_get(const wchar_t *sec, const wchar_t *key, int def)
 {
@@ -324,19 +359,19 @@ static void ini_put(const wchar_t *sec, const wchar_t *key, int v)
 }
 static void ini_gets(const wchar_t *sec, const wchar_t *key, wchar_t *out, int cap)
 {
-    char k[96]; kv_key(sec, key, k); const char *v = kv_find(k); int n = 0;
-    if (v) for (; v[n] && n < cap - 1; n++) out[n] = (unsigned char)v[n];
-    out[n] = 0;
+    char k[96]; kv_key(sec, key, k); const char *v = kv_find(k);
+    u82wc(v ? v : "", out, cap);
 }
 static void ini_puts(const wchar_t *sec, const wchar_t *key, const wchar_t *val)
 {
-    char k[96], b[300]; kv_key(sec, key, k); wc2u8(val, b, 300, NULL); kv_set(k, b);
+    char k[96], b[1100]; kv_key(sec, key, k); wc2u8(val, b, sizeof b, NULL); kv_set(k, b);
 }
 
 /* ------------------------------------------------------------------ windows we draw */
 typedef struct {
     Window wnd, bub;
     uint32_t *bits; int w, h, x, y; int mapped, opa;      /* the pet's picture and place */
+    int cw, ch;                                            /* the window itself: only ever grows, see plat_present */
     uint32_t *bbits; int bw, bh, bmapped, bopa;            /* its speech bubble */
 } PetWin;
 #define PW(p) ((PetWin *)(p)->pdat)
@@ -345,9 +380,15 @@ static Window make_win(void)
 {
     XSetWindowAttributes at;
     at.override_redirect = True; at.background_pixel = 0; at.border_pixel = 0; at.colormap = cmap32;
-    at.event_mask = ButtonPressMask;
-    return XCreateWindow(dpy, root_win, 0, 0, 10, 10, 0, 32, InputOutput, vis32,
-                         CWOverrideRedirect | CWBackPixel | CWBorderPixel | CWColormap | CWEventMask, &at);
+    at.event_mask = ButtonPressMask | ExposureMask;
+    at.bit_gravity = NorthWestGravity;          /* keep the picture when the size changes; by default X wipes it, which blinks */
+    Window w = XCreateWindow(dpy, root_win, 0, 0, 10, 10, 0, 32, InputOutput, vis32,
+                             CWOverrideRedirect | CWBackPixel | CWBorderPixel | CWColormap | CWEventMask | CWBitGravity, &at);
+    XClassHint ch = { (char *)"clockwise-pet", (char *)"Clockwise" };      /* so people can write rules for their compositor */
+    XSetClassHint(dpy, w, &ch);
+    static Atom shadow; if (!shadow) shadow = XInternAtom(dpy, "_COMPTON_SHADOW", False);
+    unsigned long no = 0; XChangeProperty(dpy, w, shadow, XA_CARDINAL, 32, PropModeReplace, (unsigned char *)&no, 1);   /* picom: no box shadow */
+    return w;
 }
 static void set_opacity(Window w, int *cache, int alpha)
 {
@@ -389,16 +430,27 @@ static void plat_present(Pet *p, const uint32_t *bits, int W, int H, int x, int 
 {
     PetWin *w = PW(p);
     if (!w || W <= 0 || H <= 0) return;
-    if (W != w->w || H != w->h) w->bits = (uint32_t *)realloc(w->bits, (size_t)W * H * 4);
+    if (W * H > w->w * w->h || !w->bits) {
+        uint32_t *n = (uint32_t *)realloc(w->bits, (size_t)W * H * 4);
+        if (!n) return;
+        w->bits = n;
+    }
     memcpy(w->bits, bits, (size_t)W * H * 4);
-    int resized = W != w->w || H != w->h;
+    int ow = w->w, oh = w->h;
+    /* a tumbling pet's picture changes size every frame. Resizing the window each time makes the compositor throw its
+       picture away and start over (he flickers), so the window only grows and the unused rest is left see-through */
+    if (W > w->cw || H > w->ch) {
+        if (W > w->cw) w->cw = W;
+        if (H > w->ch) w->ch = H;
+        XMoveResizeWindow(dpy, w->wnd, x, y, (unsigned)w->cw, (unsigned)w->ch);
+    } else if (x != w->x || y != w->y) XMoveWindow(dpy, w->wnd, x, y);
     w->w = W; w->h = H; w->x = x; w->y = y;
-    XMoveResizeWindow(dpy, w->wnd, x, y, (unsigned)W, (unsigned)H);
-    (void)resized;
     set_shape(w->wnd, w->bits, W, H, 0);
     set_opacity(w->wnd, &w->opa, alpha);
+    if (!w->mapped) { XMapRaised(dpy, w->wnd); w->mapped = 1; }      /* first: drawing on a window that is not shown is lost */
     put_bits(w->wnd, w->bits, W, H, 0, 0, W, H);
-    if (!w->mapped) { XMapRaised(dpy, w->wnd); w->mapped = 1; }
+    if (ow > W) XClearArea(dpy, w->wnd, W, 0, (unsigned)(ow - W), 0, False);
+    if (oh > H) XClearArea(dpy, w->wnd, 0, H, 0, (unsigned)(oh - H), False);
 }
 static void plat_move(Pet *p, int x, int y)
 {
@@ -430,7 +482,7 @@ static void plat_say(Pet *p, const wchar_t *text, int ticks)
     PetWin *w = PW(p);
     if (!w) return;
     static XftFont *font; static int font_px;
-    double fs = g_size < 0.9 ? 0.9 : (g_size > 1.2 ? 1.2 : g_size), k = 1.0;
+    double fs = g_size < 0.9 ? 0.9 : (g_size > 1.2 ? 1.2 : g_size), k = g_dpi;
     int px = (int)lround(13.0 * fs * k); if (px < 9) px = 9;
     if (!font || font_px != px) {
         if (font) XftFontClose(dpy, font);
@@ -491,9 +543,9 @@ static void plat_say(Pet *p, const wchar_t *text, int ticks)
     p->b_w = W; p->b_h = H; p->b_life = ticks * 3;     /* bubbles stay up three times as long */
     XResizeWindow(dpy, w->bub, (unsigned)W, (unsigned)H);
     set_shape(w->bub, w->bbits, W, H, 1);
-    put_bits(w->bub, w->bbits, W, H, 0, 0, W, H);
     plat_bubble_place(p);
     if (!w->bmapped) { XMapRaised(dpy, w->bub); w->bmapped = 1; } else XRaiseWindow(dpy, w->bub);
+    put_bits(w->bub, w->bbits, W, H, 0, 0, W, H);           /* after showing it: drawing on a hidden window is lost */
 }
 
 /* ------------------------------------------------------------------ pet windows */
@@ -502,7 +554,7 @@ static void plat_pet_create(Pet *p)
     PetWin *w = (PetWin *)calloc(1, sizeof(PetWin));
     p->pdat = w;
     w->wnd = make_win(); w->bub = make_win();
-    XSelectInput(dpy, w->bub, 0);
+    XSelectInput(dpy, w->bub, ExposureMask);
     p->wnd = w->wnd; p->bub = w->bub;
 }
 static void plat_pet_destroy(Pet *p)
@@ -516,24 +568,95 @@ static void plat_pet_destroy(Pet *p)
 }
 static void plat_quit(void) { g_quit = 1; }
 
-/* his screen: the whole X screen (all monitors together); the work area comes from the window manager */
-static int g_wa[4];
-static void read_workarea(void)
+/* every monitor and the part of it that panels leave free. Read again when something about the screen changes. */
+typedef struct { int l, t, r, b, wl, wt, wr, wb; } Mon;
+static Mon g_mon[16]; static int g_nmon, g_sw, g_sh, g_rr_ev = -1, g_mon_stale = 1;
+static long *read_cards(Window w, Atom prop, Atom type, int max, int *count)      /* XFree the answer */
 {
-    int sw = DisplayWidth(dpy, scr_n), sh = DisplayHeight(dpy, scr_n);
-    g_wa[0] = 0; g_wa[1] = 0; g_wa[2] = sw; g_wa[3] = sh;
-    Atom act; int fmt; unsigned long n, left; unsigned char *d = NULL;
-    if (XGetWindowProperty(dpy, root_win, a_workarea, 0, 4, False, XA_CARDINAL, &act, &fmt, &n, &left, &d) == Success && d && n >= 4) {
-        long *v = (long *)d;
-        if (v[2] > 100 && v[3] > 100) { g_wa[0] = (int)v[0]; g_wa[1] = (int)v[1]; g_wa[2] = (int)(v[0] + v[2]); g_wa[3] = (int)(v[1] + v[3]); }
+    Atom act; int fmt; unsigned long n = 0, left; unsigned char *d = NULL;
+    *count = 0;
+    if (XGetWindowProperty(dpy, w, prop, 0, max, False, type, &act, &fmt, &n, &left, &d) != Success || !d) return NULL;
+    if (fmt != 32 || !n) { XFree(d); return NULL; }
+    *count = (int)n;
+    return (long *)d;
+}
+static int current_desktop(void) { int n; long *v = read_cards(root_win, a_cur_desktop, XA_CARDINAL, 1, &n); int d = v ? (int)v[0] : -1; if (v) XFree(v); return d; }
+static void mon_cut(Mon *m, int l, int t, int r, int b)      /* keep only this part, unless that leaves next to nothing */
+{
+    if (l < m->wl) l = m->wl;
+    if (t < m->wt) t = m->wt;
+    if (r > m->wr) r = m->wr;
+    if (b > m->wb) b = m->wb;
+    if (r - l < (m->r - m->l) / 2 || b - t < (m->b - m->t) / 2) return;
+    m->wl = l; m->wt = t; m->wr = r; m->wb = b;
+}
+static void read_monitors(void)
+{
+    Window rw; int gx, gy, n = 0; unsigned gw = 0, gh = 0, bw, dep;
+    XGetGeometry(dpy, root_win, &rw, &gx, &gy, &gw, &gh, &bw, &dep);
+    g_sw = gw ? (int)gw : DisplayWidth(dpy, scr_n); g_sh = gh ? (int)gh : DisplayHeight(dpy, scr_n);
+    g_nmon = 0;
+    int maj = 0, min = 0;
+    if (g_rr_ev >= 0 && XRRQueryVersion(dpy, &maj, &min) && (maj > 1 || min >= 5)) {
+        XRRMonitorInfo *mi = XRRGetMonitors(dpy, root_win, True, &n);
+        for (int pass = 0; pass < 2; pass++)                    /* the main one first */
+            for (int i = 0; mi && i < n && g_nmon < 16; i++) {
+                if ((mi[i].primary != 0) != (pass == 0) || mi[i].width < 100 || mi[i].height < 100) continue;
+                Mon m = { mi[i].x, mi[i].y, mi[i].x + mi[i].width, mi[i].y + mi[i].height, 0, 0, 0, 0 };
+                int twin = 0;
+                for (int k = 0; k < g_nmon; k++) if (g_mon[k].l == m.l && g_mon[k].t == m.t) twin = 1;      /* mirrored */
+                if (!twin) g_mon[g_nmon++] = m;
+            }
+        if (mi) XRRFreeMonitors(mi);
     }
-    if (d) XFree(d);
+    if (!g_nmon) { Mon m = { 0, 0, g_sw, g_sh, 0, 0, 0, 0 }; g_mon[g_nmon++] = m; }
+    int desk = current_desktop(); if (desk < 0) desk = 0;
+    char nm[40]; snprintf(nm, sizeof nm, "_GTK_WORKAREAS_D%d", desk);
+    int ng, nw, nc; long *gtk = read_cards(root_win, XInternAtom(dpy, nm, False), XA_CARDINAL, 64, &ng);       /* GNOME: one per monitor */
+    long *wa = read_cards(root_win, a_workarea, XA_CARDINAL, 256, &nw), *cl = read_cards(root_win, a_client_list, XA_WINDOW, 1024, &nc);
+    for (int i = 0; i < g_nmon; i++) {
+        Mon *m = &g_mon[i];
+        m->wl = m->l; m->wt = m->t; m->wr = m->r; m->wb = m->b;
+        for (int k = 0; k + 3 < ng; k += 4) {
+            long cx = gtk[k] + gtk[k + 2] / 2, cy = gtk[k + 1] + gtk[k + 3] / 2;
+            if (cx >= m->l && cx < m->r && cy >= m->t && cy < m->b) mon_cut(m, (int)gtk[k], (int)gtk[k + 1], (int)(gtk[k] + gtk[k + 2]), (int)(gtk[k + 1] + gtk[k + 3]));
+        }
+        int at = nw >= desk * 4 + 4 ? desk * 4 : 0;
+        if (!ng && nw >= 4) mon_cut(m, (int)wa[at], (int)wa[at + 1], (int)(wa[at] + wa[at + 2]), (int)(wa[at + 1] + wa[at + 3]));
+    }
+    for (int c = 0; c < nc; c++) {                               /* panels say how much of which screen edge they take */
+        int ns; long *s = read_cards((Window)cl[c], a_strut, XA_CARDINAL, 12, &ns);
+        for (int i = 0; s && ns >= 12 && i < g_nmon; i++) {
+            Mon *m = &g_mon[i];
+            if (s[0] > m->l && s[0] < m->r && s[4] < m->b && s[5] >= m->t) mon_cut(m, (int)s[0], m->t, m->r, m->b);
+            if (s[1] && g_sw - s[1] > m->l && g_sw - s[1] < m->r && s[6] < m->b && s[7] >= m->t) mon_cut(m, m->l, m->t, (int)(g_sw - s[1]), m->b);
+            if (s[2] > m->t && s[2] < m->b && s[8] < m->r && s[9] >= m->l) mon_cut(m, m->l, (int)s[2], m->r, m->b);
+            if (s[3] && g_sh - s[3] > m->t && g_sh - s[3] < m->b && s[10] < m->r && s[11] >= m->l) mon_cut(m, m->l, m->t, m->r, (int)(g_sh - s[3]));
+        }
+        if (s) XFree(s);
+    }
+    if (gtk) XFree(gtk);
+    if (wa) XFree(wa);
+    if (cl) XFree(cl);
+    work_l = g_mon[0].wl; work_t = g_mon[0].wt; work_r = g_mon[0].wr; work_b = g_mon[0].wb;
+    if (g_debug) for (int i = 0; i < g_nmon; i++) fprintf(stderr, "monitor %d: %d,%d-%d,%d free %d,%d-%d,%d\n", i, g_mon[i].l, g_mon[i].t, g_mon[i].r, g_mon[i].b, g_mon[i].wl, g_mon[i].wt, g_mon[i].wr, g_mon[i].wb);
+}
+static const Mon *mon_at(double x, double y)                    /* the nearest one if the point is on none */
+{
+    const Mon *best = &g_mon[0]; double bd = 1e18;
+    for (int i = 0; i < g_nmon; i++) {
+        const Mon *m = &g_mon[i];
+        double dx = x < m->l ? m->l - x : x >= m->r ? x - m->r + 1 : 0, dy = y < m->t ? m->t - y : y >= m->b ? y - m->b + 1 : 0, d = dx * dx + dy * dy;
+        if (d < bd) { bd = d; best = m; }
+    }
+    return best;
 }
 static void plat_pet_monitor(Pet *p)
 {
-    p->dpi_k = 1;
-    p->work_l = g_wa[0]; p->work_t = g_wa[1]; p->work_r = g_wa[2]; p->work_b = g_wa[3];
-    p->mon_l = 0; p->mon_t = 0; p->mon_r = DisplayWidth(dpy, scr_n); p->mon_b = DisplayHeight(dpy, scr_n);
+    const Mon *m = mon_at(p->px, p->py - 60 * p->s);
+    p->dpi_k = g_dpi;
+    p->work_l = m->wl; p->work_t = m->wt; p->work_r = m->wr; p->work_b = m->wb;
+    p->mon_l = m->l; p->mon_t = m->t; p->mon_r = m->r; p->mon_b = m->b;
 }
 
 /* ------------------------------------------------------------------ other apps' windows */
@@ -602,23 +725,39 @@ static void plat_win_nudge(Window w, int dx, int dy, int dw, int dh)
     e.xclient.data.l[1] = x0 + dx; e.xclient.data.l[2] = yt + dy; e.xclient.data.l[3] = x1 - x0 + dw; e.xclient.data.l[4] = yb - yt + dh;
     XSendEvent(dpy, root_win, False, SubstructureRedirectMask | SubstructureNotifyMask, &e);
 }
+/* what rarely changes about a window is asked for four times a second instead of thirty: every question is a trip to the X server */
+typedef struct { Window w; unsigned seen; int skip, plat; } WinInfo;
+static WinInfo g_wi[128];
+static const WinInfo *win_info(Window w, int desk)
+{
+    static WinInfo spare;
+    WinInfo *f = &g_wi[(w ^ (w >> 7) ^ (w >> 21)) % 128];
+    if (f->w == w && g_tick - f->seen < 8) return f;
+    if (f->w != w && f->w && g_tick - f->seen < 2) f = &spare;      /* two windows on one place in the table */
+    f->w = w; f->seen = g_tick;
+    int n; long *d = read_cards(w, a_win_desktop, XA_CARDINAL, 1, &n);
+    f->skip = d && desk >= 0 && (d[0] & 0xffffffffL) != 0xffffffffL && d[0] != desk;       /* on another workspace */
+    if (d) XFree(d);
+    f->plat = !f->skip && !win_is_desktop(w) && win_has_title(w);
+    return f;
+}
 static void refresh_plats(void)
 {
     plats_begin();
-    read_workarea();
-    work_l = g_wa[0]; work_t = g_wa[1]; work_r = g_wa[2]; work_b = g_wa[3];
-    Atom act; int fmt; unsigned long n = 0, left; unsigned char *d = NULL;
-    if (XGetWindowProperty(dpy, root_win, a_client_stack, 0, 1024, False, XA_WINDOW, &act, &fmt, &n, &left, &d) != Success || !d) return;
-    Window *ws = (Window *)d;
-    for (unsigned long i = n; i-- > 0;) {                          /* the list is bottom to top: walk it top first */
-        Window w = ws[i];
+    if (g_mon_stale || g_tick % 64 == 0) { g_mon_stale = 0; read_monitors(); }
+    int n, desk = current_desktop();
+    long *ws = read_cards(root_win, a_client_stack, XA_WINDOW, 1024, &n);
+    if (!ws) ws = read_cards(root_win, a_client_list, XA_WINDOW, 1024, &n);
+    if (!ws) return;
+    for (int i = n; i-- > 0;) {                                    /* the list is bottom to top: walk it top first */
+        Window w = (Window)ws[i];
         int x0, yt, x1, yb;
-        if (is_ours(w) || !win_rect(w, &x0, &yt, &x1, &yb) || x1 - x0 < 40 || yb - yt < 30) continue;
-        int is_plat = !win_is_desktop(w) && win_has_title(w) && x1 - x0 >= 120 && yb - yt >= 80 &&
-                      x0 < work_r && x1 > work_l && yt < work_b && yb > work_t;
+        const WinInfo *f = win_info(w, desk);
+        if (f->skip || is_ours(w) || !win_rect(w, &x0, &yt, &x1, &yb) || x1 - x0 < 40 || yb - yt < 30) continue;
+        int is_plat = f->plat && x1 - x0 >= 120 && yb - yt >= 80 && x0 < g_sw && x1 > 0 && yt < g_sh && yb > 0;
         plats_window(w, x0, yt, x1, yb, is_plat);
     }
-    XFree(d);
+    XFree(ws);
 }
 
 /* ------------------------------------------------------------------ pointer */
@@ -630,7 +769,16 @@ static int pointer_state(int *x, int *y)
     if (y) *y = ry;
     return (int)m;
 }
-static void pointer_pos(int *x, int *y) { pointer_state(x, y); }
+static void pointer_pos(int *x, int *y)
+{
+    int b = pointer_state(x, y);
+    if (!g_wayland) return;
+    /* XWayland only hears about the pointer over X windows and then repeats the last place forever: after a while, call it gone */
+    static int lx, ly; static double t; struct timespec n; clock_gettime(CLOCK_MONOTONIC, &n);
+    double now = n.tv_sec + n.tv_nsec * 1e-9;
+    if (*x != lx || *y != ly || (b & (Button1Mask | Button2Mask | Button3Mask))) { lx = *x; ly = *y; t = now; }
+    else if (now - t > 2) *x = *y = -100000;
+}
 static void cursor_warp(int x, int y) { XWarpPointer(dpy, None, root_win, 0, 0, 0, 0, x, y); XFlush(dpy); }
 static int mouse_buttons(void) { return pointer_state(NULL, NULL) & (Button1Mask | Button2Mask | Button3Mask); }
 
@@ -690,6 +838,7 @@ static Blood *plat_blood(Pet *p, float *ox, float *oy)
 }
 static void plat_blood_release(Pet *p) { for (int i = 0; i < MAX_GORE; i++) if (g_gore[i].used) bl_release(g_gore[i].b, p); }
 static void plat_blood_clear(void) { for (int i = 0; i < MAX_GORE; i++) if (g_gore[i].used) bl_clear(g_gore[i].b); }
+static void restack(void);
 static void gore_track(Gore *g)        /* stains on a window move with it and go when it closes */
 {
     Blood *b = g->b;
@@ -738,7 +887,7 @@ static void gore_tick(int refreshed)
         if (refreshed) gore_track(g);
         int r[4];
         if (bl_draw(g->b, g->bits, r)) {
-            if (!g->mapped) { XMapWindow(dpy, g->wnd); g->mapped = 1; XLowerWindow(dpy, g->wnd); }
+            if (!g->mapped) { XMapWindow(dpy, g->wnd); g->mapped = 1; restack(); }
             int x0 = r[0] < 0 ? 0 : r[0], y0 = r[1] < 0 ? 0 : r[1], x1 = r[2] > g->w ? g->w : r[2], y1 = r[3] > g->h ? g->h : r[3];
             if (x1 > x0 && y1 > y0) put_bits(g->wnd, g->bits, g->w, g->h, x0, y0, x1 - x0, y1 - y0);
         }
@@ -748,8 +897,6 @@ static void gore_tick(int refreshed)
 }
 
 /* ------------------------------------------------------------------ gunshots: made up on the spot, played through paplay / pw-play / aplay */
-#include <signal.h>
-#include <sys/wait.h>
 static char g_snd_path[GUN_COUNT][160];
 static void put16(unsigned char *b, int v) { b[0] = (unsigned char)v; b[1] = (unsigned char)(v >> 8); }
 static void put32(unsigned char *b, uint32_t v) { b[0] = (unsigned char)v; b[1] = (unsigned char)(v >> 8); b[2] = (unsigned char)(v >> 16); b[3] = (unsigned char)(v >> 24); }
@@ -786,7 +933,6 @@ static int make_bang_file(int kind, const char *path)
 }
 static void sound_init(void)
 {
-    signal(SIGCHLD, SIG_IGN);                                           /* players are fire-and-forget */
     const char *rt = getenv("XDG_RUNTIME_DIR");
     for (int k = 0; k < GUN_COUNT; k++) {
         snprintf(g_snd_path[k], sizeof(g_snd_path[k]), "%s/clockwise-%ld-%d.wav", (rt && *rt) ? rt : "/tmp", (long)getuid(), k);
@@ -924,39 +1070,41 @@ static uint32_t *plat_load_image(const wchar_t *path, int *ow, int *oh)
     *ow = W; *oh = H;
     return img;
 }
-/* a file dialog from zenity or kdialog (whichever is installed); returns 1 and fills path (UTF-8) if a file was picked */
-static int run_picker(const char *cmd, char *out, int cap)
-{
-    FILE *f = popen(cmd, "r");
-    if (!f) return 0;
-    out[0] = 0;
-    if (!fgets(out, cap, f)) out[0] = 0;
-    int rc = pclose(f);
-    size_t n = strlen(out); while (n && (out[n - 1] == '\n' || out[n - 1] == '\r')) out[--n] = 0;
-    return rc == 0 && n > 0;
-}
+/* a file dialog from zenity or kdialog (whichever is installed). It runs beside us, so the pets do not freeze while it is open */
+static int g_pick_fd = -1, g_pick_who; static char g_pick[1024]; static size_t g_pick_n;
 static void choose_custom_image(Pet *p)
 {
-    char path[1024];
-    int got = 0, have_tool = 0;
-    if (system("command -v zenity >/dev/null 2>&1") == 0) {
-        have_tool = 1;
-        got = run_picker("zenity --file-selection --title='Pick an accessory picture (PNG, transparent background looks best)' --file-filter='PNG pictures | *.png *.PNG' 2>/dev/null", path, sizeof(path));
-    } else if (system("command -v kdialog >/dev/null 2>&1") == 0) {
-        have_tool = 1;
-        got = run_picker("kdialog --title 'Pick an accessory picture (PNG)' --getopenfilename \"$HOME\" '*.png|PNG pictures' 2>/dev/null", path, sizeof(path));
+    int fd[2];
+    if (g_pick_fd >= 0) { say(p, L"finish the other picture first", 60); return; }
+    if (pipe2(fd, O_CLOEXEC)) return;
+    pid_t c = fork();
+    if (c == 0) {
+        dup2(fd[1], 1);
+        int nul = open("/dev/null", O_WRONLY); if (nul >= 0) dup2(nul, 2);
+        unsetenv("LD_LIBRARY_PATH");
+        const char *home = getenv("HOME");
+        execlp("zenity", "zenity", "--file-selection", "--title=Pick an accessory picture (PNG, transparent background looks best)", "--file-filter=PNG pictures | *.png *.PNG", (char *)NULL);
+        execlp("kdialog", "kdialog", "--title", "Pick an accessory picture (PNG)", "--getopenfilename", home ? home : "/", "*.png|PNG pictures", (char *)NULL);
+        if (write(1, "?", 1) < 0) {}                                 /* neither is installed */
+        _exit(1);
     }
-    if (!have_tool) { say(p, L"i need zenity or kdialog installed to pick a picture", 90); return; }
-    if (!got || !p->alive) return;
-    wchar_t wp[300]; int k = 0;
-    for (const unsigned char *c = (const unsigned char *)path; *c && k < 258;) {          /* UTF-8 -> wide */
-        unsigned u = *c++;
-        if (u >= 0xF0 && c[0] && c[1] && c[2]) { u = ((u & 7) << 18) | ((c[0] & 63) << 12) | ((c[1] & 63) << 6) | (c[2] & 63); c += 3; }
-        else if (u >= 0xE0 && c[0] && c[1]) { u = ((u & 15) << 12) | ((c[0] & 63) << 6) | (c[1] & 63); c += 2; }
-        else if (u >= 0xC0 && c[0]) { u = ((u & 31) << 6) | (c[0] & 63); c += 1; }
-        wp[k++] = (wchar_t)u;
-    }
-    wp[k] = 0;
+    close(fd[1]);
+    if (c < 0) { close(fd[0]); return; }
+    fcntl(fd[0], F_SETFL, O_NONBLOCK);
+    g_pick_fd = fd[0]; g_pick_who = p->who; g_pick_n = 0;
+}
+static void picker_poll(void)
+{
+    if (g_pick_fd < 0) return;
+    ssize_t k = read(g_pick_fd, g_pick + g_pick_n, sizeof g_pick - 1 - g_pick_n);
+    if (k > 0) { g_pick_n += (size_t)k; return; }
+    if (k < 0 && (errno == EAGAIN || errno == EINTR)) return;
+    close(g_pick_fd); g_pick_fd = -1;
+    g_pick[g_pick_n] = 0; g_pick[strcspn(g_pick, "\r\n")] = 0;
+    Pet *p = &g_pets[g_pick_who];
+    if (!p->alive || !g_pick[0]) return;
+    if (!strcmp(g_pick, "?")) { say(p, L"i need zenity or kdialog installed to pick a picture", 90); return; }
+    wchar_t wp[260]; u82wc(g_pick, wp, 260);
     if (!custom_set(p, wp)) say(p, L"i can only open PNG pictures here, sorry", 90);
 }
 
@@ -1127,12 +1275,27 @@ static Menu *build_menu(Pet *p)
     return m;
 }
 
-#define MH 24
-#define SH 9
-typedef struct { Window w; Menu *m; int x, y, wd, ht, hover; XftDraw *d; } Level;
+#define MH ((int)(24 * g_dpi))
+#define SH ((int)(9 * g_dpi))
+typedef struct { Window w; Menu *m; int x, y, wd, ht, hover, dirty, colw, parent; Pixmap pm; XftDraw *d; } Level;
 static Level g_lv[5]; static int g_nlv;
 static XftFont *g_mfont;
 static int item_h(MItem *i) { return i->kind == 2 ? SH : MH; }
+/* where item n goes. A menu taller than the screen goes on in another column; returns the number of columns */
+static int item_place(Menu *m, int n, int maxh, int *col, int *y, int *tallest)
+{
+    int c = 0, yy = 0, tall = 0;
+    for (int i = 0; i < m->n; i++) {
+        int h = item_h(&m->it[i]);
+        if (yy && yy + h > maxh) { c++; yy = 0; }
+        if (i == n) { *col = c; *y = yy; }
+        yy += h;
+        if (yy > tall) tall = yy;
+    }
+    if (tallest) *tallest = tall;
+    return c + 1;
+}
+static int g_menu_maxh;
 static void level_draw(Level *l)
 {
     Visual *dv = DefaultVisual(dpy, scr_n); Colormap cm = DefaultColormap(dpy, scr_n);
@@ -1142,94 +1305,113 @@ static void level_draw(Level *l)
     XftColorAllocValue(dpy, dv, cm, &bg, &cbg); XftColorAllocValue(dpy, dv, cm, &fg, &cfg); XftColorAllocValue(dpy, dv, cm, &hi, &chi);
     XftColorAllocValue(dpy, dv, cm, &wh, &cwh); XftColorAllocValue(dpy, dv, cm, &gr, &cgr); XftColorAllocValue(dpy, dv, cm, &ln, &cln);
     XftDrawRect(l->d, &cbg, 0, 0, (unsigned)l->wd, (unsigned)l->ht);
-    int y = 0;
+    int px = (int)(8 * g_dpi), tx = (int)(24 * g_dpi);
     for (int i = 0; i < l->m->n; i++) {
         MItem *it = &l->m->it[i];
+        int col = 0, y = 0; item_place(l->m, i, g_menu_maxh, &col, &y, NULL);
+        int x = col * l->colw;
         int h = item_h(it);
-        if (it->kind == 2) XftDrawRect(l->d, &cln, 8, y + h / 2, (unsigned)l->wd - 16, 1);
+        if (it->kind == 2) XftDrawRect(l->d, &cln, x + px, y + h / 2, (unsigned)(l->colw - 2 * px), 1);
         else {
             int on = l->hover == i && (it->kind == 0 || it->kind == 3);
-            if (on) XftDrawRect(l->d, &chi, 2, y, (unsigned)l->wd - 4, (unsigned)h);
+            if (on) XftDrawRect(l->d, &chi, x + 2, y, (unsigned)l->colw - 4, (unsigned)h);
             char u[300]; wc2u8(it->t, u, sizeof u, g_mfont);
             XftColor *tc = on ? &cwh : (it->kind == 1 ? &cgr : &cfg);
-            if (it->chk) XftDrawStringUtf8(l->d, tc, g_mfont, 8, y + (h + g_mfont->ascent - g_mfont->descent) / 2, (const FcChar8 *)"\xe2\x9c\x93", 3);
-            XftDrawStringUtf8(l->d, tc, g_mfont, 24, y + (h + g_mfont->ascent - g_mfont->descent) / 2, (const FcChar8 *)u, (int)strlen(u));
-            if (it->kind == 3) XftDrawStringUtf8(l->d, tc, g_mfont, l->wd - 16, y + (h + g_mfont->ascent - g_mfont->descent) / 2, (const FcChar8 *)">", 1);
+            if (it->chk) XftDrawStringUtf8(l->d, tc, g_mfont, x + px, y + (h + g_mfont->ascent - g_mfont->descent) / 2, (const FcChar8 *)"\xe2\x9c\x93", 3);
+            XftDrawStringUtf8(l->d, tc, g_mfont, x + tx, y + (h + g_mfont->ascent - g_mfont->descent) / 2, (const FcChar8 *)u, (int)strlen(u));
+            if (it->kind == 3) XftDrawStringUtf8(l->d, tc, g_mfont, x + l->colw - 2 * px, y + (h + g_mfont->ascent - g_mfont->descent) / 2, (const FcChar8 *)">", 1);
         }
-        y += h;
     }
+    XCopyArea(dpy, l->pm, l->w, DefaultGC(dpy, scr_n), 0, 0, (unsigned)l->wd, (unsigned)l->ht, 0, 0);       /* in one go: no flicker */
     XftColorFree(dpy, dv, cm, &cbg); XftColorFree(dpy, dv, cm, &cfg); XftColorFree(dpy, dv, cm, &chi);
     XftColorFree(dpy, dv, cm, &cwh); XftColorFree(dpy, dv, cm, &cgr); XftColorFree(dpy, dv, cm, &cln);
 }
-static void level_open(Menu *m, int x, int y, int parent_x0, int parent_x1)
+static void level_open(Menu *m, int x, int y, int parent_x0, int parent_x1, int parent)
 {
     if (g_nlv >= 5) return;
     Level *l = &g_lv[g_nlv];
-    int wd = 120, ht = 0;
+    int wd = (int)(120 * g_dpi), ht = 0, c, yy;
     for (int i = 0; i < m->n; i++) {
         char u[300]; wc2u8(m->it[i].t, u, sizeof u, g_mfont);
-        int tw = text_w(g_mfont, u, (int)strlen(u)) + 52;
+        int tw = text_w(g_mfont, u, (int)strlen(u)) + (int)(52 * g_dpi);
         if (tw > wd) wd = tw;
-        ht += item_h(&m->it[i]);
     }
-    int sw = DisplayWidth(dpy, scr_n), sh = DisplayHeight(dpy, scr_n);
-    if (parent_x1 >= 0 && x + wd > sw) x = parent_x0 - wd;              /* submenu: flip to the left */
-    if (x + wd > sw) x = sw - wd;
-    if (x < 0) x = 0;
-    if (y + ht > sh) y = sh - ht;
-    if (y < 0) y = 0;
-    XSetWindowAttributes at; at.override_redirect = True; at.background_pixel = WhitePixel(dpy, scr_n); at.border_pixel = BlackPixel(dpy, scr_n);
-    at.event_mask = ExposureMask;
+    const Mon *mo = mon_at(g_nlv ? g_lv[0].x : x, g_nlv ? g_lv[0].y : y);      /* menus stay on the monitor they were opened on */
+    if (!g_nlv) g_menu_maxh = mo->b - mo->t - 2;
+    l->colw = wd; wd *= item_place(m, -1, g_menu_maxh, &c, &yy, &ht);
+    if (parent_x1 >= 0 && x + wd > mo->r) x = parent_x0 - wd;              /* submenu: flip to the left */
+    if (x + wd > mo->r) x = mo->r - wd;
+    if (x < mo->l) x = mo->l;
+    if (y + ht > mo->b) y = mo->b - ht;
+    if (y < mo->t) y = mo->t;
+    XSetWindowAttributes at; at.override_redirect = True; at.background_pixmap = None; at.border_pixel = BlackPixel(dpy, scr_n);
+    at.event_mask = ExposureMask | EnterWindowMask | LeaveWindowMask;
     l->w = XCreateWindow(dpy, root_win, x, y, (unsigned)wd, (unsigned)ht, 1, CopyFromParent, InputOutput, CopyFromParent,
-                         CWOverrideRedirect | CWBackPixel | CWBorderPixel | CWEventMask, &at);
-    l->m = m; l->x = x; l->y = y; l->wd = wd; l->ht = ht; l->hover = -1;
-    l->d = XftDrawCreate(dpy, l->w, DefaultVisual(dpy, scr_n), DefaultColormap(dpy, scr_n));
+                         CWOverrideRedirect | CWBackPixmap | CWBorderPixel | CWEventMask, &at);
+    l->m = m; l->x = x; l->y = y; l->wd = wd; l->ht = ht; l->hover = -1; l->dirty = 1; l->parent = parent;
+    l->pm = XCreatePixmap(dpy, l->w, (unsigned)wd, (unsigned)ht, (unsigned)DefaultDepth(dpy, scr_n));
+    l->d = XftDrawCreate(dpy, l->pm, DefaultVisual(dpy, scr_n), DefaultColormap(dpy, scr_n));
     XMapRaised(dpy, l->w);
     g_nlv++;
 }
 static void level_close_to(int n)
 {
-    while (g_nlv > n) { Level *l = &g_lv[--g_nlv]; XftDrawDestroy(l->d); XDestroyWindow(dpy, l->w); }
+    while (g_nlv > n) { Level *l = &g_lv[--g_nlv]; XftDrawDestroy(l->d); XFreePixmap(dpy, l->pm); XDestroyWindow(dpy, l->w); }
 }
-static void run_frames(void);
+static void housekeeping(void);
+static void on_event(XEvent *ev);
+static double now_s(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec * 1e-9; }
 static int menu_run(Menu *root, int x, int y)
 {
-    if (!g_mfont) g_mfont = XftFontOpenName(dpy, scr_n, "Sans:pixelsize=14");
+    if (!g_mfont) { char nm[64]; snprintf(nm, sizeof nm, "Sans:pixelsize=%d", (int)(14 * g_dpi)); g_mfont = XftFontOpenName(dpy, scr_n, nm); }
     if (!g_mfont) return 0;
-    int result = 0, done = 0, armed = 0, ox = x, oy = y;
+    int result = 0, done = 0, armed = 0, ox = x, oy = y, grab = -1;
+    double left_at = 0;
     g_nlv = 0;
-    level_open(root, x + 2, y + 2, -1, -1);
-    XGrabPointer(dpy, root_win, True, ButtonPressMask | ButtonReleaseMask | PointerMotionMask, GrabModeAsync, GrabModeAsync, None, None, CurrentTime);
+    for (int i = 0; i < 20 && grab != GrabSuccess; i++) {            /* without the pointer the menu could never be closed again */
+        grab = XGrabPointer(dpy, root_win, True, ButtonPressMask | ButtonReleaseMask | PointerMotionMask, GrabModeAsync, GrabModeAsync, None, None, CurrentTime);
+        if (grab != GrabSuccess) usleep(10000);
+    }
+    if (grab != GrabSuccess) return 0;
     XGrabKeyboard(dpy, root_win, True, GrabModeAsync, GrabModeAsync, CurrentTime);
+    level_open(root, x + 2, y + 2, -1, -1, -1);
     while (!done && !g_quit) {
-        while (XPending(dpy)) {
+        while (!done && XPending(dpy)) {
             XEvent ev; XNextEvent(dpy, &ev);
             if (ev.type == KeyPress) { if (XLookupKeysym(&ev.xkey, 0) == XK_Escape) done = 1; continue; }
-            if (ev.type != MotionNotify && ev.type != ButtonPress && ev.type != ButtonRelease) continue;
+            if (ev.type == EnterNotify) { left_at = 0; continue; }
+            if (ev.type == LeaveNotify) { if (ev.xcrossing.mode == NotifyNormal) left_at = now_s(); continue; }
+            if (ev.type == Expose) for (int k = 0; k < g_nlv; k++) if (g_lv[k].w == ev.xexpose.window) g_lv[k].dirty = 1;
+            if (ev.type != MotionNotify && ev.type != ButtonPress && ev.type != ButtonRelease) { on_event(&ev); continue; }
             int ex = ev.xbutton.x_root, ey = ev.xbutton.y_root;
             if (ev.type == MotionNotify && (abs(ex - ox) > 4 || abs(ey - oy) > 4)) armed = 1;
-            int lvl = -1, idx = -1;
+            int lvl = -1, idx = -1, iy = 0, ic = 0;
             for (int k = g_nlv - 1; k >= 0 && lvl < 0; k--)
                 if (ex >= g_lv[k].x && ex < g_lv[k].x + g_lv[k].wd && ey >= g_lv[k].y && ey < g_lv[k].y + g_lv[k].ht) {
-                    int yy = g_lv[k].y;
-                    for (int i = 0; i < g_lv[k].m->n; i++) { int h = item_h(&g_lv[k].m->it[i]); if (ey < yy + h) { idx = i; break; } yy += h; }
+                    for (int i = 0; i < g_lv[k].m->n && idx < 0; i++) {
+                        item_place(g_lv[k].m, i, g_menu_maxh, &ic, &iy, NULL);
+                        if ((ex - g_lv[k].x) / g_lv[k].colw == ic && ey - g_lv[k].y >= iy && ey - g_lv[k].y < iy + item_h(&g_lv[k].m->it[i])) idx = i;
+                    }
                     lvl = k;
                 }
             if (ev.type == MotionNotify && lvl >= 0) {
-                level_close_to(lvl + 1);
-                g_lv[lvl].hover = idx;
-                if (idx >= 0 && g_lv[lvl].m->it[idx].kind == 3) {
-                    int yy = g_lv[lvl].y; for (int i = 0; i < idx; i++) yy += item_h(&g_lv[lvl].m->it[i]);
-                    level_open(g_lv[lvl].m->it[idx].sub, g_lv[lvl].x + g_lv[lvl].wd - 2, yy, g_lv[lvl].x, g_lv[lvl].x + g_lv[lvl].wd);
+                Level *l = &g_lv[lvl];
+                if (l->hover != idx) { l->hover = idx; l->dirty = 1; }
+                if (g_nlv > lvl + 1 && g_lv[lvl + 1].parent == idx) level_close_to(lvl + 2);      /* its submenu is open already: leave it */
+                else if (idx >= 0 || g_nlv > lvl + 2) {
+                    level_close_to(lvl + 1);
+                    if (idx >= 0 && l->m->it[idx].kind == 3)
+                        level_open(l->m->it[idx].sub, l->x + (ic + 1) * l->colw - 2, l->y + iy, l->x + ic * l->colw, l->x + (ic + 1) * l->colw, idx);
                 }
             } else if (ev.type == ButtonPress || (ev.type == ButtonRelease && armed)) {
                 if (lvl < 0) { if (ev.type == ButtonPress) done = 1; }
                 else if (idx >= 0 && g_lv[lvl].m->it[idx].kind == 0) { result = g_lv[lvl].m->it[idx].cmd; done = 1; }
             }
         }
-        for (int k = 0; k < g_nlv; k++) level_draw(&g_lv[k]);
+        if (g_wayland && left_at && now_s() - left_at > 0.8) done = 1;        /* clicks on Wayland windows never reach us: leaving closes it */
+        for (int k = 0; k < g_nlv; k++) if (g_lv[k].dirty) { g_lv[k].dirty = 0; level_draw(&g_lv[k]); }
         XFlush(dpy);
-        run_frames();                                   /* the pets keep moving while the menu is open */
+        housekeeping();                                 /* the pets keep moving and the settings window keeps working while the menu is open */
         usleep(8000);
     }
     XUngrabKeyboard(dpy, CurrentTime); XUngrabPointer(dpy, CurrentTime);
@@ -1247,10 +1429,10 @@ static int plat_custom_file(int slot, char *path, int cap)
 }
 /* the settings and character creator window: a browser in app mode, or whatever opens web pages */
 /* the egui window (studio/), if its program is next to ours; 0 = it is not */
+static pid_t g_studio_pid; static double g_studio_at; static int g_egui_broken;
 static int open_egui(const char *url)
 {
-    static pid_t running;
-    if (running > 0 && waitpid(running, NULL, WNOHANG) == 0) { g_ui_front++; return 1; }      /* it raises itself when it reads this */
+    if (g_studio_pid > 0) { g_ui_front++; return 1; }      /* it raises itself when it reads this */
     char exe[1024];
     ssize_t n = readlink("/proc/self/exe", exe, sizeof exe - 32);
     if (n <= 0) return 0;
@@ -1258,45 +1440,54 @@ static int open_egui(const char *url)
     char *slash = strrchr(exe, '/');
     if (!slash) return 0;
     strcpy(slash + 1, "clockwise-studio");
-    if (access(exe, X_OK)) return 0;
-    running = fork();
-    if (running == 0) {
+    if (g_egui_broken || access(exe, X_OK)) return 0;
+    g_studio_pid = fork(); g_studio_at = now_s();
+    if (g_studio_pid == 0) {
         setenv("CLOCKWISE_URL", url, 1);
         unsetenv("LD_LIBRARY_PATH");
         execl(exe, exe, (char *)NULL);
         _exit(1);
     }
-    return running > 0;
+    return g_studio_pid > 0;
 }
 static void open_studio(void)
 {
     const char *url = cw_http_start();
     if (!url || open_egui(url)) return;
-    printf("Clockwise settings: %s\n", url);
-    pid_t pid = fork();
-    if (pid == 0) {
-        if (fork() == 0) {                         /* twice, so nothing is left to wait for */
-            static const char *const app[] = { "chromium", "chromium-browser", "google-chrome", "microsoft-edge", "brave-browser" };
-            char arg[128]; snprintf(arg, sizeof arg, "--app=%s", url);
-            unsetenv("LD_LIBRARY_PATH");
-            for (int i = 0; i < 5; i++) execlp(app[i], app[i], arg, (char *)NULL);
-            execlp("xdg-open", "xdg-open", url, (char *)NULL);
-        }
-        _exit(0);
+    printf("Clockwise settings: %s\n", url); fflush(stdout);
+    if (fork() == 0) {
+        static const char *const app[] = { "chromium", "chromium-browser", "google-chrome", "google-chrome-stable", "microsoft-edge", "microsoft-edge-stable", "brave-browser", "brave", "vivaldi-stable" };
+        char arg[128]; snprintf(arg, sizeof arg, "--app=%s", url);
+        unsetenv("LD_LIBRARY_PATH");
+        for (size_t i = 0; i < sizeof app / sizeof *app; i++) execlp(app[i], app[i], arg, (char *)NULL);
+        execlp("xdg-open", "xdg-open", url, (char *)NULL);
+        _exit(1);
     }
-    if (pid > 0) waitpid(pid, NULL, 0);
 }
+static void reap(void)                 /* children that have finished: gunshots, browsers, the settings window */
+{
+    int st; pid_t c;
+    while ((c = waitpid(-1, &st, WNOHANG)) > 0) {
+        if (c != g_studio_pid) continue;
+        g_studio_pid = 0;
+        if ((!WIFEXITED(st) || WEXITSTATUS(st)) && now_s() - g_studio_at < 15 && !g_quit) {
+            fprintf(stderr, "Clockwise: the settings window could not start here (no OpenGL?), using the browser instead\n");
+            g_egui_broken = 1; open_studio();
+        }
+    }
+}
+static int g_menu_open;
 static void show_menu(Pet *p)
 {
     if (g_gun && p) return;          /* gun mode: no pet menu, use the app */
     static int open;
     if (open || (p && (!p->alive || p->st == ST_BYE))) return;
-    open = 1;
-    int x, y; pointer_pos(&x, &y);
+    open = g_menu_open = 1;
+    int x, y; pointer_state(&x, &y);
     Menu *m = build_menu(p);
     int who = p ? p->who : -1;
     int cmd = menu_run(m, x, y);
-    open = 0;
+    open = g_menu_open = 0;
     p = who >= 0 ? &g_pets[who] : NULL;
     if (!cmd || (p && !p->alive)) return;
     if (cmd == IDM_BRING_ALL) { g_bring = 1; return; }
@@ -1313,7 +1504,7 @@ static Pet *pet_of_window(Window w)
 }
 static void fire(void)
 {
-    int x, y; pointer_pos(&x, &y);
+    int x, y; pointer_state(&x, &y);
     plat_shot_sound(g_weapon);
     Pet *p = pet_at(x, y);
     if (p) shoot_pet(p, x, y);
@@ -1330,7 +1521,7 @@ static void handle_press(XButtonEvent *e)
     last_t = e->time; last_who = dbl ? -1 : p->who;
     if (g_gun) { g_firing = 1; g_fire_t = 0; g_fire_who = p->who; fire(); return; }
     if (dbl && on_ground(p) && !p->rb_on) { pet_hop(p); return; }
-    int x, y; pointer_pos(&x, &y);
+    int x, y; pointer_state(&x, &y);
     p->pressed = 1; p->down_x = x; p->down_y = y;
     if (p->rb_on && (p->st == ST_FALL || p->st == ST_RAGDOLL || p->st == ST_WHANG || p->st == ST_EDGE)) begin_drag(p);   /* caught in mid-air */
 }
@@ -1359,24 +1550,68 @@ static void poll_pointer(void)
     if (over && !down && (x != lx || y != ly)) rub(over, x, y);
     lx = x; ly = y;
 }
+static void on_event(XEvent *ev)
+{
+    if (ev->type == ButtonPress) handle_press(&ev->xbutton);
+    else if (ev->type == Expose && !ev->xexpose.count) {             /* uncovered (without a compositor X forgets what was there) */
+        for (int i = 0; i < WHO_COUNT; i++) {
+            PetWin *w = g_pets[i].alive ? PW(&g_pets[i]) : NULL;
+            if (!w) continue;
+            if (ev->xexpose.window == w->wnd && w->bits) put_bits(w->wnd, w->bits, w->w, w->h, 0, 0, w->w, w->h);
+            if (ev->xexpose.window == w->bub && w->bbits) put_bits(w->bub, w->bbits, w->bw, w->bh, 0, 0, w->bw, w->bh);
+        }
+    } else if (ev->type == PropertyNotify && ev->xproperty.window == root_win) {
+        if (ev->xproperty.atom == a_workarea || ev->xproperty.atom == a_cur_desktop) g_mon_stale = 1;
+    } else if (g_rr_ev >= 0 && (ev->type == g_rr_ev + RRScreenChangeNotify || ev->type == g_rr_ev + RRNotify)) { XRRUpdateConfiguration(ev); g_mon_stale = 1; }
+    else if (ev->type == ConfigureNotify && ev->xconfigure.window == root_win) { XRRUpdateConfiguration(ev); g_mon_stale = 1; }
+}
 static void pump_events(void)
 {
-    while (XPending(dpy)) {
-        XEvent ev; XNextEvent(dpy, &ev);
-        if (ev.type == ButtonPress) handle_press(&ev.xbutton);
+    while (XPending(dpy)) { XEvent ev; XNextEvent(dpy, &ev); on_event(&ev); }
+}
+/* stay on top of other always-on-top windows: speech bubbles, then pets, ropes, blood */
+static void restack(void)
+{
+    if (g_menu_open) return;                             /* never over an open menu */
+    Window l[WHO_COUNT * 2 + 1 + MAX_GORE]; int n = 0;
+    for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive && g_pets[i].pdat && PW(&g_pets[i])->bmapped) l[n++] = PW(&g_pets[i])->bub;
+    for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive && g_pets[i].pdat && PW(&g_pets[i])->mapped) l[n++] = PW(&g_pets[i])->wnd;
+    if (g_rope_map) l[n++] = g_rope_wnd;
+    for (int i = 0; i < MAX_GORE; i++) if (g_gore[i].used && g_gore[i].mapped) l[n++] = g_gore[i].wnd;
+    if (!n) return;
+    XRaiseWindow(dpy, l[0]);
+    XRestackWindows(dpy, l, n);
+}
+/* a compositor can start after us (at login it often does) or be switched off */
+static void check_compositor(void)
+{
+    int on = XGetSelectionOwner(dpy, a_cm) != None;
+    if (on == g_comp) return;
+    g_comp = on;
+    for (int i = 0; i < WHO_COUNT; i++) {
+        PetWin *w = g_pets[i].alive ? PW(&g_pets[i]) : NULL;
+        if (!w) continue;
+        if (on) { XShapeCombineMask(dpy, w->wnd, ShapeBounding, 0, 0, None, ShapeSet); XShapeCombineMask(dpy, w->bub, ShapeBounding, 0, 0, None, ShapeSet); }
+        else if (w->bbits) set_shape(w->bub, w->bbits, w->bw, w->bh, 1);
+        g_pets[i].pv_valid = 0;
+    }
+    if (!on) {
+        for (int i = 0; i < MAX_GORE; i++) gore_free(&g_gore[i]);
+        if (g_rope_map) { XUnmapWindow(dpy, g_rope_wnd); g_rope_map = 0; }
     }
 }
 
 /* ------------------------------------------------------------------ timing: physics at a fixed 60 Hz, behaviour every 30 ms */
 static double g_next, g_acc_tick;
-static double now_s(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec * 1e-9; }
 static void run_frames(void)
 {
     static int busy;
     if (busy) return;
     busy = 1;
     poll_pointer();
-    {   static int r_was; char keys[32]; XQueryKeymap(dpy, keys);              /* R while holding a friend: tie him to a rope */
+    int held = 0; for (int i = 0; i < WHO_COUNT; i++) held |= g_pets[i].alive && g_pets[i].pressed && g_pets[i].dragging;
+    if (held) {
+        static int r_was; char keys[32]; XQueryKeymap(dpy, keys);              /* R while holding a friend: tie him to a rope */
         KeyCode kc = XKeysymToKeycode(dpy, XK_r); int r = kc && (keys[kc >> 3] & (1 << (kc & 7))) ? 1 : 0;
         if (r && !r_was) rope_key();
         r_was = r; }
@@ -1395,18 +1630,42 @@ static void run_frames(void)
                 if (!g_gun) stop_firing();
                 else if (WEAPONS[g_weapon].rate && ++g_fire_t % WEAPONS[g_weapon].rate == 0) fire();
             }
-            if (g_tick % 70 == 0)                       /* stay on top of other always-on-top windows */
-                for (int i = 0; i < WHO_COUNT; i++)
-                    if (g_pets[i].alive && g_pets[i].pdat) {
-                        PetWin *w = PW(&g_pets[i]);
-                        if (w->mapped) XRaiseWindow(dpy, w->wnd);
-                        if (w->bmapped) XRaiseWindow(dpy, w->bub);
-                    }
+            if (g_tick % 70 == 0) { check_compositor(); restack(); }
         }
     }
     if (now >= g_next) g_next = now + FRAME_REAL;       /* fell behind: skip, don't spiral */
     XFlush(dpy);
     busy = 0;
+}
+
+static void housekeeping(void)
+{
+    run_frames();
+    discord_tick();
+    cw_http_poll();
+    picker_poll();
+    reap();
+    ini_save();
+}
+static void on_signal(int sig) { if (sig == SIGUSR1) g_want_studio = 1; else g_quit = 1; }
+/* started a second time: the pets are out already, so show their settings window instead of a second set of everyone */
+static int already_running(void)
+{
+    if (!g_ini_path[0]) return 0;
+    char path[540]; snprintf(path, sizeof path, "%s", g_ini_path);
+    strcpy(strrchr(path, '/') + 1, "running");
+    int fd = open(path, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
+    if (fd < 0) return 0;
+    char b[32] = "";
+    if (flock(fd, LOCK_EX | LOCK_NB)) {
+        int busy = errno == EWOULDBLOCK, pid = 0;
+        if (busy && read(fd, b, sizeof b - 1) > 0) pid = atoi(b);
+        close(fd);
+        return busy && pid > 1 && !kill(pid, SIGUSR1);
+    }
+    snprintf(b, sizeof b, "%d\n", (int)getpid());
+    if (ftruncate(fd, 0) || write(fd, b, strlen(b)) < 0) {}
+    return 0;                                            /* fd stays open: that is the lock */
 }
 
 int main(int argc, char **argv)
@@ -1420,6 +1679,11 @@ int main(int argc, char **argv)
         else if (!strncmp(argv[i], "--scale=", 8)) { double v = atof(argv[i] + 8); if (v > 0.2 && v < 4) size_arg = v; }
         else if (!strcmp(argv[i], "--help") || !strcmp(argv[i], "-h")) { printf("usage: %s [tiny|medium|big] [--scale=F]\n", argv[0]); return 0; }
     }
+    struct sigaction sa; memset(&sa, 0, sizeof sa); sa.sa_handler = on_signal;
+    sigaction(SIGUSR1, &sa, NULL); sigaction(SIGTERM, &sa, NULL); sigaction(SIGINT, &sa, NULL); sigaction(SIGHUP, &sa, NULL);
+    ini_load();
+    if (already_running()) { printf("Clockwise is already running: opening its settings.\n"); return 0; }
+    const char *wl = getenv("WAYLAND_DISPLAY"); g_wayland = wl && *wl;
     dpy = XOpenDisplay(NULL);
     if (!dpy) { fprintf(stderr, "Clockwise: cannot open the X display (is DISPLAY set?)\n"); return 1; }
     XSetErrorHandler(x_error);
@@ -1443,12 +1707,18 @@ int main(int argc, char **argv)
     a_wm_name_net = XInternAtom(dpy, "_NET_WM_NAME", False);
     a_frame_ext = XInternAtom(dpy, "_NET_FRAME_EXTENTS", False);
     a_gtk_ext = XInternAtom(dpy, "_GTK_FRAME_EXTENTS", False);
-    { char nm[32]; snprintf(nm, sizeof nm, "_NET_WM_CM_S%d", scr_n); g_comp = XGetSelectionOwner(dpy, XInternAtom(dpy, nm, False)) != None; }
+    a_client_list = XInternAtom(dpy, "_NET_CLIENT_LIST", False);
+    a_strut = XInternAtom(dpy, "_NET_WM_STRUT_PARTIAL", False);
+    a_cur_desktop = XInternAtom(dpy, "_NET_CURRENT_DESKTOP", False);
+    a_win_desktop = XInternAtom(dpy, "_NET_WM_DESKTOP", False);
+    { char nm[32]; snprintf(nm, sizeof nm, "_NET_WM_CM_S%d", scr_n); a_cm = XInternAtom(dpy, nm, False); g_comp = XGetSelectionOwner(dpy, a_cm) != None; }
+    { int err; if (!XRRQueryExtension(dpy, &g_rr_ev, &err)) g_rr_ev = -1; else XRRSelectInput(dpy, root_win, RRScreenChangeNotifyMask | RRCrtcChangeNotifyMask); }
+    XSelectInput(dpy, root_win, PropertyChangeMask | StructureNotifyMask);
+    { const char *d = XGetDefault(dpy, "Xft", "dpi"); double v = d ? atof(d) / 96 : 1; if (v >= 1 && v <= 4) g_dpi = v; }
     if (!g_comp) fprintf(stderr, "Clockwise: no compositor found - pets are drawn with hard-edged shaped windows (and there is no blood layer)\n");
     srand((unsigned)(time(NULL) ^ (getpid() << 8)));
     bl_seed_state ^= (uint32_t)time(NULL) * 2654435761u;
-    ini_load();
-    read_workarea();
+    read_monitors();
     core_init();
     sound_init();
     if (ini_get(L"General", L"size", -1) < 0) g_size = SIZE_BIG;       /* Big until another size is picked */
@@ -1460,9 +1730,8 @@ int main(int argc, char **argv)
     if (ini_get(L"General", L"studio_open", 1)) open_studio();
     while (!g_quit) {
         pump_events();
-        run_frames();
-        discord_tick();
-        cw_http_poll();
+        housekeeping();
+        if (g_want_studio) { g_want_studio = 0; open_studio(); }
         static int had;
         if (had && !alive_count() && time(NULL) - g_http_last > 4) open_studio();
         had = alive_count() > 0;
@@ -1474,6 +1743,7 @@ int main(int argc, char **argv)
         }
     }
     for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive) despawn(&g_pets[i]);
+    ini_save();
     discord_shutdown();
     sound_cleanup();
     XCloseDisplay(dpy);
