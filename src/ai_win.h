@@ -98,7 +98,7 @@ static DWORD WINAPI update_thread(LPVOID a)
     DWORD st = 0, n = sizeof st, total = 0, w; HANDLE f = INVALID_HANDLE_VALUE;
     if (q && HttpQueryInfoW(q, HTTP_QUERY_STATUS_CODE | HTTP_QUERY_FLAG_NUMBER, &st, &n, NULL) && st == 200 && (f = CreateFileW(zip, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL)) != INVALID_HANDLE_VALUE) {
         static char b[65536]; ok = 1;
-        for (;;) { if (!InternetReadFile(q, b, sizeof b, &n)) { ok = 0; break; } if (!n) break; if (!WriteFile(f, b, n, &w, NULL) || w != n) { ok = 0; break; } total += n; }
+        for (;;) { if (!InternetReadFile(q, b, sizeof b, &n)) { ok = 0; break; } if (!n) break; if (!WriteFile(f, b, n, &w, NULL) || w != n) { ok = 0; break; } total += n; g_up.got = total; }
         CloseHandle(f);
     }
     if (q) InternetCloseHandle(q);

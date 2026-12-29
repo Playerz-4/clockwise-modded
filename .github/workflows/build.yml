@@ -342,7 +342,7 @@ jobs:
           - The web version has Pet AI: right-click a friend (or hold a finger on them) and pick Talk to. Put your key in under Pet AI. Requests go through the proxy proxi.on.websim.com, because AI services do not answer web pages directly
 
           **Downloads** (under Assets below)
-          - Windows: `windows-x64.zip`
+          - Windows: `windows-x64.zip`. Unzip it and run `Clockwise.exe`
           - Mac: `macos-universal-intel-arm.dmg`
           - Linux: `linux-x64-debian-arch.AppImage`
           - Android and DeX: `android.apk`

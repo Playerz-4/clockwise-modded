@@ -12,7 +12,7 @@
 #define CW_ASSET ""
 #endif
 enum { UP_IDLE, UP_CHECKING, UP_CURRENT, UP_NEW, UP_ERROR, UP_LOADING, UP_READY, UP_FAILED };
-static struct { int st; char tag[32]; time_t at, tried, opened; } g_up;
+static struct { int st; char tag[32]; time_t at, tried, opened; char *news; volatile long long got, size; } g_up;       /* news: what is new in tag, one thing on each line; got: bytes of the download so far, counted by plat_update */
 static const char *up_version(void);
 static int up_num(const char **s) { int v = 0; while (**s && (**s < '0' || **s > '9')) (*s)++; while (**s >= '0' && **s <= '9') v = v * 10 + *(*s)++ - '0'; return v; }
 static int up_newer(const char *a, const char *b)
@@ -21,11 +21,24 @@ static int up_newer(const char *a, const char *b)
     for (int i = 0; i < 4; i++) { int x = up_num(&a), y = up_num(&b); if (x != y) return x > y; }
     return !a_test && b_test;               /* 3.0 is newer than 3.0-test */
 }
+#ifdef CW_AI
+static int up_pct(void)                             /* of the download, -1 while its size is not known */
+{
+    long long got = g_up.got, size = g_up.size;
+    return size <= 0 ? -1 : got <= 0 ? 0 : got >= size ? 100 : (int)(got * 100 / size);
+}
+#endif
 static void up_state(UiStr *u)
 {
 #if defined CW_AI && !defined CW_NO_UPDATES
-    ui_add(u, "\"up\":{\"version\":\"%s\",\"latest\":\"%s\",\"st\":%d,\"ago\":%d,\"notify\":%d},", up_version(), g_up.tag, g_up.st,
-           g_up.at ? (int)(time(NULL) - g_up.at) : -1, ini_get(L"General", L"update_notify", 1));
+    ui_add(u, "\"up\":{\"version\":\"%s\",\"latest\":\"%s\",\"st\":%d,\"ago\":%d,\"notify\":%d,\"pct\":%d,\"news\":[", up_version(), g_up.tag, g_up.st,
+           g_up.at ? (int)(time(NULL) - g_up.at) : -1, ini_get(L"General", L"update_notify", 1), up_pct());
+    for (const char *l = g_up.news; l && *l; ) {
+        char one[600]; size_t n = strcspn(l, "\n"); snprintf(one, sizeof one, "%.*s", (int)(n < sizeof one ? n : sizeof one - 1), l);
+        if (l != g_up.news) ui_raw(u, ",", 1);
+        ui_u8str(u, one); l += n + (l[n] == '\n');
+    }
+    ui_raw(u, "]},", 3);
 #else
     (void)u;
 #endif
@@ -39,12 +52,40 @@ static int plat_update(const char *url);
 #ifndef CW_VERSION_FN
 static const char *up_version(void) { return CW_VERSION; }
 #endif
+static long long up_size(const char *text)         /* how big this program's download is, as GitHub says */
+{
+    JsV all = js_get(js_root(text), "assets"), a; char name[128];
+    for (int i = 0; i < 40 && (a = js_at(all, i)); i++)
+        if (js_str(js_get(a, "name"), name, sizeof name) && !strcmp(name, CW_ASSET)) { double d = js_str(js_get(a, "size"), name, sizeof name) ? atof(name) : 0; return d > 0 && d < 4e9 ? (long long)d : 0; }
+    return 0;
+}
 static void up_check(int gap)                      /* at most once every gap seconds */
 {
     time_t now = time(NULL);
     if (g_up.st == UP_CHECKING ? now - g_up.tried < 60 : now - g_up.tried < gap || g_up.st == UP_LOADING || g_up.st == UP_READY) return;
     g_up.tried = now; g_up.st = UP_CHECKING;
     plat_http(HT_UPDATE, "https://api.github.com/repos/gigachadtrey/clockwise-modded/releases/latest", NULL, NULL);
+}
+/* the list under "New in this version" in the release's text; the downloads and the rest stay on GitHub */
+static void up_news(const char *text)
+{
+    enum { CAP = 24000, LINE = 500, MOST = 40 };
+    char *b = (char *)malloc(CAP), *o = (char *)malloc(CAP); int n = 0, in = 0, k = 0;
+    if (!b || !o) { free(b); free(o); return; }
+    js_str(js_get(js_root(text), "body"), b, CAP);
+    for (char *l = b; *l && k < MOST; ) {
+        size_t len = strcspn(l, "\n"); char *next = l + len + (l[len] == '\n'); l[len] = 0;
+        char *t = l + strspn(l, " \t");
+        if (!strncmp(t, "**", 2) || t[0] == '#') { if (in) break; in = strstr(t, "New in") != NULL; }
+        else if (in && (t[0] == '-' || t[0] == '*') && t[1] == ' ') {
+            int from = n;
+            for (t += 2; *t && n - from < LINE - 4; t++) if (*t != '`' && *t != '*') o[n++] = *t;       /* plain text */
+            if (*t) { while (n > from && ((unsigned char)o[n - 1] & 0xC0) == 0x80) n--; if (n > from && (unsigned char)o[n - 1] >= 0xC0) n--; memcpy(o + n, "...", 3); n += 3; }
+            if (n > from) { o[n++] = '\n'; k++; }
+        }
+        l = next;
+    }
+    o[n] = 0; free(b); free(g_up.news); g_up.news = o;
 }
 static void up_answer(int status, const char *text)
 {
@@ -53,7 +94,7 @@ static void up_answer(int status, const char *text)
     int ok = status == 200 && tag[0];
     for (char *c = tag; *c; c++) if (!((*c >= '0' && *c <= '9') || (*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') || *c == '.' || *c == '-')) ok = 0;
     if (!ok) { g_up.st = g_up.tag[0] && up_version()[0] && up_newer(g_up.tag, up_version()) ? UP_NEW : UP_ERROR; return; }
-    strcpy(g_up.tag, tag); g_up.at = time(NULL);
+    strcpy(g_up.tag, tag); g_up.at = time(NULL); up_news(text); g_up.size = up_size(text);
     if (!up_version()[0] || !up_newer(tag, up_version())) { g_up.st = UP_CURRENT; return; }
     g_up.st = UP_NEW;
     wchar_t seen[32], w[32]; int i = 0; for (; tag[i]; i++) w[i] = (wchar_t)tag[i];
@@ -82,6 +123,7 @@ static const char *up_request(const char *req)
     else if (!strncmp(req, "uppage", 6)) up_open(UP_REPO "/latest");
     else if (!strncmp(req, "upget", 5) && g_up.tag[0] && g_up.st != UP_LOADING && g_up.st != UP_READY) {
         char url[256]; snprintf(url, sizeof url, UP_REPO "/download/%s/%s", g_up.tag, CW_ASSET);
+        g_up.got = 0;
         if (plat_update(url)) g_up.st = UP_LOADING;
         else up_open(CW_ASSET[0] ? url : UP_REPO "/latest");
     } else if (!strncmp(req, "uprestart", 9) && g_up.st == UP_READY) { g_up.st = UP_LOADING; plat_update(NULL); }       /* once: the installer would open again for every click */

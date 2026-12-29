@@ -82,6 +82,7 @@ static int plat_update(const char *url)
     char dir[1100], out[1110]; snprintf(dir, sizeof dir, "%s", me); char *sl = strrchr(dir, '/'); if (!sl) return 0;
     *sl = 0; if (access(dir[0] ? dir : "/", W_OK)) return 0;
     snprintf(g_new_app, sizeof g_new_app, "%s", me); snprintf(out, sizeof out, "%s.new", me);
+    unlink(out);                                         /* what a broken-off download left would count as progress */
     char *av[] = { (char *)"curl", (char *)"-q", (char *)"-sfL", (char *)"--proto", (char *)"=https", (char *)"--max-time", (char *)"900", (char *)"-w", (char *)"%{http_code}", (char *)"-o", out, (char *)url, NULL };
     return job_run(JB_UPDATE, 0, av, NULL);
 }
@@ -101,6 +102,7 @@ static void jobs_poll(void)
     for (int i = 0; i < 6; i++) {
         Job *j = &g_job[i];
         if (!j->buf) continue;
+        if (j->kind == JB_UPDATE) { char f[1110]; struct stat st; snprintf(f, sizeof f, "%s.new", g_new_app); if (!stat(f, &st)) g_up.got = st.st_size; }
         ssize_t k;
         while (j->n < 4000000) {
             if (j->n + 4097 > j->cap) { j->cap *= 2; j->buf = (char *)realloc(j->buf, j->cap); }

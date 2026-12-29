@@ -1,0 +1,31 @@
+name: Update and restart (Mac)
+on:
+  workflow_dispatch:
+  push:
+    paths: [src/ai_mac.h, tests/mac_restart.sh, .github/workflows/mac-restart.yml]
+jobs:
+  test:
+    runs-on: macos-15-intel
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [released, this]
+    steps:
+      - uses: actions/checkout@v4
+      - name: An older version, as it was released
+        if: matrix.app == 'released'
+        run: |
+          curl -sfL -o a.zip https://github.com/gigachadtrey/clockwise-modded/releases/download/v3.1/Clockwise-macos-universal-intel-arm.zip
+          ditto -xk a.zip old && mv "$(find old -name Clockwise.app -maxdepth 3 | head -1)" Clockwise.app
+      - name: This version, but it thinks it is old
+        if: matrix.app == 'this'
+        run: CLOCKWISE_ARCH=x86_64 VERSION=3.1 sh build-macos.sh
+      - name: Update and restart
+        id: plain
+        continue-on-error: ${{ matrix.app == 'released' }}
+        run: bash tests/mac_restart.sh "$PWD/Clockwise.app"
+      - name: The same with an app that was downloaded with a browser
+        if: always()
+        continue-on-error: ${{ matrix.app == 'released' }}
+        run: pkill -f /Applications/Clockwise.app; sleep 2; bash tests/mac_restart.sh "$PWD/Clockwise.app" quarantined

@@ -361,6 +361,7 @@ pub fn updates(app: &mut App, ui: &mut Ui) {
         2 => "You have the newest version".into(),
         3 => format!("Version {latest} is out!"),
         4 => "Could not reach GitHub".into(),
+        5 if num(&u["pct"]) >= 100 => format!("Putting {latest} in place..."),
         5 => format!("Downloading {latest}..."),
         6 => "Ready. Restart to finish.".into(),
         7 => "The download did not work".into(),
@@ -372,6 +373,17 @@ pub fn updates(app: &mut App, ui: &mut Ui) {
         let newest = if latest.is_empty() { String::new() } else { format!(", the newest release is {latest}") };
         let when = if ago < 0 { "not checked yet".into() } else if ago < 90 { "checked just now".into() } else { format!("checked {} minutes ago", (ago + 30) / 60) };
         ui.label(dim(format!("You have {have}{newest}, {when}.")));
+        let pct = u["pct"].as_i64().unwrap_or(-1);
+        if st == 5 && pct >= 0 {
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                let (r, _) = ui.allocate_exact_size(vec2((ui.available_width() - 60.0).max(60.0), 10.0), Sense::hover());
+                ui.painter().rect_filled(r, 5.0, theme::RAISED);
+                let done = egui::Rect::from_min_size(r.min, vec2(r.width() * pct.min(100) as f32 / 100.0, r.height()));
+                ui.painter().rect_filled(done, 5.0, theme::LIVE);
+                ui.label(RichText::new(format!("{pct}%")).strong().color(theme::INK));
+            });
+        }
         ui.add_space(4.0);
         ui.horizontal(|ui| {
             if (st == 3 || st == 7) && primary(ui, &format!("Update to {latest}")).clicked() {
@@ -380,11 +392,25 @@ pub fn updates(app: &mut App, ui: &mut Ui) {
             if st == 6 && primary(ui, "Restart now").clicked() {
                 app.link.send("uprestart");
             }
-            if ui.button("What is new").clicked() {
+            if ui.button("Open on GitHub").clicked() {
                 app.link.send("uppage");
             }
         });
     });
+    let news: Vec<&str> = u["news"].as_array().map(|a| a.iter().map(text).collect()).unwrap_or_default();
+    if !news.is_empty() {
+        section(ui, &format!("{}{latest}", if st == 2 && !ver.is_empty() { "New in the version you have, " } else { "New in " }));
+        list(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 7.0;
+            for line in news {
+                ui.horizontal_top(|ui| {
+                    let (dot, _) = ui.allocate_exact_size(vec2(10.0, 17.0), Sense::hover());
+                    ui.painter().circle_filled(dot.center(), 2.5, theme::LIVE);
+                    ui.add(egui::Label::new(line).wrap());
+                });
+            }
+        });
+    }
     list(ui, |ui| {
         setting(ui, "Tell me when a new version is out", |ui| {
             if switch(ui, num(&u["notify"]) == 1).clicked() {

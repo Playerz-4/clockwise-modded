@@ -74,6 +74,7 @@ static void plat_notify(const char *title, const char *text)
     }];
 }
 
+#include <spawn.h>
 /* ------------------------------------------------------------------ updates: the new app takes the place of this one */
 static int mac_unpack(NSURL *zip)
 {
@@ -88,22 +89,32 @@ static int mac_unpack(NSURL *zip)
     for (NSURL *u in [fm enumeratorAtURL:tmp includingPropertiesForKeys:nil options:NSDirectoryEnumerationSkipsPackageDescendants errorHandler:nil]) if ([u.lastPathComponent isEqualToString:@"Clockwise.app"]) { app = u; break; }
     int ok = !t.terminationStatus && app && [[NSBundle bundleWithURL:app].bundleIdentifier isEqualToString:NSBundle.mainBundle.bundleIdentifier] &&
              [fm isExecutableFileAtPath:[app.path stringByAppendingPathComponent:@"Contents/MacOS/Clockwise"]] &&
-             [fm replaceItemAtURL:NSBundle.mainBundle.bundleURL withItemAtURL:app backupItemName:nil options:0 resultingItemURL:NULL error:NULL];
+             [fm replaceItemAtURL:NSBundle.mainBundle.bundleURL withItemAtURL:app backupItemName:nil options:NSFileManagerItemReplacementUsingNewMetadataOnly resultingItemURL:NULL error:NULL];
     [fm removeItemAtURL:tmp error:NULL];
     return ok;
 }
 static int plat_update(const char *url)
 {
     if (!url) {
-        NSTask *t = [NSTask new]; t.executableURL = [NSURL fileURLWithPath:@"/bin/sh"];
-        t.arguments = @[ @"-c", @"while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; open \"$0\"", NSBundle.mainBundle.bundlePath, [NSString stringWithFormat:@"%d", getpid()] ];
-        if ([t launchAndReturnError:NULL]) [NSApp terminate:nil];
+        /* In a session of its own: what belongs to an app can go down together with it. macOS may still count the old one as
+         * running for a moment and then "open" only wakes that, so ask for a new one (-n) and look whether it is there. */
+        static const char *const SH = "i=0; while kill -0 \"$1\" 2>/dev/null && [ $i -lt 50 ]; do sleep 0.2; i=$((i+1)); done; kill -9 \"$1\" 2>/dev/null; sleep 0.5; "
+            "for n in 1 2 3 4 5; do /usr/bin/open -n \"$0\"; sleep 2; /usr/bin/pgrep -f \"$0/Contents/MacOS/Clockwise\" >/dev/null && exit; done";
+        char pid[16]; snprintf(pid, sizeof pid, "%d", getpid());
+        char *av[] = { (char *)"/bin/sh", (char *)"-c", (char *)SH, (char *)NSBundle.mainBundle.bundlePath.fileSystemRepresentation, pid, NULL };
+        extern char **environ; posix_spawnattr_t a; pid_t child; posix_spawnattr_init(&a); posix_spawnattr_setflags(&a, POSIX_SPAWN_SETSID | POSIX_SPAWN_CLOEXEC_DEFAULT);
+        int bad = posix_spawn(&child, av[0], NULL, &a, av, environ); posix_spawnattr_destroy(&a);
+        if (bad) g_up.st = UP_READY; else [NSApp terminate:nil];
         return 1;
     }
-    [[mac_web() downloadTaskWithURL:[NSURL URLWithString:@(url)] completionHandler:^(NSURL *file, NSURLResponse *r, NSError *e) {
+    NSURLSessionDownloadTask *dl = [mac_web() downloadTaskWithURL:[NSURL URLWithString:@(url)] completionHandler:^(NSURL *file, NSURLResponse *r, NSError *e) {
         int ok = !e && file && [r isKindOfClass:NSHTTPURLResponse.class] && ((NSHTTPURLResponse *)r).statusCode == 200 && mac_unpack(file);
         dispatch_async(dispatch_get_main_queue(), ^{ g_up.st = ok ? UP_READY : UP_FAILED; });
-    }] resume];
+    }];
+    [dl resume];
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [NSTimer scheduledTimerWithTimeInterval:0.25 repeats:YES block:^(NSTimer *t) { g_up.got = dl.countOfBytesReceived; if (dl.state != NSURLSessionTaskStateRunning) [t invalidate]; }];
+    });
     return 1;
 }
 
