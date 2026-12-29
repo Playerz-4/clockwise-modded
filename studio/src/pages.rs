@@ -12,7 +12,8 @@ pub fn page(app: &mut App, ui: &mut Ui) {
         Tab::Play => play(app, ui),
         Tab::Physics => physics(app, ui),
         Tab::Gallery => gallery(app, ui),
-        Tab::Creator => {}
+        Tab::Creator => {},
+        Tab::Update => update_page(app, ui),
     }
 }
 
@@ -283,6 +284,49 @@ fn mine_card(app: &mut App, ui: &mut Ui, rect: egui::Rect, f: &Value) {
         } else {
             app.delete_armed = Some((slot, Instant::now()));
             app.toast(format!("Press again to remove {} for good.", text(&f["name"])));
+        }
+    }
+}
+
+fn update_page(app: &mut App, ui: &mut Ui) {
+    use crate::update::{self, version_gt, latest, Phase};
+
+    // current Clockwise version – the studio is a UI front-end; we compare against
+    // the last released client version so the check is meaningful even though
+    // the studio’s own Cargo version (0.1.0) is different.
+    const CURRENT_VERSION: &str = "2.5";
+
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("Update").heading().strong().color(theme::INK));
+        if ui.button("Check for updates").clicked() {
+            // fetch latest release from GitHub
+            match latest() {
+                Ok(rel) => {
+                    if version_gt(&rel.tag, CURRENT_VERSION) {
+                        // a newer Clockwise release exists
+                        ui.label(format!("A new Clockwise {} is available (you have {}).", rel.tag, CURRENT_VERSION).into());
+                        if ui.button("Download and install").clicked() {
+                            // TODO: trigger the C auto-updater (src/main.c already does direct download+install)
+                            // For now just show the release info
+                            ui.label(format!("Release notes: {}", rel.notes.lines().next().unwrap_or("")).into());
+                        }
+                    } else {
+                        ui.label("You have the latest version of Clockwise.".into());
+                    }
+                }
+                Err(e) => ui.label(format!("Error checking updates: {}", e).into()),
+            }
+        }
+    });
+
+    ui.add_space(8.0);
+
+    let current_version = env!("CARGO_PKG_VERSION");
+    ui.label(RichText::new(format!("Studio version: {}", current_version)).color(theme::DIM));
+
+    if app.tab == Tab::Update {
+        if ui.button("Refresh").clicked() {
+            // re-run the check
         }
     }
 }

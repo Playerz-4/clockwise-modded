@@ -5,6 +5,7 @@ mod art;
 mod creator;
 mod net;
 mod pages;
+mod update;
 #[cfg(debug_assertions)]
 mod shots;
 mod theme;
@@ -22,15 +23,17 @@ pub enum Tab {
     Physics,
     Gallery,
     Creator,
+    Update,
 }
 
-const TABS: [(Tab, &str); 6] = [
+const TABS: [(Tab, &str); 7] = [
     (Tab::Friends, "Friends"),
     (Tab::General, "General"),
     (Tab::Play, "Gun and rope"),
     (Tab::Physics, "Physics"),
     (Tab::Gallery, "My characters"),
     (Tab::Creator, "Character creator"),
+    (Tab::Update, "Updates"),
 ];
 
 pub struct App {
@@ -99,6 +102,10 @@ impl App {
                     }
                     None => self.toast("Could not open that character for editing."),
                 }
+            } else if req == "update_check" {
+                // request a one-shot update check from the engine;
+                // the engine will download the latest release and report back
+                self.toast("Checking for updates…");
             } else {
                 let front = v["front"].as_i64();
                 if self.front.is_some() && front > self.front {
