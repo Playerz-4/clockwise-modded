@@ -344,9 +344,16 @@ fn update_page(app: &mut App, ui: &mut Ui) {
 
 /// Fetch the latest release tag from GitHub's releases API for the repo.
 fn github_latest_tag() -> Result<String, String> {
-    // minreq API: minreq::get(url).send()
+    // minreq API: minreq::get(url).send()  (GitHub requires a User-Agent)
     let url = "https://api.github.com/repos/gigachadtrey/clockwise-modded/releases/latest";
-    let resp = minreq::get(url).send().map_err(|e| format!("HTTP error: {e}"))?;
+    let resp = minreq::get(url)
+        .with_header("User-Agent", "clockwise-studio")
+        .with_header("Accept", "application/vnd.github+json")
+        .send()
+        .map_err(|e| format!("HTTP error: {e}"))?;
+    if resp.status_code != 200 {
+        return Err(format!("GitHub answered {}", resp.status_code));
+    }
     let body = resp.as_str().map_err(|e| format!("Read error: {e}"))?;
     // GitHub returns {"tag_name":"v2.6.0", ...}; extract the tag_name value
     let search = "\"tag_name\"";
