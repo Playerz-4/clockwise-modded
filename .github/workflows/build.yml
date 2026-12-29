@@ -233,7 +233,7 @@ jobs:
       - name: Try it
         shell: bash
         run: |
-          mkdir exe && cd exe && unzip -q ../Clockwise-windows-x64.zip && cd ..
+          python -m zipfile -e Clockwise-windows-x64.zip exe
           PYTHONIOENCODING=utf-8 python tests/try_windows.py exe/Clockwise.exe
       - uses: actions/upload-artifact@v4
         if: always()
@@ -284,8 +284,13 @@ jobs:
           Clockwise is by Cici. This is a mod of it.
 
           **New in this version**
-          - A new dance. Everyone does it on their own now and then, and the character maker has it as "Bop dance"
-          - Windows: friends come straight back in front of fullscreen games that keep themselves on top. A few games take over the whole screen and still hide them; windowed or borderless mode works there
+          - Pet AI: put in an API address, key and model, then right-click a friend and pick "Talk to". There is a picture guide for getting a free key
+          - They can do things for you too, if you switch it on: climb, stack up, jump on buttons and type. Reading your screen and acting on it are off until you turn them on
+          - Updates tab: looks for new versions every hour and when you open the window, can tell you about them, and installs them
+          - Android: the new settings page is the whole app now, with a Permissions tab that glows red until your friends are allowed on screen
+          - Linux: lots of fixes
+          - Kai has new wings and flies differently
+          - Credits tab
 
           **Downloads** (under Assets below)
           - Windows: `windows-x64.zip`
@@ -295,7 +300,7 @@ jobs:
           - Also: Windows on ARM, MSI installers, Haiku, web, source
 
           **First run**
-          - Android: allow installing from that source, then "Display over other apps". To update, uninstall the old one first.
+          - Android: allow installing from that source, open the app and press Allow in the red Permissions tab. To update, uninstall the old one first.
           - Linux: `chmod +x` the AppImage, then run it.
           - Mac: right-click the app and choose Open (it isn't notarized).
           NOTES

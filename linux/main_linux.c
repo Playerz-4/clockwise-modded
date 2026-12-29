@@ -430,6 +430,14 @@ static void put_bits(Window w, uint32_t *bits, int W, int H, int sx, int sy, int
     im->data = NULL; XDestroyImage(im);
 }
 
+static Window g_menu_bottom;                             /* the first window of the open menu */
+static void raise_win(Window w)                         /* show it above the others, but never over an open menu */
+{
+    if (!g_menu_bottom) { XMapRaised(dpy, w); return; }
+    XWindowChanges c; c.sibling = g_menu_bottom; c.stack_mode = Below;
+    XConfigureWindow(dpy, w, CWSibling | CWStackMode, &c);
+    XMapWindow(dpy, w);
+}
 static void plat_present(Pet *p, const uint32_t *bits, int W, int H, int x, int y, int alpha)
 {
     PetWin *w = PW(p);
@@ -451,7 +459,7 @@ static void plat_present(Pet *p, const uint32_t *bits, int W, int H, int x, int 
     w->w = W; w->h = H; w->x = x; w->y = y;
     set_shape(w->wnd, w->bits, W, H, 0);
     set_opacity(w->wnd, &w->opa, alpha);
-    if (!w->mapped) { XMapRaised(dpy, w->wnd); w->mapped = 1; }      /* first: drawing on a window that is not shown is lost */
+    if (!w->mapped) { raise_win(w->wnd); w->mapped = 1; }      /* first: drawing on a window that is not shown is lost */
     put_bits(w->wnd, w->bits, W, H, 0, 0, W, H);
     if (ow > W) XClearArea(dpy, w->wnd, W, 0, (unsigned)(ow - W), 0, False);
     if (oh > H) XClearArea(dpy, w->wnd, 0, H, 0, (unsigned)(oh - H), False);
@@ -549,7 +557,7 @@ static void plat_say(Pet *p, const wchar_t *text, int ticks)
     XResizeWindow(dpy, w->bub, (unsigned)W, (unsigned)H);
     set_shape(w->bub, w->bbits, W, H, 1);
     plat_bubble_place(p);
-    if (!w->bmapped) { XMapRaised(dpy, w->bub); w->bmapped = 1; } else XRaiseWindow(dpy, w->bub);
+    raise_win(w->bub); w->bmapped = 1;
     put_bits(w->bub, w->bbits, W, H, 0, 0, W, H);           /* after showing it: drawing on a hidden window is lost */
 }
 
@@ -1359,10 +1367,12 @@ static void level_open(Menu *m, int x, int y, int parent_x0, int parent_x1, int 
     l->pm = XCreatePixmap(dpy, l->w, (unsigned)wd, (unsigned)ht, (unsigned)DefaultDepth(dpy, scr_n));
     l->d = XftDrawCreate(dpy, l->pm, DefaultVisual(dpy, scr_n), DefaultColormap(dpy, scr_n));
     XMapRaised(dpy, l->w);
+    if (!g_nlv) g_menu_bottom = l->w;
     g_nlv++;
 }
 static void level_close_to(int n)
 {
+    if (!n) g_menu_bottom = 0;
     while (g_nlv > n) { Level *l = &g_lv[--g_nlv]; XftDrawDestroy(l->d); XFreePixmap(dpy, l->pm); XDestroyWindow(dpy, l->w); }
 }
 static void housekeeping(void);

@@ -47,14 +47,25 @@ adb shell dumpsys accessibility | grep -iE "Bound services|Enabled services|Bind
 log | grep "layer="; log | grep -q "layer=accessibility" || { echo "no solid layer"; exit 1; }
 # over another app: press and hold a pet, Talk to, and have him open Apps
 adb shell am start -W -a android.settings.SETTINGS; sleep 6
-pet() { log | grep -oE "at=[0-9-]+,[0-9-]+" | tail -1 | cut -c4- | tr , " "; }
+# (he walks about and this emulator is slow: his place is read and touched on the device in one go)
+cat > hold.sh <<'H'
+seen() { logcat -d -s Clockwise | grep -c "touched "; }
+n=$(seen)
+for i in 1 2 3 4 5 6 7 8; do
+    am start -W --activity-clear-task -a android.settings.SETTINGS >/dev/null; sleep 1
+    set -- $(logcat -d -s Clockwise | grep -o "at=[0-9-]*,[0-9-]*" | tail -1 | cut -c4- | tr , " ")
+    input swipe $1 $2 $1 $2 1200
+    [ "$(seen)" -gt "$n" ] && { echo "held him at $1 $2"; exit 0; }
+    echo "missed him at $1 $2"
+done
+H
+adb push hold.sh /data/local/tmp/hold.sh >/dev/null
 menu=
-for i in 1 2 3 4 5 6; do
-    AT=$(pet); echo "holding the pet at $AT"
-    adb shell input swipe $AT $AT 1200; sleep 2
+for i in 1 2 3 4; do
+    adb shell sh /data/local/tmp/hold.sh; sleep 1
     if python3 android/tap.py --once "Talk to*"; then menu=1; break; fi
-    adb shell input keyevent BACK; sleep 2
-    adb shell am start -W -a android.settings.SETTINGS; sleep 1
+    shot 3-no-menu-$i
+    adb shell input keyevent BACK
 done
 log | grep -q "touched " || { echo "no touch reached a pet"; exit 1; }
 [ -n "$menu" ] || { shot failed-menu; echo "the menu did not open"; exit 1; }

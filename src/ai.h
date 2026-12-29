@@ -487,7 +487,8 @@ static int ai_click(Pet *p, int n, double x, double y)
         ai_let_go();
         g_ai.sub = 4; g_ai.t0 = g_tick;
         return 0;
-    default: return t > 25;                              /* the program needs a moment, and he has to land */
+    default: if (g_ai.at + 1 < g_ai.nact && g_ai.act[g_ai.at + 1].after >= 0) return 1;       /* the next one is timed from this click */
+        return t > 25;                              /* the program needs a moment, and he has to land */
     }
 }
 /* a click that has its moment: whoever is free jumps so that he lands on it right then, and it happens then even if nobody could */
