@@ -4,6 +4,6 @@ Add before the `clockwise/clockwise.js` script: `<script defer src="clockwise-to
 * `clockwise-touch.js`: fingers can grab the pets in front of the app window (and everywhere, before Clockwise 2.9)
 * `clockwise-app.js`: the Clockwise app as a window with a taskbar button; also takes Websim's logo off the page
 * `clockwise-commands.js`: terminal commands for everyone, `friend gurt` and so on
-* `clockwise.js`: goes in `clockwise/`; the 3.2 release's own, started by the page's loader
-* `clockwise-cache.js`: the size and SHA-256 of the 3.2 `clockwise.wasm`
-* `clockwise-status.js`: the page's loader; joins `clockwise/engine-3.2-0.bin` to `-7.bin` (clockwise.wasm in 8 pieces, an upload holds 8 MB)
+* `clockwise.js`: goes in `clockwise/`; the 3.3 release's own, started by the page's loader
+* `clockwise-cache.js`: the size and SHA-256 of the 3.3 `clockwise.wasm`
+* `clockwise-status.js`: the page's loader; joins `clockwise/engine-3.3-0.bin` to `-7.bin` (clockwise.wasm in 8 pieces, an upload holds 8 MB)
