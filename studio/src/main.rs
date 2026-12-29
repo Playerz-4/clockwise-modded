@@ -5,7 +5,6 @@ mod art;
 mod creator;
 mod net;
 mod pages;
-mod update;
 #[cfg(debug_assertions)]
 mod shots;
 mod theme;
@@ -269,6 +268,7 @@ fn icon(p: &egui::Painter, tab: Tab, r: egui::Rect, color: Color32) {
             line((20., 8.), (9., 19.));
             line((9., 19.), (4., 20.));
         }
+        Tab::Update => {},
     }
 }
 
