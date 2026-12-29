@@ -10,11 +10,11 @@
 #define MEM_MAX 8000                                     /* a notebook: all of it goes along every time */
 static int mem_path(int who, const char *what, char *path, int cap)       /* what: "memory", "chat" */
 {
-    if (!plat_custom_file(0, path, cap)) return 0;
+    if (!CHARS[who].name || !plat_custom_file(0, path, cap)) return 0;       /* (an empty custom slot has no name) */
     char *cut = strrchr(path, '/'), *back = strrchr(path, '\\'); if (back > cut) cut = back;
     if (!cut || cut - path > cap - 60) return 0;
     char n[32]; int k = 0;
-    for (const wchar_t *w = CHARS[who].name; *w && k < 24; w++) { int c = *w >= 'A' && *w <= 'Z' ? *w + 32 : *w; if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) n[k++] = (char)c; }
+    for (const wchar_t *w = CHARS[who].name; w && *w && k < 24; w++) { int c = *w >= 'A' && *w <= 'Z' ? *w + 32 : *w; if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) n[k++] = (char)c; }
     n[k] = 0;
     if (who >= WHO_CUSTOM0) snprintf(cut + 1, (size_t)(cap - (cut + 1 - path)), "%scustom%d%s.txt", n, who - WHO_CUSTOM0 + 1, what);      /* (two of them can have the same name) */
     else snprintf(cut + 1, (size_t)(cap - (cut + 1 - path)), "%s%s.txt", n, what);
