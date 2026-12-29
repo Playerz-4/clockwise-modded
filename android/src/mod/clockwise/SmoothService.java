@@ -133,21 +133,24 @@ public class SmoothService extends AccessibilityService {
     }
 
     /* ---------- pressing ---------- */
-    void press(int i, int x, int y) {                       // screen pixels
+    void press(int i, int x, int y, Runnable done) {        // screen pixels; done: when the finger is up again
         List<AccessibilityNodeInfo> list = seen;
         if (i >= 0 && i < list.size()) {
             AccessibilityNodeInfo n = list.get(i);
             try {
                 if (n.refresh() && !n.isPassword()) {
-                    if (n.isEditable()) { box = n; if (n.performAction(AccessibilityNodeInfo.ACTION_FOCUS) | n.performAction(AccessibilityNodeInfo.ACTION_CLICK)) { android.util.Log.i("Clockwise", "pressed a text box"); return; } }
-                    for (AccessibilityNodeInfo c = n; c != null; c = c.getParent()) if (c.isClickable() && c.performAction(AccessibilityNodeInfo.ACTION_CLICK)) { android.util.Log.i("Clockwise", "pressed a button"); return; }
+                    if (n.isEditable()) { box = n; if (n.performAction(AccessibilityNodeInfo.ACTION_FOCUS) | n.performAction(AccessibilityNodeInfo.ACTION_CLICK)) { android.util.Log.i("Clockwise", "pressed a text box"); done.run(); return; } }
+                    for (AccessibilityNodeInfo c = n; c != null; c = c.getParent()) if (c.isClickable() && c.performAction(AccessibilityNodeInfo.ACTION_CLICK)) { android.util.Log.i("Clockwise", "pressed a button"); done.run(); return; }
                 }
             } catch (RuntimeException e) { android.util.Log.w("Clockwise", "press", e); }
         }
-        if (x < 0 || y < 0) return;
+        if (x < 0 || y < 0) { done.run(); return; }
         Path p = new Path(); p.moveTo(x, y);
         android.util.Log.i("Clockwise", "pressed the screen");
-        dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 120, 60)).build(), null, null);
+        dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 300, 60)).build(), new GestureResultCallback() {     // the pets' windows need a moment to let it through
+            @Override public void onCompleted(GestureDescription g) { done.run(); }
+            @Override public void onCancelled(GestureDescription g) { done.run(); }
+        }, null);
     }
 
     /* ---------- drawing: one line after the other, a new gesture would call off the one before ---------- */

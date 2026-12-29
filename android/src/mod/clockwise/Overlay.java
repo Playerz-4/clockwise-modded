@@ -759,8 +759,9 @@ final class Overlay {
         ui.removeCallbacks(solidAgain);
         pressing = true;
         letThrough();
-        s.press(i, (int) screenX(x * res, y * res) + offX, (int) screenY(x * res, y * res) + offY);
-        ui.postDelayed(solidAgain, 400);
+        s.press(i, (int) screenX(x * res, y * res) + offX, (int) screenY(x * res, y * res) + offY,
+                () -> { ui.removeCallbacks(solidAgain); ui.postDelayed(solidAgain, 200); });
+        ui.postDelayed(solidAgain, 2500);                       // in case nobody answers
     }
     /** Drawing: 1 down, 2 along, 0 up (then the finished line is drawn), 3 nothing pressed. */
     private static final java.util.ArrayList<float[]> line = new java.util.ArrayList<>();

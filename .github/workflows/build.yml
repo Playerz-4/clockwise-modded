@@ -197,12 +197,12 @@ jobs:
         run: |
           python3 -m venv dmgenv && dmgenv/bin/pip -q install dmgbuild==1.6.5
           dmgenv/bin/python -m dmgbuild -s tools/dmg_settings.py Clockwise Clockwise-macos-universal-intel-arm.dmg
-          hdiutil attach -noautoopen -mountpoint "$PWD/dmgtest" Clockwise-macos-universal-intel-arm.dmg
-          [ "$(readlink dmgtest/Applications)" = /Applications ]
-          codesign --verify --deep --strict dmgtest/Clockwise.app
-          [ -f dmgtest/.DS_Store ] && ls -la dmgtest
-          open dmgtest || true; sleep 6; screencapture -x dmg.png || true
-          hdiutil detach dmgtest -force
+          hdiutil attach -noautoopen Clockwise-macos-universal-intel-arm.dmg
+          [ "$(readlink /Volumes/Clockwise/Applications)" = /Applications ]
+          codesign --verify --deep --strict /Volumes/Clockwise/Clockwise.app
+          [ -f /Volumes/Clockwise/.DS_Store ] && ls -la /Volumes/Clockwise
+          open /Volumes/Clockwise || true; sleep 6; screencapture -x dmg.png || true
+          hdiutil detach /Volumes/Clockwise -force
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -352,6 +352,7 @@ jobs:
           - Windows 7 and 8 work again. The settings open in your browser there
           - Android: clear steps for letting pets see your screen and press things, and a card that says what is still missing
           - Fixed a crash: asking a friend to click or draw while Clockwise was not on screen
+          - Android: fixed a pet sometimes tapping itself instead of the button it stands in front of
           - Fixed: double-clicking Update or Restart now opened the installer or the download page twice
 
           **Downloads** (under Assets below)
