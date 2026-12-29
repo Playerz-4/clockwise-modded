@@ -1,4 +1,4 @@
 Clockwise is by Cici. This is a mod by Trey6383.
 https://github.com/gigachadtrey/clockwise-modded
-The Haiku port, Discord status, Windows installer, update check, Singus and Burrito come from PrinceSingus's fork:
+More by PrinceSingus: the Haiku port, Discord status, Windows installer, first update check, Singus and Burrito.
 https://github.com/PrinceSingus/clockwise-modded

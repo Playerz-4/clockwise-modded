@@ -2,7 +2,7 @@
 
 Desktop pets for Windows, macOS, Linux and the web. Grab the latest downloads from [Releases](https://github.com/gigachadtrey/clockwise-modded/releases/latest).
 
-**Clockwise is by Cici. This mod is by Trey6383.**
+**Clockwise is by Cici. This mod is by Trey6383, with more by [PrinceSingus](https://github.com/PrinceSingus/clockwise-modded).**
 
 ## Pet AI
 

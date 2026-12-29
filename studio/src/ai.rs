@@ -364,7 +364,8 @@ pub fn updates(app: &mut App, ui: &mut Ui) {
 pub fn credits(app: &mut App, ui: &mut Ui) {
     heading(ui, "Credits", |_| {});
     let friends = app.friends();
-    for (who, line, small) in [("Cici", "Clockwise is by Cici", "The original desktop friends"), ("Trey", "This is a mod by Trey6383", "github.com/gigachadtrey/clockwise-modded")] {
+    for (who, line, small) in [("Cici", "Clockwise is by Cici", "The original desktop friends"), ("Trey", "This is a mod by Trey6383", "github.com/gigachadtrey/clockwise-modded"),
+        ("Singus", "More by PrinceSingus", "Haiku version, Discord status, Windows installer, Singus and Burrito\ngithub.com/PrinceSingus/clockwise-modded")] {
         card().inner_margin(egui::Margin::symmetric(20, 16)).show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
@@ -380,7 +381,6 @@ pub fn credits(app: &mut App, ui: &mut Ui) {
             });
         });
     }
-    ui.label(dim("The Haiku version, Discord status, Windows installer, Singus and Burrito come from PrinceSingus's fork."));
 }
 
 /// the page the engine asks for by name
