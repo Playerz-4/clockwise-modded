@@ -211,12 +211,20 @@ static Pet *ai_pet(void)                                /* whoever is being talk
     for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive && !g_pets[i].dead && g_pets[i].st != ST_BYE) { g_ai.who = i; return &g_pets[i]; }
     return NULL;
 }
+static unsigned g_say_read[WHO_COUNT];                   /* until then nobody can have finished reading it: not even the AI's next line may replace it */
+static int ai_listens(Pet *p) { return g_ai.writing == p->who + 1 || (p->b_life > 0 && g_tick < g_say_read[p->who]); }       /* the text box is above them, or they just said something */
+static void ai_sayw(Pet *p, const wchar_t *w)
+{
+    int n = (int)wcslen(w), k = 70 + n + n / 2;
+    g_say_keep[p->who] = 0; say(p, w, k);
+    g_say_read[p->who] = g_tick + (unsigned)k; g_say_keep[p->who] = g_tick + (unsigned)(p->b_life > k ? p->b_life : k);        /* his own lines wait until the bubble is gone */
+}
 static void ai_say(Pet *p, const char *t)
 {
     wchar_t w[180]; ai_u2w(t, w, 180);
     int n = (int)wcslen(w);
     if (n >= 176) wcscpy(w + 175, L"...");
-    if (p && n) { int k = 70 + n + n / 2; g_say_keep[p->who] = 0; say(p, w, k); g_say_keep[p->who] = g_tick + (unsigned)k; }
+    if (p && n) ai_sayw(p, w);
 }
 static void ai_let_go(void) { for (int i = 0; i < WHO_COUNT; i++) g_aim[i].on = 0; g_ai.nhelp = 0; }
 static void ai_end(void) { g_ai.phase = AP_IDLE; g_ai.pa = -1; g_ai.nact = g_ai.at = 0; ai_let_go(); }
@@ -428,6 +436,7 @@ static void ai_answer(int round, int status, const char *text)
         snprintf(say_, sizeof say_, "%.900s", msg); j = NULL;
     } else js_str(js_get(j, "say"), say_, sizeof say_);
     g_ai.note[0] = 0;
+    if (g_ai.chatter && p && ai_listens(p)) { ai_end(); return; }         /* he only wanted to say something, and the user is about to write to him */
     if (say_[0]) { ai_say(p, say_); if (!g_ai.chatter) ai_logged(0, p ? p->who : 0, say_); }
     g_ai.ntalk = g_ai.talki = 0; g_ai.talkt = g_tick + 70 + (unsigned)strlen(say_) / 2;
     if (g_ai.sw & AI_PETS) for (JsV f; g_ai.ntalk < 2 && (f = js_at(js_get(j, "friends"), g_ai.ntalk)) != NULL; ) {
@@ -740,8 +749,11 @@ static void ai_tick(void)
     static unsigned next; if (!next) next = g_tick + (unsigned)(60 * TPS);
     if (g_ai.talki < g_ai.ntalk && g_tick >= g_ai.talkt) {
         Pet *o = &g_pets[g_ai.talk[g_ai.talki].who];
-        if (o->alive && !o->dead) { say(o, g_ai.talk[g_ai.talki].t, 80); if (on_ground(o)) o->talk_anim = 24; }
-        g_ai.talki++; g_ai.talkt = g_tick + 75;
+        if (o->alive && !o->dead && ai_listens(o)) g_ai.talkt = g_tick + 10;       /* not now: it would be gone at once */
+        else {
+            if (o->alive && !o->dead) { ai_sayw(o, g_ai.talk[g_ai.talki].t); if (on_ground(o)) o->talk_anim = 24; }
+            g_ai.talkt = g_tick + 75 + (unsigned)wcslen(g_ai.talk[g_ai.talki].t); g_ai.talki++;
+        }
     }
     if (g_ai.writing) {                                  /* he stands still and listens while the user types */
         Pet *p = &g_pets[g_ai.writing - 1];
@@ -864,7 +876,7 @@ static void ai_menu_talk(Pet *p)                        /* "Talk to ..." */
     if (p->dead) return;
     ai_load();
     if (!g_ai.key[0] || !(g_ai.sw & AI_TALK)) { say(p, g_ai.key[0] ? L"talking is switched off" : L"i need a brain first!", 80); g_ui_goto = "ai"; plat_ai_settings(); return; }
-    if (ai_busy()) { ai_say(p, "one thing at a time, we're still busy"); return; }
+    if (ai_busy()) { say(p, L"one thing at a time, we're still busy", 60); return; }
     if (on_ground(p) && !p->rb_on) { end_inter(p); set_state(p, ST_STAND, 200); }
     g_ai.writing = p->who + 1; g_ai.tip_who = 0; plat_ai_talk(p);
 }
