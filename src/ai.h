@@ -690,7 +690,7 @@ static int ai_click(Pet *p, int n, double x, double y)
         for (int i = nf - 1; i > 0; i--) { int j = rnd(0, i), q = f[i]; f[i] = f[j]; f[j] = q; }
         double floor_ = p->work_b - frame_low(p, F_STAND), feet = ai_reach(p, x, y), up = floor_ - feet - max_rise(p) * 0.8;
         int here = x >= p->work_l && x <= p->work_r, r = rnd(0, 99);
-        g_ai.team = TM_SOLO; g_ai.doer = p->who; g_ai.nhelp = g_ai.hat = 0;
+        g_ai.team = TM_SOLO; g_ai.doer = p->who; d = p; g_ai.nhelp = g_ai.hat = 0;
         g_ai.topx = clampd(x, p->work_l + 60 * p->s, p->work_r - 60 * p->s); g_ai.topy = floor_;
         if (nf && here) {
             if ((g_ai.sw & AI_STACK) && up > 0 && r < 55) g_ai.team = TM_STACK;
