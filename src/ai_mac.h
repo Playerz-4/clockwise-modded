@@ -126,19 +126,26 @@ static void mac_walk(AXUIElementRef e, NSMutableString *o, MacLook *l, int depth
     if (secret || ![v[8] isKindOfClass:NSArray.class]) return;
     for (id k in v[8]) if (CFGetTypeID((__bridge CFTypeRef)k) == AXUIElementGetTypeID()) mac_walk((__bridge AXUIElementRef)k, o, l, depth + 1);
 }
+static pid_t g_wins[AI_WINS]; static NSString *g_wint[AI_WINS]; static int g_nwins;       /* the W and M lines: the program, and the title if it is known */
 static void plat_ai_look(int content)
 {
-    NSMutableString *o = [NSMutableString new]; pid_t egui = g_egui.running ? g_egui.processIdentifier : -1; g_target = 0;
+    NSMutableString *o = [NSMutableString new]; pid_t egui = g_egui.running ? g_egui.processIdentifier : -1; g_target = 0; g_nwins = 0;
     NSArray *list = CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID));
-    NSMutableSet *seen = [NSMutableSet new];
+    NSMutableSet *seen = [NSMutableSet new], *apps = [NSMutableSet new];
     for (NSDictionary *w in list) {                                    /* front to back */
         pid_t pid = [w[(id)kCGWindowOwnerPID] intValue];
         if ([w[(id)kCGWindowLayer] intValue] || pid == getpid() || pid == egui) continue;
         NSString *own = w[(id)kCGWindowOwnerName], *t = w[(id)kCGWindowName];          /* (the title is only there with the screen recording permission) */
         if (!g_target) g_target = pid;
         NSString *line = t.length ? [NSString stringWithFormat:@"%@ - %@", t, own] : own;
-        if (!line.length || [seen containsObject:line]) continue;
+        if (!line.length || [seen containsObject:line] || g_nwins >= AI_WINS) continue;
+        [apps addObject:@(pid)]; g_wins[g_nwins] = pid; g_wint[g_nwins++] = t.length ? t : nil;
         [seen addObject:line]; [o appendString:@"W\t"]; mac_clean(o, line, 150); [o appendString:@"\n"];
+    }
+    for (NSRunningApplication *a in NSWorkspace.sharedWorkspace.runningApplications) {       /* open, but nothing of it on the screen: minimized or hidden */
+        pid_t pid = a.processIdentifier;
+        if (a.activationPolicy != NSApplicationActivationPolicyRegular || pid == getpid() || pid == egui || !a.localizedName.length || [apps containsObject:@(pid)] || g_nwins >= AI_WINS) continue;
+        g_wins[g_nwins] = pid; g_wint[g_nwins++] = nil; [o appendString:@"M\t"]; mac_clean(o, a.localizedName, 150); [o appendString:@"\n"];
     }
     if (!content || !g_target || !AXIsProcessTrusted()) { ai_seen(o.UTF8String); return; }
     pid_t pid = g_target; unsigned n = ++g_look_n;
@@ -172,6 +179,27 @@ static void plat_ai_click(int i, int x, int y)
     mac_after(0.04, ^{ mac_mouse(kCGEventMouseMoved, at); mac_mouse(kCGEventLeftMouseDown, at); });
     mac_after(0.09, ^{ mac_mouse(kCGEventLeftMouseUp, at); });
     mac_after(0.14, ^{ cursor_warp(wx, wy); });
+}
+static void plat_ai_front(int i, const char *name)
+{
+    (void)name; if (i < 0 || i >= g_nwins) return;
+    pid_t pid = g_target = g_wins[i]; NSString *want = g_wint[i];
+    NSRunningApplication *app = [NSRunningApplication runningApplicationWithProcessIdentifier:pid];
+    [app unhide]; [app activateWithOptions:NSApplicationActivateIgnoringOtherApps];
+    if (!AXIsProcessTrusted()) return;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{       /* the right window of that program; without a title the first one */
+        AXUIElementRef a = AXUIElementCreateApplication(pid); CFTypeRef list = NULL; AXUIElementSetMessagingTimeout(a, 1.0f);
+        if (AXUIElementCopyAttributeValue(a, kAXWindowsAttribute, &list) == kAXErrorSuccess && list) {
+            for (id w in (__bridge NSArray *)list) {
+                AXUIElementRef e = (__bridge AXUIElementRef)w; CFTypeRef t = NULL; AXUIElementCopyAttributeValue(e, kAXTitleAttribute, &t);
+                NSString *title = t ? CFBridgingRelease(t) : nil;
+                if (want && ![want isEqual:title]) continue;
+                AXUIElementSetAttributeValue(e, kAXMinimizedAttribute, kCFBooleanFalse); AXUIElementPerformAction(e, kAXRaiseAction); break;
+            }
+            CFRelease(list);
+        }
+        CFRelease(a);
+    });
 }
 static int typing_ok(void) { return g_target && NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier == g_target; }     /* only into the program they were looking at */
 static void mac_key(CGKeyCode k, const UniChar *u, int n)

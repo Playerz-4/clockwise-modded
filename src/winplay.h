@@ -6,11 +6,12 @@ static const wchar_t *STOMP_L[] = { L"earthquake!!", L"shake it!", L"STOMP", L"w
 static const wchar_t *STRETCH_L[] = { L"biggerrr", L"stretch it!", L"my arms!!", L"more room!" };
 static const wchar_t *BRIDGE_L[] = { L"make a bridge!", L"hold my legs", L"don't let go", L"i am the floor now" };
 
-/* may this window be moved: not maximised, and it stays on the screen */
+static int win_in_use(Window w) { return w == g_front_win && g_tick >= g_win_asked; }
+/* may this window be moved: not the one in front, not maximised, and it stays on the screen */
 static int win_nudge(Pet *p, Window w, int dx, int dy, int dw, int dh)
 {
     int x0, yt, x1, yb;
-    if (!g_winmove || !w || !win_rect(w, &x0, &yt, &x1, &yb)) return 0;
+    if (!g_winmove || !w || win_in_use(w) || !win_rect(w, &x0, &yt, &x1, &yb)) return 0;
     if (x1 - x0 >= p->work_r - p->work_l - 40 && yb - yt >= p->work_b - p->work_t - 40) return 0;
     if (x0 + dx < p->work_l - 2 && dx < 0) dx = 0;
     if (x1 + dx + dw > p->work_r + 2 && dx + dw > 0) { dx = 0; dw = 0; }
@@ -103,7 +104,7 @@ static int start_pull(void)
         Pet *p = &g_pets[i];
         if (!p->alive || p->dead) continue;
         Window w = p->st == ST_WHANG && !p->wh_wall ? p->wh_win : (on_ground(p) ? p->plat : 0);
-        if (!w) continue;
+        if (!w || win_in_use(w)) continue;
         int n = 0;
         for (int j = 0; j < WHO_COUNT; j++) { Pet *o = &g_pets[j]; if (o->alive && ((o->st == ST_WHANG && !o->wh_wall && o->wh_win == w) || (on_ground(o) && o->plat == w))) n++; }
         if (n < 2) continue;
@@ -137,7 +138,7 @@ static int start_stretch(void)
 {
     for (int tries = 0; tries < g_nplats; tries++) {
         Plat *q = &g_plats[rand() % g_nplats];
-        if (q->bot) continue;
+        if (q->bot || win_in_use(q->win)) continue;
         int x0, yt, x1, yb;
         if (!win_rect(q->win, &x0, &yt, &x1, &yb) || yb - yt < 120 || x1 - x0 > (work_r - work_l) - 160) continue;
         int a = -1, b = -1;
@@ -266,11 +267,23 @@ static void br_tick(void)
 #include "uniques.h"
 #include "hang.h"
 
+/* a stretched window goes back to its size after a while, unless somebody else changed it in the meantime */
+static struct { Window w; int steps, wide; unsigned at; } g_wide;
+static void wide_tick(void)
+{
+    int x0, yt, x1, yb;
+    if (!g_wide.steps || g_tick < g_wide.at || g_tick % 3) return;
+    if (!g_winmove || !win_rect(g_wide.w, &x0, &yt, &x1, &yb) || abs(x1 - x0 - g_wide.wide) > 8) { g_wide.steps = 0; return; }
+    if (win_in_use(g_wide.w)) { g_wide.at = g_tick + TPS; return; }
+    if (!win_nudge(&g_pets[0], g_wide.w, 3, 0, -6, 0)) { g_wide.steps = 0; return; }
+    g_wide.wide -= 6; g_wide.steps--;
+}
 /* once per behaviour tick */
 static void stretch_restore(void);
 static void wp_tick(void)
 {
     stretch_restore();
+    wide_tick();
     br_tick();
     sc_tick();
     stunt_tick();
@@ -291,7 +304,10 @@ static void wp_tick(void)
             Pet *b = &g_pets[j];
             if (!b->alive || b->st != ST_WHANG || !b->job || b->wh_wall != 1 || b->wh_win != a->wh_win || b->hang_phase != 2) continue;
             if (g_tick % 3) continue;
-            win_nudge(a, a->wh_win, -3, 0, 6, 0);
+            int x0, yt, x1, yb, had = win_rect(a->wh_win, &x0, &yt, &x1, &yb);
+            if (!win_nudge(a, a->wh_win, -3, 0, 6, 0)) { release_scripted(a, 0); release_scripted(b, 0); break; }      /* the user took it, or there is no more room */
+            if (g_wide.w != a->wh_win || !g_wide.steps) { g_wide.w = a->wh_win; g_wide.steps = 0; }
+            if (had) { g_wide.steps++; g_wide.wide = x1 - x0 + 6; g_wide.at = g_tick + 8 * TPS; }
             if (++a->job > 18) { say(b, L"ta-daa, wider!", 60); release_scripted(a, 0); release_scripted(b, 0); }
             else if (a->job == 6) say(b, ANY_OF(HEAVE_L), 45);
             break;

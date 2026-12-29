@@ -715,7 +715,7 @@ final class Overlay {
         }, "web").start();
     }
 
-    static int caps() { return SmoothService.instance == null ? 0 : 7; }
+    static int caps() { return SmoothService.instance == null ? 0 : 15; }
 
     static void look(boolean content, boolean act) {
         SmoothService s = SmoothService.instance;
@@ -752,6 +752,7 @@ final class Overlay {
         ui.postDelayed(solidAgain, 400);
     }
     static boolean type(byte[] text) { return SmoothService.instance != null && SmoothService.instance.write(str(text), 0); }
+    static void front(int i, byte[] name) { if (SmoothService.instance != null) SmoothService.instance.front(str(name)); }
     static void key(byte[] k) { if (SmoothService.instance != null) SmoothService.instance.key(str(k)); }
 
     static void hideBox() { if (asking != null) { Dialog d = asking; asking = null; d.dismiss(); } }

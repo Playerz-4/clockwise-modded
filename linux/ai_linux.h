@@ -145,19 +145,22 @@ static void activate(Window w)
     XSendEvent(dpy, root_win, False, SubstructureRedirectMask | SubstructureNotifyMask, &e);
     XSync(dpy, False);
 }
+static Window g_wins[AI_WINS]; static int g_nwins;       /* the W and M lines */
+static void plat_ai_front(int i, const char *name) { (void)name; if (i >= 0 && i < g_nwins) { XMapWindow(dpy, g_wins[i]); activate(g_target = g_wins[i]); } }
 static void plat_ai_look(int content)
 {
     int n, desk = current_desktop(); UiStr u = { NULL, 0, 0 }; ui_raw(&u, "", 0);
     long *ws = read_cards(root_win, a_client_stack, XA_WINDOW, 1024, &n);
     if (!ws) ws = read_cards(root_win, a_client_list, XA_WINDOW, 1024, &n);
-    g_target = 0;
-    for (int i = ws ? n : 0; i-- > 0;) {                 /* front one first */
+    g_target = 0; g_nwins = 0;
+    for (int shut = 0; shut < 2; shut++) for (int i = ws ? n : 0; i-- > 0 && g_nwins < AI_WINS;) {                 /* front one first */
         Window w = (Window)ws[i]; char t[300]; long pid = win_card(w, "_NET_WM_PID", XA_CARDINAL);
-        if (win_info(w, desk)->skip || is_ours(w) || win_is_desktop(w) || win_hidden(w) || (pid && (pid == getpid() || pid == g_studio_pid))) continue;
+        if (is_ours(w) || win_is_desktop(w) || win_hidden(w) != shut || (!shut && win_info(w, desk)->skip) || (pid && (pid == getpid() || pid == g_studio_pid))) continue;
         win_title(w, t, sizeof t);
-        if (!t[0] || !strncmp(t, "Clockwise settings", 18)) continue;      /* (our settings in a browser) */
-        if (!g_target) g_target = w;
-        ui_raw(&u, "W\t", 2); ui_raw(&u, t, strlen(t)); ui_raw(&u, "\n", 1);
+        if (!t[0] || !strncasecmp(t, "Clockwise settings", 18)) continue;      /* (our settings in a browser) */
+        if (!g_target && !shut) g_target = w;
+        g_wins[g_nwins++] = w;
+        ui_raw(&u, shut ? "M\t" : "W\t", 2); ui_raw(&u, t, strlen(t)); ui_raw(&u, "\n", 1);
     }
     if (ws) XFree(ws);
     free(g_look_w); g_look_w = u.s;

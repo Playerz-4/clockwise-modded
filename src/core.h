@@ -458,8 +458,10 @@ static void plat_quit(void);
 static void plat_win_nudge(Window w, int dx, int dy, int dw, int dh);   /* move / resize another app's window */
 
 static int g_say_action;       /* the one line a custom character may say while doing a borrowed action */
+static unsigned g_say_keep[WHO_COUNT];                    /* until then he is saying what the AI answered: his other lines do not wipe it away */
 static void say(Pet *p, const wchar_t *text, int ticks)
 {
+    if (p->b_life > 0 && g_tick < g_say_keep[p->who]) return;
     if (!p->alive || p->dead || !text || !text[0]) return;
     if (p->who >= WHO_CUSTOM0 && p->uq && !g_say_action) return;      /* the borrowed action's own lines are someone else's voice */
     plat_say(p, text, ticks);
@@ -1083,11 +1085,13 @@ static int live_get(Window w, int bot, int *wl, int *wt, int *pwl, int *pwt)
     if (bot) { *wt += g_live[slot].h; *pwt += g_live[slot].ph; }
     return 1;
 }
-static void plats_begin(void) { g_nplats = 0; g_nocc = 0; g_nhseg = 0; g_nwinfo = 0; }
+static Window g_front_win; static unsigned g_win_asked;      /* the app window in front: it is being used, so nobody moves it, unless the user asked for that a moment ago */
+static void plats_begin(void) { g_front_win = 0; g_nplats = 0; g_nocc = 0; g_nhseg = 0; g_nwinfo = 0; }
 /* one window, in top-to-bottom order. is_plat: an ordinary app window he may stand on */
 static void plats_window(Window w, int x0, int yt, int x1, int yb, int is_plat)
 {
     is_plat = is_plat && x1 - x0 >= 120 && yb - yt >= 80;
+    if (is_plat && !g_front_win) g_front_win = w;
         if (is_plat) {
             add_hsegs(w, x0, yt, x1, yb, g_nocc);
             int seg[32][2], nseg[32][2]; int ns = 1;
@@ -3876,7 +3880,7 @@ static void scare_others(Pet *v)
 
 static void go_down(Pet *p)
 {
-    p->dead = 1; p->dead_rest = 0; p->hp = 0;
+    p->dead = 1; p->dead_rest = 0; p->hp = 0; p->talk_anim = 0;
     if (p->b_life > 0) p->b_life = 1;                    /* his speech bubble goes away */
     for (int i = 0; i < WHO_COUNT; i++) {
         Pet *o = &g_pets[i];
@@ -4147,6 +4151,7 @@ static void handle_cmd(Pet *p, int cmd)
     if (cmd == IDM_GROUP) { if (!ev_start(p, 0)) say(p, L"need 3 of us together!", 70); return; }
     if (cmd == IDM_TRICK) { if (on_ground(p)) { end_inter(p); if (p->st == ST_SIT) set_state(p, ST_STAND, 40); try_act(p); } return; }
     if (cmd == IDM_BRIDGE) { if (!start_bridge()) say(p, L"need 3+ of us and two windows with a gap", 90); return; }
+    if (cmd == IDM_SHAKE || cmd == IDM_PULL || cmd == IDM_STRETCH) g_win_asked = g_tick + 20 * TPS;
     if (cmd == IDM_SHAKE) { if (!start_shake(p)) say(p, L"put me on a window first", 70); return; }
     if (cmd == IDM_PULL) { if (!start_pull() && !start_hang_party()) say(p, L"need two of us at a window", 70); return; }
     if (cmd == IDM_STRETCH) { if (!start_stretch()) say(p, L"need two of us near a window", 70); return; }

@@ -305,10 +305,13 @@ jobs:
           Clockwise is by Cici. This is a mod by Trey6383, with more by PrinceSingus.
 
           **New in this version**
-          - Talk to a friend: right-click them, pick "Talk to", and a text box opens above their head. Enter sends it, and they answer in their speech bubble. The chat in the settings window is gone
-          - Everyone has their own personality when Pet AI speaks for them
-          - Pasting works in the Pet AI fields, and each field has a Paste button
-          - Cat ears and the halo sit on top of the hair, so you can see them on Trey and everyone else
+          - Fixed: the second message to a friend failed with "The API said 400"
+          - What a friend answers stays in the bubble until you have read it, instead of being replaced by "you do it!"
+          - They can switch windows for you, minimized ones too ("switch to Notepad"). On Android they can open apps by name
+          - They walk left or right when you say so, and jump as many times as you ask
+          - They no longer click around in Clockwise's own settings window
+          - Dead friends cannot talk, and an answer that arrives late does not bring them back
+          - They leave the window you are using alone, and a window they stretched goes back to its size
 
           **Downloads** (under Assets below)
           - Windows: `windows-x64.zip`

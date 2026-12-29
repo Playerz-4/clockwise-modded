@@ -32,7 +32,7 @@ static int g_draw = 1;
 static JNIEnv *g_env; static jclass g_cls;
 static jmethodID m_present, m_move, m_gone, m_bubble, m_bubbleAt, m_bubbleHide, m_rope, m_blood, m_bloodClear,
                  m_store, m_load, m_soundLoad, m_soundPlay, m_menu, m_quit, m_side, m_tilt,
-                 m_http, m_caps, m_look, m_click, m_type, m_key, m_talk, m_confirm, m_hideBox, m_settings, m_open, m_notice;
+                 m_http, m_caps, m_look, m_click, m_type, m_key, m_front, m_talk, m_confirm, m_hideBox, m_settings, m_open, m_notice;
 #define CALL(m, ...) (*g_env)->CallStaticVoidMethod(g_env, g_cls, m, ##__VA_ARGS__)
 
 static jintArray to_jints(const uint32_t *bits, int stride, int w, int h)   /* 0xAARRGGBB -> the byte order an Android bitmap wants, still premultiplied */
@@ -577,6 +577,7 @@ static void plat_ai_type(const char *t)
     jbyteArray a = jbytes(t); jboolean ok = (*g_env)->CallStaticBooleanMethod(g_env, g_cls, m_type, a); DROP(a);
     if (!ok) { snprintf(g_ai.note, sizeof g_ai.note, "Stopped typing: there was no text box to write in."); ai_end(); }
 }
+static void plat_ai_front(int i, const char *name) { jbyteArray a = jbytes(name); CALL(m_front, i, a); DROP(a); }
 static void plat_ai_key(const char *k) { jbyteArray a = jbytes(k); CALL(m_key, a); DROP(a); }
 static void plat_ai_talk(Pet *p) { char n[80]; wc2u8(CHARS[p->who].name, n, sizeof n); jbyteArray a = jbytes(n); CALL(m_talk, p->who, a); DROP(a); }
 static int g_asking;
@@ -674,7 +675,7 @@ JNI(void, boot)(JNIEnv *env, jclass cls, jint w, jint h, jfloat scale, jint slop
     M(m_bubble, "bubble", "(ILjava/lang/String;)I"); M(m_bubbleAt, "bubbleAt", "(IIII)V"); M(m_bubbleHide, "bubbleHide", "(I)V");
     M(m_rope, "rope", "(I[I)V"); M(m_blood, "blood", "([IIIII)V"); M(m_bloodClear, "bloodClear", "()V");
     M(m_store, "store", "([B)V"); M(m_load, "load", "()[B"); M(m_soundLoad, "soundLoad", "(I[B)V"); M(m_soundPlay, "soundPlay", "(I)V");
-    M(m_http, "http", "(I[B[B[B)V"); M(m_caps, "caps", "()I"); M(m_look, "look", "(ZZ)V"); M(m_click, "click", "(III)V"); M(m_type, "type", "([B)Z"); M(m_key, "key", "([B)V");
+    M(m_http, "http", "(I[B[B[B)V"); M(m_caps, "caps", "()I"); M(m_look, "look", "(ZZ)V"); M(m_click, "click", "(III)V"); M(m_type, "type", "([B)Z"); M(m_key, "key", "([B)V"); M(m_front, "front", "(I[B)V");
     M(m_talk, "talk", "(I[B)V"); M(m_confirm, "confirm", "([B[B)V"); M(m_hideBox, "hideBox", "()V"); M(m_settings, "settings", "()V"); M(m_open, "open", "([B)V"); M(m_notice, "notice", "([B[B)V");
     M(m_menu, "menu", "([BI)V"); M(m_quit, "quit", "()V"); M(m_side, "side", "(I)V"); M(m_tilt, "tilt", "(Z)V");
     g_vw = w; g_vh = h; g_dpr = scale; g_slop = slop; g_quit = 0; g_bq_n = 0;

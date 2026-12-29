@@ -134,22 +134,26 @@ static void update_tidy(void)                            /* what the last update
 }
 
 /* ------------------------------------------------------------------ seeing */
+static HWND g_wins[AI_WINS], g_mins[AI_WINS]; static int g_nwins, g_nmins; static UiStr g_look_m;      /* the W and M lines */
 static HWND g_target; static DWORD g_target_pid; static char *g_look_w; static unsigned g_look_n;
 static int plat_ai_caps(void) { return AIC_NAMES | AIC_CONTENT | AIC_ACT; }
 static BOOL aw_ours(HWND h)
 {
     DWORD pid; GetWindowThreadProcessId(h, &pid); if (pid == GetCurrentProcessId()) return TRUE;
     wchar_t t[64] = L""; GetWindowTextW(h, t, 64);
-    return !wcscmp(t, L"Clockwise settings") || !wcscmp(t, L"Clockwise");           /* the settings window is another program */
+    return !_wcsnicmp(t, L"Clockwise settings", 18) || !wcscmp(t, L"Clockwise");           /* the settings window is another program */
 }
 static BOOL CALLBACK look_enum(HWND h, LPARAM lp)
 {
     UiStr *u = (UiStr *)lp; LONG_PTR ex = GetWindowLongPtrW(h, GWL_EXSTYLE); BOOL cloaked = FALSE; wchar_t t[200];
-    if (!IsWindowVisible(h) || IsIconic(h) || (ex & WS_EX_TOOLWINDOW) || aw_ours(h) || GetWindowTextW(h, t, 200) <= 0) return TRUE;
+    if (!IsWindowVisible(h) || (ex & WS_EX_TOOLWINDOW) || aw_ours(h) || GetWindowTextW(h, t, 200) <= 0) return TRUE;
     DwmGetWindowAttribute(h, DWMWA_CLOAKED, &cloaked, sizeof cloaked); if (cloaked) return TRUE;
     wchar_t cls[64] = L""; GetClassNameW(h, cls, 64); if (!wcscmp(cls, L"Progman") || !wcscmp(cls, L"WorkerW")) return TRUE;
-    if (!g_target) { g_target = h; GetWindowThreadProcessId(h, &g_target_pid); }
     for (wchar_t *c = t; *c; c++) if (*c < 32) *c = ' ';
+    if (IsIconic(h)) { if (g_nmins < AI_WINS) { g_mins[g_nmins++] = h; ui_raw(&g_look_m, "M\t", 2); ai_w8(&g_look_m, t); ui_raw(&g_look_m, "\n", 1); } return TRUE; }
+    if (g_nwins >= AI_WINS) return TRUE;
+    g_wins[g_nwins++] = h;
+    if (!g_target) { g_target = h; GetWindowThreadProcessId(h, &g_target_pid); }
     ui_raw(u, "W\t", 2); ai_w8(u, t); ui_raw(u, "\n", 1);
     return TRUE;
 }
@@ -234,7 +238,10 @@ static DWORD WINAPI look_thread(LPVOID a)
 static void plat_ai_look(int content)
 {
     UiStr u = { NULL, 0, 0 }; ui_raw(&u, "", 0);
-    g_target = NULL; EnumWindows(look_enum, (LPARAM)&u);
+    g_target = NULL; g_nwins = g_nmins = 0; memset(&g_look_m, 0, sizeof g_look_m); EnumWindows(look_enum, (LPARAM)&u);
+    if (g_look_m.s) ui_raw(&u, g_look_m.s, g_look_m.n);
+    free(g_look_m.s);
+    for (int i = 0; i < g_nmins && g_nwins < AI_WINS; i++) g_wins[g_nwins++] = g_mins[i];
     free(g_look_w); g_look_w = u.s;
     if (!content || !g_target) { ai_seen(g_look_w); return; }
     if ((g_ai.sw & AI_ACT) && !g_ai.chatter) aw_front(g_target);
@@ -263,6 +270,13 @@ static void plat_ai_click(int i, int x, int y)
     SendInput(1, in, sizeof *in); Sleep(25); SendInput(1, in + 1, sizeof *in); Sleep(25);
     SetCursorPos(was.x, was.y);
     for (int k = 0; k < WHO_COUNT; k++) if (g_pets[k].alive && g_pets[k].pdat) { HWND h = PW(&g_pets[k])->wnd; SetWindowLongPtrW(h, GWL_EXSTYLE, GetWindowLongPtrW(h, GWL_EXSTYLE) & ~(LONG_PTR)WS_EX_TRANSPARENT); }
+}
+static void plat_ai_front(int i, const char *name)
+{
+    (void)name; if (i < 0 || i >= g_nwins || !IsWindow(g_wins[i])) return;
+    HWND h = g_wins[i]; if (IsIconic(h)) ShowWindow(h, SW_RESTORE);
+    aw_front(h); if (GetForegroundWindow() != h) SwitchToThisWindow(h, TRUE);
+    g_target = h; GetWindowThreadProcessId(h, &g_target_pid);
 }
 static int typing_ok(void) { HWND f = GetForegroundWindow(); DWORD pid = 0; if (f) GetWindowThreadProcessId(f, &pid); return f && !aw_ours(f) && (f == g_target || pid == g_target_pid); }      /* only into the program they were looking at */
 static void aw_key(WORD vk, WORD uni)

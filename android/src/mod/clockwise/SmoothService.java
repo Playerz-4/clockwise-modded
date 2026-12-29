@@ -158,6 +158,22 @@ public class SmoothService extends AccessibilityService {
         } catch (RuntimeException e) { return false; }
     }
 
+    /** The app of that name comes to the front (a window's title is mostly its app's name). */
+    void front(String name) {
+        android.content.pm.PackageManager pm = getPackageManager();
+        String want = name.toLowerCase(java.util.Locale.ROOT).trim();
+        Intent best = null; int score = 0;
+        for (android.content.pm.ResolveInfo r : pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)) {
+            String pkg = r.activityInfo.packageName, l = String.valueOf(r.loadLabel(pm)).toLowerCase(java.util.Locale.ROOT).trim();
+            int s = l.equals(want) || pkg.equals(want) ? 3 : l.isEmpty() || want.isEmpty() ? 0 : l.contains(want) ? 2 : want.contains(l) ? 1 : 0;
+            if (s > score && !pkg.equals(getPackageName())) { score = s; best = pm.getLaunchIntentForPackage(pkg); }
+        }
+        android.util.Log.i("Clockwise", best == null ? "no such app" : "opened an app");
+        if (best == null) return;
+        target = best.getPackage() != null ? best.getPackage() : best.getComponent().getPackageName();
+        try { startActivity(best.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (RuntimeException e) { android.util.Log.w("Clockwise", "front", e); }
+    }
+
     void key(String k) {
         try {
             switch (k) {
