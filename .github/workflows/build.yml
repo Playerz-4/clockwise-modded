@@ -286,8 +286,9 @@ jobs:
           **New in this version**
           - Pet AI: put in an API address, key and model, then right-click a friend and pick "Talk to". There is a picture guide for getting a free key
           - They can do things for you too, if you switch it on: climb, stack up, jump on buttons and type. Reading your screen and acting on it are off until you turn them on
+          - They show you what they will click first. No approval mode lets them do it right away
           - Updates tab: looks for new versions every hour and when you open the window, can tell you about them, and installs them
-          - Android: the new settings page is the whole app now, with a Permissions tab that glows red until your friends are allowed on screen
+          - Android: the new settings page is the whole app now, with a Permissions tab that glows red until your friends are allowed on screen. Submenus open in place and have a way back
           - Linux: lots of fixes
           - Kai has new wings and flies differently
           - Credits tab
