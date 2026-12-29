@@ -368,12 +368,11 @@ static void ai_ask(void)
     ui_add(&s, "If you say you are doing something, its action has to be in \"actions\": words alone do nothing.%s\n", g_ai.sw & AI_TRICKS ? " jump, wave and trick can have \"times\":5." : "");
     if ((g_ai.sw & AI_MEMORY) && !g_ai.chatter) ui_add(&s, "You have a notebook of your own, a file only you can see. All of it is shown to you every time, so it is how you remember things for good. Actions for it: {\"do\":\"memory\",\"add\":\"one short line\"}, {\"do\":\"memory\",\"replace\":\"exact old words\",\"with\":\"new words\"} (\"with\":\"\" takes them out). "
         "Whenever the user tells you something worth keeping (their name, what they like, plans, promises, jokes you share) or asks you to remember it, write it down right then, without announcing it. Correct what is no longer true. Never write what only stands on the screen, no passwords, and nothing that is in there already.\n");
-#ifdef __ANDROID__
 #ifdef __EMSCRIPTEN__
-    if (!g_ai.chatter) ui_add(&s, "You live on a web page in the browser. You cannot see the screen or press anything here. If asked to, say that this only works in the Clockwise app for Windows, Mac, Linux and Android.\n");
-#else
-    if (!g_ai.chatter && !(plat_ai_caps() & AIC_ACT)) ui_add(&s, "You cannot see the screen or press anything: this phone or tablet does not allow it yet. If asked to, say that Accessibility has to be allowed first: open the Clockwise app, Permissions, Accessibility.\n"); else
+    if (!g_ai.chatter) ui_add(&s, "You live on a web page in the browser. You cannot see the screen or press anything here. If asked to, say that this only works in the Clockwise app for Windows, Mac, Linux and Android.\n"); else
 #endif
+#ifdef __ANDROID__
+    if (!g_ai.chatter && !(plat_ai_caps() & AIC_ACT)) ui_add(&s, "You cannot see the screen or press anything: this phone or tablet does not allow it yet. If asked to, say that Accessibility has to be allowed first: open the Clockwise app, Permissions, Accessibility.\n"); else
 #endif
     if (!(see & 4)) ui_add(&s, "You cannot click or type on the computer right now. If asked to, say the user can switch on \"Pets can do things for you\" in the Pet AI tab.\n");
     if (!g_ai.chatter && !(see & 8) && (plat_ai_caps() & AIC_SEE)) ui_add(&s, "You cannot look at a picture of the screen. If asked how something looks, say the user can switch on \"Pets can look at the screen\" in the Pet AI tab.\n");
@@ -1011,7 +1010,9 @@ static void ai_do(void)
 static void ai_tick(void)
 {
     ai_load();
+#ifndef CW_NO_UPDATES
     if (g_tick % 32 == 0) up_check(g_up.st == UP_ERROR ? 900 : 3600);
+#endif
     int t = (int)(g_tick - g_ai.t0);
     static unsigned next; if (!next) next = g_tick + (unsigned)(60 * TPS);
     if (g_ai.talki < g_ai.ntalk && g_tick >= g_ai.talkt) {
