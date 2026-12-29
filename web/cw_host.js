@@ -266,6 +266,7 @@ Module.cw = (function () {
     if (touch) { e.preventDefault(); return; }
     var t = e.changedTouches[0], over = root.elementFromPoint(t.clientX, t.clientY), at = null;
     if (menuEl && over && menuEl.contains(over)) return;                     /* the menu gets it */
+    if (box && over && box.el.contains(over)) return;
     [[0, 0], [-12, 0], [12, 0], [0, -12], [0, 12]].forEach(function (o) {   /* a finger is not that exact */
       if (!at && M._cw_hit(Math.round((t.clientX + o[0]) * dpr), Math.round((t.clientY + o[1]) * dpr))) at = o;
     });
@@ -290,6 +291,77 @@ Module.cw = (function () {
     e.preventDefault(); touchEnd(Math.round((t.clientX + touch.dx) * dpr), Math.round((t.clientY + touch.dy) * dpr));
   }
 
+  /* ---------- Pet AI ---------- */
+  /* AI services do not answer web pages (CORS), so requests go through a proxy: POST <proxy>/api/proxy with a form field "meta".
+     Another one: window.CLOCKWISE_AI_PROXY = 'https://...' before loading. */
+  function http(tag, url, key, body) {
+    var done = false;
+    function answer(status, text) {
+      if (done || !running) return;
+      done = true;
+      var n = M.lengthBytesUTF8(text) + 1, p = M._malloc(n);
+      M.stringToUTF8(text, p, n); M._cw_http_answer(tag, status, p); M._free(p);
+    }
+    var headers = [['Accept', 'application/json']];
+    if (key) headers.push(['Authorization', 'Bearer ' + key]);
+    var stop = new AbortController(), timer = setTimeout(function () { stop.abort(); }, 70000), call;
+    if (/^http:\/\/(127\.0\.0\.1|localhost)[:\/]/.test(url)) {               /* a model on this computer: no proxy can reach that */
+      if (body !== null) headers.push(['Content-Type', 'application/json']);
+      call = fetch(url, { method: body === null ? 'GET' : 'POST', headers: headers, body: body === null ? undefined : body, credentials: 'omit', signal: stop.signal })
+        .then(function (r) { return r.text().then(function (t) { answer(r.status, t); }); });
+    } else {
+      var form = new FormData();
+      form.append('meta', JSON.stringify({ url: url, method: body === null ? 'GET' : 'POST', headers: headers, bodyMode: body === null ? 'none' : 'raw', bodyText: body || '', contentType: 'application/json', timeoutMs: 60000, formFields: [] }));
+      call = fetch((window.CLOCKWISE_AI_PROXY || 'https://proxi.on.websim.com').replace(/\/+$/, '') + '/api/proxy', { method: 'POST', body: form, credentials: 'omit', signal: stop.signal })
+        .then(function (r) { return r.json().then(function (e) {
+          if (e.error && !e.ok) answer(r.status === 429 || e.status === 429 ? 429 : 0, '');
+          else answer(e.status || 0, typeof e.body === 'string' ? e.body : '');
+        }); });
+    }
+    call.catch(function (e) { console.warn('Clockwise: the AI request did not work:', e && e.name); answer(0, ''); }).then(function () { clearTimeout(timer); });
+  }
+  function memSave(name, s, add) {
+    var k = 'clockwise-mem-' + name;
+    try {
+      if (add) s = (localStorage.getItem(k) || '') + s;
+      if (/-chat$/.test(name) && s.length > 60000) s = s.slice(s.indexOf('\n', s.length - 50000) + 1);
+      if (s) localStorage.setItem(k, s); else localStorage.removeItem(k);
+      return 1;
+    } catch (e) { return 0; }
+  }
+  function memLoad(name) {
+    var s = ''; try { s = localStorage.getItem('clockwise-mem-' + name) || ''; } catch (e) {}
+    var n = M.lengthBytesUTF8(s) + 1, p = M._malloc(n); M.stringToUTF8(s, p, n);
+    return p;
+  }
+  var box = null;                                                            /* the text box above the one who is talked to */
+  function talkEnd(text) {
+    if (!box) return;
+    var who = box.who, n = M.lengthBytesUTF8(text) + 1, p = M._malloc(n);
+    box.el.remove(); M._free(box.xy); box = null;
+    M.stringToUTF8(text, p, n); M._cw_talked(who, p); M._free(p);
+  }
+  function talk(who, name) {
+    if (box) { box.el.remove(); M._free(box.xy); box = null; }
+    closeMenu();
+    var el = document.createElement('form'), inp = document.createElement('input'), send = document.createElement('button');
+    el.className = 'talk'; inp.placeholder = 'Say something to ' + name; inp.maxLength = 900; inp.autocomplete = 'off'; inp.setAttribute('aria-label', inp.placeholder);
+    send.textContent = '\u2191'; send.setAttribute('aria-label', 'Send');
+    el.appendChild(inp); el.appendChild(send); root.appendChild(el);
+    el.addEventListener('submit', function (e) { e.preventDefault(); talkEnd(inp.value.trim()); });
+    ['keydown', 'keyup', 'keypress'].forEach(function (ev) { el.addEventListener(ev, function (e) { e.stopPropagation(); if (ev === 'keydown' && e.key === 'Escape') talkEnd(''); }); });       /* what is typed is not for the page */
+    box = { who: who, el: el, xy: M._malloc(8) };
+    placeTalk();
+    if (box) inp.focus();
+  }
+  function placeTalk() {
+    if (!box) return;
+    var ok = M._cw_box_at(box.who, Math.round(box.el.offsetWidth * dpr), Math.round((box.el.offsetHeight + 9) * dpr), box.xy);
+    if (!ok) { box.el.remove(); M._free(box.xy); box = null; return; }
+    var x = css(M.HEAP32[box.xy >> 2]), y = css(M.HEAP32[(box.xy >> 2) + 1]);
+    box.el.style.left = Math.max(4, Math.min(window.innerWidth - box.el.offsetWidth - 4, x)) + 'px'; box.el.style.top = Math.max(4, y) + 'px';
+  }
+
   /* ---------- lifecycle ---------- */
   function resize() {
     /* the engine draws every friend at full size in memory: on a 2x screen that is 4x the pixels and memory, so by default we render at CSS-pixel size
@@ -303,12 +375,17 @@ Module.cw = (function () {
     if (!running) return;
     M._cw_frame(t / 1000);
     render();
+    placeTalk();
     raf = requestAnimationFrame(loop);
   }
   var STYLE = '.m{position:fixed;display:none;min-width:190px;background:#fbfaf7;color:#221e2a;border:1px solid #2a2230;border-radius:8px;padding:4px 0;font:13px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.28);pointer-events:auto;user-select:none;z-index:2}' +
     '.m.sub{position:absolute}.it,.lbl{position:relative;display:flex;align-items:center;padding:5px 12px 5px 6px;white-space:nowrap}' +
     '.it{cursor:default}.it:hover{background:#6a30b8;color:#fff}.lbl{color:#7d7589;font-weight:600}' +
-    '.ck{width:16px;text-align:center}.tx{flex:1}.ar{margin-left:18px;opacity:.7}.sep{height:1px;background:#d9d4de;margin:4px 8px}';
+    '.ck{width:16px;text-align:center}.tx{flex:1}.ar{margin-left:18px;opacity:.7}.sep{height:1px;background:#d9d4de;margin:4px 8px}' +
+    '.talk{position:fixed;display:flex;gap:6px;width:min(290px,92vw);box-sizing:border-box;margin:0;padding:6px;background:#fff;border:2px solid #2a2230;border-radius:14px;box-shadow:0 6px 20px rgba(0,0,0,.25);pointer-events:auto;z-index:3}' +
+    '.talk:after{content:"";position:absolute;left:50%;bottom:-8px;margin-left:-7px;width:12px;height:12px;background:#fff;border:solid #2a2230;border-width:0 2px 2px 0;transform:rotate(45deg)}' +
+    '.talk input{flex:1;min-width:0;border:0;outline:0;background:none;color:#221e2a;padding:4px 6px;font:16px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}' +
+    '.talk button{position:relative;z-index:1;width:32px;height:32px;border:0;border-radius:10px;background:#6a30b8;color:#fff;font:700 17px system-ui,sans-serif;cursor:pointer}';
   function start() {
     if (running) return;
     if (!document.body) { document.addEventListener('DOMContentLoaded', start, { once: true }); return; }
@@ -385,5 +462,6 @@ Module.cw = (function () {
   }
   return { start: start, quit: quit, present: present, move: move, petGone: petGone, bubble: bubble, bubbleAt: bubbleAt, bubbleHide: bubbleHide,
            scan: scan, blood: blood, bloodClear: bloodClear, store: store, load: load, soundLoad: soundLoad, soundPlay: soundPlay,
-           menu: menu, openStudio: openStudio, closeStudio: closeStudio, pickImage: pickImage, cursor: cursor, rope: rope, nudge: nudge, touch: true };
+           menu: menu, openStudio: openStudio, closeStudio: closeStudio, pickImage: pickImage, cursor: cursor, rope: rope, nudge: nudge, touch: true,
+           http: http, talk: talk, memSave: memSave, memLoad: memLoad };
 })();

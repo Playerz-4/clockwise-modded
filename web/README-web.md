@@ -55,3 +55,10 @@ GitHub does this for you in the *web* job of `.github/workflows/build.yml` (down
 ## Settings and character creator
 
 Call `cwOpenMenu()` from your page (and `cwCloseMenu()` to close it). It is also in every pet's right-click menu. Characters made there are kept in the site's localStorage.
+
+## Pet AI
+
+AI services do not answer web pages directly (CORS), so the requests, with the visitor's own API key, go through a proxy:
+`POST https://proxi.on.websim.com/api/proxy`, a form field `meta` with the url, method, headers and body, and the answer comes back as JSON.
+For another proxy that works the same way, set `window.CLOCKWISE_AI_PROXY = 'https://...'` before loading `clockwise.js`.
+Addresses on `localhost` are asked directly. The key and what the friends remember are kept in the page's localStorage.

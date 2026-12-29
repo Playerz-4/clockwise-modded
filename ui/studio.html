@@ -338,12 +338,15 @@ const AI_SW = [
   [128, 'Stack up for high buttons', 'If a button is too high, friends climb on each other.'],
   [256, 'Tricks when asked', 'Wave, sit, hug, build a tower and so on.'],
   [64, 'Memory', 'Each of them keeps a notebook of their own and sees the last 200 things you two said. Off: nothing is written down or looked at.']];
+/* a web page cannot see or press anything outside of it: those switches are only in the app */
+const aiGroups = () => S.ai.web ? [['Talking', [1, 512, 32]], ['What they can do', [256]], ['Memory', [64]]] : AI_GROUPS;
+const aiSw = () => { const bits = aiGroups().flatMap(g => g[1]); return AI_SW.filter(x => bits.includes(x[0])); };
 const AI_GROUPS = [['Talking', [1, 512, 32]], ['What they can see', [2, 4, 2048]], ['What they can do', [8, 16, 1024, 128, 256]], ['Memory', [64]]];
 let aiSureT = 0;
 /* everything at once includes clicking without asking, so the first press only says so */
 async function aiAllOn() {
   const b = $('#ai-allon'), note = $('#ai-sure'), calm = () => { clearTimeout(aiSureT); aiSureT = 0; const x = $('#ai-allon'); if (x) { x.textContent = 'Turn everything on'; $('#ai-sure').hidden = true; } };
-  if (aiSureT) { calm(); if (await send('aiall 1')) toast('Everything is on'); return; }
+  if (aiSureT || S.ai.web) { calm(); if (await send('aiall 1')) toast('Everything is on'); return; }
   b.textContent = 'Yes, everything'; note.hidden = false; aiSureT = setTimeout(calm, 8000);
 }
 const aiSave = {};
@@ -378,13 +381,13 @@ function pageAI() {
     window.cwAndroid && el('div', { className: 'card warn', id: 'ai-missing' }),
     el('div', { className: 'aiall' }, el('h3', {}, 'What they may do'), el('button', { id: 'ai-allon', onclick: aiAllOn }, 'Turn everything on'), el('button', { id: 'ai-alloff', onclick: async () => { if (await send('aiall 0')) toast('Everything is off'); } }, 'Turn everything off')),
     el('p', { className: 'dim', id: 'ai-sure', hidden: true, style: 'color:#f0b45a;margin:0 2px' }, 'Everything means they can see your screen, and click and type without asking first. Press again if that is fine.'),
-    AI_GROUPS.map(([title, bits]) => [el('h4', {}, title), el('div', { className: 'card list' }, AI_SW.filter(x => bits.includes(x[0])).sort((x, y) => bits.indexOf(x[0]) - bits.indexOf(y[0])).map(([bit, name, text]) => el('div', { className: 'setting' }, el('span', {}, name, el('small', {}, text)),
+    aiGroups().map(([title, bits]) => [el('h4', {}, title), el('div', { className: 'card list' }, AI_SW.filter(x => bits.includes(x[0])).sort((x, y) => bits.indexOf(x[0]) - bits.indexOf(y[0])).map(([bit, name, text]) => el('div', { className: 'setting' }, el('span', {}, name, el('small', {}, text)),
       el('button', { className: 'switch', role: 'switch', 'aria-label': name, 'data-bit': bit, onclick: () => send('aisw ' + bit) }))))]).flat(),
-    el('div', { className: 'card list' }, el('div', { className: 'setting' }, el('span', {}, 'Memory files', el('small', {}, 'Everyone has two text files that only they see: treymemory.txt is what Trey wrote down, treychat.txt is what you two said.')),
-      el('div', { className: 'row', style: 'flex:none' }, !window.cwAndroid && el('button', { onclick: () => send('aifolder') }, 'Open folder'),
+    el('div', { className: 'card list' }, el('div', { className: 'setting' }, el('span', {}, 'Memory files', el('small', {}, (S.ai.web ? 'What everyone wrote down and what you two said, kept in this browser.' : 'Everyone has two text files that only they see: treymemory.txt is what Trey wrote down, treychat.txt is what you two said.'))),
+      el('div', { className: 'row', style: 'flex:none' }, !window.cwAndroid && !S.ai.web && el('button', { onclick: () => send('aifolder') }, 'Open folder'),
         el('button', { onclick: async e => { const b = e.currentTarget; if (b.dataset.sure) { delete b.dataset.sure; b.textContent = 'Forget all'; if (await send('aiforget')) toast('They forgot everything.'); } else { b.dataset.sure = 1; b.textContent = 'Really? All of them forget'; setTimeout(() => { delete b.dataset.sure; b.textContent = 'Forget all'; }, 5000); } } }, 'Forget all')))),
     el('p', { className: 'dim', id: 'ai-caps' }),
-    el('p', { className: 'dim' }, 'What you say, and what the switches above allow, goes to the API address you put in and nowhere else. The key stays on this device.'));
+    el('p', { className: 'dim' }, S.ai.web ? 'AI services do not answer web pages directly, so what you say and your key go through the proxy proxi.on.websim.com to the API address you put in. The key is kept in this browser, for this website.' : 'What you say, and what the switches above allow, goes to the API address you put in and nowhere else. The key stays on this device.'));
   box.querySelector('.arrow').outerHTML = '<svg viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></svg>';
   setTimeout(() => aiSync(true));
   return box;
@@ -398,14 +401,14 @@ function aiSync(fields) {
   $('#ai-note').textContent = a.note || (a.key ? 'Key saved.' : 'Put in a key, or get a free one with the button above.');
   document.querySelectorAll('#ai .switch').forEach(b => { const on = !!(a.sw & b.dataset.bit) !== (b.dataset.bit === '16');       /* the engine's 16 is "ask first" */
     b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
-  const on = AI_SW.filter(([bit]) => !!(a.sw & bit) !== (bit === 16)).length;
+  const on = aiSw().filter(([bit]) => !!(a.sw & bit) !== (bit === 16)).length;
   $('#ai-dot').style.background = a.key ? 'var(--live)' : '#e8a33d';
   $('#ai-stand').textContent = a.key ? 'Your pets can think' : 'One thing is missing: a key';
-  $('#ai-count').textContent = a.key ? on + ' of ' + AI_SW.length + ' switches are on. ' + (window.cwAndroid ? 'Press and hold' : 'Right-click') + ' a pet and pick Talk to.' : 'It is free. The guide below shows where to get one.';
+  $('#ai-count').textContent = a.key ? on + ' of ' + aiSw().length + ' switches are on. ' + (window.cwAndroid ? 'Press and hold' : 'Right-click') + ' a pet and pick Talk to.' : 'It is free. The guide below shows where to get one.';
   $('#ai-how').style.display = a.key ? '' : 'none'; $('#ai-free').style.display = a.key ? 'none' : '';
-  $('#ai-allon').disabled = on === AI_SW.length; $('#ai-alloff').disabled = !on;
+  $('#ai-allon').disabled = on === aiSw().length; $('#ai-alloff').disabled = !on;
   aiMissing();
-  $('#ai-caps').textContent = a.caps & 4 ? (a.caps & 2 ? '' : 'Pets cannot read window content here' + (window.cwAndroid ? ' yet: allow Accessibility in Permissions.' : ': the accessibility service (at-spi) is not installed.'))
+  $('#ai-caps').textContent = a.web ? 'Seeing windows, pressing buttons and typing only work in the app for Windows, Mac, Linux and Android.' : a.caps & 4 ? (a.caps & 2 ? '' : 'Pets cannot read window content here' + (window.cwAndroid ? ' yet: allow Accessibility in Permissions.' : ': the accessibility service (at-spi) is not installed.'))
     : window.cwAndroid ? 'To see and press things they need Accessibility: allow it in Permissions.' : S.mac ? 'To see and press things they need Accessibility: allow it in Permissions.' : 'On Wayland no program may look at or press things in other windows, so here they can only talk. Log in with an X11 session to use the rest.';
 }
 

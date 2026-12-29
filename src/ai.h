@@ -369,7 +369,11 @@ static void ai_ask(void)
     if ((g_ai.sw & AI_MEMORY) && !g_ai.chatter) ui_add(&s, "You have a notebook of your own, a file only you can see. All of it is shown to you every time, so it is how you remember things for good. Actions for it: {\"do\":\"memory\",\"add\":\"one short line\"}, {\"do\":\"memory\",\"replace\":\"exact old words\",\"with\":\"new words\"} (\"with\":\"\" takes them out). "
         "Whenever the user tells you something worth keeping (their name, what they like, plans, promises, jokes you share) or asks you to remember it, write it down right then, without announcing it. Correct what is no longer true. Never write what only stands on the screen, no passwords, and nothing that is in there already.\n");
 #ifdef __ANDROID__
+#ifdef __EMSCRIPTEN__
+    if (!g_ai.chatter) ui_add(&s, "You live on a web page in the browser. You cannot see the screen or press anything here. If asked to, say that this only works in the Clockwise app for Windows, Mac, Linux and Android.\n");
+#else
     if (!g_ai.chatter && !(plat_ai_caps() & AIC_ACT)) ui_add(&s, "You cannot see the screen or press anything: this phone or tablet does not allow it yet. If asked to, say that Accessibility has to be allowed first: open the Clockwise app, Permissions, Accessibility.\n"); else
+#endif
 #endif
     if (!(see & 4)) ui_add(&s, "You cannot click or type on the computer right now. If asked to, say the user can switch on \"Pets can do things for you\" in the Pet AI tab.\n");
     if (!g_ai.chatter && !(see & 8) && (plat_ai_caps() & AIC_SEE)) ui_add(&s, "You cannot look at a picture of the screen. If asked how something looks, say the user can switch on \"Pets can look at the screen\" in the Pet AI tab.\n");
@@ -1072,6 +1076,9 @@ static void ai_state(UiStr *u)
     ai_load();
     size_t k = strlen(g_ai.key);
     ui_add(u, "\"ai\":{\"sw\":%d,\"caps\":%d,\"phase\":%d,\"who\":%d,\"url\":", g_ai.sw, plat_ai_caps(), g_ai.chatter ? 0 : g_ai.phase, g_ai.who); ui_u8str(u, g_ai.url);
+#ifdef __EMSCRIPTEN__
+    ui_add(u, ",\"web\":1");
+#endif
     ui_add(u, ",\"model\":"); ui_u8str(u, g_ai.model);
     ui_add(u, ",\"key\":\"%s\",\"note\":", k > 8 ? g_ai.key + k - 4 : k ? "set" : ""); ui_u8str(u, g_ai.note);       /* never the key itself */
     ui_add(u, "},");

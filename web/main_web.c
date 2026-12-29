@@ -16,6 +16,9 @@ typedef unsigned long Window;
 #define CW_CURSOR_GRAB 1      /* friends may leap onto the pointer and swing from it ... */
 #define CW_NO_CARRY 1         /* ... but a page cannot move the real pointer, so they never run off with it */
 #define CW_ROPE 1             /* tie friends to the pointer with a rope */
+#define CW_AI 1               /* they can talk; a page cannot see or press anything outside of it */
+#define CW_NO_UPDATES 1
+#define CW_MEM_STORE 1        /* their memory is in the localStorage */
 #include "core.h"
 #include "ui.h"
 
@@ -492,6 +495,8 @@ static Menu *build_menu(Pet *p)
         LABEL(m, CHARS[p->who].name);
         SEP(m);
         if (p->nwounds) { swprintf(buf, 128, L"Patch up %ls", CHARS[p->who].name); ITEM(m, buf, IDM_PATCH, 0); }
+        { wchar_t tb[128]; swprintf(tb, 128, L"Talk to %ls...", CHARS[p->who].name); ITEM(m, tb, IDM_TALKTO, 0); }
+        if (ai_busy()) ITEM(m, L"Stop what you're doing", IDM_AISTOP, 0);
         ITEM(m, L"Say something", IDM_SAY, 0);
         ITEM(m, L"Wave", IDM_WAVE, 0);
         ITEM(m, L"Sit down", IDM_SIT, 0);
@@ -583,6 +588,32 @@ static void show_menu(Pet *p, int x, int y)
 static int g_bq[WHO_COUNT], g_bq_n, g_bq_anchor, g_bq_t;              /* friends still waiting to be brought out */
 static int plat_custom_file(int slot, char *path, int cap) { (void)slot; (void)path; (void)cap; return 0; }   /* cw_host.js keeps them */
 EM_JS(void, js_studio, (void), { window.cwOpenMenu(); });
+/* ------------------------------------------------------------------ Pet AI: requests go through the proxy in cw_host.js */
+EM_JS(void, js_http, (int tag, const char *url, const char *key, const char *body), { Module.cw.http(tag, Module.UTF8ToString(url), key ? Module.UTF8ToString(key) : '', body ? Module.UTF8ToString(body) : null); });
+EM_JS(void, js_talk, (int who, const char *name), { Module.cw.talk(who, Module.UTF8ToString(name)); });
+EM_JS(void, js_open, (const char *url), { window.open(Module.UTF8ToString(url), '_blank', 'noopener'); });
+EM_JS(int, js_mem_save, (const char *name, const char *s, int add), { return Module.cw.memSave(Module.UTF8ToString(name), Module.UTF8ToString(s), add); });
+EM_JS(char *, js_mem_load, (const char *name), { return Module.cw.memLoad(Module.UTF8ToString(name)); });
+static char *plat_mem_load(const char *name) { return js_mem_load(name); }
+static int plat_mem_save(const char *name, const char *s, int add) { return js_mem_save(name, s, add); }
+static void plat_http(int tag, const char *url, const char *key, const char *body) { js_http(tag, url, key, body); }
+static int plat_ai_caps(void) { return 0; }
+static void plat_ai_look(int content) { (void)content; ai_seen(""); }
+static void plat_ai_shot(void) { ai_shot(NULL, 0, 0, 0, 0, 0, 0); }
+static void plat_ai_click(int i, int x, int y) { (void)i; (void)x; (void)y; }
+static int plat_ai_pen(int how, int x, int y) { (void)how; (void)x; (void)y; return 0; }
+static void plat_ai_type(const char *t) { (void)t; }
+static void plat_ai_front(int i, const char *name) { (void)i; (void)name; }
+static void plat_ai_key(const char *k) { (void)k; }
+static void plat_ai_talk(Pet *p) { char n[80]; wc2u8(CHARS[p->who].name, n, sizeof n); js_talk(p->who, n); }
+static void plat_ai_confirm(const char *plan) { (void)plan; }            /* nothing here has to be asked about */
+static void plat_ai_settings(void) { js_studio(); }
+static void plat_open_url(const char *url) { js_open(url); }
+static void plat_notify(const char *title, const char *text) { (void)title; (void)text; }
+static int plat_update(const char *url) { (void)url; return 0; }
+EMSCRIPTEN_KEEPALIVE void cw_http_answer(int tag, int status, const char *text) { cw_http_done(tag, status, text); }
+EMSCRIPTEN_KEEPALIVE void cw_talked(int who, const char *text) { ai_talk(who, text); }
+EMSCRIPTEN_KEEPALIVE int cw_box_at(int who, int w, int h, int *xy) { return ai_box_at(who, w, h, &xy[0], &xy[1]); }
 /* the settings and character creator window (web/cw_host.js shows it); the answer is freed by the caller */
 EMSCRIPTEN_KEEPALIVE char *cw_ui(const char *req) { return cw_ui_call(req); }
 
@@ -597,6 +628,8 @@ EMSCRIPTEN_KEEPALIVE void cw_menu_cmd(int who, int cmd)
     }
     if (cmd == IDM_CUSTOM_LOAD) { if (p) js_pick_image(who); return; }
     if (cmd == IDM_STUDIO) { js_studio(); return; }
+    if (cmd == IDM_TALKTO) { if (p) ai_menu_talk(p); return; }
+    if (cmd == IDM_AISTOP) { ai_request("aistop", ""); return; }
     if (cmd == IDM_WEB_CLIMB || cmd == IDM_WEB_DROP) {
         if (p && !try_climb_wall(p, cmd == IDM_WEB_CLIMB ? 1 : 2)) say(p, cmd == IDM_WEB_CLIMB ? L"nothing to climb here" : L"i need to be on top of something tall", 70);
         return;

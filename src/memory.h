@@ -20,6 +20,22 @@ static int mem_path(int who, const char *what, char *path, int cap)       /* wha
     else snprintf(cut + 1, (size_t)(cap - (cut + 1 - path)), "%s%s.txt", n, what);
     return 1;
 }
+#ifdef CW_MEM_STORE
+/* no files here (a web page): the front end keeps the texts under these names, and only the end of a long conversation */
+static void wc2u8(const wchar_t *s, char *o, int cap);
+static char *plat_mem_load(const char *name);                             /* free it; NULL: nothing there */
+static int plat_mem_save(const char *name, const char *s, int add);
+static int mem_name(int who, const char *what, char *n, int cap) { char nm[80]; if (!CHARS[who].name) return 0; if (who >= WHO_CUSTOM0) snprintf(nm, sizeof nm, "custom%d", who - WHO_CUSTOM0 + 1); else wc2u8(CHARS[who].name, nm, sizeof nm); snprintf(n, (size_t)cap, "%s-%s", nm, what); return 1; }
+static char *mem_read(int who, const char *what, long most)
+{
+    char n[100], *s = mem_name(who, what, n, sizeof n) ? plat_mem_load(n) : NULL;
+    if (!s) return (char *)calloc(1, 1);
+    size_t l = strlen(s);
+    if ((long)l > most) { memmove(s, s + l - (size_t)most, (size_t)most + 1); char *e = strchr(s, '\n'); if (e) memmove(s, e + 1, strlen(e + 1) + 1); }       /* not half a line */
+    return s;
+}
+static int mem_write(int who, const char *what, const char *mode, const char *s) { char n[100]; return mem_name(who, what, n, sizeof n) && plat_mem_save(n, s, mode[0] == 'a'); }
+#else
 static char *mem_read(int who, const char *what, long most)               /* the end of the file, at most that many bytes; free it */
 {
     char path[600]; FILE *f = mem_path(who, what, path, sizeof path) ? plat_fopen(path, "rb") : NULL;
@@ -42,6 +58,7 @@ static int mem_write(int who, const char *what, const char *mode, const char *s)
     size_t n = strlen(s); int ok = fwrite(s, 1, n, f) == n;
     return !fclose(f) && ok;
 }
+#endif
 static void mem_said(int who, int me, const char *t)     /* one line of the conversation */
 {
     char l[1100], d[20]; time_t now = time(NULL); struct tm *tm = localtime(&now);
@@ -89,6 +106,10 @@ static const char *mem_edit(int who, JsV a)              /* the action; NULL = d
     free(s); free(o.s);
     return err;
 }
+#ifdef CW_MEM_STORE
+static void mem_forget(void) { for (int i = 0; i < WHO_COUNT; i++) { mem_write(i, "memory", "wb", ""); mem_write(i, "chat", "wb", ""); } }
+static void mem_folder(void) {}
+#else
 static void mem_forget(void) { for (int i = 0; i < WHO_COUNT; i++) { char p[600]; for (int k = 0; k < 2; k++) if (mem_path(i, k ? "chat" : "memory", p, sizeof p)) { FILE *f = plat_fopen(p, "rb"); if (f) { fclose(f); mem_write(i, k ? "chat" : "memory", "wb", ""); } } } }
 static void mem_folder(void)
 {
@@ -103,3 +124,4 @@ static void mem_folder(void)
     plat_open_url(p);
 #endif
 }
+#endif

@@ -339,21 +339,7 @@ jobs:
           Clockwise is by Cici. This is a mod by Trey6383, with more by PrinceSingus.
 
           **New in this version**
-          - Four new friends: Sarah, Bread, who is looking for robux, S Button, who does not know what it does, and Websim Bot, who throws rainbow swirls
-          - Mods: put small Lua files in the new mods folder (Settings, Mods) to teach your friends new moves, games, menu lines and AI skills. The README in the folder shows how, and there are four examples to try
-          - Pet AI: friends can use their special moves when you ask, also on several others one after another. Try "shoot everyone" with Circuit or "take somebody flying" with Kai
-          - Rock now praises Sayori from DDLC just as much as RockOS
-          - Knife: a new weapon next to the guns, and friends now react to where they are hit. They stumble back, hold the spot, limp, sit down, run from you or get comforted
-          - Mac: the download is a `.dmg` now, with Applications to drag it onto
-          - Pet AI has a tidier page, with buttons to turn everything on or off at once. The settings window opens bigger
-          - Windows: friends on a rope no longer flicker while they swing
-          - Trey juggles mangos, has a lot more to say, and really wants Brandon to follow him on GitHub. Everybody has more lines for when they are alone
-          - Mac: a Permissions page with everything macOS wants to be asked for
-          - Windows 7 and 8 work again. The settings open in your browser there
-          - Android: clear steps for letting pets see your screen and press things, and a card that says what is still missing
-          - Fixed a crash: asking a friend to click or draw while Clockwise was not on screen
-          - Android: fixed a pet sometimes tapping itself instead of the button it stands in front of
-          - Fixed: double-clicking Update or Restart now opened the installer or the download page twice
+          - The web version has Pet AI: right-click a friend (or hold a finger on them) and pick Talk to. Put your key in under Pet AI. Requests go through the proxy proxi.on.websim.com, because AI services do not answer web pages directly
 
           **Downloads** (under Assets below)
           - Windows: `windows-x64.zip`

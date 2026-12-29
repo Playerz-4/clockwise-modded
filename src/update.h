@@ -23,7 +23,7 @@ static int up_newer(const char *a, const char *b)
 }
 static void up_state(UiStr *u)
 {
-#ifdef CW_AI
+#if defined CW_AI && !defined CW_NO_UPDATES
     ui_add(u, "\"up\":{\"version\":\"%s\",\"latest\":\"%s\",\"st\":%d,\"ago\":%d,\"notify\":%d},", up_version(), g_up.tag, g_up.st,
            g_up.at ? (int)(time(NULL) - g_up.at) : -1, ini_get(L"General", L"update_notify", 1));
 #else
@@ -73,6 +73,9 @@ static void up_open(const char *url)               /* a double click opens one p
 }
 static const char *up_request(const char *req)
 {
+#ifdef CW_NO_UPDATES                 /* a web page is always the newest */
+    if (1) return "not here";
+#endif
     if (!strncmp(req, "upcheck", 7)) up_check(5);
     else if (!strncmp(req, "upfocus", 7)) up_check(60);          /* GitHub allows 60 questions an hour */
     else if (!strncmp(req, "upnotify", 8)) ini_put(L"General", L"update_notify", !ini_get(L"General", L"update_notify", 1));
