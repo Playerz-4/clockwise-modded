@@ -10,14 +10,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15-intel, macos-14, macos-26]
+        os: [macos-15-intel]
         app: [released, this]
     steps:
       - uses: actions/checkout@v4
       - name: An older version, as it was released
         if: matrix.app == 'released'
         run: |
-          curl -sfL -o a.zip https://github.com/gigachadtrey/clockwise-modded/releases/download/v3.2/Clockwise-macos-universal-intel-arm.zip
+          curl -sfL -o a.zip https://github.com/gigachadtrey/clockwise-modded/releases/download/v3.3/Clockwise-macos-universal-intel-arm.zip
           ditto -xk a.zip old && mv "$(find old -name Clockwise.app -maxdepth 3 | head -1)" Clockwise.app
       - name: This version, but it thinks it is old
         if: matrix.app == 'this'

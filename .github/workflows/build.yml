@@ -119,12 +119,14 @@ jobs:
           cc -O2 -w -DCW_CURSOR_GRAB -DCW_BIG_CANVAS -Isrc tests/rope_test.c $R -o rope_big &
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -DCW_AI -DCW_MODS -DCW_CURSOR_GRAB -Isrc tests/mods_test.c src/lua_all.c $R -o mtest &
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -Isrc tests/clockchar_test.c $R -o cchar &
+          cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -DCW_AI -DCW_CURSOR_GRAB -Isrc tests/wait_test.c $R -o waits &
           wait
           ./props > props.log || { grep -a "CUT\|could not" props.log; exit 1; }
           seq 0 10 | xargs -P 4 -I{} sh -c './special "" 1 1 {} > special{}.log' || { grep -ahE '^seed|WRONG|bad|rror' special*.log; exit 1; }
           ./rope_small > rope_small.log && ./rope_big > rope_big.log && cmp rope_small.log rope_big.log
           ./tilt 1 > tilt.log || { grep -a FAIL -A6 tilt.log; exit 1; }
           ./cchar 30
+          ASAN_OPTIONS=detect_leaks=0 ./waits > waits.log || { grep -a 'asked\|gave' waits.log; exit 1; }
           mkdir modtmp && ASAN_OPTIONS=detect_leaks=0 ./mtest modtmp 1 10 > mods.log || { grep -a -v '^\[' mods.log; exit 1; }
           rm -r modtmp
       - name: Build
@@ -339,7 +341,9 @@ jobs:
           Clockwise is by Cici. This is a mod by Trey6383, with more by PrinceSingus.
 
           **New in this version**
-          - The web version has Pet AI: right-click a friend (or hold a finger on them) and pick Talk to. Put your key in under Pet AI. Requests go through the proxy proxi.on.websim.com, because AI services do not answer web pages directly
+          - Updates: the page shows what is new in the latest version, and a progress bar with the percentage while it downloads
+          - Pet AI: friends no longer give up when something has to load first. They wait, look at the screen again and go on, for example to play the video you asked for
+          - Mac: Restart now after an update opens Clockwise again. Before, it sometimes only closed
 
           **Downloads** (under Assets below)
           - Windows: `windows-x64.zip`. Unzip it and run `Clockwise.exe`

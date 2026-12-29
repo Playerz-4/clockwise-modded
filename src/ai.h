@@ -146,6 +146,7 @@ static const char *ai_request(const char *req, const char *body) { (void)req; (v
 #else
 static const char *const AI_KEYS[] = { "enter", "tab", "escape", "backspace", "space", "up", "down", "left", "right", "pageup", "pagedown" };
 enum { AP_IDLE, AP_LOOK, AP_WAIT, AP_CONFIRM, AP_DO };
+enum { AI_STEPS = 14 };             /* how often one request may look at the screen and go on */
 enum { AA_CLICK, AA_TYPE, AA_KEY, AA_DRAW, AA_WINDOW, AA_WAVE, AA_SIT, AA_JUMP, AA_TRICK, AA_FOLLOW, AA_WALK, AA_WAIT, AA_STACK, AA_HUG, AA_TAG, AA_SPECIAL, AA_COUNT };
 static const char *const AA_NAME[] = { "click", "type", "key", "draw", "window", "wave", "sit", "jump", "trick", "follow", "walk", "wait", "stack", "hug", "tag", "special" };
 enum { TM_SOLO, TM_STACK, TM_BOOST, TM_RELAY, TM_ALL };
@@ -343,7 +344,8 @@ static void ai_ask(void)
                    "0,0 is the top left and 100,100 the bottom right of a square on its canvas, which is found for you. A line is x,y,x,y,... joined up, a circle is x,y,radius. The whole picture goes in one draw, up to 40 lines. "
                    "Pick a tool or colour first only if the user wants a certain one. Draw your first idea, a quick doodle: do not work it out at length.\n"
                    "Several clicks can be planned at once with exact timing: {\"do\":\"click\",\"x\":120,\"y\":340,\"after\":0.5} clicks that place on the screen half a second after the action before it. "
-                   "\"after\" also works with target, type and key; \"times\":10 repeats a click that often, \"after\" seconds apart; {\"do\":\"wait\",\"after\":2} only waits. Up to 40 actions. ");
+                   "\"after\" also works with target, type and key; \"times\":10 repeats a click that often, \"after\" seconds apart; {\"do\":\"wait\",\"after\":2} only waits. Up to 40 actions. "
+                   "If a page or an app still has to load, end with {\"do\":\"wait\",\"after\":3} and \"done\":false: then you see the screen again and go on. The job is only done when all of it happened, for example when the video is playing. ");
         ui_add(&s, "Put everything you already know into one plan instead of asking to see the screen again. Leave \"after\" out unless timing matters.\n"
                    "Use these only for what the user asked for. After your actions you are shown the screen again: set \"done\" to false if there is more to do then, and true when the job is finished or cannot be done (say why). "
                    "Never invent an ID. If what you need is not in the list, say so. Do not close or minimize windows, and do not buy, send, post or delete anything unless the user asked for exactly that.\n");
@@ -408,7 +410,7 @@ static void ai_ask(void)
         ui_add(&s, "(\"You\" in that part is them.) Each of you keeps to your own way of talking. Answer with {\"talk\":[\"...\",\"...\"]} instead: 4 to 6 short lines, at most 12 words each, you first and then taking turns. Be funny, about your lives on the desktop or what is on the screen.");
     } else if (g_ai.chatter) ui_add(&s, "Nobody said anything. Make one short remark of your own, about the screen if you can see it. No actions on the computer.");
     else if (g_ai.step) {
-        if (g_ai.did[0]) { ui_add(&s, "What you did so far:\n"); ui_raw(&s, g_ai.did, strlen(g_ai.did)); ui_add(&s, "These are done, whether or not the screen looks different: never do the same thing again. If that was all the user asked for, answer with no actions and \"done\":true.\n"); }
+        if (g_ai.did[0]) { ui_add(&s, "What you did so far:\n"); ui_raw(&s, g_ai.did, strlen(g_ai.did)); ui_add(&s, "These are done, whether or not the screen looks different: never do the same thing again (only waiting may be repeated). If that was all the user asked for, answer with no actions and \"done\":true.\n"); }
         ui_add(&s, "This is the screen now. Go on with the user's request: "); ui_raw(&s, g_ai.task, strlen(g_ai.task));
     }
     else { ui_add(&s, "The user says: "); ui_raw(&s, g_ai.task, strlen(g_ai.task)); }
@@ -673,7 +675,11 @@ static void ai_answer(int round, int status, const char *text)
         if (kind <= AA_WINDOW) g_ai.screened = 1;
         g_ai.nact++;
     }
-    if (!g_ai.nact) { if (g_ai.again && ++g_ai.step < 8) ai_start(); else ai_end(); return; }
+    if (can && !g_ai.chatter && !g_ai.again) {          /* waiting for something (a page that loads) is not the end: look at the screen again afterwards */
+        if (!g_ai.nact && !g_ai.done) { memset(&g_ai.act[0], 0, sizeof g_ai.act[0]); g_ai.act[0].kind = AA_WAIT; g_ai.act[0].el = -1; g_ai.act[0].after = 2500; g_ai.act[0].times = 1; g_ai.nact = 1; }
+        if (g_ai.nact && g_ai.act[g_ai.nact - 1].kind == AA_WAIT) g_ai.again = 1;
+    }
+    if (!g_ai.nact) { if (g_ai.again && ++g_ai.step < AI_STEPS) ai_start(); else ai_end(); return; }
     if (g_ai.look && g_ai.nact == 1 && g_ai.act[0].kind == AA_CLICK && g_ai.act[0].el < 0) {
         int x = g_ai.act[0].x, y = g_ai.act[0].y, was = 0;
         for (int i = 0; i < g_ai.nhit; i++) if (abs(x - g_ai.hit[i].x) < 40 && abs(y - g_ai.hit[i].y) < 24) was = 1;
@@ -952,7 +958,8 @@ static void ai_do(void)
     if (p->pressed || p->dragging) { ai_let_go(); if (g_ai.screened) { ai_logged(0, p->who, "(stopped: you picked them up)"); ai_end(); } return; }       /* picking him up is the emergency stop */
     if (g_ai.at >= g_ai.nact) {
         g_ai.last_el = -1;
-        if ((!g_ai.again && (g_ai.done || !g_ai.screened)) || ++g_ai.step >= 8) { ai_end(); return; }
+        if ((!g_ai.again && (g_ai.done || !g_ai.screened))) { ai_end(); return; }
+        if (++g_ai.step >= AI_STEPS) { ai_say(p, "That took me too many steps. Ask me again and I'll go on!"); ai_end(); return; }
         UiStr q = { NULL, 0, 0 }; ai_plan(&q);
         if (q.n) { size_t n = strlen(g_ai.did); if (n + q.n + 2 < sizeof g_ai.did) snprintf(g_ai.did + n, sizeof g_ai.did - n, "%s\n", q.s); }
         free(q.s);
