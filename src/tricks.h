@@ -78,7 +78,7 @@ static void hop_tick(Pet *p)
 }
 
 /* ---- Yottsu: grab somebody, whirl them round overhead until you both take off */
-#define UQ_ROTOR 37
+#define UQ_ROTOR (UQ_WINGS + 1)
 static struct { int on, who, v, t, close_by, wait; double th, om, x, y; } g_heli;
 static int start_heli(Pet *p)
 {

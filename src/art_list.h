@@ -30,4 +30,5 @@
     X(25, CRYOGEN, "res/art/cryogen.bin", 1527524, 968838) \
     X(26, OCTAGON, "res/art/octagon.bin", 1428999, 949494) \
     X(27, NORMALGUY, "res/art/normalguy.bin", 613232, 477266) \
-    X(28, GURT, "res/art/gurt.bin", 1720659, 974862)
+    X(28, GURT, "res/art/gurt.bin", 1720659, 974862) \
+    X(29, SKULLDUDE, "res/art/skulldude.bin", 1907611, 1090958)

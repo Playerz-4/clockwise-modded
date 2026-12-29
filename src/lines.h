@@ -1232,7 +1232,7 @@ static const wchar_t *SG_PATCH[] = { L"thanks", L"ok better", L"patched", L"good
 
 /* ============================================================ conversations
  * a starts, b answers; `who` says who speaks each line ('a' or 'b'). Any pair can also be started by b (roles swap). */
-enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_JASON, WHO_SETH, WHO_MACE, WHO_AFFECTION, WHO_ELENA, WHO_PINK, WHO_PLUM, WHO_SEBITA, WHO_BAD, WHO_COCO, WHO_AIDEN, WHO_CRYOGEN, WHO_OCTAGON, WHO_NORMAL, WHO_GURT, WHO_CUSTOM0,
+enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_JASON, WHO_SETH, WHO_MACE, WHO_AFFECTION, WHO_ELENA, WHO_PINK, WHO_PLUM, WHO_SEBITA, WHO_BAD, WHO_COCO, WHO_AIDEN, WHO_CRYOGEN, WHO_OCTAGON, WHO_NORMAL, WHO_GURT, WHO_SKULL, WHO_CUSTOM0,
        WHO_COUNT = WHO_CUSTOM0 + CW_CUSTOM };      /* the last ones are the user's own characters (custom.h) */
 typedef struct { int a, b; const char *who; const wchar_t *l[6]; } Convo;
 
@@ -1522,6 +1522,11 @@ static const Convo CONVOS[] = {
     { WHO_GURT, WHO_PINK, "abab", { L"another cat 🥶👌", L"5 vbucks to talk to me", L"wtf bro", L"ok 3 vbucks 😿" } },
     { WHO_GURT, WHO_CRYOGEN, "aba", { L"Is that true", L"I haven't said anything", L"Are you sure" } },
     { WHO_GURT, WHO_NORMAL, "aba", { L"what's on tv", L"RTP1 btw", L"is that the south park channel" } },
+    { WHO_SKULL, WHO_GURT, "abab", { L"ill eat your soul", L"Are you sure", L"yes", L"does it work on Android🥶👌" } },
+    { WHO_SKULL, WHO_NORMAL, "abab", { L"ill eat your soul", L"i have a normal amount of soul btw", L"perfect. one portion", L"thats not normal" } },
+    { WHO_SKULL, WHO_BURRITO, "aba", { L"is there a soul in you", L"burrito!", L"ill take the burrito" } },
+    { WHO_SKULL, WHO_CRYOGEN, "abab", { L"your soul is frozen", L"Ok buddy", L"thats ok. ill have it as ice cream", L"you're banned" } },
+    { WHO_SKULL, WHO_CLOCKWISE, "aba", { L"ill eat your soul", L"o,kay. i w,asn't us,ing it", L"thats so sad. keep it" } },
     { WHO_PINK, WHO_CICI, "aba", { L"Cat ears vs fox ears GO 😼", L"fox wins!! :3", L"Rigged 😭😭" } },
 };
 /* Burrito character lines - added for CHAR_LINES(BU) expansion */
@@ -2128,6 +2133,38 @@ static const wchar_t *GU_MOURN[] = { L"oh my god bro 💀", L"wake up it's on �
 static const wchar_t *GU_REVIVE[] = { L"back like it's next episode 👌", L"yo ✌️" };
 static const wchar_t *GU_PATCH[] = { L"ty 👌", L"good as new 🥶" };
 
+/* ============================================================ Skull Dude: antlers full of candy corn, wants your soul, is rather nice about it */
+static const wchar_t *SD_IDLE[] = { L"ill eat your souls", L"im so hungry. for souls", L"your soul smells like candy corn", L"halloween is every day if you try", L"do you have any spare souls", L"boo", L"i had a soul for breakfast", L"dont touch the antlers they are full of snacks", L"my robe is on fire. its fine", L"one soul please", L"i can see your soul from here. its cute", L"trick or treat. i pick soul", L"the hands are red from strawberry jam. promise", L"skeletons are just people who are done", L"mmm souls", L"candy corn is good and i will fight about it", L"what flavor is your soul", L"i eat souls but i also like soup" };
+static const wchar_t *SD_CLICK[] = { L"was that your soul", L"boo", L"what", L"yes, snack?" };
+static const wchar_t *SD_DRAG[] = { L"careful with the antlers", L"ill eat your soul for this", L"put me down snack", L"the candy is falling off" };
+static const wchar_t *SD_THROWN[] = { L"MY CANDY CORN", L"ILL EAT YOUR SOUUUUL", L"AAAA SPOOKY" };
+static const wchar_t *SD_LAND[] = { L"ow my skull", L"rattle", L"landed on my antler" };
+static const wchar_t *SD_GETUP[] = { L"you cant kill whats already a skull", L"im up. still hungry" };
+static const wchar_t *SD_WAKE[] = { L"i rise", L"i dreamed about souls" };
+static const wchar_t *SD_PET[] = { L"ok you can keep your soul", L"hehe. spooky", L"nobody pets the skull usually" };
+static const wchar_t *SD_WAVE[] = { L"hi soul", L"boo", L"hello snack" };
+static const wchar_t *SD_HI[] = { L"ill eat your souls", L"the skull dude is here", L"boo. hi" };
+static const wchar_t *SD_BYE[] = { L"ill be back for your soul", L"bye snack" };
+static const wchar_t *SD_ZZZ[] = { L"zzz... souls...", L"zzz... candy corn..." };
+static const wchar_t *SD_WINDOW[] = { L"i haunt this window now", L"good view of all the souls" };
+static const wchar_t *SD_RIDE[] = { L"a ghost train", L"spooky ride" };
+static const wchar_t *SD_STARE[] = { L"im looking at your soul", L"yes those are candy corn eyes" };
+static const wchar_t *SD_HOP[] = { L"rattle", L"boo" };
+static const wchar_t *SD_MORNING[] = { L"ugh. the sun", L"a breakfast soul please" };
+static const wchar_t *SD_NIGHT[] = { L"finally. its dark", L"this is my time" };
+static const wchar_t *SD_COMFORT[] = { L"is your soul still in there", L"have a candy corn" };
+static const wchar_t *SD_TAG[] = { L"got your soul", L"tag. run snack" };
+static const wchar_t *SD_CATCH[] = { L"caught a soul" };
+static const wchar_t *SD_TAGEND[] = { L"i worked up an appetite", L"good hunt" };
+static const wchar_t *SD_KNOCK[] = { L"my antlers", L"ill eat your soul first now" };
+static const wchar_t *SD_HUG[] = { L"hug. i wont bite", L"come here snack" };
+static const wchar_t *SD_HUGBACK[] = { L"oh. warm soul", L"this is not very spooky" };
+static const wchar_t *SD_SHOT[] = { L"im already dead dude", L"who eats MY soul now" };
+static const wchar_t *SD_SCARED[] = { L"NOT THE ANTLERS", L"IM THE SCARY ONE HERE" };
+static const wchar_t *SD_MOURN[] = { L"i didnt eat that one i swear", L"...can i have the soul" };
+static const wchar_t *SD_REVIVE[] = { L"i rise again", L"death was boring" };
+static const wchar_t *SD_PATCH[] = { L"thanks snack", L"good as dead" };
+
 /* what someone shouts when you throw a family member: REACT[watcher][thrown];
    what they cry out when someone goes down: DOWN[watcher][victim] */
 static const wchar_t *REACT[WHO_COUNT][WHO_COUNT] = {
@@ -2209,5 +2246,6 @@ static const wchar_t *const LONELY[WHO_COUNT][4] = {
     /* cryogen    */ { L"Hi guys? ...guys?", L"it's kinda cold in here. oh wait that's me", L"bring someone or you're banned", L"talking to myself atp =3" },
     /* octagon    */ { L"hi. hi? hi.", L"no other shapes detected", L"network: 1 device", L"running a vm of a friend" },
     /* normal guy */ { L"nobody is here btw", L"Loneliness is an unpleasant emotional response.", L"its a normal amount of quiet", L"i will edit an article about it" },
-    /* gurt       */ { L"nobody to watch it with 😔", L"yo? anyone", L"it's just me and the reruns ✌️", L"ts is so lonely 💀" }
+    /* gurt       */ { L"nobody to watch it with 😔", L"yo? anyone", L"it's just me and the reruns ✌️", L"ts is so lonely 💀" },
+    /* skull dude */ { L"no souls in sight", L"boo. ...nobody to boo", L"im so hungry and nobody is here", L"talking to my candy corn again" }
 };

@@ -65,6 +65,7 @@ enum {
     SET_OCTAGON,
     SET_NORMALGUY,
     SET_GURT,
+    SET_SKULLDUDE,
     SET_PLAYERZ,
     SET_DEW,
     SET_KAI,
