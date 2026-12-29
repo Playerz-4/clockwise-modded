@@ -1171,6 +1171,7 @@ static void pet_mouse_down(int who, int clicks)
     if (g_gun) { g_firing = 1; g_fire_t = 0; g_fire_who = who; fire(); return; }
     if (clicks == 2 && on_ground(p) && !p->rb_on) { pet_hop(p); return; }
     int x, y; pointer_pos(&x, &y);
+    if (g_ai.pen) return;                             /* his own pen */
     p->pressed = 1; p->down_x = x; p->down_y = y;
     if (p->rb_on && (p->st == ST_FALL || p->st == ST_RAGDOLL || p->st == ST_WHANG || p->st == ST_EDGE)) begin_drag(p);   /* caught in mid-air */
 }

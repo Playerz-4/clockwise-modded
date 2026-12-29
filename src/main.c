@@ -1070,6 +1070,7 @@ static LRESULT CALLBACK pet_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         if (p->st == ST_BYE) return 0;
         if (g_gun) { g_firing = 1; g_fire_t = 0; g_fire_wnd = h; SetCapture(h); fire(); return 0; }
         if (msg == WM_LBUTTONDBLCLK && on_ground(p) && !p->rb_on) { pet_hop(p); return 0; }
+        if (g_ai.pen) return 0;                             /* his own pen */
         p->pressed = 1; p->down_x = c.x; p->down_y = c.y;
         SetCapture(h);
         if (p->rb_on && (p->st == ST_FALL || p->st == ST_RAGDOLL || p->st == ST_WHANG || p->st == ST_EDGE)) begin_drag(p);   /* caught in mid-air */

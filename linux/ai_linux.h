@@ -157,15 +157,16 @@ static void plat_ai_look(int content)
         Window w = (Window)ws[i]; char t[300]; long pid = win_card(w, "_NET_WM_PID", XA_CARDINAL);
         if (is_ours(w) || win_is_desktop(w) || win_hidden(w) != shut || (!shut && win_info(w, desk)->skip) || (pid && (pid == getpid() || pid == g_studio_pid))) continue;
         win_title(w, t, sizeof t);
-        if (!t[0] || !strncasecmp(t, "Clockwise settings", 18)) continue;      /* (our settings in a browser) */
+        if (!t[0] || !strncasecmp(t, "Clockwise settings", 18) || !strcmp(t, "Clockwise") || !strncmp(t, "Clockwise - ", 12)) continue;      /* (our settings in a browser) */
         if (!g_target && !shut) g_target = w;
         g_wins[g_nwins++] = w;
         ui_raw(&u, shut ? "M\t" : "W\t", 2); ui_raw(&u, t, strlen(t)); ui_raw(&u, "\n", 1);
     }
     if (ws) XFree(ws);
+    int x0, y0, x1, y1, there = g_target && win_rect(g_target, &x0, &y0, &x1, &y1);
+    if (there) ui_add(&u, "R\t%d\t%d\t%d\t%d\n", x0, y0, x1 - x0, y1 - y0);
     free(g_look_w); g_look_w = u.s;
-    int x0, y0, x1, y1;
-    if (!content || !g_target || !win_rect(g_target, &x0, &y0, &x1, &y1)) { ai_seen(u.s); return; }
+    if (!content || !there) { ai_seen(u.s); return; }
     if ((g_ai.sw & AI_ACT) && !g_ai.chatter && (Window)win_card(root_win, "_NET_ACTIVE_WINDOW", XA_WINDOW) != g_target) activate(g_target);
     char a[6][24], t[300]; win_title(g_target, t, sizeof t);
     snprintf(a[0], 24, "%ld", win_card(g_target, "_NET_WM_PID", XA_CARDINAL));
@@ -273,6 +274,22 @@ static void plat_ai_click(int i, int x, int y)
     XSync(dpy, False);
     x_motion(dpy, scr_n, x, y, 0); x_button(dpy, 1, 1, 0); XSync(dpy, False); usleep(25000); x_button(dpy, 1, 0, 0); XSync(dpy, False); usleep(15000);
     x_motion(dpy, scr_n, ox, oy, 0); XSync(dpy, False);
+}
+static int plat_ai_pen(int how, int x, int y)
+{
+    int ox, oy;
+    if (!xtest()) return 0;
+    g_pass_t = g_tick ? g_tick : 1;
+    if (how == PEN_DOWN) {
+        if ((pointer_state(&ox, &oy) & (Button1Mask | Button3Mask)) || ((Window)win_card(root_win, "_NET_ACTIVE_WINDOW", XA_WINDOW) != g_target)) return 0;
+        for (int k = 0; k < WHO_COUNT; k++) if (g_pets[k].alive && g_pets[k].pdat) { XShapeCombineRectangles(dpy, PW(&g_pets[k])->wnd, ShapeInput, 0, 0, NULL, 0, ShapeSet, Unsorted); g_pets[k].pv_valid = 0; }
+        if (g_box.w) XLowerWindow(dpy, g_box.w);
+        x_motion(dpy, scr_n, x + 1, y, 0); XSync(dpy, False);          /* the server only looks who is under the pointer when it moves */
+    }
+    x_motion(dpy, scr_n, x, y, 0);
+    if (how == PEN_DOWN || how == PEN_UP) { XSync(dpy, False); usleep(6000); x_button(dpy, 1, how == PEN_DOWN, 0); XSync(dpy, False); usleep(12000); }
+    XSync(dpy, False);
+    return 1;
 }
 static KeyCode key_spare(void)
 {

@@ -403,9 +403,11 @@ static void set_opacity(Window w, int *cache, int alpha)
     if (alpha >= 255) XDeleteProperty(dpy, w, a_opacity);
     else { unsigned long v = (unsigned long)alpha * 0x01010101UL; XChangeProperty(dpy, w, a_opacity, XA_CARDINAL, 32, PropModeReplace, (unsigned char *)&v, 1); }
 }
+static unsigned g_pass_t;                                /* somebody draws with the mouse: clicks go through everyone for the next few ticks */
 /* clicks only land on visible pixels (and without a compositor the window is cut to the same outline) */
 static void set_shape(Window w, const uint32_t *bits, int W, int H, int click_through)
 {
+    if (g_pass_t && g_tick - g_pass_t < 8) click_through = 1;
     int rb = (W + 7) / 8;
     unsigned char *m = (unsigned char *)calloc((size_t)rb * H, 1);
     if (!m) return;
@@ -1547,6 +1549,7 @@ static void handle_press(XButtonEvent *e)
     if (g_gun) { g_firing = 1; g_fire_t = 0; g_fire_who = p->who; fire(); return; }
     if (dbl && on_ground(p) && !p->rb_on) { pet_hop(p); return; }
     int x, y; pointer_state(&x, &y);
+    if (g_ai.pen) return;                             /* his own pen */
     p->pressed = 1; p->down_x = x; p->down_y = y;
     if (p->rb_on && (p->st == ST_FALL || p->st == ST_RAGDOLL || p->st == ST_WHANG || p->st == ST_EDGE)) begin_drag(p);   /* caught in mid-air */
 }

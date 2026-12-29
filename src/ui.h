@@ -18,8 +18,10 @@ static void ui_raw(UiStr *u, const char *s, size_t len)
 }
 static void ui_add(UiStr *u, const char *fmt, ...)
 {
-    char b[512]; va_list a; va_start(a, fmt); vsnprintf(b, sizeof b, fmt, a); va_end(a);
-    ui_raw(u, b, strlen(b));
+    char b[512], *t = b; va_list a; va_start(a, fmt); int n = vsnprintf(b, sizeof b, fmt, a); va_end(a);
+    if (n >= (int)sizeof b) { t = (char *)malloc((size_t)n + 1); va_start(a, fmt); vsnprintf(t, (size_t)n + 1, fmt, a); va_end(a); }      /* all of it, however long */
+    ui_raw(u, t, strlen(t));
+    if (t != b) free(t);
 }
 static void ui_wstr(UiStr *u, const wchar_t *w)      /* as a JSON string */
 {

@@ -307,6 +307,8 @@ jobs:
           **New in this version**
           - What a friend says with Pet AI stays up until you have had time to read it
           - Friends no longer close or minimize your windows and tabs, unless you ask them to
+          - They can draw: open Paint and ask for a house. Move your mouse to stop them
+          - Fixed: long thinking that ended in an empty answer, and instructions to the AI that were cut off in the middle
           - Builds from between releases say which version they are, and offer the release when it is out
 
           **Downloads** (under Assets below)

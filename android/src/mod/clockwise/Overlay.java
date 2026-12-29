@@ -751,6 +751,21 @@ final class Overlay {
         s.press(i, (int) screenX(x * res, y * res) + offX, (int) screenY(x * res, y * res) + offY);
         ui.postDelayed(solidAgain, 400);
     }
+    /** Drawing: 1 down, 2 along, 0 up (then the finished line is drawn), 3 nothing pressed. */
+    private static final java.util.ArrayList<float[]> line = new java.util.ArrayList<>();
+    static boolean pen(int how, int x, int y) {
+        SmoothService s = SmoothService.instance;
+        if (s == null) return false;
+        if (how == 3) return true;
+        if (how == 1) line.clear();
+        line.add(new float[] { screenX(x * res, y * res) + offX, screenY(x * res, y * res) + offY });
+        if (how != 0) return true;
+        ui.removeCallbacks(solidAgain);
+        pressing = true;
+        letThrough();
+        s.draw(new java.util.ArrayList<>(line), () -> { ui.removeCallbacks(solidAgain); ui.postDelayed(solidAgain, 400); });
+        return true;
+    }
     static boolean type(byte[] text) { return SmoothService.instance != null && SmoothService.instance.write(str(text), 0); }
     static void front(int i, byte[] name) { if (SmoothService.instance != null) SmoothService.instance.front(str(name)); }
     static void key(byte[] k) { if (SmoothService.instance != null) SmoothService.instance.key(str(k)); }

@@ -67,6 +67,22 @@ try:
     print("state", json.loads(ask("state"))["ai"])
     ok = os.path.exists(result) and open(result).read() == "Trey" and pet.poll() is None
     print("pressed:", open(result).read() if os.path.exists(result) else None, "alive:", pet.poll() is None)
+    # and a house in Paint, if this Windows has it: the picture has to be on the canvas afterwards
+    paint = shutil.which("mspaint")
+    print("Paint:", paint)
+    if ok and paint:
+        subprocess.Popen([paint]); time.sleep(9); shot("6-paint")
+        ask("aisay 0\ndraw a house")
+        for i in range(60):
+            time.sleep(0.5)
+            if i in (6, 9): shot("7-drawing-%d" % i)
+            if i > 6 and json.loads(ask("state"))["ai"]["phase"] == 0: break
+        time.sleep(2); shot("8-drawn")
+        print("drawing", json.loads(ask("state"))["ai"]["note"])
+        ink = ps("Add-Type -AssemblyName System.Drawing; $a=[Drawing.Bitmap]::FromFile('%s'); $b=[Drawing.Bitmap]::FromFile('%s'); $n=0;"
+                 "for($y=0;$y -lt $a.Height;$y+=2){for($x=0;$x -lt $a.Width;$x+=2){if($a.GetPixel($x,$y).GetBrightness() -gt 0.95 -and $b.GetPixel($x,$y).GetBrightness() -lt 0.2){$n++}}}; $n" % tuple(os.path.join(shots, n + ".png") for n in ("6-paint", "8-drawn")))
+        print("ink:", ink.strip())
+        subprocess.run(["taskkill", "/IM", "mspaint.exe", "/F"], capture_output=True)
 finally:
     log.flush(); log.seek(0); seen = log.read(); print(seen[-3500:])
     for p in reversed(started): p.kill()

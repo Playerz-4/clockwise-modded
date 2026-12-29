@@ -159,6 +159,7 @@ static void plat_ai_look(int content)
             if (AXUIElementCopyAttributeValue(win, kAXPositionAttribute, &v) == kAXErrorSuccess && v) { AXValueGetValue(v, kAXValueTypeCGPoint, &at); CFRelease(v); v = NULL; }
             if (AXUIElementCopyAttributeValue(win, kAXSizeAttribute, &v) == kAXErrorSuccess && v) { AXValueGetValue(v, kAXValueTypeCGSize, &size); CFRelease(v); }
             MacLook l = { 0, 0, CFAbsoluteTimeGetCurrent() + 3, CGRectMake(at.x, at.y, size.width, size.height) };
+            [o appendFormat:@"R\t%d\t%d\t%d\t%d\n", (int)at.x, (int)at.y, (int)size.width, (int)size.height];
             mac_walk(win, o, &l, 0); CFRelease(win);
         }
         CFRelease(app);
@@ -179,6 +180,17 @@ static void plat_ai_click(int i, int x, int y)
     mac_after(0.04, ^{ mac_mouse(kCGEventMouseMoved, at); mac_mouse(kCGEventLeftMouseDown, at); });
     mac_after(0.09, ^{ mac_mouse(kCGEventLeftMouseUp, at); });
     mac_after(0.14, ^{ cursor_warp(wx, wy); });
+}
+static int plat_ai_pen(int how, int x, int y)
+{
+    CGPoint at = CGPointMake(x, y);
+    if (how == PEN_DOWN && (mouse_buttons() || NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier != g_target)) return 0;
+    if (how == PEN_HOVER || how == PEN_DOWN) {           /* he stands on the line: let the pen through */
+        g_hands_off = CACurrentMediaTime() + 0.25;
+        for (int k = 0; k < WHO_COUNT; k++) if (g_pets[k].alive && g_pets[k].pdat) PANEL(PW(&g_pets[k])->wnd).ignoresMouseEvents = YES;
+    }
+    mac_mouse(how == PEN_DOWN ? kCGEventLeftMouseDown : how == PEN_UP ? kCGEventLeftMouseUp : how == PEN_MOVE ? kCGEventLeftMouseDragged : kCGEventMouseMoved, at);
+    return 1;
 }
 static void plat_ai_front(int i, const char *name)
 {

@@ -242,11 +242,17 @@ static void plat_ai_look(int content)
     if (g_look_m.s) ui_raw(&u, g_look_m.s, g_look_m.n);
     free(g_look_m.s);
     for (int i = 0; i < g_nmins && g_nwins < AI_WINS; i++) g_wins[g_nwins++] = g_mins[i];
+    RECT r;
+    if (g_target && GetWindowRect(g_target, &r)) {
+        ui_add(&u, "R\t%ld\t%ld\t%ld\t%ld\n", r.left, r.top, r.right - r.left, r.bottom - r.top);
+        HWND v = FindWindowExW(g_target, NULL, L"MSPaintView", NULL), c = v ? GetWindow(v, GW_CHILD) : NULL; RECT q, both;      /* Paint: the picture itself */
+        if (v && GetWindowRect(v, &r) && (!c || (GetWindowRect(c, &q) && IntersectRect(&both, &r, &q)))) { if (c) r = both; ui_add(&u, "C\t%ld\t%ld\t%ld\t%ld\n", r.left, r.top, r.right - r.left, r.bottom - r.top); }
+    }
     free(g_look_w); g_look_w = u.s;
     if (!content || !g_target) { ai_seen(g_look_w); return; }
     if ((g_ai.sw & AI_ACT) && !g_ai.chatter) aw_front(g_target);
-    LookReq *r = (LookReq *)malloc(sizeof *r); r->h = g_target; r->n = ++g_look_n;
-    aw_thread(look_thread, r);
+    LookReq *q = (LookReq *)malloc(sizeof *q); q->h = g_target; q->n = ++g_look_n;
+    aw_thread(look_thread, q);
 }
 static void ai_message(AiMsg *m)
 {
@@ -279,6 +285,21 @@ static void plat_ai_click(int i, int x, int y)
     SetCursorPos(was.x, was.y);
     }
     for (int k = 0; k < WHO_COUNT; k++) if (g_pets[k].alive && g_pets[k].pdat) { HWND h = PW(&g_pets[k])->wnd; SetWindowLongPtrW(h, GWL_EXSTYLE, GetWindowLongPtrW(h, GWL_EXSTYLE) & ~(LONG_PTR)WS_EX_TRANSPARENT); }
+}
+static int typing_ok(void);
+static int plat_ai_pen(int how, int x, int y)
+{
+    INPUT in; memset(&in, 0, sizeof in); in.type = INPUT_MOUSE; int swap = GetSystemMetrics(SM_SWAPBUTTON);
+    if (how == PEN_DOWN) {
+        if (((GetAsyncKeyState(VK_LBUTTON) | GetAsyncKeyState(VK_RBUTTON)) & 0x8000) || !typing_ok() || aw_shuts(x, y)) return 0;
+        for (int k = 0; k < WHO_COUNT; k++) if (g_pets[k].alive && g_pets[k].pdat) { HWND h = PW(&g_pets[k])->wnd; SetWindowLongPtrW(h, GWL_EXSTYLE, GetWindowLongPtrW(h, GWL_EXSTYLE) | WS_EX_TRANSPARENT); }
+    }
+    SetCursorPos(x, y);                                  /* and a move that programs which only listen to the mouse itself notice too */
+    in.mi.dwFlags = how == PEN_DOWN ? (swap ? MOUSEEVENTF_RIGHTDOWN : MOUSEEVENTF_LEFTDOWN) : how == PEN_UP ? (swap ? MOUSEEVENTF_RIGHTUP : MOUSEEVENTF_LEFTUP) : MOUSEEVENTF_MOVE;
+    SendInput(1, &in, sizeof in);
+    if (how == PEN_DOWN || how == PEN_UP) Sleep(25);
+    if (how == PEN_DOWN) for (int k = 0; k < WHO_COUNT; k++) if (g_pets[k].alive && g_pets[k].pdat) { HWND h = PW(&g_pets[k])->wnd; SetWindowLongPtrW(h, GWL_EXSTYLE, GetWindowLongPtrW(h, GWL_EXSTYLE) & ~(LONG_PTR)WS_EX_TRANSPARENT); }
+    return 1;
 }
 static void plat_ai_front(int i, const char *name)
 {

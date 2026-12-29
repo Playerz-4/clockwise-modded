@@ -18,7 +18,9 @@ class H(BaseHTTPRequestHandler):
         here = {m[2].strip(): m for m in re.findall(r"^(\d+) ([a-z ]+): (.*?)(?: @(-?\d+),(-?\d+))?$", said, re.M)}
         find = lambda want: next((m for n, m in here.items() if n.startswith(tuple(want.split("|")))), None)
         a, b = find(press), find(box) if box else None
-        if a and not planned[0]:
+        if "draw a house" in said:
+            answer = {"say": "a house", "actions": [{"do": "draw", "lines": [[10, 90, 10, 50, 90, 50, 90, 90, 10, 90], [10, 50, 50, 15, 90, 50], [40, 90, 40, 70, 55, 70, 55, 90]], "circles": [[72, 68, 8]]}], "done": True}
+        elif a and not planned[0]:
             planned[0] = True
             do = [{"do": "click", "target": int(b[0])}, {"do": "type", "text": write}] if b else []
             do.append({"do": "click", "target": int(a[0])})

@@ -65,6 +65,8 @@ public class SmoothService extends AccessibilityService {
                     o.append("W\t").append(title.isEmpty() ? root.getPackageName() : title).append('\n');
                     if (!pkg.isEmpty()) continue;
                     pkg = root.getPackageName().toString();
+                    Rect r = new Rect(); w.getBoundsInScreen(r); int[] b = Overlay.toEngine(r);
+                    o.append("R\t").append(b[0]).append('\t').append(b[1]).append('\t').append(b[2]).append('\t').append(b[3]).append('\n');
                     if (content) walk(root, o, found, new int[1], until, 0);
                 }
             } catch (RuntimeException e) { android.util.Log.w("Clockwise", "look", e); }        // the window went away while reading it
@@ -129,6 +131,28 @@ public class SmoothService extends AccessibilityService {
         Path p = new Path(); p.moveTo(x, y);
         android.util.Log.i("Clockwise", "pressed the screen");
         dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 120, 60)).build(), null, null);
+    }
+
+    /* ---------- drawing: one line after the other, a new gesture would call off the one before ---------- */
+    private final java.util.ArrayDeque<List<float[]>> lines = new java.util.ArrayDeque<>();
+    private boolean drawing;
+    void draw(List<float[]> l, Runnable done) {             // screen pixels, on the main thread
+        lines.add(l);
+        if (!drawing) nextLine(done);
+    }
+    private void nextLine(Runnable done) {
+        List<float[]> l = lines.poll();
+        drawing = l != null;
+        if (l == null) { done.run(); return; }
+        Path p = new Path(); float len = 0; float[] a = l.get(0);
+        p.moveTo(Math.max(0, a[0]), Math.max(0, a[1]));
+        for (float[] b : l) { len += (float) Math.hypot(b[0] - a[0], b[1] - a[1]); p.lineTo(Math.max(0, b[0]), Math.max(0, b[1])); a = b; }
+        GestureResultCallback next = new GestureResultCallback() {
+            @Override public void onCompleted(GestureDescription g) { nextLine(done); }
+            @Override public void onCancelled(GestureDescription g) { lines.clear(); nextLine(done); }          // a finger on the screen: the user is first
+        };
+        android.util.Log.i("Clockwise", "drew a line");
+        if (!dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 10, (long) Math.min(1500, 60 + len / 3))).build(), next, null)) { lines.clear(); nextLine(done); }
     }
 
     /* ---------- typing ---------- */
