@@ -6,3 +6,4 @@ Add before the `clockwise/clockwise.js` script: `<script defer src="clockwise-to
 * `clockwise-commands.js`: terminal commands for everyone, `friend gurt` and so on
 * `clockwise.js`: goes in `clockwise/`; the 2.9 release's own, started by the page's loader
 * `clockwise-cache.js`: the size and SHA-256 of the 2.9 `clockwise.wasm`
+* `clockwise-status.js`: the page's loader; joins `clockwise/engine-2.9-0.bin` to `-6.bin` (clockwise.wasm in 7 pieces, an upload holds 8 MB)

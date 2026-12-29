@@ -3,7 +3,7 @@
   const $ = s => document.querySelector(s);
   const make = html => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
   document.head.append(make(`<style>
-    #clockwise-app{left:calc(7% + 60px);top:calc(7% + 40px);z-index:2}
+    #clockwise-app{left:calc(7% + 60px);top:calc(7% + 40px);width:min(900px,calc(90% - 60px));z-index:2}
     #clockwise-app .wm-body{padding:0!important;display:grid;place-items:center;background:#1b1b1b!important}
     #clockwise-app iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
     .cw-face{display:block;width:28px;height:28px;border-radius:50%;box-sizing:border-box;border:3px solid #3f6aa8;background:linear-gradient(#d33,#d33) 50% 22%/2px 9px no-repeat,linear-gradient(90deg,#d33,#d33) 78% 50%/8px 2px no-repeat,#f4f4f4}
