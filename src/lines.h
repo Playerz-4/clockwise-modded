@@ -1232,7 +1232,7 @@ static const wchar_t *SG_PATCH[] = { L"thanks", L"ok better", L"patched", L"good
 
 /* ============================================================ conversations
  * a starts, b answers; `who` says who speaks each line ('a' or 'b'). Any pair can also be started by b (roles swap). */
-enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_JASON, WHO_SETH, WHO_MACE, WHO_AFFECTION, WHO_ELENA, WHO_PINK, WHO_PLUM, WHO_SEBITA, WHO_BAD, WHO_COCO, WHO_AIDEN, WHO_CRYOGEN, WHO_OCTAGON, WHO_NORMAL, WHO_GURT, WHO_SKULL, WHO_CUSTOM0,
+enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_JASON, WHO_SETH, WHO_MACE, WHO_AFFECTION, WHO_ELENA, WHO_PINK, WHO_PLUM, WHO_SEBITA, WHO_BAD, WHO_COCO, WHO_AIDEN, WHO_CRYOGEN, WHO_OCTAGON, WHO_NORMAL, WHO_GURT, WHO_SKULL, WHO_BREAD, WHO_SBUTTON, WHO_CUSTOM0,
        WHO_COUNT = WHO_CUSTOM0 + CW_CUSTOM };      /* the last ones are the user's own characters (custom.h) */
 typedef struct { int a, b; const char *who; const wchar_t *l[6]; } Convo;
 
@@ -1527,6 +1527,15 @@ static const Convo CONVOS[] = {
     { WHO_SKULL, WHO_BURRITO, "aba", { L"is there a soul in you", L"burrito!", L"ill take the burrito" } },
     { WHO_SKULL, WHO_CRYOGEN, "abab", { L"your soul is frozen", L"Ok buddy", L"thats ok. ill have it as ice cream", L"you're banned" } },
     { WHO_SKULL, WHO_CLOCKWISE, "aba", { L"ill eat your soul", L"o,kay. i w,asn't us,ing it", L"thats so sad. keep it" } },
+    { WHO_BREAD, WHO_TREY, "abab", { L"i cant find robux.", L"did u check ur pockets", L"i am bread. i have no pockets", L"fair" } },
+    { WHO_BREAD, WHO_PINK, "abab", { L"i cant find robux.", L"I can sell you some. 5 vbucks", L"thats not robux", L"It's a good deal trust 👌" } },
+    { WHO_BREAD, WHO_BURRITO, "aba", { L"Hello. i am bread", L"burrito!", L"we are the same thing then" } },
+    { WHO_BREAD, WHO_OCTAGON, "aba", { L"Whys gilla vibecoded?", L"everything is vibecoded. its an octagon at heart", L"Hello." } },
+    { WHO_BREAD, WHO_SKULL, "abab", { L"Hello.", L"ill eat your soul", L"is it in the crown", L"i will check" } },
+    { WHO_SBUTTON, WHO_CLOCKWISE, "abab", { L"Yes, i am a button. But I don't know what i do.", L"c,an i pr,ess it", L"please do. tell me what happens", L"n,othing h,appened" } },
+    { WHO_SBUTTON, WHO_AIDEN, "abab", { L"Is that the last cheese?", L"was the last cheese gng 😭", L"He did what now?", L"it was a joke. there is more" } },
+    { WHO_SBUTTON, WHO_ROCK, "aba", { L"Well i do say, i am an inventor.", L"what did you invent", L"i forgot. it had a button" } },
+    { WHO_SBUTTON, WHO_BREAD, "abab", { L"press me", L"will it give robux", L"I don't know what i do.", L"i cant find robux." } },
     { WHO_PINK, WHO_CICI, "aba", { L"Cat ears vs fox ears GO 😼", L"fox wins!! :3", L"Rigged 😭😭" } },
 };
 /* Burrito character lines - added for CHAR_LINES(BU) expansion */
@@ -2165,6 +2174,70 @@ static const wchar_t *SD_MOURN[] = { L"i didnt eat that one i swear", L"...can i
 static const wchar_t *SD_REVIVE[] = { L"i rise again", L"death was boring" };
 static const wchar_t *SD_PATCH[] = { L"thanks snack", L"good as dead" };
 
+/* ============================================================ Bread: a crown, a big suit, one word greetings, and never any robux */
+static const wchar_t *BD_IDLE[] = { L"i cant find robux.", L"Whys gilla vibecoded?", L"Hello.", L"has anyone seen a robux", L"i checked the couch. no robux", L"my crown is limited", L"i am bread. it is my name", L"is this a tycoon", L"do you give free robux", L"i looked everywhere. twice", L"the suit is heavy", L"who made this game", L"i am not toast yet", L"there is a coin somewhere. i know it" };
+static const wchar_t *BD_CLICK[] = { L"Hello.", L"did you find it", L"yes", L"do you have robux" };
+static const wchar_t *BD_DRAG[] = { L"put the bread down", L"where are we going. is there robux", L"careful with the crown" };
+static const wchar_t *BD_THROWN[] = { L"MY CROWN", L"I SEE THE WHOLE MAP", L"OOF" };
+static const wchar_t *BD_LAND[] = { L"oof", L"crumbs", L"i landed. no robux here" };
+static const wchar_t *BD_GETUP[] = { L"i am fine. i am bread", L"still no robux" };
+static const wchar_t *BD_WAKE[] = { L"Hello.", L"i dreamed i found robux" };
+static const wchar_t *BD_PET[] = { L"thank you", L"warm bread", L"Hello. nice" };
+static const wchar_t *BD_WAVE[] = { L"Hello.", L"hi. any robux" };
+static const wchar_t *BD_HI[] = { L"Hello.", L"i am bread", L"i am here for the robux" };
+static const wchar_t *BD_BYE[] = { L"i will look for robux elsewhere", L"bye. keep the crumbs" };
+static const wchar_t *BD_ZZZ[] = { L"zzz... robux...", L"zzz... toast..." };
+static const wchar_t *BD_WINDOW[] = { L"maybe the robux is up here", L"no robux on this window" };
+static const wchar_t *BD_RIDE[] = { L"free elevator", L"is this ride free" };
+static const wchar_t *BD_STARE[] = { L"is that a robux", L"i am looking for something green" };
+static const wchar_t *BD_HOP[] = { L"oof", L"hop" };
+static const wchar_t *BD_MORNING[] = { L"fresh bread", L"Hello. good morning" };
+static const wchar_t *BD_NIGHT[] = { L"its late and i have zero robux", L"good night. i am going stale" };
+static const wchar_t *BD_COMFORT[] = { L"have some bread", L"Hello. it will be ok" };
+static const wchar_t *BD_TAG[] = { L"you have the robux now", L"tag" };
+static const wchar_t *BD_CATCH[] = { L"i caught you. robux please" };
+static const wchar_t *BD_TAGEND[] = { L"good game", L"no robux for the winner?" };
+static const wchar_t *BD_KNOCK[] = { L"MY CROWN IS LIMITED", L"oof. rude" };
+static const wchar_t *BD_HUG[] = { L"bread hug", L"come here" };
+static const wchar_t *BD_HUGBACK[] = { L"Hello. nice hug", L"warm. like an oven" };
+static const wchar_t *BD_SHOT[] = { L"OOF", L"i have a suit on. it did not help" };
+static const wchar_t *BD_SCARED[] = { L"NOT THE TOASTER", L"HELLO?? HELP" };
+static const wchar_t *BD_MOURN[] = { L"he dropped no robux", L"goodbye. i will bring bread" };
+static const wchar_t *BD_REVIVE[] = { L"i respawned", L"Hello again." };
+static const wchar_t *BD_PATCH[] = { L"thanks. do i owe robux", L"good as fresh" };
+
+/* ============================================================ S Button: a button with an S on it, an inventor, and no idea what it does */
+static const wchar_t *SQ_IDLE[] = { L"Yes, i am a button. But I don't know what i do.", L"Is that the last cheese?", L"Well i do say, i am an inventor.", L"He did what now?", L"somebody pressed me once. nothing happened. i think", L"i invented a thing. it is behind the other thing", L"the S is for something. i will get back to you", L"do not press me. or do. for science", L"the pink was my idea", L"my next invention needs cheese", L"what if i am the off button", L"i am in a box. or i am the box", L"i do say, this is a fine desk" };
+static const wchar_t *SQ_CLICK[] = { L"you pressed me. what happened", L"click", L"anything? no?", L"i felt that do something" };
+static const wchar_t *SQ_DRAG[] = { L"buttons should stay put", L"He did what now?", L"where is this machine going" };
+static const wchar_t *SQ_THROWN[] = { L"I DO SAAAAY", L"IS THIS WHAT I DO" };
+static const wchar_t *SQ_LAND[] = { L"something clicked", L"i landed on my corner", L"now i am dented" };
+static const wchar_t *SQ_GETUP[] = { L"still works. whatever it is", L"well i do say" };
+static const wchar_t *SQ_WAKE[] = { L"was i switched off", L"who turned me on" };
+static const wchar_t *SQ_PET[] = { L"oh. that is a good function", L"press gently", L"beep" };
+static const wchar_t *SQ_WAVE[] = { L"hello. i am a button", L"i do say, hi" };
+static const wchar_t *SQ_HI[] = { L"Yes, i am a button.", L"the inventor has arrived", L"has anyone got cheese" };
+static const wchar_t *SQ_BYE[] = { L"i am going to invent something", L"switching off" };
+static const wchar_t *SQ_ZZZ[] = { L"zzz... cheese...", L"standby..." };
+static const wchar_t *SQ_WINDOW[] = { L"this window has buttons too. cousins", L"a fine laboratory" };
+static const wchar_t *SQ_RIDE[] = { L"i invented this", L"does the button do this" };
+static const wchar_t *SQ_STARE[] = { L"what does that do", L"i am taking notes for an invention" };
+static const wchar_t *SQ_HOP[] = { L"click", L"boing. patent pending" };
+static const wchar_t *SQ_MORNING[] = { L"good morning. do we have cheese", L"power on" };
+static const wchar_t *SQ_NIGHT[] = { L"inventors do not sleep. ok a little", L"night mode" };
+static const wchar_t *SQ_COMFORT[] = { L"press me if it helps", L"there is more cheese somewhere" };
+static const wchar_t *SQ_TAG[] = { L"pressed you", L"tag. now you are the button" };
+static const wchar_t *SQ_CATCH[] = { L"caught. as i calculated" };
+static const wchar_t *SQ_TAGEND[] = { L"i do say, good game", L"i need oil" };
+static const wchar_t *SQ_KNOCK[] = { L"that was not a gentle press", L"He did what now?" };
+static const wchar_t *SQ_HUG[] = { L"careful, do not press", L"come here" };
+static const wchar_t *SQ_HUGBACK[] = { L"oh. it clicked", L"i do say, thank you" };
+static const wchar_t *SQ_SHOT[] = { L"wrong way to press me", L"i do not have a button for this" };
+static const wchar_t *SQ_SCARED[] = { L"EMERGENCY STOP", L"WHERE IS MY OFF SWITCH" };
+static const wchar_t *SQ_MOURN[] = { L"i pressed him. he did not turn on", L"He did what now?" };
+static const wchar_t *SQ_REVIVE[] = { L"rebooted", L"so that is what i do" };
+static const wchar_t *SQ_PATCH[] = { L"good as new. better: patented", L"thank you, fellow inventor" };
+
 /* what someone shouts when you throw a family member: REACT[watcher][thrown];
    what they cry out when someone goes down: DOWN[watcher][victim] */
 static const wchar_t *REACT[WHO_COUNT][WHO_COUNT] = {
@@ -2247,5 +2320,7 @@ static const wchar_t *const LONELY[WHO_COUNT][4] = {
     /* octagon    */ { L"hi. hi? hi.", L"no other shapes detected", L"network: 1 device", L"running a vm of a friend" },
     /* normal guy */ { L"nobody is here btw", L"Loneliness is an unpleasant emotional response.", L"its a normal amount of quiet", L"i will edit an article about it" },
     /* gurt       */ { L"nobody to watch it with 😔", L"yo? anyone", L"it's just me and the reruns ✌️", L"ts is so lonely 💀" },
-    /* skull dude */ { L"no souls in sight", L"boo. ...nobody to boo", L"im so hungry and nobody is here", L"talking to my candy corn again" }
+    /* skull dude */ { L"no souls in sight", L"boo. ...nobody to boo", L"im so hungry and nobody is here", L"talking to my candy corn again" },
+    /* bread      */ { L"Hello. ...hello?", L"nobody here. no robux either", L"i am bread, alone", L"is this server empty" },
+    /* s button   */ { L"nobody to press me", L"He did what now? ...oh. nobody is here", L"i will invent a friend", L"just me and the cheese. where is the cheese" }
 };

@@ -31,4 +31,6 @@
     X(26, OCTAGON, "res/art/octagon.bin", 1428999, 949494) \
     X(27, NORMALGUY, "res/art/normalguy.bin", 613232, 477266) \
     X(28, GURT, "res/art/gurt.bin", 1720659, 974862) \
-    X(29, SKULLDUDE, "res/art/skulldude.bin", 1907611, 1090958)
+    X(29, SKULLDUDE, "res/art/skulldude.bin", 1907611, 1090958) \
+    X(30, BREAD, "res/art/bread.bin", 1538718, 837968) \
+    X(31, SBUTTON, "res/art/sbutton.bin", 859302, 588405)

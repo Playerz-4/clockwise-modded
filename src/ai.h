@@ -351,7 +351,11 @@ static void ai_ask(void)
     ui_add(&s, "If you say you are doing something, its action has to be in \"actions\": words alone do nothing.%s\n", g_ai.sw & AI_TRICKS ? " jump, wave and trick can have \"times\":5." : "");
     if ((g_ai.sw & AI_MEMORY) && !g_ai.chatter) ui_add(&s, "You have a notebook of your own, a file only you can see. All of it is shown to you every time, so it is how you remember things for good. Actions for it: {\"do\":\"memory\",\"add\":\"one short line\"}, {\"do\":\"memory\",\"replace\":\"exact old words\",\"with\":\"new words\"} (\"with\":\"\" takes them out). "
         "Whenever the user tells you something worth keeping (their name, what they like, plans, promises, jokes you share) or asks you to remember it, write it down right then, without announcing it. Correct what is no longer true. Never write what only stands on the screen, no passwords, and nothing that is in there already.\n");
+#ifdef __ANDROID__
+    if (!g_ai.chatter && !(plat_ai_caps() & AIC_ACT)) ui_add(&s, "You cannot see the screen or press anything: this phone or tablet does not allow it yet. If asked to, say that Accessibility has to be allowed first: open the Clockwise app, Permissions, Accessibility.\n"); else
+#endif
     if (!(see & 4)) ui_add(&s, "You cannot click or type on the computer right now. If asked to, say the user can switch on \"Pets can do things for you\" in the Pet AI tab.\n");
+    if (!g_ai.chatter && !(see & 8) && (plat_ai_caps() & AIC_SEE)) ui_add(&s, "You cannot look at a picture of the screen. If asked how something looks, say the user can switch on \"Pets can look at the screen\" in the Pet AI tab.\n");
     if (pic) {
         ui_add(&s, "The picture is the user's screen right now, %d wide and %d high. You and your friends are the little figures on it. Look at it well and say what is really there, never guess.%s", g_ai.sw_, g_ai.sh_,
                see & 4 ? " Something you see in it that is not in the list is clicked with {\"do\":\"click\",\"pixel\":[x,y],\"name\":\"what it is\"}: its middle, counted in the picture from the top left. If the list has it, use target instead. When that press is all the user asked for, set \"done\":true together with it: do not check afterwards, and do not press anything they did not ask for." : "");

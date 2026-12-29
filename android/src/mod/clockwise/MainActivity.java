@@ -91,6 +91,7 @@ public class MainActivity extends Activity {
                 case "speed": Overlay.showSpeed = !speed(); getSharedPreferences("app", 0).edit().putBoolean("speed", Overlay.showSpeed).apply(); break;
                 case "perm overlay": asked = false; go(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, true); break;
                 case "perm access": go(Settings.ACTION_ACCESSIBILITY_SETTINGS, false); break;
+                case "perm info": go(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, true); break;
                 case "perm battery": go(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, true); break;
                 case "perm notif":
                     boolean before = getSharedPreferences("app", 0).getBoolean("notif", false);
@@ -103,7 +104,7 @@ public class MainActivity extends Activity {
             }
             return new JSONObject().put("overlay", Settings.canDrawOverlays(this)).put("running", Overlay.running())
                     .put("notif", Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
-                    .put("access", SmoothService.instance != null).put("speed", speed())
+                    .put("access", SmoothService.instance != null).put("sdk", Build.VERSION.SDK_INT).put("speed", speed())
                     .put("battery", getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName())).toString();
         } catch (JSONException e) { return "{}"; }
     }

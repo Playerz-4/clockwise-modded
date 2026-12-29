@@ -275,7 +275,24 @@ function pagePerms() {
       permission('Notifications', 'For the "Clockwise is out" notice and to hear about new versions.', A.notif, 'perm notif'),
       permission('Accessibility: Clockwise', 'Makes your friends solid instead of a little see-through, and lets them see and press buttons if you switch that on in Pet AI. Without those switches nothing on your screen is read.', A.access, 'perm access'),
       permission('Run in the background', 'So Android does not put them to sleep.', A.battery, 'perm battery')),
-    !A.access && el('p', { className: 'dim' }, 'If Android says the accessibility setting is restricted: open App info for Clockwise, press the three dots and pick Allow restricted settings.')];
+    !A.access && A.sdk >= 33 && accessHelp()];
+}
+/* Android 13 and newer keep this one switch locked for apps that did not come from a store, until the user unlocks it */
+const accessHelp = () => el('div', { className: 'card', id: 'accesshelp' }, el('b', {}, 'Is the Accessibility switch grey, or does Android say "Restricted setting"?'),
+  el('p', { className: 'dim' }, 'Android locks it for apps that are not from the Play Store. To unlock it:'),
+  el('ol', { className: 'dim', style: 'margin:6px 0 12px;padding-left:22px;line-height:1.7' },
+    ['Press Allow at "Accessibility: Clockwise" and try to switch Clockwise on once. Android says no. That is needed first.', 'Come back here and press Open App info.', 'Press the three dots at the top right, then Allow restricted settings.', 'Come back, press Allow again and switch Clockwise on.'].map(t => el('li', {}, t))),
+  el('button', { onclick: () => android('perm info') }, 'Open App info'));
+/* Pet AI: what is still missing before they can see and press things */
+function aiMissing() {
+  const box = $('#ai-missing'), a = S.ai; if (!box) return;
+  const access = A && A.access, on = (a.sw & 14) === 14, key = access + '|' + on;
+  if (box.dataset.key === key) return;
+  box.dataset.key = key; box.style.display = access && on ? 'none' : '';
+  box.replaceChildren(el('b', {}, 'They cannot see your screen or press anything yet'),
+    el('p', { className: 'dim' }, !access ? 'Android has to allow Accessibility for Clockwise first.' : 'Accessibility is allowed. Now switch on that they may see your windows and do things. They still show you the list first.'),
+    !access ? el('button', { className: 'pri', onclick: () => show('perms') }, 'Open Permissions')
+      : el('button', { className: 'pri', onclick: async () => { for (const bit of [2, 4, 8]) if (!(S.ai.sw & bit)) await send('aisw ' + bit); toast('Now ask one of them to do something.'); } }, 'Let them see and press'));
 }
 const pageOff = () => [head('Clockwise'), el('div', { className: 'card' }, el('b', {}, 'Everyone is at home'), el('p', { className: 'dim' }, A.overlay ? 'Press Start to bring them out.' : 'Clockwise needs a permission first.'),
   A.overlay ? el('button', { className: 'pri', onclick: () => android('start') }, 'Start') : el('button', { className: 'pri', onclick: () => show('perms') }, 'Open Permissions'))];
@@ -321,6 +338,7 @@ function pageAI() {
     el('div', { className: 'card list' },
       field('url', 'API URL', 'aiurl', 'https://www.freeai.com/api/v1'), field('key', 'API key', 'aikey', 'Paste your key'), field('model', 'Model', 'aimodel', ''),
       el('div', { className: 'setting' }, el('span', { id: 'ai-note', className: 'dim' }), el('div', { className: 'row', style: 'flex:none' }, el('button', { id: 'ai-forget', onclick: () => send('aikey\n') }, 'Forget key'), el('button', { className: 'pri', onclick: async () => { for (const id of ['url', 'key', 'model']) await aiSave[id](); send('aitest'); } }, 'Test')))),
+    window.cwAndroid && el('div', { className: 'card warn', id: 'ai-missing' }),
     el('h4', {}, 'What they may do'),
     el('div', { className: 'card list' }, AI_SW.map(([bit, name, text]) => el('div', { className: 'setting' }, el('span', {}, name, el('small', {}, text)),
       el('button', { className: 'switch', role: 'switch', 'aria-label': name, 'data-bit': bit, onclick: () => send('aisw ' + bit) })))),
@@ -342,6 +360,7 @@ function aiSync(fields) {
   $('#ai-note').textContent = a.note || (a.key ? 'Key saved.' : 'Put in a key, or get a free one with the button above.');
   document.querySelectorAll('#ai .switch').forEach(b => { const on = !!(a.sw & b.dataset.bit) !== (b.dataset.bit === '16');       /* the engine's 16 is "ask first" */
     b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+  aiMissing();
   $('#ai-caps').textContent = a.caps & 4 ? (a.caps & 2 ? '' : 'Pets cannot read window content here' + (window.cwAndroid ? ' yet: allow Accessibility in Permissions.' : ': the accessibility service (at-spi) is not installed.'))
     : window.cwAndroid ? 'To see and press things they need Accessibility: allow it in Permissions.' : S.mac ? 'To see and press things they need Accessibility: System Settings, Privacy and Security, Accessibility, Clockwise.' : 'On Wayland no program may look at or press things in other windows, so here they can only talk. Log in with an X11 session to use the rest.';
 }

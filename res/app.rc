@@ -31,6 +31,8 @@
 128 RCDATA "art/normalguy.bin"
 129 RCDATA "art/gurt.bin"
 130 RCDATA "art/skulldude.bin"
+131 RCDATA "art/bread.bin"
+132 RCDATA "art/sbutton.bin"
 1 24 "app.manifest"
 1 VERSIONINFO
 FILEVERSION 1,0,0,0

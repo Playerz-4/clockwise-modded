@@ -53,6 +53,8 @@ window.CW_COMMANDS = [
     ['normal-guy', 233, 'The Normal Guy'],
     ['gurt', 234, 'Gurt'],
     ['skull-dude', 235, 'Skull Dude'],
+    ['bread', 236, 'Bread'],
+    ['s-button', 237, 'S Button'],
     ['all', 700, 'Bring all friends']
   ])
 ];

@@ -66,6 +66,8 @@ enum {
     SET_NORMALGUY,
     SET_GURT,
     SET_SKULLDUDE,
+    SET_BREAD,
+    SET_SBUTTON,
     SET_PLAYERZ,
     SET_DEW,
     SET_KAI,
