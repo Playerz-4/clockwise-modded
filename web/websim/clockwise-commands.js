@@ -52,6 +52,7 @@ window.CW_COMMANDS = [
     ['elite-octagon', 232, 'Elite Octagon'],
     ['normal-guy', 233, 'The Normal Guy'],
     ['gurt', 234, 'Gurt'],
+    ['skull-dude', 235, 'Skull Dude'],
     ['all', 700, 'Bring all friends']
   ])
 ];
