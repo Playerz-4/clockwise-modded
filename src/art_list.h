@@ -26,7 +26,7 @@
     X(21, BADTHINGS, "res/art/badthings.bin", 1338950, 775086) \
     X(22, COCONUT, "res/art/coconut.bin", 1273335, 819070) \
     X(23, AIDEN, "res/art/aiden.bin", 1171884, 777582) \
-    X(24, BRANDON, "res/art/brandon.bin", 1341135, 856074) \
+    X(24, BRANDON, "res/art/brandon.bin", 1251031, 783504) \
     X(25, CRYOGEN, "res/art/cryogen.bin", 1527524, 968838) \
     X(26, OCTAGON, "res/art/octagon.bin", 1428999, 949494) \
     X(27, NORMALGUY, "res/art/normalguy.bin", 613232, 477266) \

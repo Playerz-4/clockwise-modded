@@ -67,7 +67,7 @@ typedef struct {
     double rot, pivy; int heart, wave;
 } Pose;
 typedef struct { V neck, sh[2], el[2], wr[2], glove[2], hipj[2], knee[2], ank[2], hc; double hang; V axis, perp; } Skel;
-static const double TORSO = 35, UARM = 14, FARM = 11, THIGH = 20.5, SHIN = 20.5, HK = 1.24;
+static const double TORSO = 35, UARM = 14, FARM = 11, THIGH = 20.5, SHIN = 20.5, HK = 1.02;
 
 static void ik(V hip, V t, V *knee)
 {
@@ -95,7 +95,7 @@ static void skel(const Pose *p, Skel *s)
         else { s->knee[i] = vadd(s->hipj[i], dirv(p->th[i]), THIGH); s->ank[i] = vadd(s->knee[i], dirv(p->sh[i]), SHIN); }
     }
     s->hang = p->lean + p->htilt;
-    s->hc = (V){ s->neck.x - sin(s->hang) * 15.5, s->neck.y - cos(s->hang) * 15.5 + p->hdy };
+    s->hc = (V){ s->neck.x - sin(s->hang) * 13.4, s->neck.y - cos(s->hang) * 13.4 + p->hdy };
 }
 /* head-local (x right, y down, front = -x) -> world */
 static V HL(const Skel *s, double lx, double ly) { lx *= HK; ly *= HK; double c = cos(s->hang), sn = sin(s->hang); V r = { s->hc.x + c * lx + sn * ly, s->hc.y - sn * lx + c * ly }; return r; }
@@ -418,13 +418,13 @@ int main(int argc, char **argv)
         for (int fi = 0; fi < 2; fi++) { fprintf(o, "{"); for (int f = 0; f < FCOUNT; f++) fprintf(o, "%d,", off[fi][f]); fprintf(o, "},"); }
         fprintf(o, "},\n  .head = {");
         for (int fi = 0; fi < 2; fi++) { fprintf(o, "{"); for (int f = 0; f < FCOUNT; f++) fprintf(o, "{%d,%d},", head[fi][f][0], head[fi][f][1]); fprintf(o, "},"); }
-        fprintf(o, "},\n  .grab_y10 = 310, .head_r10 = 150, .head_top10 = 190, .half_w = 20,\n  .joint = {");
+        fprintf(o, "},\n  .grab_y10 = 310, .head_r10 = 123, .head_top10 = 156, .half_w = 20,\n  .joint = {");
         for (int fi = 0; fi < 2; fi++) { fprintf(o, "{"); for (int f = 0; f < FCOUNT; f++) { fprintf(o, "{"); for (int k = 0; k < J_COUNT; k++) fprintf(o, "{%d,%d},", jt[fi][f][k][0], jt[fi][f][k][1]); fprintf(o, "},"); } fprintf(o, "},"); }
         fprintf(o, "},\n  .loff = {");
         for (int r = 0; r < 6; r++) { fprintf(o, "{"); for (int l = 0; l < P_COUNT; l++) fprintf(o, "%d,", loff[r][l]); fprintf(o, "},"); }
         fprintf(o, "},\n  .ljoint = {");
         for (int r = 0; r < 6; r++) { fprintf(o, "{"); for (int j = 0; j < 5; j++) fprintf(o, "{%d,%d},", lj[r][j][0], lj[r][j][1]); fprintf(o, "},"); }
-        fprintf(o, "},\n  .rigid = 0, .acc_r10 = 135, .acc_top10 = 150, .acc_eye10 = 10,\n};\n");
+        fprintf(o, "},\n  .rigid = 0, .acc_r10 = 111, .acc_top10 = 123, .acc_eye10 = 10,\n};\n");
         fclose(o);
         fprintf(stderr, "%d words\n", NW);
         if (sheet) {
