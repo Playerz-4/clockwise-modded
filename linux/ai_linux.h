@@ -107,7 +107,7 @@ static void jobs_poll(void)
         if (d.kind == JB_HTTP) {
             char *nl = strrchr(d.buf, '\n'); int st = nl ? atoi(nl + 1) : 0;
             if (nl) *nl = 0;
-            if (!nl && d.tag == HT_CHAT && !d.n) ai_fail("curl is needed to reach the API. Install it with your package manager.");
+            if (!nl && (d.tag & 15) == HT_CHAT && !d.n) ai_fail("curl is needed to reach the API. Install it with your package manager.");
             else cw_http_done(d.tag, st, d.buf);
         } else if (d.kind == JB_LOOK) {
             extern char *g_look_w; UiStr u = { NULL, 0, 0 };

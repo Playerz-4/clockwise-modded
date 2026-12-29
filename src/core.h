@@ -129,7 +129,7 @@ enum { ST_STAND, ST_WALK, ST_SIT, ST_FALL, ST_LAND, ST_DRAG, ST_WAVE, ST_SURPRIS
        ST_CROUCH, ST_BYE, ST_RAGDOLL, ST_GETUP, ST_WHANG, ST_EDGE, ST_TALK, ST_HUG, ST_CHASE, ST_FLEE, ST_CARRY, ST_EVENT, ST_BRIDGE };
 /* extra poses built at run time from the ragdoll part layers (so every character gets them): arms up, and a run
    with one arm raised. They keep the head and torso of the standing pose, so head / joint tables are the standing ones. */
-enum { AN_CLAP, AN_CHEER, AN_BALANCE, AN_JACKS, AN_POINT, AN_DAB, AN_FLEX, AN_KICK, AN_PUNCH, AN_SHRUG, AN_GUITAR, AN_MARCH, AN_STRETCH, AN_DISCO, AN_SNEEZE, AN_SHIVER, AN_PULL, AN_SWING, AN_HOLD, AN_SIP, AN_BROOM, AN_BOP, AN_BOP2, AN_COUNT };
+enum { AN_CLAP, AN_CHEER, AN_BALANCE, AN_JACKS, AN_POINT, AN_DAB, AN_FLEX, AN_KICK, AN_PUNCH, AN_SHRUG, AN_GUITAR, AN_MARCH, AN_STRETCH, AN_DISCO, AN_SNEEZE, AN_SHIVER, AN_PULL, AN_SWING, AN_HOLD, AN_SIP, AN_BROOM, AN_BOP, AN_BOP2, AN_THINK, AN_COUNT };
 #define AN_IDLE AN_SNEEZE            /* the ones before this are also done just for fun */
 #define XF_COUNT (23 + AN_COUNT * 2)
 #define NF (F_COUNT + XF_COUNT)
@@ -355,7 +355,7 @@ typedef struct Pet {
     /* talking to each other */
     int partner, pending, lead, tag_left;
     const wchar_t *cv_line[8]; int cv_who[8], cv_n, cv_i, cv_wait;
-    int hover_t, stare_cd, ride_cd, knock_cd, was_thrown, talk_anim, run_t, self_hop;
+    int think, think_t; int hover_t, stare_cd, ride_cd, knock_cd, was_thrown, talk_anim, run_t, self_hop;
     /* accessories: built-in index per slot (-1 none), optional custom picture */
     int acc[SLOT_COUNT];
     uint32_t *cimg; int cimg_w, cimg_h, cslot, csize, cworn; wchar_t cpath[260];
@@ -930,9 +930,11 @@ static void need_frame(Pet *p, int fi, int i)
             { { 176, 184, -30, -14 }, { 176, 184, 32, 48 } },
             { { 0, 48, 0, 0 }, { 0, 70, 0, 0 } },           { { 0, 104, 0, 0 }, { 0, 118, 0, 0 } },           /* hold, sip */
             { { 30, 40, -10, 12 }, { 55, 66, -10, 12 } } }; /* (AN_BOP and AN_BOP2 have joints: see bop) */
-        static const BentPose bop[4] = {      /* duck with a knee up, up with the hands at the chest, duck on the other leg, up with a fist out */
+        static const BentPose bop[6] = {      /* duck with a knee up, up with the hands at the chest, duck on the other leg, up with a fist out */
             { 30, 26, { -30, -38 }, { 25, 30 }, { 14, 74 }, { -38, -62 } },  { -7, -15, { 22, 14 }, { 100, 112 }, { -34, 40 }, { -4, -8 } },
-            { 30, 26, { 40, 34 }, { 70, 78 }, { 74, 14 }, { -62, -38 } },    { -7, -15, { 20, 46 }, { 95, 52 }, { 24, -20 }, { -6, -4 } } };
+            { 30, 26, { 40, 34 }, { 70, 78 }, { 74, 14 }, { -62, -38 } },    { -7, -15, { 20, 46 }, { 95, 52 }, { 24, -20 }, { -6, -4 } },
+            /* thinking: a hand at the chin, the head to one side and the other */
+            { -3, -9, { -8, 62 }, { 6, 98 }, { 0, 0 }, { 0, 0 } },         { 2, 9, { -4, 56 }, { 4, 108 }, { 0, 0 }, { 0, 0 } } };
                                       /* broom */                                        /* hanging by the hands */                                             /* pull */
     if (x == 0) compose_pose(p, fi, x, 165, 205, -26, 20);                              /* leap: reaching up, legs trailing */
     else if (x < 7) { double ph = 2 * M_PI * (x - 1) / 6; compose_pose(p, fi, x, 14 + 30 * sin(ph), 205 + 6 * sin(2 * ph), 30 * sin(ph), -30 * sin(ph)); }   /* one hand held up high */
@@ -3390,6 +3392,17 @@ static void step(Pet *p)
     switch (p->st) {
     case ST_STAND: {
         p->frame = p->blink_t ? F_STAND_BLINK : ((p->st_t / 28) % 2 ? F_IDLE2 : F_STAND);
+        if (p->think > 0) {                                /* waiting for the AI: ponders until there is an answer */
+            int t = p->think_t++, slow = 20 + p->who * 7 % 11;
+            if (--p->think == 0) p->angle = 0;
+            else {
+                p->frame = XF_ANIM(AN_THINK, (t / slow) % 2);
+                if (FS(p)->rigid) p->angle = 0.13 * sin(t * 0.13);        /* no arms and no neck to bend: all of it tilts */
+                else if (t % (slow * 2) > slow * 2 - 7) p->hop = -2 * p->s * (t % 2);        /* taps a foot */
+                else p->hop = 0;
+            }
+            break;
+        }
         int cx, cy; pointer_pos(&cx, &cy);                 /* notices the cursor hanging around */
         double hx, hy; head_center(p, &hx, &hy);
         if ((cx - hx) * (cx - hx) + (cy - hy) * (cy - hy) < (80 * p->s) * (80 * p->s)) p->hover_t++; else p->hover_t = 0;
