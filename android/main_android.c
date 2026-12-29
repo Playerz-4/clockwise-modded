@@ -391,13 +391,13 @@ static void plat_shot_sound(int weapon) { if (g_gun_sound && weapon >= 0 && weap
 /* ------------------------------------------------------------------ the right-click menu (built here, shown by the page as HTML) */
 typedef struct Menu Menu;
 typedef struct { wchar_t t[96]; int cmd, chk, kind; Menu *sub; } MItem;     /* kind: 0 item, 1 label, 2 separator, 3 submenu */
-struct Menu { MItem it[48]; int n; };
+struct Menu { MItem it[96]; int n; };
 static Menu g_mpool[32]; static int g_mn;
 #define IDM_BRING_ALL 700
 static Menu *mnew(void) { if (g_mn >= 32) g_mn = 31; Menu *m = &g_mpool[g_mn++]; m->n = 0; return m; }
 static void madd(Menu *m, int kind, const wchar_t *t, int cmd, int chk, Menu *sub)
 {
-    if (m->n >= 48) return;
+    if (m->n >= 96) return;
     MItem *i = &m->it[m->n++];
     i->kind = kind; i->cmd = cmd; i->chk = chk; i->sub = sub;
     wcsncpy(i->t, t ? t : L"", 95); i->t[95] = 0;

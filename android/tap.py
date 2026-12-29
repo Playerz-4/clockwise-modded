@@ -27,7 +27,7 @@ for attempt in range(1 if once else 8):
         if text:
             seen.append(text)
         text = text.lower().rstrip(" \u25b8")
-        if text == want or (want[-1] == "*" and text.startswith(want[:-1])):
+        if text == want or (want[-1] == "*" and text.startswith(want[:-1])) or (want[0] == "*" and text.endswith(want[1:])):
             sh("adb shell input tap %d %d" % ((a[0] + a[2]) // 2, (a[1] + a[3]) // 2))
             sys.exit(0)
     for t in seen:                       # a slow emulator likes to claim something "isn't responding"

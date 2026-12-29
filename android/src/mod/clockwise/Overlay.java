@@ -21,6 +21,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.text.Layout;
 import android.text.StaticLayout;
 import android.text.TextPaint;
@@ -32,15 +33,20 @@ import android.view.Choreographer;
 import android.view.ContextThemeWrapper;
 import android.view.Display;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
+import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.view.WindowMetrics;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
+import android.widget.BaseAdapter;
 import android.widget.FrameLayout;
+import android.widget.ListView;
+import android.widget.TextView;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -83,6 +89,7 @@ final class Overlay {
     private static int offX, offY, vw, vh, slop;
     private static boolean paused, stopped;
     private static Display display;
+    private static MenuBox menuBox;
     private static AlertDialog asking;  // the box you write in, or the one that asks
     private static final Handler ui = new Handler(Looper.getMainLooper());
     private static final SparseArray<Item> pets = new SparseArray<>(), bubbles = new SparseArray<>();
@@ -127,6 +134,7 @@ final class Overlay {
             if (stopped || paused) return;
             long a = System.nanoTime();
             frame(a / 1e9);
+            letThrough();
             follow();
             if (dirty) { dirty = false; layer.invalidate(); }
             long b = System.nanoTime(), took = b - a;
@@ -153,6 +161,8 @@ final class Overlay {
 
     static void stop() {
         stopped = true;
+        if (menuBox != null) menuBox.box.dismiss();
+        hideBox();
         for (int i = 0; i < touches.size(); i++) touches.valueAt(i).remove();
         if (layer != null) { layerWm.removeViewImmediate(layer); layer = null; }
     }
@@ -230,8 +240,21 @@ final class Overlay {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG), pic = new Paint(Paint.FILTER_BITMAP_FLAG);
         Layer(Context c) { super(c); }
 
+        /** The pets walk behind our menu and boxes, also where this layer lies above them. */
+        private void behind(Canvas c, AlertDialog d) {
+            if (d == null || !d.isShowing()) return;
+            View v = d.findViewById(android.R.id.content);
+            if (v == null || v.getWidth() == 0) return;
+            v.getLocationOnScreen(at); int x = at[0], y = at[1];
+            getLocationOnScreen(at); x -= at[0]; y -= at[1];
+            c.clipOutRect(x, y, x + v.getWidth(), y + v.getHeight());
+        }
+        private final int[] at = new int[2];
+
         @Override protected void onDraw(Canvas c) {
             long began = System.nanoTime();
+            behind(c, menuBox != null ? menuBox.box : null);
+            behind(c, asking);
             c.translate(offX, offY);
             c.save();
             c.scale(res, res);
@@ -288,7 +311,8 @@ final class Overlay {
     private static final class Touch extends View {
         final int who;
         WindowManager.LayoutParams lp;
-        boolean shown, held;
+        boolean shown, held, second;
+        Runnable lifted;
         private float downX, downY;
         private long lastTap;
         private final Runnable hold;
@@ -306,13 +330,13 @@ final class Overlay {
             wantW = (int) (s.bmp.getWidth() * res); wantH = (int) (s.bmp.getHeight() * res);
             wantX = (int) (s.x * res) + offX; wantY = (int) (s.y * res) + offY;
             if (!shown) {
-                lp = params(wantW, wantH, true);
+                lp = params(wantW, wantH, !through);
                 lp.x = wantX; lp.y = wantY;
                 wm.addView(this, lp);
                 shown = true;
                 return 0;
             }
-            if (held) return 0;
+            if (held || SystemClock.uptimeMillis() - lastTap < 350) return 0;       // stay for the second tap of a double tap
             return Math.abs(lp.x - wantX) + Math.abs(lp.y - wantY) + Math.abs(lp.width - wantW) / 2 + Math.abs(lp.height - wantH) / 2;
         }
 
@@ -332,7 +356,7 @@ final class Overlay {
                     boolean dbl = e.getEventTime() - lastTap < 350;
                     lastTap = dbl ? 0 : e.getEventTime();
                     downX = e.getRawX(); downY = e.getRawY();
-                    held = true;
+                    held = true; second = dbl; lifted = null;
                     if (down(who, x, y, dbl)) { removeCallbacks(hold); break; }
                     postDelayed(hold, ViewConfiguration.getLongPressTimeout());
                     break;
@@ -344,6 +368,7 @@ final class Overlay {
                     held = false;
                     removeCallbacks(hold);
                     pointer(x, y, false);
+                    if (lifted != null) { ui.post(lifted); lifted = null; }
                     break;
                 default:
             }
@@ -489,34 +514,119 @@ final class Overlay {
 
     /* ---------- the menu, over other apps ---------- */
     static void menu(byte[] json, int who) {
-        try { show(new JSONArray(new String(json, StandardCharsets.UTF_8)), who); }
-        catch (JSONException e) { Log.w("Clockwise", e); }
+        Runnable open = () -> {
+            try { if (running()) show(new JSONArray(new String(json, StandardCharsets.UTF_8)), who); }
+            catch (JSONException e) { Log.w("Clockwise", e); }
+        };
+        Touch t = touches.get(who);
+        if (t != null && t.held && t.second) t.lifted = open;        // a double tap: once the finger is up again
+        else open.run();
+    }
+
+    /** One window for the whole menu: a submenu takes its place, with a way back, instead of piling up on top. */
+    private static final class MenuBox {
+        final AlertDialog box;
+        final ListView list;
+        final Context c;
+        final int who;
+        final List<JSONArray> pages = new ArrayList<>();
+        final List<String> titles = new ArrayList<>();
+        final List<Integer> scrolls = new ArrayList<>();
+        final List<JSONObject> rows = new ArrayList<>();
+        String title;
+        long since;                 // when this page came up
+
+        MenuBox(int who) {
+            this.who = who;
+            c = new ContextThemeWrapper(ctx, android.R.style.Theme_DeviceDefault_Dialog_Alert);
+            list = new ListView(c);
+            list.setDivider(null);
+            list.setAdapter(rowsShown);
+            list.setOnItemClickListener((l, v, i, id) -> picked(i));
+            box = new AlertDialog.Builder(c).setTitle("Clockwise").setView(list).create();
+            box.setOnKeyListener((d, key, e) -> {
+                if (key != KeyEvent.KEYCODE_BACK || pages.size() < 2) return false;
+                if (e.getAction() == KeyEvent.ACTION_UP && !e.isCanceled()) back();
+                return true;
+            });
+            box.setOnDismissListener(d -> { if (menuBox == this) menuBox = null; changed(); });
+            box.getWindow().setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY);
+        }
+
+        void open(JSONArray page, String name) throws JSONException {
+            if (!pages.isEmpty()) scrolls.add(list.getFirstVisiblePosition());
+            pages.add(page); titles.add(name);
+            fill(0);
+        }
+
+        void back() {
+            pages.remove(pages.size() - 1); titles.remove(titles.size() - 1);
+            try { fill(scrolls.remove(scrolls.size() - 1)); } catch (JSONException e) { Log.w("Clockwise", e); }
+        }
+
+        void fill(int scroll) throws JSONException {
+            JSONArray items = pages.get(pages.size() - 1);
+            title = titles.get(titles.size() - 1);
+            rows.clear();
+            if (pages.size() > 1) rows.add(new JSONObject().put("y", BACK).put("t", "\u2039  Back"));
+            for (int i = 0; i < items.length(); i++) {
+                JSONObject o = items.getJSONObject(i);
+                int kind = o.getInt("y");
+                if (kind == 2) continue;
+                if (kind == 1 && i == 0 && pages.size() == 1) { title = o.getString("t"); continue; }
+                rows.add(o);
+            }
+            box.setTitle(title);
+            rowsShown.notifyDataSetChanged();
+            list.setSelection(scroll);
+            since = SystemClock.uptimeMillis();
+        }
+
+        void picked(int i) {
+            // the second half of a double tap must not press what has only just appeared under the finger
+            if (i >= rows.size() || SystemClock.uptimeMillis() - since < ViewConfiguration.getDoubleTapTimeout()) return;
+            JSONObject o = rows.get(i);
+            int kind = o.optInt("y");
+            try {
+                if (kind == BACK) back();
+                else if (kind == 3) { JSONArray sub = o.optJSONArray("s"); if (sub != null) open(sub, o.getString("t")); }
+                else if (kind == 0) { box.dismiss(); if (running()) command(who, o.getInt("c")); }
+            } catch (JSONException e) { Log.w("Clockwise", e); }
+        }
+
+        static final int BACK = 9;
+        private final BaseAdapter rowsShown = new BaseAdapter() {
+            @Override public int getCount() { return rows.size(); }
+            @Override public Object getItem(int i) { return rows.get(i); }
+            @Override public long getItemId(int i) { return i; }
+            @Override public boolean areAllItemsEnabled() { return false; }
+            @Override public boolean isEnabled(int i) { return i < rows.size() && rows.get(i).optInt("y") != 1; }       // a heading is not a button
+            @Override public int getViewTypeCount() { return 2; }
+            @Override public int getItemViewType(int i) { return rows.get(i).optInt("y") == 1 ? 1 : 0; }
+            @Override public View getView(int i, View old, ViewGroup parent) {
+                JSONObject o = rows.get(i);
+                boolean heading = o.optInt("y") == 1;
+                TextView t = (TextView) old;
+                if (t == null) {
+                    t = new TextView(c, null, 0, heading ? android.R.style.TextAppearance_DeviceDefault_Small : android.R.style.TextAppearance_DeviceDefault_Medium);
+                    int side = (int) (24 * density);
+                    t.setPadding(side, heading ? side / 2 : 0, side, 0);
+                    t.setGravity(Gravity.CENTER_VERTICAL);
+                    t.setMinHeight((int) ((heading ? 36 : 48) * density));
+                    if (heading) t.setAlpha(0.7f);
+                }
+                t.setText((o.optInt("k") != 0 ? "\u2713 " : "") + o.optString("t") + (o.optInt("y") == 3 ? "  \u25b8" : ""));
+                return t;
+            }
+        };
     }
 
     private static void show(JSONArray items, int who) throws JSONException {
-        List<JSONObject> rows = new ArrayList<>();
-        List<CharSequence> names = new ArrayList<>();
-        String title = null;
-        for (int i = 0; i < items.length(); i++) {
-            JSONObject o = items.getJSONObject(i);
-            int kind = o.getInt("y");
-            if (kind == 2) continue;
-            if (kind == 1 && i == 0) { title = o.getString("t"); continue; }
-            rows.add(o);
-            names.add((o.getInt("k") != 0 ? "\u2713 " : "") + o.getString("t") + (kind == 3 ? "  \u25b8" : ""));
-        }
-        AlertDialog.Builder b = new AlertDialog.Builder(new ContextThemeWrapper(ctx, android.R.style.Theme_DeviceDefault_Dialog_Alert));
-        if (title != null) b.setTitle(title);
-        b.setItems(names.toArray(new CharSequence[0]), (d, i) -> {
-            JSONObject o = rows.get(i);
-            try {
-                if (o.getInt("y") == 3) show(o.optJSONArray("s") == null ? new JSONArray() : o.getJSONArray("s"), who);
-                else if (o.getInt("y") == 0) command(who, o.getInt("c"));
-            } catch (JSONException e) { Log.w("Clockwise", e); }
-        });
-        AlertDialog d = b.create();
-        d.getWindow().setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY);
-        d.show();
+        if (menuBox != null) menuBox.box.dismiss();
+        MenuBox m = new MenuBox(who);
+        m.open(items, "Clockwise");
+        menuBox = m;
+        m.box.show();
     }
 
     /* ---------- Pet AI ---------- */
@@ -564,7 +674,13 @@ final class Overlay {
     }
     static void seen(String lines) { ui.post(() -> { if (running()) aiSeen(bytes(lines)); }); }
 
-    private static void letThrough(boolean on) {               // the pet stands right on the button: its touch window must not take the tap
+    /* The pets' touch windows lie above everything, so they must not take the taps that are meant for a button under a pet
+       (while one presses it) or for our own menu and boxes. */
+    private static boolean through, pressing;
+    private static void letThrough() {
+        boolean on = pressing || menuBox != null || asking != null && asking.isShowing();
+        if (on == through) return;
+        through = on;
         for (int i = 0; i < touches.size(); i++) {
             Touch t = touches.valueAt(i);
             if (!t.shown) continue;
@@ -572,13 +688,14 @@ final class Overlay {
             wm.updateViewLayout(t, t.lp);
         }
     }
-    private static final Runnable solidAgain = () -> { if (running()) letThrough(false); };
+    private static final Runnable solidAgain = () -> { pressing = false; if (running()) letThrough(); };
 
     static void click(int i, int x, int y) {
         SmoothService s = SmoothService.instance;
         if (s == null) return;
         ui.removeCallbacks(solidAgain);
-        letThrough(true);
+        pressing = true;
+        letThrough();
         s.press(i, (int) (x * res) + offX, (int) (y * res) + offY);
         ui.postDelayed(solidAgain, 400);
     }

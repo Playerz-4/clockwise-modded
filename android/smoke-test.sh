@@ -63,7 +63,12 @@ adb push hold.sh /data/local/tmp/hold.sh >/dev/null
 menu=
 for i in 1 2 3 4; do
     adb shell sh /data/local/tmp/hold.sh; sleep 1
-    if python3 android/tap.py --once "Talk to*"; then menu=1; break; fi
+    # a submenu, its heading (not a button), back, and then Talk to
+    if python3 android/tap.py --once "Accessories"; then
+        sleep 2; shot 3-submenu; python3 android/tap.py "Head"; sleep 1
+        python3 android/tap.py "*back" || { echo "the submenu closed or has no way back"; exit 1; }
+        sleep 2; shot 3-menu; python3 android/tap.py "Talk to*" && menu=1; break
+    fi
     shot 3-no-menu-$i
     adb shell input keyevent BACK
 done
