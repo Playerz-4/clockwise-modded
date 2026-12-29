@@ -75,9 +75,9 @@ done
 log | grep -q "touched " || { echo "no touch reached a pet"; exit 1; }
 [ -n "$menu" ] || { shot failed-menu; echo "the menu did not open"; exit 1; }
 sleep 3; adb shell input text "open%sthe%sphone"; sleep 1; shot 3-talk
-python3 android/tap.py "Send"
+python3 android/tap.py --awake "Send"
 sleep 8; shot 4-asks
-python3 android/tap.py "Do it"
+python3 android/tap.py --awake "Do it"
 done=
 for i in 1 2 3 4 5 6 7 8 9 10 11 12; do shot 5-doing-$i; sleep 1; if log | grep -q "pressed "; then done=1; break; fi; done
 sleep 3; shot 6-after; cat ai.txt | tail -60
@@ -91,4 +91,5 @@ adb shell input keyevent HOME
 sleep 45; shot 7-everyone
 echo "---- speed"; log | grep fps= | tail -8
 adb shell pidof mod.clockwise || { echo "the app is not running"; exit 1; }
-! adb logcat -d | grep -E "FATAL EXCEPTION|Fatal signal|ANR in mod.clockwise"
+# only our own crashes: the uiautomator tool sometimes dies with a FATAL EXCEPTION of its own
+! adb logcat -d | grep -E "AndroidRuntime: Process: mod\.clockwise|>>> mod\.clockwise|Fatal signal.*clockwise|ANR in mod\.clockwise"

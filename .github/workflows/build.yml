@@ -281,7 +281,7 @@ jobs:
           git archive --format=zip --prefix=clockwise/ -o Clockwise-source.zip HEAD
           cat > notes.md <<'NOTES'
           **Desktop pets for Windows, Mac, Linux, Android, Haiku and the web.**
-          Clockwise is by Cici. This is a mod of it.
+          Clockwise is by Cici. This is a mod by Trey6383, with more by PrinceSingus.
 
           **New in this version**
           - Pet AI: put in an API address, key and model, then right-click a friend and pick "Talk to". There is a picture guide for getting a free key
