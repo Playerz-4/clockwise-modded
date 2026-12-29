@@ -232,6 +232,29 @@ static void ai_fail(const char *why) { ai_end(); if (!g_ai.chatter) { snprintf(g
 
 /* ------------------------------------------------------------------ asking the model */
 static int ai_sees(void) { int c = plat_ai_caps(); return ((g_ai.sw & AI_NAMES) && (c & AIC_NAMES) ? 1 : 0) | ((g_ai.sw & AI_CONTENT) && (c & AIC_CONTENT) ? 2 : 0) | ((g_ai.sw & AI_ACT) && (c & AIC_ACT) && !g_ai.chatter ? 4 : 0); }
+static int ai_has(const char *in, const char *what);
+static int ai_wants_shut(void)                           /* did the user ask for something to be closed, hidden or left? Only then may a window's X be clicked */
+{
+    static const char *const W[] = { "clos", "quit", "exit", "shut", "minimi", "hide", "dismiss", "get rid", "kill", "cerra", "cierr", "ferme", "schlie", "beend", "fecha", "feche", "chiud", "zamkn", "kapat", "sluit", "\u0437\u0430\u043a\u0440", "\u5173\u95ed", "\u95dc\u9589", "\u9589\u3058", "\ub2eb" };
+    for (size_t i = 0; i < sizeof W / sizeof *W; i++) if (ai_has(g_ai.task, W[i])) return 1;
+    return 0;
+}
+static int ai_shuts(int i)                               /* is this the X (or the minimize button) of a window or a tab? */
+{
+    static const char *const ANY[] = { "close tab", "close window", "close app" }, *const TOP[] = { "close", "minimize", "minimise", "\u00d7", "\u2715", "\u2716", "schlie\u00dfen", "minimieren", "cerrar", "minimizar", "fermer", "r\u00e9duire", "fechar", "chiudi", "riduci a icona", "zamknij", "sluiten", "\u0437\u0430\u043a\u0440\u044b\u0442\u044c", "\u5173\u95ed", "\u9589\u3058\u308b", "\ub2eb\uae30" };
+    const AiEl *e = &g_ai.el[i]; int top = 1 << 30;
+    if (!strcmp(e->role, "text") || !strcmp(e->role, "text box")) return 0;
+    for (size_t k = 0; k < sizeof ANY / sizeof *ANY; k++) if (ai_has(e->name, ANY[k])) return 1;
+    for (int k = 0; k < g_ai.nel; k++) if (g_ai.el[k].y < top) top = g_ai.el[k].y;
+    if (e->y > top + 90 || e->w > 220) return 0;         /* (a "Close" further down belongs to something in the page) */
+    for (size_t k = 0; k < sizeof TOP / sizeof *TOP; k++) if (strlen(e->name) == strlen(TOP[k]) && ai_has(e->name, TOP[k])) return 1;
+    return 0;
+}
+static int ai_shut_at(double x, double y)
+{
+    for (int i = 0; i < g_ai.nel; i++) if (x >= g_ai.el[i].x && x < g_ai.el[i].x + g_ai.el[i].w && y >= g_ai.el[i].y && y < g_ai.el[i].y + g_ai.el[i].h && ai_shuts(i)) return 1;
+    return 0;
+}
 static void ai_send(int tag, const char *body);
 static int ai_with(const char *model)                    /* the request, to this model */
 {
@@ -297,7 +320,7 @@ static void ai_ask(void)
                    "\"after\" also works with target, type and key; \"times\":10 repeats a click that often, \"after\" seconds apart; {\"do\":\"wait\",\"after\":2} only waits. Up to 40 actions. ");
         ui_add(&s, "Put everything you already know into one plan instead of asking to see the screen again. Leave \"after\" out unless timing matters.\n"
                    "Use these only for what the user asked for. After your actions you are shown the screen again: set \"done\" to false if there is more to do then, and true when the job is finished or cannot be done (say why). "
-                   "Never invent an ID. If what you need is not in the list, say so. Do not buy, send, post or delete anything unless the user asked for exactly that.\n");
+                   "Never invent an ID. If what you need is not in the list, say so. Do not close or minimize windows, and do not buy, send, post or delete anything unless the user asked for exactly that.\n");
     }
     if ((see & 4) && (plat_ai_caps() & AIC_OPEN)) ui_add(&s, "An app that is not in the list can be opened by its name: {\"do\":\"window\",\"name\":\"Calculator\"}\n");
     if (g_ai.sw & AI_TRICKS) ui_add(&s, "Actions with your own body, when they fit or the user asks: {\"do\":\"wave\"}, {\"do\":\"sit\"}, {\"do\":\"jump\"}, {\"do\":\"trick\"}, {\"do\":\"follow\"} (the pointer), {\"do\":\"walk\",\"to\":\"left\"} (or right), {\"do\":\"stack\"} (everyone builds a tower), {\"do\":\"hug\"} or {\"do\":\"tag\"} (with a friend)\n");
@@ -325,7 +348,8 @@ static void ai_ask(void)
         }
         if (see & 2) {
             ui_add(&s, g_ai.nel ? "In the window in front:\n" : "(what is inside it cannot be read)\n");
-            for (; id < g_ai.nel; id++) { ui_add(&s, "%d %s: ", id + 1, g_ai.el[id].role); ui_raw(&s, g_ai.el[id].name, strlen(g_ai.el[id].name)); ui_add(&s, see & 4 ? " @%d,%d\n" : "\n", g_ai.el[id].x + g_ai.el[id].w / 2, g_ai.el[id].y + g_ai.el[id].h / 2); }
+            int shut_ok = ai_wants_shut();
+            for (; id < g_ai.nel; id++) { if (!shut_ok && ai_shuts(id)) continue; ui_add(&s, "%d %s: ", id + 1, g_ai.el[id].role); ui_raw(&s, g_ai.el[id].name, strlen(g_ai.el[id].name)); ui_add(&s, see & 4 ? " @%d,%d\n" : "\n", g_ai.el[id].x + g_ai.el[id].w / 2, g_ai.el[id].y + g_ai.el[id].h / 2); }
         }
         ui_add(&s, "</screen>\n");
     }
@@ -470,6 +494,7 @@ static void ai_answer(int round, int status, const char *text)
             int el = ai_target(js_get(a, "target")); double x = js_num(js_get(a, "x"), -1e6), y = js_num(js_get(a, "y"), -1e6);
             if (el >= 0) { x = g_ai.el[el].x + g_ai.el[el].w / 2; y = g_ai.el[el].y + g_ai.el[el].h / 2; }
             if (x < -50000 || y < -50000 || x > 50000 || y > 50000) break;      /* the rest depends on this one: do not go on blindly */
+            if (!ai_wants_shut() && ai_shut_at(x, y)) { snprintf(g_ai.note, sizeof g_ai.note, "Did not click a window's close button, because you did not ask for that."); continue; }
             g_ai.act[g_ai.nact].el = el; g_ai.act[g_ai.nact].x = (int)x; g_ai.act[g_ai.nact].y = (int)y;
         }
         if (kind == AA_WAIT && after < 0) continue;

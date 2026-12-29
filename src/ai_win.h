@@ -258,17 +258,26 @@ static void ai_message(AiMsg *m)
 
 /* ------------------------------------------------------------------ doing */
 static HWND g_box, g_box_edit; static int g_box_who, g_box_plan; static WNDPROC g_edit_old;
+static int aw_shuts(int x, int y)                        /* is the X or the minimize button of a window there right now? (it may have moved since it was looked at) */
+{
+    POINT pt = { x, y }; HWND h = WindowFromPoint(pt); if (h) h = GetAncestor(h, GA_ROOT);
+    DWORD_PTR r = 0;
+    return h && SendMessageTimeoutW(h, WM_NCHITTEST, 0, MAKELPARAM(x, y), SMTO_ABORTIFHUNG, 150, &r) && (r == HTCLOSE || r == HTMINBUTTON);
+}
 static void plat_ai_click(int i, int x, int y)
 {
     (void)i;
     if ((GetAsyncKeyState(VK_LBUTTON) | GetAsyncKeyState(VK_RBUTTON)) & 0x8000) return;      /* never while the user is holding a button */
     for (int k = 0; k < WHO_COUNT; k++) if (g_pets[k].alive && g_pets[k].pdat) { HWND h = PW(&g_pets[k])->wnd; SetWindowLongPtrW(h, GWL_EXSTYLE, GetWindowLongPtrW(h, GWL_EXSTYLE) | WS_EX_TRANSPARENT); }     /* the pet is right on it: let the click through */
     POINT was; GetCursorPos(&was);
+    if (!ai_wants_shut() && aw_shuts(x, y)) snprintf(g_ai.note, sizeof g_ai.note, "Did not click a window's close button, because you did not ask for that.");
+    else {
     SetCursorPos(x, y);
     INPUT in[2]; memset(in, 0, sizeof in); in[0].type = in[1].type = INPUT_MOUSE;
     int swap = GetSystemMetrics(SM_SWAPBUTTON); in[0].mi.dwFlags = swap ? MOUSEEVENTF_RIGHTDOWN : MOUSEEVENTF_LEFTDOWN; in[1].mi.dwFlags = swap ? MOUSEEVENTF_RIGHTUP : MOUSEEVENTF_LEFTUP;
     SendInput(1, in, sizeof *in); Sleep(25); SendInput(1, in + 1, sizeof *in); Sleep(25);
     SetCursorPos(was.x, was.y);
+    }
     for (int k = 0; k < WHO_COUNT; k++) if (g_pets[k].alive && g_pets[k].pdat) { HWND h = PW(&g_pets[k])->wnd; SetWindowLongPtrW(h, GWL_EXSTYLE, GetWindowLongPtrW(h, GWL_EXSTYLE) & ~(LONG_PTR)WS_EX_TRANSPARENT); }
 }
 static void plat_ai_front(int i, const char *name)
