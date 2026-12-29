@@ -340,12 +340,39 @@ static void box_rect(int x, int y, int w, int h, unsigned rgb)
     XftColorFree(dpy, DefaultVisual(dpy, scr_n), DefaultColormap(dpy, scr_n), &f);
 }
 #define BX(v) ((int)((v) * g_dpi))
+/* the text box is a speech bubble with its tail on the pet; `in`: that much smaller, for the white inside the border */
+static int bub_shape(XPoint *p, int in)
+{
+    int W = g_box.wd - in, T = BX(9), H = g_box.ht - T - in, r = BX(11) - in, n = 0, c = g_box.wd / 2;
+    for (int q = 0; q < 4; q++) {
+        int cx = q == 0 || q == 3 ? W - r : in + r, cy = q < 2 ? in + r : H - r;
+        for (int i = 0; i <= 6; i++) { double a = -(q + i / 6.0) * M_PI / 2; p[n].x = (short)lround(cx + r * cos(a)); p[n++].y = (short)lround(cy + r * sin(a)); }
+        if (q == 2) { p[n].x = (short)(c - BX(7) + in); p[n++].y = (short)H; p[n].x = (short)(c - BX(2)); p[n++].y = (short)(g_box.ht - 2 * in); p[n].x = (short)(c + BX(5) - in); p[n++].y = (short)H; }
+    }
+    return n;
+}
+static void bub_draw(void)
+{
+    XPoint p[40]; GC gc = XCreateGC(dpy, g_box.pm, 0, NULL); int n = bub_shape(p, 0), W = g_box.wd, H = g_box.ht - BX(9), up = g_mfont->ascent - g_mfont->descent, y = (H + up) / 2, room = W - BX(12) - BX(30);
+    box_rect(0, 0, W, g_box.ht, 0x2C2838);
+    n = bub_shape(p, BX(2)); XSetForeground(dpy, gc, WhitePixel(dpy, scr_n)); XFillPolygon(dpy, g_box.pm, gc, p, n, Nonconvex, CoordModeOrigin); XFreeGC(dpy, gc);
+    char nm[100], t[200]; wc2u8(CHARS[g_box.who].name, nm, sizeof nm, g_mfont); snprintf(t, sizeof t, "Say something to %s", nm);
+    const char *s = g_box.text; int at = g_box.at;
+    while (at > 0 && text_w(g_mfont, s, at) > room) { do { s++; at--; } while (((unsigned char)*s & 0xC0) == 0x80); }
+    int l = (int)strlen(s); while (l > 0 && text_w(g_mfont, s, l) > room) { do l--; while (l > 0 && ((unsigned char)s[l] & 0xC0) == 0x80); }
+    char v[1000]; memcpy(v, s, (size_t)l); v[l] = 0;
+    if (g_box.text[0]) box_text(v, BX(12), y, 0); else box_text(t, BX(14), y, 1);
+    box_rect(BX(12) + text_w(g_mfont, s, at), (H - BX(18)) / 2, 1 + (g_dpi > 1.4), BX(18), 0x202024);
+    box_text("\xC3\x97", W - BX(22), y, 1);
+    XCopyArea(dpy, g_box.pm, g_box.w, DefaultGC(dpy, scr_n), 0, 0, (unsigned)W, (unsigned)g_box.ht, 0, 0);
+}
 static void box_draw(void)
 {
+    if (!g_box.plan[0]) { bub_draw(); return; }
     int up = g_mfont->ascent - g_mfont->descent, W = g_box.wd, H = g_box.ht, bh = BX(30), by = H - bh - BX(12);
     box_rect(0, 0, W, H, 0xFAFAFC);
     char t[200], nm[100]; wc2u8(CHARS[g_box.who].name, nm, sizeof nm, g_mfont);
-    snprintf(t, sizeof t, g_box.plan[0] ? "%s wants to do this for you:" : "Say something to %s, or tell them what to do", nm);
+    snprintf(t, sizeof t, "%s wants to do this for you:", nm);
     box_text(t, BX(14), BX(26), 0);
     if (g_box.plan[0]) {
         int y = BX(52); char *s = g_box.plan;
@@ -355,13 +382,8 @@ static void box_draw(void)
             while (k > 4 && text_w(g_mfont, l, k) > W - BX(40)) { do k--; while (k > 0 && ((unsigned char)l[k] & 0xC0) == 0x80); l[k] = 0; }
             box_text(l, BX(24), y, 3); y += BX(21); s = e ? e + 1 : s + n;
         }
-    } else {
-        box_rect(BX(12), BX(38), W - BX(24), BX(32), 0x3584E4); box_rect(BX(13), BX(39), W - BX(26), BX(30), 0xFFFFFF);
-        const char *s = g_box.text; while (*s && text_w(g_mfont, s, (int)strlen(s)) > W - BX(48)) { s++; while (((unsigned char)*s & 0xC0) == 0x80) s++; }
-        int y = BX(39) + (BX(30) + up) / 2;
-        box_text(s, BX(20), y, 0); box_rect(BX(21) + text_w(g_mfont, s, (int)strlen(s)), BX(45), 1 + (g_dpi > 1.4), BX(18), 0x202024);
     }
-    const char *yes = g_box.plan[0] ? "Do it" : "Send", *no = g_box.plan[0] ? "No" : "Close"; int bw = BX(90);
+    const char *yes = "Do it", *no = "No"; int bw = BX(90);
     box_rect(W - 2 * bw - BX(20), by, bw, bh, 0xE2E2E8); box_text(no, W - 2 * bw - BX(20) + (bw - text_w(g_mfont, no, (int)strlen(no))) / 2, by + (bh + up) / 2, 0);
     box_rect(W - bw - BX(12), by, bw, bh, 0x3584E4); box_text(yes, W - bw - BX(12) + (bw - text_w(g_mfont, yes, (int)strlen(yes))) / 2, by + (bh + up) / 2, 2);
     XCopyArea(dpy, g_box.pm, g_box.w, DefaultGC(dpy, scr_n), 0, 0, (unsigned)W, (unsigned)H, 0, 0);
@@ -372,15 +394,16 @@ static void box_open(Pet *p, const char *plan)
     if (g_box.w || !menu_font()) { if (!plan && g_box.w) { XRaiseWindow(dpy, g_box.w); return; } box_close(); if (!g_mfont) return; }
     if (!tried) { tried = 1; XSetLocaleModifiers(""); im = XOpenIM(dpy, NULL, NULL, NULL); if (!im) { XSetLocaleModifiers("@im=none"); im = XOpenIM(dpy, NULL, NULL, NULL); } }
     int lines = 0; if (plan) { lines = 1; for (const char *c = plan; *c; c++) lines += *c == '\n'; }
-    int W = BX(400), H = plan ? BX(100) + lines * BX(21) : BX(126);
+    int W = plan ? BX(400) : BX(290), H = plan ? BX(100) + lines * BX(21) : BX(47);
     const Mon *m = mon_at(p->px, p->py);
     int x = (int)p->px - W / 2, y = (int)(p->py - stand_height(p)) - H - BX(70);
     if (x < m->l + 8) x = m->l + 8;
     if (x + W > m->r - 8) x = m->r - 8 - W;
     if (y < m->t + 40) y = m->t + 40;
+    if (!plan && !ai_box_at(p->who, W, H, &x, &y)) return;
     XSetWindowAttributes at; at.background_pixmap = None; at.event_mask = ExposureMask | KeyPressMask | ButtonPressMask | FocusChangeMask | StructureNotifyMask;
     g_box.w = XCreateWindow(dpy, root_win, x, y, (unsigned)W, (unsigned)H, 0, CopyFromParent, InputOutput, CopyFromParent, CWBackPixmap | CWEventMask, &at);
-    g_box.wd = W; g_box.ht = H; g_box.who = p->who; snprintf(g_box.plan, sizeof g_box.plan, "%s", plan ? plan : "");
+    g_box.wd = W; g_box.ht = H; g_box.x = x; g_box.y = y; g_box.who = p->who; snprintf(g_box.plan, sizeof g_box.plan, "%s", plan ? plan : "");
     char nm[100], t[130]; wc2u8(CHARS[p->who].name, nm, sizeof nm, NULL); snprintf(t, sizeof t, plan ? "%s asks" : "Talk to %s", nm);
     XStoreName(dpy, g_box.w, t); XChangeProperty(dpy, g_box.w, a_wm_name_net, XInternAtom(dpy, "UTF8_STRING", False), 8, PropModeReplace, (unsigned char *)t, (int)strlen(t));
     XClassHint ch = { (char *)"clockwise", (char *)"Clockwise" }; XSetClassHint(dpy, g_box.w, &ch);
@@ -390,6 +413,11 @@ static void box_open(Pet *p, const char *plan)
     XChangeProperty(dpy, g_box.w, a_wm_state, XA_ATOM, 32, PropModeReplace, (unsigned char *)&above, 1);
     XSetWMProtocols(dpy, g_box.w, &del, 1);
     XSizeHints sh; memset(&sh, 0, sizeof sh); sh.flags = USPosition | PPosition | PMinSize | PMaxSize; sh.x = x; sh.y = y; sh.min_width = sh.max_width = W; sh.min_height = sh.max_height = H; XSetWMNormalHints(dpy, g_box.w, &sh);
+    if (!plan) {                                          /* no title bar: just the bubble */
+        long mo[5] = { 2, 0, 0, 0, 0 }; Atom mh = XInternAtom(dpy, "_MOTIF_WM_HINTS", False), skip[2] = { above, XInternAtom(dpy, "_NET_WM_STATE_SKIP_TASKBAR", False) };
+        XChangeProperty(dpy, g_box.w, mh, mh, 32, PropModeReplace, (unsigned char *)mo, 5); XChangeProperty(dpy, g_box.w, a_wm_state, XA_ATOM, 32, PropModeReplace, (unsigned char *)skip, 2);
+        XPoint pt[40]; int n = bub_shape(pt, 0); Region rg = XPolygonRegion(pt, n, WindingRule); XShapeCombineRegion(dpy, g_box.w, ShapeBounding, 0, 0, rg, ShapeSet); XDestroyRegion(rg);
+    }
     g_box.pm = XCreatePixmap(dpy, g_box.w, (unsigned)W, (unsigned)H, (unsigned)DefaultDepth(dpy, scr_n));
     g_box.d = XftDrawCreate(dpy, g_box.pm, DefaultVisual(dpy, scr_n), DefaultColormap(dpy, scr_n));
     if (im) g_box.ic = XCreateIC(im, XNInputStyle, XIMPreeditNothing | XIMStatusNothing, XNClientWindow, g_box.w, XNFocusWindow, g_box.w, NULL);
@@ -400,16 +428,40 @@ static void box_done(int yes)
     int who = g_box.who, plan = g_box.plan[0]; char t[1000]; snprintf(t, sizeof t, "%s", g_box.text);
     box_close();
     if (plan) { ai_confirm(yes); if (yes && g_target) activate(g_target); }
-    else if (yes && t[0]) ai_talk(who, t);
+    else ai_talk(who, yes ? t : "");
 }
-static void box_add(const char *s, int n) { size_t l = strlen(g_box.text); for (int i = 0; i < n && l < sizeof g_box.text - 5; i++) if ((unsigned char)s[i] >= 32 && s[i] != 127) g_box.text[l++] = s[i]; g_box.text[l] = 0; }
+static void box_add(const char *s, int n)                /* where the caret is */
+{
+    size_t l = strlen(g_box.text);
+    for (int i = 0; i < n && l < 880; i++) {
+        char c = s[i] == '\n' || s[i] == '\t' ? ' ' : s[i];
+        if ((unsigned char)c < 32 || c == 127) continue;
+        memmove(g_box.text + g_box.at + 1, g_box.text + g_box.at, l - (size_t)g_box.at + 1); g_box.text[g_box.at++] = c; l++;
+    }
+}
+static int box_step(int at, int d) { int l = (int)strlen(g_box.text); do at += d; while (at > 0 && at < l && ((unsigned char)g_box.text[at] & 0xC0) == 0x80); return at < 0 ? 0 : at > l ? l : at; }
+static void box_cut(int a, int b) { memmove(g_box.text + a, g_box.text + b, strlen(g_box.text + b) + 1); g_box.at = a; }
+static void box_paste(const char *from, Time t) { XConvertSelection(dpy, XInternAtom(dpy, from, False), XInternAtom(dpy, "UTF8_STRING", False), XInternAtom(dpy, "CW_PASTE", False), g_box.w, t); }
+static void box_tick(void)
+{
+    if (!g_box.w) return;
+    if (g_box.plan[0]) { if (g_ai.phase != AP_CONFIRM) box_close(); return; }
+    int x, y;                                             /* the box stays above him */
+    if (!ai_box_at(g_box.who, g_box.wd, g_box.ht, &x, &y)) box_close();
+    else if (abs(x - g_box.x) + abs(y - g_box.y) > 2) XMoveWindow(dpy, g_box.w, g_box.x = x, g_box.y = y);
+    static int n;
+    if (g_box.w && ++n % 12 == 0) XRaiseWindow(dpy, g_box.w);        /* over what the others say */
+}
 static int box_event(XEvent *e)
 {
     if (!g_box.w || e->xany.window != g_box.w) return 0;
     if (e->type == Expose) box_draw();
     else if (e->type == FocusIn && g_box.ic) XSetICFocus(g_box.ic);
     else if (e->type == ClientMessage) box_done(0);
-    else if (e->type == ButtonPress && e->xbutton.button == 1) {
+    else if (e->type == ButtonPress && !g_box.plan[0]) {   /* the right button pastes, the middle one too (what is selected somewhere) */
+        if (e->xbutton.button == 1) { if (e->xbutton.x > g_box.wd - BX(30)) { box_done(0); return 1; } activate(g_box.w); }
+        else if (e->xbutton.button < 4) box_paste(e->xbutton.button == 3 ? "CLIPBOARD" : "PRIMARY", e->xbutton.time);
+    } else if (e->type == ButtonPress && e->xbutton.button == 1) {
         int bw = BX(90), by = g_box.ht - BX(42), x = e->xbutton.x;
         if (e->xbutton.y >= by && e->xbutton.y < by + BX(30)) { if (x >= g_box.wd - bw - BX(12) && x < g_box.wd - BX(12)) box_done(1); else if (x >= g_box.wd - 2 * bw - BX(20) && x < g_box.wd - bw - BX(20)) box_done(0); }
     } else if (e->type == SelectionNotify && e->xselection.property) {
@@ -422,10 +474,16 @@ static int box_event(XEvent *e)
         if (s == XK_Return || s == XK_KP_Enter) { box_done(1); return 1; }
         if (s == XK_Escape) { box_done(0); return 1; }
         if (g_box.plan[0]) return 1;
-        if (s == XK_BackSpace) { size_t l = strlen(g_box.text); while (l && ((unsigned char)g_box.text[l - 1] & 0xC0) == 0x80) l--; if (l) g_box.text[l - 1] = 0; }
-        else if ((e->xkey.state & ControlMask) && (s == XK_v || s == XK_V)) XConvertSelection(dpy, XInternAtom(dpy, "CLIPBOARD", False), XInternAtom(dpy, "UTF8_STRING", False), XInternAtom(dpy, "CW_PASTE", False), g_box.w, e->xkey.time);
-        else if ((e->xkey.state & ControlMask) && s == XK_u) g_box.text[0] = 0;
-        else if (!(e->xkey.state & (ControlMask | Mod1Mask)) && n > 0) box_add(b, n);
+        int ctrl = (e->xkey.state & ControlMask) != 0;
+        if (s == XK_BackSpace) box_cut(box_step(g_box.at, -1), g_box.at);
+        else if (s == XK_Delete) box_cut(g_box.at, box_step(g_box.at, 1));
+        else if (s == XK_Left) g_box.at = box_step(g_box.at, -1);
+        else if (s == XK_Right) g_box.at = box_step(g_box.at, 1);
+        else if (s == XK_Home) g_box.at = 0;
+        else if (s == XK_End) g_box.at = (int)strlen(g_box.text);
+        else if ((ctrl && (s == XK_v || s == XK_V)) || (s == XK_Insert && (e->xkey.state & ShiftMask))) box_paste("CLIPBOARD", e->xkey.time);
+        else if (ctrl && s == XK_u) box_cut(0, g_box.at);
+        else if (!ctrl && !(e->xkey.state & Mod1Mask) && n > 0) box_add(b, n);
         box_draw();
     }
     return 1;

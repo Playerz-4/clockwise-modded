@@ -6,7 +6,7 @@ publish = false
 
 [dependencies]
 arboard = "3.7.0"
-eframe = { version = "0.38.1", default-features = false, features = ["glow", "default_fonts", "x11", "wayland"] }
+eframe = { version = "0.38.1", default-features = false, features = ["glow", "default_fonts", "clipboard", "x11", "wayland"] }
 flate2 = "1.2.0"
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"] }
 rfd = "0.18.0"

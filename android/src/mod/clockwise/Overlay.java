@@ -1,19 +1,26 @@
 package mod.clockwise;
 
 import android.app.AlertDialog;
+import android.app.Dialog;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ColorFilter;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.hardware.display.DisplayManager;
 import android.media.AudioAttributes;
 import android.media.SoundPool;
@@ -42,6 +49,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.view.WindowMetrics;
@@ -49,6 +57,7 @@ import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.BaseAdapter;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
 import java.io.ByteArrayOutputStream;
@@ -95,7 +104,7 @@ final class Overlay {
     private static boolean paused, stopped;
     private static Display display;
     private static MenuBox menuBox;
-    private static AlertDialog asking;  // the box you write in, or the one that asks
+    private static Dialog asking;  // the box you write in, or the one that asks
     private static final Handler ui = new Handler(Looper.getMainLooper());
     private static final SparseArray<Item> pets = new SparseArray<>(), bubbles = new SparseArray<>();
     private static final SparseArray<Touch> touches = new SparseArray<>();
@@ -289,7 +298,7 @@ final class Overlay {
         @Override protected void onDraw(Canvas c) {
             long began = System.nanoTime();
             behind(c, menuBox != null ? menuBox.box : null);
-            behind(c, asking);
+            behind(c, asking instanceof AlertDialog ? (AlertDialog) asking : null);
             c.translate(offX, offY);
             c.save();
             if (side != 0) { c.translate(screenX(0, 0), screenY(0, 0)); c.rotate(-90 * side); }
@@ -745,29 +754,99 @@ final class Overlay {
     static boolean type(byte[] text) { return SmoothService.instance != null && SmoothService.instance.write(str(text), 0); }
     static void key(byte[] k) { if (SmoothService.instance != null) SmoothService.instance.key(str(k)); }
 
-    static void hideBox() { if (asking != null) { AlertDialog d = asking; asking = null; d.dismiss(); } }
+    static void hideBox() { if (asking != null) { Dialog d = asking; asking = null; d.dismiss(); } }
 
+    /** What is on the clipboard, if it is text. */
+    static String clipText(Context c) {
+        try {
+            ClipData clip = ((ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE)).getPrimaryClip();
+            CharSequence t = clip == null || clip.getItemCount() == 0 ? null : clip.getItemAt(0).getText();
+            return t == null ? "" : t.toString();
+        } catch (Exception e) { return ""; }
+    }
+
+    /** A text box above a pet, looking like the speech bubble it answers in. The keyboard's send key (or Enter) sends, a tap next to it
+        or Back closes it. It is a see-through window over everything, so it always knows how much the keyboard covers. */
     static void talk(int who, byte[] name) {
         hideBox();
-        Context c = new ContextThemeWrapper(ctx, android.R.style.Theme_DeviceDefault_Dialog_Alert);
+        Context c = new ContextThemeWrapper(ctx, android.R.style.Theme_DeviceDefault_Light);
+        int pad = (int) (12 * density), tail = (int) (9 * density), gap = (int) (6 * density);
+        FrameLayout all = new FrameLayout(c);
+        LinearLayout bubble = new LinearLayout(c);
+        bubble.setGravity(Gravity.CENTER_VERTICAL);
+        bubble.setPadding(pad, 0, pad / 2, tail);
+        bubble.setBackground(new Drawable() {
+            private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            @Override public void draw(Canvas v) {
+                Rect r = getBounds(); float in = density, b = r.bottom - tail, m = r.exactCenterX(), round = 11 * density;
+                Path a = new Path(), t = new Path();
+                a.addRoundRect(new RectF(r.left + in, r.top + in, r.right - in, b), round, round, Path.Direction.CW);
+                t.moveTo(m - tail * 0.8f, b - in); t.lineTo(m, r.bottom - in); t.lineTo(m + tail * 0.8f, b - in); t.close();
+                a.op(t, Path.Op.UNION);
+                p.setStyle(Paint.Style.FILL); p.setColor(0xffffffff); v.drawPath(a, p);
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(1.5f * density); p.setColor(0xff2a2230); v.drawPath(a, p);
+            }
+            @Override public void setAlpha(int a) { }
+            @Override public void setColorFilter(ColorFilter f) { }
+            @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+        });
         EditText e = new EditText(c);
-        e.setHint("Say something, or tell them what to do");
+        e.setHint("Say something to " + str(name));
+        e.setTextSize(15); e.setTextColor(0xff221e2a); e.setHintTextColor(0xff77737f); e.setBackground(null); e.setPadding(0, pad / 2, 0, pad / 2);
         e.setSingleLine(true); e.setMaxLines(4); e.setHorizontallyScrolling(false);
-        e.setImeOptions(EditorInfo.IME_ACTION_SEND);
+        e.setImeOptions(EditorInfo.IME_ACTION_SEND | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         e.setFilters(new android.text.InputFilter[] { new android.text.InputFilter.LengthFilter(880) });
-        FrameLayout f = new FrameLayout(c);
-        int pad = (int) (20 * density);
-        f.setPadding(pad, pad / 2, pad, 0);
-        f.addView(e);
-        Runnable send = () -> { String t = e.getText().toString().trim(); hideBox(); if (!t.isEmpty() && running()) ui.postDelayed(() -> aiTalk(who, bytes(t)), 350); };
-        AlertDialog d = new AlertDialog.Builder(c).setTitle("Talk to " + str(name)).setView(f)
-                .setPositiveButton("Send", (q, w) -> send.run()).setNegativeButton("Close", null).create();
-        e.setOnEditorActionListener((v, a, k) -> { send.run(); return true; });
-        d.getWindow().setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY);
-        d.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        TextView paste = new TextView(c);
+        paste.setText("Paste"); paste.setTextSize(14); paste.setTextColor(0xff2a6d57); paste.setPadding(pad, pad, pad, pad);
+        paste.setOnClickListener(v -> { String t = clipText(c); if (t.isEmpty()) paste.setText("Nothing copied"); else e.getText().replace(Math.max(0, e.getSelectionStart()), Math.max(0, e.getSelectionEnd()), t); });
+        bubble.addView(e, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        bubble.addView(paste);
+        all.addView(bubble, new FrameLayout.LayoutParams((int) Math.min(320 * density, Math.min(vw, vh) - 2 * gap), ViewGroup.LayoutParams.WRAP_CONTENT));
+        Dialog d = new Dialog(c, android.R.style.Theme_DeviceDefault_Light_NoActionBar);
+        d.setContentView(all);
+        boolean[] sent = new boolean[1];
+        Runnable send = () -> {
+            String t = e.getText().toString().trim();
+            sent[0] = true;
+            hideBox();
+            if (running()) ui.postDelayed(() -> { if (running()) aiTalk(who, bytes(t)); }, t.isEmpty() ? 0 : 350);
+        };
+        e.setOnEditorActionListener((v, a, k) -> { if (k == null || k.getAction() == KeyEvent.ACTION_DOWN) send.run(); return true; });
+        all.setOnClickListener(v -> d.cancel());
+        bubble.setClickable(true);
+        // right above his head, or as low as the keyboard lets it
+        int[] keys = new int[1], at = new int[2];
+        Runnable place = new Runnable() {
+            @Override public void run() {
+                if (asking != d) return;
+                Item s = pets.get(who);
+                if (s == null) { d.cancel(); return; }
+                float wx = (s.x + s.bmp.getWidth() / 2f) * res, wy = s.y * res;
+                all.getLocationOnScreen(at);
+                float x = screenX(wx, wy) + offX - at[0] - bubble.getWidth() / 2f, y = screenY(wx, wy) + offY - at[1] - bubble.getHeight();
+                bubble.setX(Math.max(gap, Math.min(x, all.getWidth() - bubble.getWidth() - gap)));
+                bubble.setY(Math.max(offY + gap, Math.min(y, all.getHeight() - keys[0] - bubble.getHeight() - gap)));
+                ui.postDelayed(this, 50);
+            }
+        };
+        all.setOnApplyWindowInsetsListener((v, in) -> {
+            keys[0] = Build.VERSION.SDK_INT >= 30 ? in.getInsets(WindowInsets.Type.ime()).bottom : in.getSystemWindowInsetBottom();
+            return in;
+        });
+        d.setOnDismissListener(q -> { if (asking == d) asking = null; if (!sent[0] && running()) aiTalk(who, new byte[0]); });
+        Window w = d.getWindow();
+        w.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY);
+        w.setBackgroundDrawable(new ColorDrawable(0));
+        w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        if (Build.VERSION.SDK_INT >= 30) w.setDecorFitsSystemWindows(false);
+        w.setStatusBarColor(0); w.setNavigationBarColor(0);
+        w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         asking = d;
         d.show();
         e.requestFocus();
+        ui.post(place);
+        Log.i("Clockwise", "talk box");
     }
 
     static void confirm(byte[] name, byte[] plan) {

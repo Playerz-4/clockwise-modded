@@ -1050,7 +1050,7 @@ static void run_frames(void)
     /* Update Discord Rich Presence */
     discord_tick();
     cw_http_poll();
-    if (g_box && g_box_plan && g_ai.phase != AP_CONFIRM) { HWND b = g_box; g_box = g_box_edit = NULL; DestroyWindow(b); }      /* answered in the settings window */
+    box_tick();
 }
 
 /* ------------------------------------------------------------------ input */

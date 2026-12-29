@@ -201,7 +201,35 @@ static void plat_ai_type(const char *t)
 }
 
 /* ------------------------------------------------------------------ the box you write to a pet in, and the one that asks */
-@interface CWBox : NSObject <NSWindowDelegate> { @public int who; BOOL plan; }
+/* a window without a title bar may not be typed in unless it says so; and it takes the keyboard's cut, copy and paste itself */
+@interface CWTalkPanel : NSPanel
+@end
+@implementation CWTalkPanel
+- (BOOL)canBecomeKeyWindow { return YES; }
+- (BOOL)performKeyEquivalent:(NSEvent *)e
+{
+    if ((e.modifierFlags & NSEventModifierFlagDeviceIndependentFlagsMask & ~NSEventModifierFlagCapsLock) == NSEventModifierFlagCommand) {
+        NSString *k = e.charactersIgnoringModifiers.lowercaseString;
+        SEL a = [k isEqualToString:@"v"] ? @selector(paste:) : [k isEqualToString:@"c"] ? @selector(copy:) : [k isEqualToString:@"x"] ? @selector(cut:) : [k isEqualToString:@"a"] ? @selector(selectAll:) : NULL;
+        if (a && [NSApp sendAction:a to:nil from:self]) return YES;
+    }
+    return [super performKeyEquivalent:e];
+}
+@end
+/* the text box is a speech bubble with its tail on the pet */
+@interface CWBubble : NSView
+@end
+@implementation CWBubble
+- (void)drawRect:(NSRect)d
+{
+    (void)d; CGFloat W = self.bounds.size.width, H = self.bounds.size.height, c = W / 2;
+    NSBezierPath *b = [NSBezierPath bezierPathWithRoundedRect:NSMakeRect(1, 9, W - 2, H - 10) xRadius:11 yRadius:11], *t = [NSBezierPath bezierPath];
+    [t moveToPoint:NSMakePoint(c - 7, 10)]; [t lineToPoint:NSMakePoint(c - 2, 1)]; [t lineToPoint:NSMakePoint(c + 5, 10)];
+    b.lineWidth = t.lineWidth = 1.8; [[NSColor colorWithSRGBRed:0.17 green:0.16 blue:0.22 alpha:1] setStroke]; [NSColor.whiteColor setFill];
+    [b fill]; [b stroke]; [t fill]; [t stroke]; NSRectFill(NSMakeRect(c - 5.5, 9.9, 9, 2));
+}
+@end
+@interface CWBox : NSObject <NSWindowDelegate, NSTextFieldDelegate> { @public int who; BOOL plan; }
 @property (strong) NSPanel *panel;
 @property (strong) NSTextField *field;
 @end
@@ -213,25 +241,51 @@ static CWBox *g_box;
     g_box = nil; self.panel.delegate = nil; NSString *t = self.field.stringValue; [self.panel orderOut:nil];
     if (g_target && plan && yes) [[NSRunningApplication runningApplicationWithProcessIdentifier:g_target] activateWithOptions:0];
     if (plan) { BOOL y = yes; mac_after(y ? 0.3 : 0, ^{ ai_confirm(y); }); }
-    else if (yes && t.length) ai_talk(who, t.UTF8String);
+    else ai_talk(who, yes && t.length ? t.UTF8String : "");
 }
 - (void)yes:(id)s { (void)s; [self finish:YES]; }
 - (void)no:(id)s { (void)s; [self finish:NO]; }
+- (BOOL)control:(NSControl *)c textView:(NSTextView *)v doCommandBySelector:(SEL)a
+{
+    (void)c; (void)v;
+    if (a == @selector(insertNewline:)) { [self finish:YES]; return YES; }
+    if (a == @selector(cancelOperation:)) { [self finish:NO]; return YES; }
+    return NO;
+}
 - (BOOL)windowShouldClose:(NSWindow *)w { (void)w; [self finish:NO]; return NO; }
 @end
+static void talk_open(Pet *p)
+{
+    int W = 290, H = 47, x, y;
+    if (!ai_box_at(p->who, W, H, &x, &y)) return;
+    CWBox *b = [CWBox new]; b->who = p->who; b->plan = NO;
+    NSPanel *w = [[CWTalkPanel alloc] initWithContentRect:cocoa_rect(x, y, W, H) styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
+    w.opaque = NO; w.backgroundColor = NSColor.clearColor; w.hasShadow = NO; w.level = g_level + 2; w.hidesOnDeactivate = NO; w.releasedWhenClosed = NO; w.delegate = b; b.panel = w;
+    w.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorFullScreenAuxiliary;
+    w.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
+    w.contentView = [[CWBubble alloc] initWithFrame:NSMakeRect(0, 0, W, H)];
+    NSTextField *f = [[NSTextField alloc] initWithFrame:NSMakeRect(11, 18, W - 42, 20)]; b.field = f;
+    f.bezeled = NO; f.drawsBackground = NO; f.focusRingType = NSFocusRingTypeNone; f.font = [NSFont systemFontOfSize:13]; f.usesSingleLineMode = YES; f.cell.scrollable = YES; f.delegate = b;
+    f.placeholderString = [NSString stringWithFormat:@"Say something to %@", wstr(CHARS[p->who].name)];
+    NSButton *no = [NSButton buttonWithTitle:@"\u00D7" target:b action:@selector(no:)]; no.bordered = NO; no.frame = NSMakeRect(W - 30, 17, 24, 22);
+    [w.contentView addSubview:f]; [w.contentView addSubview:no];
+    g_box = b;
+    if (!NSApp.mainMenu) add_edit_menu();
+    [NSApp activateIgnoringOtherApps:YES]; [w makeKeyAndOrderFront:nil]; [w makeFirstResponder:f];
+}
 static void box_open(Pet *p, const char *plan)
 {
     if (g_box) { [g_box.panel orderOut:nil]; g_box = nil; }
-    CWBox *b = [CWBox new]; b->who = p->who; b->plan = plan != NULL;
-    NSTextField *l = [NSTextField wrappingLabelWithString:plan ? @(plan) : @"Say something, or tell them what to do"];
-    CGFloat W = 420, lh = plan ? ceil([l sizeThatFits:NSMakeSize(W - 32, 2000)].height) : 18, H = lh + (plan ? 76 : 106);
+    if (!plan) { talk_open(p); return; }
+    CWBox *b = [CWBox new]; b->who = p->who; b->plan = YES;
+    NSTextField *l = [NSTextField wrappingLabelWithString:@(plan)];
+    CGFloat W = 420, lh = ceil([l sizeThatFits:NSMakeSize(W - 32, 2000)].height), H = lh + 76;
     NSPanel *w = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, W, H) styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable backing:NSBackingStoreBuffered defer:NO];
-    w.title = [NSString stringWithFormat:plan ? @"%@ wants to do this for you" : @"Talk to %@", wstr(CHARS[p->who].name)];
+    w.title = [NSString stringWithFormat:@"%@ wants to do this for you", wstr(CHARS[p->who].name)];
     w.level = g_level + 2; w.hidesOnDeactivate = NO; w.releasedWhenClosed = NO; w.delegate = b; b.panel = w;
     w.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorFullScreenAuxiliary;
     l.frame = NSMakeRect(16, H - 14 - lh, W - 32, lh); [w.contentView addSubview:l];
-    if (!plan) { NSTextField *f = [[NSTextField alloc] initWithFrame:NSMakeRect(16, 54, W - 32, 24)]; b.field = f; [w.contentView addSubview:f]; }
-    NSButton *yes = [NSButton buttonWithTitle:plan ? @"Do it" : @"Send" target:b action:@selector(yes:)], *no = [NSButton buttonWithTitle:plan ? @"No" : @"Close" target:b action:@selector(no:)];
+    NSButton *yes = [NSButton buttonWithTitle:@"Do it" target:b action:@selector(yes:)], *no = [NSButton buttonWithTitle:@"No" target:b action:@selector(no:)];
     yes.keyEquivalent = @"\r"; no.keyEquivalent = @"\033";
     yes.frame = NSMakeRect(W - 106, 12, 92, 30); no.frame = NSMakeRect(W - 200, 12, 92, 30); [w.contentView addSubview:yes]; [w.contentView addSubview:no];
     NSRect f = w.frame; f.origin.x = fmax(p->work_l + 8, fmin(p->work_r - 8 - f.size.width, p->px - f.size.width / 2));
@@ -240,7 +294,6 @@ static void box_open(Pet *p, const char *plan)
     g_box = b;
     if (!NSApp.mainMenu) add_edit_menu();
     [NSApp activateIgnoringOtherApps:YES]; [w makeKeyAndOrderFront:nil];
-    if (b.field) [w makeFirstResponder:b.field];
 }
 static void plat_ai_talk(Pet *p) { box_open(p, NULL); }
 static void plat_ai_confirm(const char *plan) { Pet *p = ai_pet(); if (p) box_open(p, plan); }
@@ -248,6 +301,11 @@ static void plat_ai_settings(void) { open_studio(); }
 static void ai_mac_tick(void)
 {
     if (g_box && g_box->plan && g_ai.phase != AP_CONFIRM) { [g_box.panel orderOut:nil]; g_box = nil; }        /* answered in the settings window */
+    if (g_box && !g_box->plan) {                          /* the text box stays above him */
+        NSRect f = g_box.panel.frame; int x, y;
+        if (!ai_box_at(g_box->who, (int)f.size.width, (int)f.size.height, &x, &y)) { [g_box.panel orderOut:nil]; g_box = nil; }
+        else { NSRect n = cocoa_rect(x, y, f.size.width, f.size.height); if (fabs(n.origin.x - f.origin.x) + fabs(n.origin.y - f.origin.y) > 2) [g_box.panel setFrameOrigin:n.origin]; }
+    }
     static int asked, was; int on = (g_ai.sw & (AI_CONTENT | AI_ACT)) != 0;
     if (on && !was && !asked && !AXIsProcessTrusted()) { asked = 1; AXIsProcessTrustedWithOptions((__bridge CFDictionaryRef)@{ (__bridge id)kAXTrustedCheckOptionPrompt : @YES }); }     /* macOS shows where to allow it */
     was = on;

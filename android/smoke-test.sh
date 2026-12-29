@@ -75,7 +75,7 @@ done
 log | grep -q "touched " || { echo "no touch reached a pet"; exit 1; }
 [ -n "$menu" ] || { shot failed-menu; echo "the menu did not open"; exit 1; }
 sleep 3; adb shell input text "open%sthe%sphone"; sleep 1; shot 3-talk
-python3 android/tap.py --awake "Send"
+python3 android/tap.py --awake --enter "open the phone"   # what was typed is in the box above the pet; Enter sends it
 sleep 8; shot 4-asks
 python3 android/tap.py --awake "Do it"
 done=

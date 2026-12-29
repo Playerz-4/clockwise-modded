@@ -295,7 +295,7 @@ static void box_done(int yes)
     if (g_box_edit) GetWindowTextW(g_box_edit, w, 900);
     g_box = g_box_edit = NULL; DestroyWindow(b);
     if (plan) { if (yes) aw_front(g_target); ai_confirm(yes); }
-    else if (yes && w[0]) { UiStr u = { NULL, 0, 0 }; ai_w8(&u, w); ai_talk(who, u.s); free(u.s); }
+    else { if (!yes) w[0] = 0; UiStr u = { NULL, 0, 0 }; ai_w8(&u, w); ai_talk(who, u.s ? u.s : ""); free(u.s); }
 }
 static LRESULT CALLBACK edit_proc(HWND h, UINT m, WPARAM wp, LPARAM lp)
 {
@@ -304,8 +304,41 @@ static LRESULT CALLBACK edit_proc(HWND h, UINT m, WPARAM wp, LPARAM lp)
     if (m == WM_CHAR && (wp == '\r' || wp == 27)) return 0;
     return CallWindowProcW(g_edit_old, h, m, wp, lp);
 }
+/* the text box is a speech bubble with its tail on the pet */
+#define BUB_W 290
+#define BUB_H 47
+static HRGN bub_rgn(int W, int H, int dpi)
+{
+    int T = MulDiv(9, dpi, 96), r = MulDiv(22, dpi, 96), c = W / 2; POINT p[3] = { { c - MulDiv(7, dpi, 96), H - T - 2 }, { c + MulDiv(5, dpi, 96), H - T - 2 }, { c - MulDiv(2, dpi, 96), H } };
+    HRGN a = CreateRoundRectRgn(0, 0, W + 1, H - T + 1, r, r), b = CreatePolygonRgn(p, 3, WINDING);
+    CombineRgn(a, a, b, RGN_OR); DeleteObject(b); return a;
+}
+static int bub_dpi(void) { RECT r; GetClientRect(g_box, &r); return MulDiv(r.right, 96, BUB_W); }
+static void box_tick(void)
+{
+    if (!g_box) return;
+    if (g_box_plan) { if (g_ai.phase != AP_CONFIRM) { HWND b = g_box; g_box = g_box_edit = NULL; DestroyWindow(b); } return; }
+    RECT r; GetWindowRect(g_box, &r); int x, y;           /* the box stays above him */
+    if (!ai_box_at(g_box_who, r.right - r.left, r.bottom - r.top, &x, &y)) { HWND b = g_box; g_box = g_box_edit = NULL; DestroyWindow(b); }
+    else if (abs(x - r.left) + abs(y - r.top) > 2) SetWindowPos(g_box, NULL, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    static int n;
+    if (g_box && ++n % 12 == 0) SetWindowPos(g_box, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);        /* over what the others say */
+}
 static LRESULT CALLBACK box_proc(HWND h, UINT m, WPARAM wp, LPARAM lp)
 {
+    if (h == g_box && !g_box_plan) {
+        if (m == WM_PAINT) {
+            PAINTSTRUCT ps; HDC dc = BeginPaint(h, &ps); RECT r; GetClientRect(h, &r); int dpi = bub_dpi();
+            HRGN g = bub_rgn(r.right, r.bottom, dpi); HBRUSH ink = CreateSolidBrush(RGB(44, 40, 56));
+            FillRgn(dc, g, (HBRUSH)GetStockObject(WHITE_BRUSH)); FrameRgn(dc, g, ink, MulDiv(2, dpi, 96), MulDiv(2, dpi, 96)); DeleteObject(ink); DeleteObject(g);
+            HFONT old = (HFONT)SelectObject(dc, (HFONT)SendMessageW(g_box_edit, WM_GETFONT, 0, 0)); SetBkMode(dc, TRANSPARENT); SetTextColor(dc, RGB(112, 112, 120));
+            r.left = r.right - MulDiv(30, dpi, 96); r.bottom -= MulDiv(9, dpi, 96); DrawTextW(dc, L"\x00D7", 1, &r, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+            SelectObject(dc, old); EndPaint(h, &ps); return 0;
+        }
+        if (m == WM_ERASEBKGND) return 1;
+        if (m == WM_LBUTTONDOWN) { RECT r; GetClientRect(h, &r); if ((short)LOWORD(lp) > r.right - MulDiv(30, bub_dpi(), 96)) box_done(0); else SetFocus(g_box_edit); return 0; }
+        if (m == WM_SETFOCUS || (m == WM_ACTIVATE && LOWORD(wp) != WA_INACTIVE)) { SetFocus(g_box_edit); return 0; }
+    }
     if (m == WM_COMMAND && (LOWORD(wp) == 1 || LOWORD(wp) == 2) && HIWORD(wp) == BN_CLICKED) { box_done(LOWORD(wp) == 1); return 0; }
     if (m == WM_CLOSE) { box_done(0); return 0; }
     if (m == WM_CTLCOLORSTATIC) { SetBkMode((HDC)wp, TRANSPARENT); return (LRESULT)GetSysColorBrush(COLOR_WINDOW); }
@@ -319,23 +352,36 @@ static void box_open(Pet *p, const char *plan)
     int dpi = (int)PW(p)->dpi; if (dpi < 96) dpi = 96;
 #define DX(v) MulDiv(v, dpi, 96)
     if (fdpi != dpi) { if (font) DeleteObject(font); font = CreateFontW(-DX(15), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Segoe UI"); fdpi = dpi; }
-    int lines = 1; if (plan) for (const char *c = plan; *c; c++) lines += *c == '\n';
-    int W = DX(420), H = plan ? DX(92) + lines * DX(22) : DX(120); DWORD st = WS_POPUP | WS_CAPTION | WS_SYSMENU, ex = WS_EX_TOPMOST | WS_EX_DLGMODALFRAME;
+    if (!plan) {
+        int W = DX(BUB_W), H = DX(BUB_H), x, y; wchar_t t[160]; swprintf(t, 160, L"Say something to %ls", CHARS[p->who].name);
+        if (!ai_box_at(p->who, W, H, &x, &y)) return;
+        g_box_who = p->who; g_box_plan = 0;
+        g_box = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, L"ClockwiseTalk", t, WS_POPUP | WS_CLIPCHILDREN, x, y, W, H, NULL, NULL, g_inst, NULL);
+        if (!g_box) { g_ai.writing = 0; return; }
+        SetWindowRgn(g_box, bub_rgn(W, H, dpi), FALSE);
+        g_box_edit = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL, DX(12), DX(9), W - DX(42), DX(21), g_box, NULL, g_inst, NULL);
+        SendMessageW(g_box_edit, EM_SETLIMITTEXT, 880, 0); SendMessageW(g_box_edit, WM_SETFONT, (WPARAM)font, TRUE);
+        SendMessageW(g_box_edit, 0x1501 /* EM_SETCUEBANNER */, TRUE, (LPARAM)t);
+        g_edit_old = (WNDPROC)SetWindowLongPtrW(g_box_edit, GWLP_WNDPROC, (LONG_PTR)edit_proc);
+        ShowWindow(g_box, SW_SHOW); aw_front(g_box); SetFocus(g_box_edit);
+        return;
+    }
+    int lines = 1; for (const char *c = plan; *c; c++) lines += *c == '\n';
+    int W = DX(420), H = DX(92) + lines * DX(22); DWORD st = WS_POPUP | WS_CAPTION | WS_SYSMENU, ex = WS_EX_TOPMOST | WS_EX_DLGMODALFRAME;
     RECT r = { 0, 0, W, H }; AdjustWindowRectEx(&r, st, FALSE, ex); int ww = r.right - r.left, wh = r.bottom - r.top, x = (int)p->px - ww / 2, y = (int)(p->py - stand_height(p)) - wh - DX(60);
     if (x < p->work_l + 8) x = p->work_l + 8;
     if (x + ww > p->work_r - 8) x = p->work_r - 8 - ww;
     if (y < p->work_t + 8) y = p->work_t + 8;
-    wchar_t t[160]; swprintf(t, 160, plan ? L"%ls wants to do this for you" : L"Talk to %ls", CHARS[p->who].name);
+    wchar_t t[160]; swprintf(t, 160, L"%ls wants to do this for you", CHARS[p->who].name);
     g_box = CreateWindowExW(ex, L"ClockwiseTalk", t, st, x, y, ww, wh, NULL, NULL, g_inst, NULL);
     if (!g_box) return;
-    g_box_who = p->who; g_box_plan = plan != NULL; HWND k[5]; int n = 0; wchar_t *w = plan ? aw_wide(plan) : NULL;
-    k[n++] = CreateWindowExW(0, L"STATIC", plan ? w : L"Say something, or tell them what to do", WS_CHILD | WS_VISIBLE | SS_NOPREFIX | (plan ? SS_LEFTNOWORDWRAP : 0), DX(16), DX(14), W - DX(32), plan ? lines * DX(22) : DX(22), g_box, NULL, g_inst, NULL);
-    if (!plan) { k[n++] = g_box_edit = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL, DX(16), DX(40), W - DX(32), DX(28), g_box, NULL, g_inst, NULL); SendMessageW(g_box_edit, EM_SETLIMITTEXT, 880, 0); g_edit_old = (WNDPROC)SetWindowLongPtrW(g_box_edit, GWLP_WNDPROC, (LONG_PTR)edit_proc); }
-    k[n++] = CreateWindowExW(0, L"BUTTON", plan ? L"No" : L"Close", WS_CHILD | WS_VISIBLE | WS_TABSTOP, W - DX(204), H - DX(42), DX(90), DX(30), g_box, (HMENU)2, g_inst, NULL);
-    k[n++] = CreateWindowExW(0, L"BUTTON", plan ? L"Do it" : L"Send", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON, W - DX(106), H - DX(42), DX(90), DX(30), g_box, (HMENU)1, g_inst, NULL);
+    g_box_who = p->who; g_box_plan = 1; HWND k[3]; int n = 0; wchar_t *w = aw_wide(plan);
+    k[n++] = CreateWindowExW(0, L"STATIC", w, WS_CHILD | WS_VISIBLE | SS_NOPREFIX | SS_LEFTNOWORDWRAP, DX(16), DX(14), W - DX(32), lines * DX(22), g_box, NULL, g_inst, NULL);
+    k[n++] = CreateWindowExW(0, L"BUTTON", L"No", WS_CHILD | WS_VISIBLE | WS_TABSTOP, W - DX(204), H - DX(42), DX(90), DX(30), g_box, (HMENU)2, g_inst, NULL);
+    k[n++] = CreateWindowExW(0, L"BUTTON", L"Do it", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON, W - DX(106), H - DX(42), DX(90), DX(30), g_box, (HMENU)1, g_inst, NULL);
     for (int i = 0; i < n; i++) SendMessageW(k[i], WM_SETFONT, (WPARAM)font, TRUE);
     free(w);
-    ShowWindow(g_box, SW_SHOW); aw_front(g_box); SetFocus(plan ? k[n - 1] : g_box_edit);
+    ShowWindow(g_box, SW_SHOW); aw_front(g_box); SetFocus(k[n - 1]);
 #undef DX
 }
 static void plat_ai_talk(Pet *p) { box_open(p, NULL); }

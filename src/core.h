@@ -468,6 +468,26 @@ static void bubble_tick(Pet *p) { if (p->b_life > 0 && --p->b_life == 0) plat_bu
 
 /* ------------------------------------------------------------------ accessories and wounds */
 static double cw_scale(Pet *p) { (void)p; return 1.0; }
+static const uint32_t *set_words(int set);
+enum { ACC_EARS = 6, ACC_HALO = 7 };      /* in cw_acc */
+/* how far the top of his head really is above its middle, hair and all, in 0.1 units: for most of what is over the middle
+ * of the head, so that a pair of ears or horns does not count (tip: the very highest point, those included) */
+static int head_top(Pet *p, int tip)
+{
+    const FrameSet *fs = FS(p); int n = 0, top[SRC_W];
+    uint32_t *im = (uint32_t *)malloc((size_t)SRC_W * SRC_H * 4);
+    rle_decode(set_words(p->set) + fs->off[0][F_STAND], im, SRC_W * SRC_H);
+    const short *h = fs->joint[0][TBL(F_STAND)][J_H];
+    double cx = (h[0] * 0.1 - CW_PADX) * CW_SS, cy = (h[1] * 0.1 - CW_PADT) * CW_SS, r = fs->acc_r10 * 0.1 * CW_SS * (tip ? 1.6 : 0.75);
+    for (int x = (int)(cx - r); x <= (int)(cx + r); x++) {
+        if (x < 0 || x >= SRC_W) continue;
+        int y = 0; while (y < SRC_H && (im[y * SRC_W + x] >> 24) < 200) y++;
+        int i = n++; while (i > 0 && top[i - 1] > y) { top[i] = top[i - 1]; i--; }
+        top[i] = y;
+    }
+    free(im);
+    return n ? (int)((cy - top[tip ? 0 : n / 2]) * 10 / CW_SS) : fs->acc_top10;
+}
 static void acc_rebuild(Pet *p)
 {
     const FrameSet *fs = FS(p);
@@ -516,6 +536,7 @@ static void acc_rebuild(Pet *p)
             free(src); free(tx); free(ty);
             w->w = dw; w->h = dh;
             w->ax = (float)(a->ax10 * 0.1 * dw / a->w); w->ay = (float)(a->ay10 * 0.1 * dh / a->h);
+            if (p->acc[k] == ACC_EARS || p->acc[k] == ACC_HALO) w->ay += (float)(head_top(p, 0) * 0.1 * p->s - 0.9 * r_px);       /* on top of the hair, not on the forehead */
             p->wear_kind[k] = a->kind;
         }
         if (w->px) wear_set_axis(w);

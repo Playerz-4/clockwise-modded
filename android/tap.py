@@ -3,6 +3,7 @@ import re, subprocess, sys, time
 awake = "--awake" in sys.argv               # looking switches our accessibility service off for a moment: wait until it is back, then tap
 switch = "--switch" in sys.argv             # not the words next to a switch: the switch
 once = "--once" in sys.argv                 # look one time only; "Talk to*" = starts with
+enter = "--enter" in sys.argv               # press Enter instead of tapping it
 want, seen = sys.argv[-1].lower(), []
 
 def sh(cmd, timeout=25):
@@ -41,7 +42,7 @@ for attempt in range(1 if once else 8):
                     sh("adb shell settings delete secure enabled_accessibility_services")
                     time.sleep(1)
                     sh("adb shell settings put secure enabled_accessibility_services mod.clockwise/mod.clockwise.SmoothService")
-            sh("adb shell input tap %d %d" % ((a[0] + a[2]) // 2, (a[1] + a[3]) // 2))
+            sh("adb shell input keyevent 66" if enter else "adb shell input tap %d %d" % ((a[0] + a[2]) // 2, (a[1] + a[3]) // 2))
             sys.exit(0)
     for t in seen:                       # a slow emulator likes to claim something "isn't responding"
         if t.lower() == "wait":

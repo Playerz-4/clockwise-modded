@@ -1449,7 +1449,7 @@ static int plat_custom_file(int slot, char *path, int cap)
     return 1;
 }
 static pid_t g_studio_pid; static double g_studio_at; static int g_egui_broken;
-static struct { Window w; XIC ic; Pixmap pm; XftDraw *d; int wd, ht, who; char text[1000], plan[2000]; } g_box;       /* ai_linux.h */
+static struct { Window w; XIC ic; Pixmap pm; XftDraw *d; int wd, ht, x, y, at, who; char text[1000], plan[2000]; } g_box;       /* ai_linux.h */
 #include "ai_linux.h"
 /* the settings and character creator window: a browser in app mode, or whatever opens web pages */
 /* the egui window (studio/), if its program is next to ours; 0 = it is not */
@@ -1671,7 +1671,7 @@ static void housekeeping(void)
     cw_http_poll();
     picker_poll();
     jobs_poll();
-    if (g_box.plan[0] && g_ai.phase != AP_CONFIRM) box_close();      /* answered in the settings window */
+    box_tick();
     reap();
     ini_save();
 }

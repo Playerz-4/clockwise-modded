@@ -456,3 +456,10 @@ mod tests {
         assert_eq!((got.0.width(), got.0.height(), got.1, got.2), (4, 6, 2, 2));
     }
 }
+
+/// the text on the clipboard, on one line and without blanks around it
+pub fn clip_text() -> Option<String> {
+    let t = arboard::Clipboard::new().ok()?.get_text().ok()?;
+    let t = t.trim().lines().next()?.trim().to_owned();
+    (!t.is_empty()).then_some(t)
+}

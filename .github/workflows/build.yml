@@ -300,11 +300,10 @@ jobs:
           Clockwise is by Cici. This is a mod by Trey6383, with more by PrinceSingus.
 
           **New in this version**
-          - Export your characters as `.clockchar` files, send them to anyone, and import theirs (My characters)
-          - Android: gravity can follow your device. Tilt it and they slide, tilt it further and that side is the new floor, shake it and they go flying. It is off until you turn it on under General
-          - Balls, kites and other things no longer get cut off when they fly high, and instruments and cards are in their hands instead of at their feet
-          - Trey sometimes lasers Brandon. Brandon's head is smaller
-          - Friends in a heap get up sooner
+          - Talk to a friend: right-click them, pick "Talk to", and a text box opens above their head. Enter sends it, and they answer in their speech bubble. The chat in the settings window is gone
+          - Everyone has their own personality when Pet AI speaks for them
+          - Pasting works in the Pet AI fields, and each field has a Paste button
+          - Cat ears and the halo sit on top of the hair, so you can see them on Trey and everyone else
 
           **Downloads** (under Assets below)
           - Windows: `windows-x64.zip`

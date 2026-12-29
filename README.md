@@ -6,7 +6,7 @@ Desktop pets for Windows, macOS, Linux and the web. Grab the latest downloads fr
 
 ## Pet AI
 
-Settings > Pet AI takes any OpenAI-style API address, a key and a model. "Need a free API?" shows how to get a key. Then right-click a friend (press and hold on Android) and pick "Talk to".
+Settings > Pet AI takes any OpenAI-style API address, a key and a model. "Need a free API?" shows how to get a key. Then right-click a friend (press and hold on Android) and pick "Talk to": a text box opens above their head, Enter sends it, and they answer in their speech bubble. Everyone has their own personality (`src/persona.h`).
 
 Switches decide what they may see and do. Window names, window contents and doing things are off at first. When you switch on doing things, they press buttons and type by climbing, stacking up, jumping or flying there, and can plan several timed clicks in one answer. They show you the list of clicks first, unless you switch on No approval mode. They skip password boxes. What they are allowed to see is sent to the API you chose. The web version has no Pet AI; on Linux, seeing and pressing needs X11 (on Wayland they only talk) and `curl` must be installed; on a Mac, allow Accessibility.
 

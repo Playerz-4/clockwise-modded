@@ -58,7 +58,8 @@ public class MainActivity extends Activity {
                     boolean mine = word.equals("android") || word.equals("perm") || word.equals("start") || word.equals("stop") || word.equals("speed") || word.equals("export");
                     if (!mine && !Overlay.running()) return;
                     if (!word.equals("android")) Log.i("Clockwise", "studio " + word);
-                    String reply = mine ? own(request) : request.equals("paste") ? "{data:'" + clipboard() + "'}" : Overlay.studio(request);
+                    String reply = mine ? own(request) : request.equals("paste") ? "{data:'" + clipboard() + "'}"
+                            : request.equals("pastetext") ? "{text:" + JSONObject.quote(Overlay.clipText(MainActivity.this)) + "}" : Overlay.studio(request);
                     web.evaluateJavascript("cwReply(" + id + "," + reply + ")", null);
                 });
             }

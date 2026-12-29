@@ -7,7 +7,7 @@ use std::collections::HashMap;
 
 /// the switches: the bit in the engine, the name, what it does
 const SWITCHES: [(i64, &str, &str); 11] = [
-    (1, "You can talk to pets", "Right-click one and pick Talk to. They answer in a bubble."),
+    (1, "You can talk to pets", "Right-click one and pick Talk to. Write in the box above them and press Enter. They answer in their bubble."),
     (512, "Pets talk to each other", "Now and then two of them get into a conversation of their own, and others join in when you talk to one."),
     (32, "Pets comment on their own", "Every few minutes somebody has something to say."),
     (2, "Pets can see window names", "The titles of your open windows are sent along with what you say."),
@@ -17,7 +17,7 @@ const SWITCHES: [(i64, &str, &str); 11] = [
     (1024, "Show off", "Backflips, grapples, wall kicks, cannonballs... a different way to every button. Off: they just jump there."),
     (128, "Stack up for high buttons", "If a button is too high, friends climb on each other."),
     (256, "Tricks when asked", "Wave, sit, hug, build a tower and so on."),
-    (64, "Remember the conversation", "Send the last few messages along, so they know what you meant."),
+    (64, "Remember the conversation", "Each of them remembers the last things you two said. Switch it off to make them forget."),
 ];
 
 pub struct Slide {
@@ -33,8 +33,6 @@ pub struct Ai {
     url: String,
     key: String,
     model: String,
-    say: String,
-    who: i64,
     /// the page of the tutorial that is open, from 1
     pub tut: Option<i64>,
     slides: HashMap<i64, Slide>,
@@ -67,8 +65,23 @@ fn field(ui: &mut Ui, label: &str, value: &mut String, hint: &str, secret: bool)
         });
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             save = ui.button("Save").clicked();
+            let paste = ui.button("Paste").clicked();
             let r = ui.add(egui::TextEdit::singleline(value).hint_text(hint).password(secret).margin(vec2(10.0, 6.0)).desired_width(f32::INFINITY));
             save |= r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            // the button, or a right-click on the box
+            let mut fill = paste;
+            r.context_menu(|ui| {
+                if ui.button("Paste").clicked() {
+                    fill = true;
+                    ui.close();
+                }
+            });
+            if fill {
+                if let Some(t) = art::clip_text() {
+                    *value = t;
+                    save = true;
+                }
+            }
         });
     });
     save
@@ -136,6 +149,13 @@ pub fn page(app: &mut App, ui: &mut Ui) {
         ui.horizontal(|ui| {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if primary(ui, "Test").clicked() {
+                    // what is written but not saved yet counts too
+                    for (what, value, had) in [("aiurl", &app.ai.url, text(&a["url"])), ("aimodel", &app.ai.model, text(&a["model"])), ("aikey", &app.ai.key, "")] {
+                        if !value.trim().is_empty() && value.trim() != had {
+                            app.link.send(format!("{what}\n{}", value.trim()));
+                        }
+                    }
+                    app.ai.key.clear();
                     app.link.send("aitest");
                 }
                 if has_key && ui.button("Forget key").clicked() {
@@ -170,74 +190,6 @@ pub fn page(app: &mut App, ui: &mut Ui) {
         ui.label(dim("Pets cannot read window content here: the accessibility service (at-spi) is not installed."));
     }
 
-    section(ui, "Conversation");
-    let friends = app.friends();
-    let name = |who: i64| friends.iter().find(|f| num(&f["who"]) == who).map(|f| text(&f["name"]).to_owned()).unwrap_or_default();
-    let (phase, who) = (num(&a["phase"]), num(&a["who"]));
-    list(ui, |ui| {
-        let plan = text(&a["plan"]);
-        if !plan.is_empty() {
-            egui::Frame::new().fill(Color32::from_rgb(0x3b, 0x33, 0x20)).stroke(Stroke::new(1.0, Color32::from_rgb(0x7b, 0x64, 0x27))).corner_radius(10).inner_margin(12).show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                ui.label(RichText::new(format!("{} wants to do this for you:", name(who))).strong());
-                ui.label(RichText::new(plan).color(Color32::from_rgb(0xff, 0xe2, 0xa0)));
-                ui.horizontal(|ui| {
-                    if primary(ui, "Do it").clicked() {
-                        app.link.send("aiyes");
-                    }
-                    if ui.button("No").clicked() {
-                        app.link.send("aino");
-                    }
-                });
-            });
-        }
-        for m in a["log"].as_array().into_iter().flatten() {
-            let me = num(&m["me"]) == 1;
-            ui.with_layout(Layout::top_down(if me { Align::Max } else { Align::Min }), |ui| {
-                let fill = if me { Color32::from_rgb(0x2e, 0x6b, 0x4d) } else { theme::RAISED };
-                egui::Frame::new().fill(fill).corner_radius(12).inner_margin(egui::Margin::symmetric(12, 7)).show(ui, |ui| {
-                    ui.set_max_width(ui.available_width() * 0.8);
-                    ui.spacing_mut().item_spacing.y = 1.0;
-                    if !me {
-                        ui.label(RichText::new(name(num(&m["who"]))).color(theme::DIM).size(11.5));
-                    }
-                    ui.add(egui::Label::new(text(&m["t"])).selectable(true).wrap());
-                });
-            });
-        }
-        if let 1 | 2 | 4 = phase {
-            ui.label(dim(format!("{} {}", name(who), ["", "is looking...", "is thinking...", "", "is on it!"][phase as usize])));
-        }
-        let out: Vec<i64> = friends.iter().filter(|f| f["out"] == 1).map(|f| num(&f["who"])).collect();
-        if !out.contains(&app.ai.who) {
-            app.ai.who = out.first().copied().unwrap_or(-1);
-        }
-        ui.horizontal(|ui| {
-            egui::ComboBox::from_id_salt("who").selected_text(name(app.ai.who)).width(130.0).show_ui(ui, |ui| {
-                for w in out {
-                    ui.selectable_value(&mut app.ai.who, w, name(w));
-                }
-            });
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let mut go = primary(ui, "Send").clicked();
-                let r = ui.add(egui::TextEdit::singleline(&mut app.ai.say).hint_text("Say something, or tell them what to do").char_limit(900).margin(vec2(10.0, 6.0)).desired_width(f32::INFINITY));
-                go |= r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                if go && !app.ai.say.trim().is_empty() {
-                    app.link.send(format!("aisay {}\n{}", app.ai.who, app.ai.say.trim()));
-                    app.ai.say.clear();
-                    r.request_focus();
-                }
-            });
-        });
-        ui.horizontal(|ui| {
-            if phase != 0 && ui.button("Stop").clicked() {
-                app.link.send("aistop");
-            }
-            if ui.button("Clear").clicked() {
-                app.link.send("aiclear");
-            }
-        });
-    });
     ui.label(dim("What you say, and what the switches above allow, goes to the API address you put in and nowhere else. The key stays on this device."));
 }
 
