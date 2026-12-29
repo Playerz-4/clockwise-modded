@@ -12,6 +12,7 @@ static void wing_capsule(WCan *c, double ax, double ay, double ar, double bx, do
 {
     double x0 = c->ox + ax * c->s, y0 = c->oy - ay * c->s, x1 = c->ox + bx * c->s, y1 = c->oy - by * c->s, r0 = ar * c->s, r1 = br * c->s, R = r0 > r1 ? r0 : r1;
     double dx = x1 - x0, dy = y1 - y0, L2 = dx * dx + dy * dy;
+    out_of((int)floor((fmin(x0, x1) - R) / 2), (int)floor((fmin(y0, y1) - R) / 2), c->w / 2, c->h / 2); out_of((int)ceil((fmax(x0, x1) + R) / 2), (int)ceil((fmax(y0, y1) + R) / 2), c->w / 2, c->h / 2);
     int ya = (int)fmax(0, fmin(y0, y1) - R), yb = (int)fmin(c->h - 1, fmax(y0, y1) + R + 1), xa = (int)fmax(0, fmin(x0, x1) - R), xb = (int)fmin(c->w - 1, fmax(x0, x1) + R + 1);
     for (int y = ya; y <= yb; y++) for (int x = xa; x <= xb; x++) {
         double u = L2 > 0 ? clampd(((x + 0.5 - x0) * dx + (y + 0.5 - y0) * dy) / L2, 0, 1) : 0, ex = x + 0.5 - x0 - u * dx, ey = y + 0.5 - y0 - u * dy, r = r0 + (r1 - r0) * u;

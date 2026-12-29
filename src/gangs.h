@@ -95,13 +95,15 @@ static void ga_knock_target(double vx, double vy)
     if (o->uq == g_ga.kind) { o->uq = 0; o->gen++; act_end(o); }
     pet_knock(o, vx * o->s, vy * o->s, o->plat);
 }
-/* Aaden: walks up to Trey and tells him to work on jumpline; Trey lasers him (he is not vaporised, just launched very far) */
+/* Aaden: walks up to Trey and tells him to work on jumpline; Trey lasers him (he is not vaporised, just launched very far).
+ * Brandon gets the same without asking for it: Trey just looks at him. */
 static int jl_ok(Pet *p) { Pet *o = &g_pets[WHO_TREY]; return o != p && uq_free(o) && o->plat == p->plat && fabs(o->px - p->px) < 700 * p->s; }
 static void jl_launch(void)
 {
     Pet *v = ga_m(0), *s = ga_m(1);
     double dir = v->px < s->px ? -1 : 1;
     g_ga.m[0] = g_ga.m[1]; g_ga.n = 1;                   /* Trey stays in the scene; Aaden is no longer part of it */
+    g_ga.shots = v->who == WHO_BRANDON;                  /* (for what Trey says about it) */
     if (v->uq == g_ga.kind) { v->uq = 0; v->gen++; act_end(v); }
     pet_knock(v, dir * 1700 * v->s, -760 * v->s, v->plat);
 }
@@ -118,7 +120,7 @@ static int jl_step(int t)
     if (g_ga.phase == 2) {                              /* walks up to him */
         if (!o->alive || o->plat != p->plat || !on_ground(o) || o->rb_on) return 0;
         p->facing = o->px < p->px ? -1 : 1;
-        if (fabs(o->px - p->px) > 130 * p->s) {
+        if (p->who != WHO_BRANDON && fabs(o->px - p->px) > 130 * p->s) {
             double was = p->px; ev_walk(p, o->px - p->facing * 120 * p->s, 2.6 * p->s * 30 / TPS);
             return t < 10 * TPS && fabs(p->px - was) > 0.01;
         }
@@ -126,13 +128,19 @@ static int jl_step(int t)
         uq_begin(o, g_ga.kind); g_ga.m[1] = g_ga.k; g_ga.n = 2;
         o->facing = o->px < p->px ? 1 : -1;
         g_ga.cx = (p->px + o->px) / 2; g_ga.phase = 3; g_ga.t = 0;
-        say(o, L"huh?", 30);
+        say(o, p->who == WHO_BRANDON ? L"hey brandon" : L"huh?", 30);
         return 1;
     }
     if (g_ga.phase == 3) {                              /* the request */
         p->frame = t > 3 ? XF_ANIM(AN_POINT, 0) : F_STAND; o->frame = F_STAND;
-        if (t == 3) say(p, L"trey work on jumpline", 70);
-        if (t == (int)(1.4 * TPS)) say(o, L"no.", 25);
+        if (p->who == WHO_BRANDON) {
+            static const wchar_t *const ask[] = { L"what", L"yeah?", L"why are you looking at me like that" };
+            p->frame = F_STAND;
+            if (t == (int)(0.9 * TPS)) say(p, ask[rnd(0, 2)], 40);
+        } else {
+            if (t == 3) say(p, L"trey work on jumpline", 70);
+            if (t == (int)(1.4 * TPS)) say(o, L"no.", 25);
+        }
         if (t >= (int)(1.9 * TPS)) { g_ga.phase = 4; g_ga.t = 0; g_ga.gap = p->px < o->px ? -1 : 1; laser_beams(o, p); }
         return 1;
     }
@@ -142,7 +150,7 @@ static int jl_step(int t)
         if (t == 5) jl_launch();
         return 1;
     }
-    if (t == (int)(0.9 * TPS)) say(o, L"you work on it", 60);
+    if (t == (int)(0.9 * TPS)) say(o, g_ga.shots ? (rnd(0, 1) ? L"bye brandon" : L"evil gotham says hi") : L"you work on it", 60);
     return t < (int)(2.4 * TPS);
 }
 /* Rock, Counterclockwise and Circuit: walk into range, then let fly. Returns 0 when done. */
@@ -367,11 +375,12 @@ static int ga_step(int t)
     return 0;
 }
 
+static int pads_all(Pet *p) { return p->uq < GX_HIGHFIVE || !g_ga.n || p->who == g_ga.m[0]; }      /* of a group only the first one gets the bigger canvas */
 static void ga_draw(Pet *p, uint32_t *buf)
 {
     double X = ga_x(p), Y = -p->hop / p->s;
     if (g_ga.kind >= GX_LAPTOP) X = (p->px - g_ga.cx) / p->s;
-    Pic c = { buf, p->fw, p->fh, p->s, p->fw * 0.5 - X * p->s, CV_GROUND * p->s + Y * p->s, 1 };
+    Pic c = { buf, p->fw + p->pad[0] + p->pad[2], p->fh + p->pad[1] + p->pad[3], p->s, p->fw * 0.5 + p->pad[0] - X * p->s, CV_GROUND * p->s + p->pad[1] + Y * p->s, 1 };
     int t = g_ga.t, sec = TPS, k = g_ga.kind, lead = p->who == g_ga.m[0];
     int set = g_ga.phase;                                                  /* (still walking into place: no props yet) */
     Pet *a = ga_m(0), *b = g_ga.n > 1 ? ga_m(1) : 0;
@@ -385,14 +394,14 @@ static void ga_draw(Pet *p, uint32_t *buf)
         }
         if (k == GX_YAMS) {
             double x = hx, y = hy + 4, an = 0.5;
-            if (set == 4) { x = clampd(g_ga.bx, X - 85, X + 85); y = g_ga.by; an = g_ga.a; }          /* (never cut off) */
+            if (set == 4) { x = g_ga.bx; y = g_ga.by; an = g_ga.a; }
             if (set >= 2) { pic_line(&c, x - 7 * cos(an), y - 7 * sin(an), x + 7 * cos(an), y + 7 * sin(an), 6, 0xffb8622eu); pic_disc(&c, x + 2 * cos(an), y + 2 * sin(an), 1.6, 0xffd98a4au); }
             if (lead && set < 3 && (t / 5) % 2) pic_text(&c, hx, hy + 30, "+", 2, 0xfffff2a0u);
             return;
         }
         double x = hx + 4 * dir, y = hy, an = 0;
         if (set == 0) { x = ga_x(a) + 16 * dir; y = 16; }
-        if (set == 4) { x = clampd(g_ga.bx, X - 70, X + 70); y = g_ga.by; an = g_ga.a; }
+        if (set == 4) { x = g_ga.bx; y = g_ga.by; an = g_ga.a; }
         double ca = cos(an), sa = sin(an);
         pic_line(&c, x - 14 * ca, y - 14 * sa, x + 14 * ca, y + 14 * sa, 3, 0xffb8bcc8u);
         double sx = x + 14 * ca * dir, sy = y + 14 * sa * dir;

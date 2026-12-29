@@ -54,6 +54,7 @@ static int cw_utf8(const char *s, const char *end, wchar_t *out)     /* returns 
         int more = c >= 0xF0 ? 3 : c >= 0xE0 ? 2 : c >= 0xC0 ? 1 : 0;
         if (more) u = c & (0x3F >> more);
         for (int i = 0; i < more && s < end; i++) u = (u << 6) | ((unsigned char)*s++ & 63);
+        if (u > 0x10FFFF || (u >= 0xD800 && u < 0xE000)) u = '?';      /* no such letter */
         if (sizeof(wchar_t) == 2 && u > 0xFFFF) { u -= 0x10000; out[n++] = (wchar_t)(0xD800 + (u >> 10)); out[n++] = (wchar_t)(0xDC00 + (u & 0x3FF)); }
         else out[n++] = (wchar_t)u;
     }
@@ -302,21 +303,23 @@ static const char *cw_custom_parse(int slot, const unsigned char *d, size_t n)
         if (eq) {
             size_t kl = (size_t)(eq - s);
             const char *v = eq + 1;
+            char num[200]; size_t vl = (size_t)(nl - v) < sizeof num - 1 ? (size_t)(nl - v) : sizeof num - 1;
+            memcpy(num, v, vl); num[vl] = 0;                    /* the file itself does not end in a 0 */
             if (kl == 4 && !memcmp(s, "name", 4)) {
                 wchar_t w[128]; int len = cw_utf8(v, nl - v > 60 ? v + 60 : nl, w);
                 if (len > 24) len = 24;
                 memcpy(c.name, w, (size_t)len * sizeof(wchar_t)); c.name[len] = 0;
-            } else if (kl == 6 && !memcmp(s, "action", 6)) c.action = atoi(v);
-            else if (kl == 4 && !memcmp(s, "size", 4)) { c.size = atoi(v); if (c.size <= 0) c.size = 100; if (c.size < 50) c.size = 50; if (c.size > 200) c.size = 200; }
+            } else if (kl == 6 && !memcmp(s, "action", 6)) c.action = atoi(num);
+            else if (kl == 4 && !memcmp(s, "size", 4)) { c.size = atoi(num); if (c.size <= 0) c.size = 100; if (c.size < 50) c.size = 50; if (c.size > 200) c.size = 200; }
             else if (kl == 6 && !memcmp(s, "joints", 6)) {
-                const char *q = v;
+                const char *q = num, *stop = num + vl;
                 int k = 0;
-                for (; k < 10 && q < nl; k++) {
+                for (; k < 10 && q < stop; k++) {
                     double val = atof(q);
-                    if (val < 0) val = 0;
+                    if (!(val >= 0)) val = 0;       /* (nan too) */
                     if (val > (k & 1 ? CW_CH : CW_CW)) val = k & 1 ? CW_CH : CW_CW;
                     if (k & 1) r.joint[k / 2].y = val; else r.joint[k / 2].x = val;
-                    while (q < nl && *q != ',') q++;
+                    while (q < stop && *q != ',') q++;
                     q++;
                 }
                 have_joints = k == 10;

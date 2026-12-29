@@ -138,6 +138,9 @@ static void ui_state(UiStr *u)
            -1,
 #endif
            ini_get(L"General", L"studio_open", 1));
+#ifdef CW_TILT
+    ui_add(u, "\"tilt\":%d,", g_tilt_on);
+#endif
 #ifdef CW_CURSOR_GRAB
     ui_add(u, "\"cgrab\":%d,", g_cgrab);
 #endif
@@ -212,6 +215,9 @@ static char *cw_ui_call(const char *req)
         if (a >= IDM_BRING && a < IDM_BRING + WHO_COUNT) handle_cmd(NULL, a);
         else if (b < 0 || p) handle_cmd(p, a);
     } else if (!strncmp(req, "bringall", 8)) g_bring = 1;
+#ifdef CW_TILT
+    else if (!strncmp(req, "tilt", 4)) { tilt_set(!g_tilt_on); ini_put(L"General", L"tilt", g_tilt_on); }
+#endif
     else if (!strncmp(req, "launch", 6)) ini_put(L"General", L"studio_open", !ini_get(L"General", L"studio_open", 1));
     else if (sscanf(req, "save %d", &a) == 1 && a >= 0 && a < CW_CUSTOM) {
         size_t n; unsigned char *d = ui_unb64(body, &n);

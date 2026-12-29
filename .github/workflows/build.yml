@@ -95,6 +95,16 @@ jobs:
           sudo apt-get install -y build-essential pkg-config libx11-dev libxext-dev libxrandr-dev libxrender-dev libxft-dev libfontconfig1-dev libfreetype6-dev xvfb libxkbcommon-x11-0
       - name: Check the art is built in
         run: cc -O2 -Isrc tests/art_check.c src/art_blobs.c src/puff.c -o art_check && ./art_check
+      - name: Try every action, broken .clockchar files and tilting
+        run: |
+          R="src/frames_data.c src/art_blobs.c src/puff.c -lm"
+          cc -O2 -w -Isrc tests/props_test.c $R -o props &
+          cc -O2 -w -Isrc tests/tilt_test.c $R -o tilt &
+          cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -Isrc tests/clockchar_test.c $R -o cchar &
+          wait
+          ./props > props.log || { grep -a "CUT\|could not" props.log; exit 1; }
+          ./tilt 1 > tilt.log || { grep -a FAIL -A6 tilt.log; exit 1; }
+          ./cchar 30
       - name: Build
         run: |
           V=; case "$GITHUB_REF" in refs/tags/v*) V=${GITHUB_REF_NAME#v};; esac
@@ -284,14 +294,11 @@ jobs:
           Clockwise is by Cici. This is a mod by Trey6383, with more by PrinceSingus.
 
           **New in this version**
-          - Pet AI: put in an API address, key and model, then right-click a friend and pick "Talk to". There is a picture guide for getting a free key
-          - They can do things for you too, if you switch it on: climb, stack up, jump on buttons and type. Reading your screen and acting on it are off until you turn them on
-          - They show you what they will click first. No approval mode lets them do it right away
-          - Updates tab: looks for new versions every hour and when you open the window, can tell you about them, and installs them
-          - Android: the new settings page is the whole app now, with a Permissions tab that glows red until your friends are allowed on screen. Submenus open in place and have a way back
-          - Linux: lots of fixes
-          - Kai has new wings and flies differently
-          - Credits tab
+          - Export your characters as `.clockchar` files, send them to anyone, and import theirs (My characters)
+          - Android: gravity can follow your device. Tilt it and they slide, tilt it further and that side is the new floor, shake it and they go flying. It is off until you turn it on under General
+          - Balls, kites and other things no longer get cut off when they fly high, and instruments and cards are in their hands instead of at their feet
+          - Trey sometimes lasers Brandon. Brandon's head is smaller
+          - Friends in a heap get up sooner
 
           **Downloads** (under Assets below)
           - Windows: `windows-x64.zip`

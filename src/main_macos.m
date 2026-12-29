@@ -1062,6 +1062,16 @@ static NSString *clipboard_png(void)
         [self.web evaluateJavaScript:[NSString stringWithFormat:@"cwReply(%d,{data:'%@'})", num.intValue, clipboard_png()] completionHandler:nil];
         return;
     }
+    if ([req hasPrefix:@"export "]) {              /* "export NAME" and the file: where should it go? */
+        NSRange nl = [req rangeOfString:@"\n"];
+        [self.web evaluateJavaScript:[NSString stringWithFormat:@"cwReply(%d,{})", num.intValue] completionHandler:nil];
+        if (nl.location == NSNotFound) return;
+        NSData *d = [[NSData alloc] initWithBase64EncodedString:[req substringFromIndex:nl.location + 1] options:0];
+        NSSavePanel *sp = [NSSavePanel savePanel];
+        sp.nameFieldStringValue = [req substringWithRange:NSMakeRange(7, nl.location - 7)];
+        [sp beginSheetModalForWindow:self.window completionHandler:^(NSModalResponse r) { if (r == NSModalResponseOK && d) [d writeToURL:sp.URL atomically:YES]; }];
+        return;
+    }
     char *reply = cw_ui_call(req.UTF8String);
     [self.web evaluateJavaScript:[NSString stringWithFormat:@"cwReply(%d,%s)", num.intValue, reply] completionHandler:nil];
     free(reply);

@@ -439,7 +439,9 @@ function pageGeneral() {
       sw('Friends may move windows', S.winmove, () => cmd(I.winmove)),
       S.discord >= 0 && sw('Show on Discord', S.discord, () => cmd(I.discord)),
       !embedded && !window.cwAndroid && sw('Open this window when Clockwise starts', S.launch, () => send('launch')),
+      S.tilt !== undefined && sw('Gravity follows this device', S.tilt, () => send('tilt')),
       A && sw('Show speed numbers', A.speed, () => android('speed'))),
+    S.tilt !== undefined && el('p', { className: 'dim' }, 'With gravity following your device: tilt it and your friends slide to the low side, tilt it far enough and that side becomes the floor. Shake it and they go flying.'),
     A && el('p', { className: 'dim' }, 'Drag and throw a friend with your finger. Tap to poke. Double tap, or press and hold, for their menu. On Samsung DeX, open this app on the monitor and they appear there.')];
 }
 function pagePlay() {
@@ -466,11 +468,14 @@ function pageGallery() {
   const I = S.ids, mine = S.friends.filter(f => f.slot >= 0);
   const create = () => { C = fresh(); show('creator'); };
   const actionName = id => (S.actions.find(a => a.id === id) || {}).name || '';
-  return [head('My characters', el('span', { className: 'dim' }, mine.length + ' of 8')),
+  const pick = el('input', { type: 'file', onchange: e => e.target.files[0] && importChar(e.target.files[0]) });      // no "accept": phones do not know the ending and would hide the files
+  return [head('My characters', el('span', { className: 'dim' }, mine.length + ' of 8'), el('button', { onclick: () => pick.click() }, 'Import')),
+    el('p', { className: 'dim' }, 'Export makes a .clockchar file you can send to anyone. They open it with Import.'),
     el('div', { className: 'gallery' }, mine.map(f => el('div', { className: 'mine' + (f.slot === justSaved ? ' fresh' : '') },
         face(f.who), el('b', {}, f.name), el('span', { className: 'dim' }, actionName(f.action)),
         el('div', { className: 'row' }, f.out ? el('button', { onclick: () => cmd(I.bye, f.who) }, 'Send away') : el('button', { className: 'pri', onclick: () => cmd(I.bring + f.who) }, 'Bring out')),
-        el('div', { className: 'row' }, el('button', { onclick: () => edit(f.slot) }, 'Edit'), el('button', { onclick: () => remove(f.slot, f.name) }, 'Delete')))),
+        el('div', { className: 'row' }, el('button', { onclick: () => edit(f.slot) }, 'Edit'), el('button', { onclick: () => exportChar(f.slot, f.name) }, 'Export')),
+        el('div', { className: 'row' }, el('button', { onclick: () => remove(f.slot, f.name) }, 'Delete')))),
       mine.length < 8 && el('button', { className: 'mine new', onclick: create }, el('b', {}, '+ New character'), el('span', { className: 'dim' }, mine.length ? 'Make another' : 'Make your first one')))];
 }
 
@@ -725,6 +730,31 @@ async function save() {
     toast(C.name + ' is saved and on screen.');
     C = fresh(); justSaved = slot; show('gallery');
   }
+}
+/* a .clockchar file is the character exactly as Clockwise keeps it */
+async function exportChar(slot, name) {
+  let r; try { r = await call('get ' + slot); } catch (e) {}
+  if (!r || !r.data) return toast('Could not export ' + name + '.');
+  const file = (name.replace(/[\\/:*?"<>|\x00-\x1f]/g, '').replace(/^[. ]+|[. ]+$/g, '') || 'character') + '.clockchar';
+  if (native()) return call('export ' + file + '\n' + r.data);         // the app asks where to put it
+  const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(r.data), c => c.charCodeAt(0))], { type: 'application/octet-stream' }));
+  const a = el('a', { href: url, download: file }); document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+async function importChar(file) {
+  if (file.size > 6 * 1024 * 1024) return toast('That is not a Clockwise character.');
+  const slot = freeSlot();
+  if (slot === null) return toast('All your character spots are full. Delete one first.');
+  const all = new Uint8Array(await file.arrayBuffer());
+  let bin = ''; for (let i = 0; i < all.length; i += 32768) bin += String.fromCharCode.apply(null, all.subarray(i, i + 32768));
+  const b64 = btoa(bin);
+  if (!await send('save ' + slot + '\n' + b64)) return;
+  savedStamp = String(Date.now()); justSaved = slot;
+  if (embedded && window.parent.cwKeep) window.parent.cwKeep(slot, b64);
+  const me = S.friends.find(f => f.slot === slot);
+  if (me && !me.out) await cmd(S.ids.bring + me.who);
+  toast((me ? me.name : 'Your character') + ' is here!');
+  show('gallery');
 }
 async function edit(slot) {
   try {

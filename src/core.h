@@ -362,6 +362,7 @@ typedef struct Pet {
     RSprite wear[SLOT_COUNT]; int wear_kind[SLOT_COUNT];
     int uq, uq_t, uq_ph, uq_with; double uq_a, uq_b, uq_x, uq_v, uq_len; UqBit bit[UQ_BITS];   /* uniques.h */
     uint32_t *dress; int dress_frame, dress_fi, dress_gen, gen;    /* frame with accessories and wounds drawn on */
+    uint32_t *wide; int wide_frame, wide_fi, wide_gen, wide_uq, pad[4];      /* that on a bigger canvas with the props of what he is doing; pad: how much bigger (left, top, right, bottom) */
     /* gun mode */
     float hp; int dead, dead_rest; Window dead_on; double pool_x, pool_y;
     Wound wounds[MAX_WOUNDS]; int nwounds, bleed_t, bleed_left, wound_tick;
@@ -591,11 +592,10 @@ static const uint32_t *dressed(Pet *p, int fi, int fr)
 {
     need_frame(p, fi, fr);
     const uint32_t *src = p->frm[fi][fr];
-    if ((!has_extras(p) && !p->uq) || !src) return src;
+    if (!has_extras(p) || !src) return src;
     if (p->dress && p->dress_frame == fr && p->dress_fi == fi && p->dress_gen == p->gen) return p->dress;
     if (!p->dress) p->dress = (uint32_t *)malloc((size_t)p->fw * p->fh * 4);
     memcpy(p->dress, src, (size_t)p->fw * p->fh * 4);
-    if (!has_extras(p)) { uq_draw(p, p->dress, fr); p->dress_frame = fr; p->dress_fi = fi; p->dress_gen = p->gen; return p->dress; }
     float pts[11][2];
     int rigid = frame_pts(p, fi, fr, pts, 0, 0), clip[4] = { 0, 0, p->fw, p->fh };
     for (int i = 0; i < p->nwounds; i++) {
@@ -609,9 +609,44 @@ static const uint32_t *dressed(Pet *p, int fi, int fr)
     float ux = hx - nx, uy = hy - ny, dnx = j[J_P][0] * k - nx, dny = j[J_P][1] * k - ny;
     unit2(&ux, &uy); unit2(&dnx, &dny);
     acc_draw(p, p->dress, p->fw, p->fh, p->fw, hx, hy, ux, uy, nx, ny, dnx, dny, fi);
-    if (p->uq) uq_draw(p, p->dress, fr);
     p->dress_frame = fr; p->dress_fi = fi; p->dress_gen = p->gen;
     return p->dress;
+}
+
+/* what he is doing draws its props round him, and they can reach far past his own picture (a ball thrown high): then the
+ * canvas gets bigger. It never gets smaller before the action is over, so his window is not resized all the time. */
+static int g_out[4];                                /* how far the last drawing went past the canvas, in pixels */
+static void out_of(int x, int y, int w, int h)
+{
+    if (-x > g_out[0]) g_out[0] = -x;
+    if (-y > g_out[1]) g_out[1] = -y;
+    if (x - w + 1 > g_out[2]) g_out[2] = x - w + 1;
+    if (y - h + 1 > g_out[3]) g_out[3] = y - h + 1;
+}
+static int pads_all(Pet *p);                        /* gangs.h: 0 = somebody else already draws all of it */
+static const uint32_t *widened(Pet *p, int fi, int fr, const uint32_t *src)
+{
+    if (p->wide && p->wide_uq == p->uq && p->wide_frame == fr && p->wide_fi == fi && p->wide_gen == p->gen) return p->wide;
+    if (p->wide_uq != p->uq) { memset(p->pad, 0, sizeof p->pad); free(p->wide); p->wide = NULL; p->wide_uq = p->uq; }
+    int cap = (int)(400 * p->s), step = (int)(24 * p->s) + 1;
+    for (int go = 0; ; go++) {
+        int W = p->fw + p->pad[0] + p->pad[2], H = p->fh + p->pad[1] + p->pad[3], more = 0;
+        if (!p->wide) p->wide = (uint32_t *)malloc((size_t)W * H * 4);
+        if (!p->wide) { memset(p->pad, 0, sizeof p->pad); return src; }
+        memset(p->wide, 0, (size_t)W * H * 4);
+        for (int y = 0; y < p->fh; y++) memcpy(p->wide + (size_t)(y + p->pad[1]) * W + p->pad[0], src + (size_t)y * p->fw, (size_t)p->fw * 4);
+        memset(g_out, 0, sizeof g_out);
+        uq_draw(p, p->wide, fr);
+        if (go || !pads_all(p)) break;
+        for (int i = 0; i < 3; i++) if (g_out[i] > 0 && p->pad[i] < cap) {      /* (not downwards: what falls through the floor is gone) */
+            int to = (p->pad[i] + g_out[i] + step - 1) / step * step;
+            p->pad[i] = to > cap ? cap : to; more = 1;
+        }
+        if (!more) break;
+        free(p->wide); p->wide = NULL;
+    }
+    p->wide_frame = fr; p->wide_fi = fi; p->wide_gen = p->gen;
+    return p->wide;
 }
 
 /* ------------------------------------------------------------------ frames */
@@ -721,7 +756,7 @@ static void rescale(Pet *p)
         }
         for (int j = 0; j < LJ_COUNT; j++) { p->jnt[f][j][0] = FS(p)->ljoint[f][j][0] * 0.1 * p->s; p->jnt[f][j][1] = FS(p)->ljoint[f][j][1] * 0.1 * p->s; }
     }
-    free(p->dress); p->dress = NULL;    /* sized for the old fw x fh */
+    free(p->wide); p->wide = NULL; p->wide_uq = 0; free(p->dress); p->dress = NULL;    /* sized for the old fw x fh */
     p->shown_frame = -1; p->pv_valid = 0;
     build_extra_frames(p);
     acc_rebuild(p);
@@ -1074,6 +1109,11 @@ static Plat *find_seg(Window w, double near_x, int bot)
 }
 /* ------------------------------------------------------------------ physics world */
 static RBWorld g_world;
+#ifdef CW_TILT
+static void tilt_world(RBWorld *w);                 /* tilt.h */
+static int tilt_limp(void);
+static void tilt_tick(void);
+#endif
 static unsigned char g_sfbot[MAX_PLATS + 8];
 static Window g_sfwin[MAX_PLATS + 8];      /* surface id -> window (0 = not a window) */
 #define SF_MAX (MAX_PLATS + 8)
@@ -1383,9 +1423,11 @@ static void present(Pet *p)
         if (!rotating) { piv_wx = win_x(p) + piv_sx; piv_wy = win_y(p) + piv_sy; }
     }
     const uint32_t *src = dressed(p, fi, p->frame);
+    int sw = p->fw, sh = p->fh;                         /* the picture's size: with room for his props while he does something */
+    if (p->uq && src) { src = widened(p, fi, p->frame, src); sw += p->pad[0] + p->pad[2]; sh += p->pad[1] + p->pad[3]; piv_sx += p->pad[0]; piv_sy += p->pad[1]; }
     int W, H; double dst_piv_x, dst_piv_y;
     if (!rotating) {
-        W = p->fw; H = p->fh; dst_piv_x = piv_sx; dst_piv_y = piv_sy;
+        W = sw; H = sh; dst_piv_x = piv_sx; dst_piv_y = piv_sy;
     } else {
         /* constant canvas while rotating (size depends only on the pivot, so
            no resizes mid-swing/flight), but it must be big enough for the
@@ -1394,8 +1436,8 @@ static void present(Pet *p)
            legs. side = 2 * max corner distance from pivot. */
         double maxr = 0;
         {
-            double ccx[4] = { -piv_sx, p->fw - piv_sx, -piv_sx, p->fw - piv_sx };
-            double ccy[4] = { -piv_sy, -piv_sy, p->fh - piv_sy, p->fh - piv_sy };
+            double ccx[4] = { -piv_sx, sw - piv_sx, -piv_sx, sw - piv_sx };
+            double ccy[4] = { -piv_sy, -piv_sy, sh - piv_sy, sh - piv_sy };
             for (int i = 0; i < 4; i++) { double d = sqrt(ccx[i] * ccx[i] + ccy[i] * ccy[i]); if (d > maxr) maxr = d; }
         }
         int diag = (int)ceil(2 * maxr) + 2;
@@ -1423,8 +1465,8 @@ static void present(Pet *p)
            the area the sprite actually covers on this big canvas */
         double mnx = 1e18, mxx = -1e18, mny = 1e18, mxy = -1e18;
         {
-            double ccx[4] = { -piv_sx, p->fw - piv_sx, -piv_sx, p->fw - piv_sx };
-            double ccy[4] = { -piv_sy, -piv_sy, p->fh - piv_sy, p->fh - piv_sy };
+            double ccx[4] = { -piv_sx, sw - piv_sx, -piv_sx, sw - piv_sx };
+            double ccy[4] = { -piv_sy, -piv_sy, sh - piv_sy, sh - piv_sy };
             for (int i = 0; i < 4; i++) {
                 double rx = ccx[i] * c + ccy[i] * sn, ry = -ccx[i] * sn + ccy[i] * c;
                 if (rx < mnx) mnx = rx; if (rx > mxx) mxx = rx;
@@ -1445,8 +1487,8 @@ static void present(Pet *p)
             uint32_t *row = p->rot_buf + (size_t)y * W;
             for (int x = bx0; x <= bx1; x++, srx += c, sry += sn) {
                 int sx = (int)floor(srx), sy = (int)floor(sry);
-                if (sx >= 0 && sx < p->fw && sy >= 0 && sy < p->fh)
-                    row[x] = src[(size_t)sy * p->fw + sx];
+                if (sx >= 0 && sx < sw && sy >= 0 && sy < sh)
+                    row[x] = src[(size_t)sy * sw + sx];
             }
         }
     }
@@ -1884,6 +1926,9 @@ static void flight_physics(Pet *p, int locked, RBStats *st)
     }
     if (!locked) window_dice(p, sf, &ns);
     RBWorld w = g_world;
+#ifdef CW_TILT
+    if (p->st == ST_RAGDOLL) tilt_world(&w);
+#endif
     if (locked) { w.e = 0; w.mu = 1.0; }
     if (p->limbs) { w.nsub = 6; w.iters = 16; w.e = 0.40 * g_bounce; if (w.e > 0.9) w.e = 0.9; }   /* jointed bodies soak up impacts: solve harder */
     /* a jointed ragdoll hitting something hard: the parts that arrive first are held back by the ones
@@ -2046,7 +2091,11 @@ static void ragdoll_frame(Pet *p)
         fprintf(stderr, "[f%u] ragdoll t=%.2f anchor=%.0f,%.0f v=%.0f,%.0f w=%.2f phi=%.2f touch=%d imp=%.0f hit=%d\n", g_frame, p->pt, p->px, p->py, b->vx, b->vy, b->w, b->phi, st.touching, st.impact, st.hit_id);
     if (st.touching && speed < 90 && spin < 2.5)         /* rolling resistance */
         for (int i = 0; i < p->nrb; i++) { p->rb[i].vx *= 0.93; p->rb[i].vy *= 0.93; p->rb[i].w *= 0.90; }
-    if (st.touching && speed < (p->limbs ? 40 : 22) && spin < 0.5) p->rest_t += FRAME_DT; else p->rest_t = 0;
+    /* friends in a heap keep nudging each other: the longer it takes, the less still he has to lie */
+    double calm = p->limbs ? 40 : 22;
+    if (!p->dead && p->pt > 1.5) calm += clampd((p->pt - 1.5) * 80, 0, 260);
+    if (st.touching && speed < calm && spin < 0.5) p->rest_t += FRAME_DT;
+    else p->rest_t = p->dead || p->pt < 1.5 || speed > 400 ? 0 : fmax(0, p->rest_t - FRAME_DT);
     if (st.impact > 650 && p->pt > 0.15 && p->b_life <= 0 && rnd(0, 3) == 0) say(p, pick(CHARS[p->who].land), 50);
     if (p->dead) {                                       /* down: he stays down (a pool spreads under him) */
         if (p->rest_t > 0.45 && st.touching) {
@@ -2056,6 +2105,9 @@ static void ragdoll_frame(Pet *p)
         } else if (p->rest_t <= 0) p->dead_rest = 0;
         return;
     }
+#ifdef CW_TILT
+    if (tilt_limp()) { p->pt = 0.2; return; }            /* no getting up on a slope */
+#endif
     if (p->rest_t > 0.45 || (g_gscale > 0 && p->pt > 14.0)) {
         /* lying still: get up on whatever he is lying on */
         Window sw = st.touching && st.hit_ny < -0.5 ? hit_window(&st) : 0;
@@ -2559,6 +2611,9 @@ static void drag_frame(Pet *p)
     if (p->rope) p->pin.max_f = !p->pressed ? 0 : 1e9;                   /* on a rope he is never pulled by a spring: the rope constraint below only stops him getting farther away */                 /* slack rope: no pull at all, the end is free; taut: it holds */
     RBSurf sf[8]; int ns = world_surfaces(p, sf);
     RBWorld w = g_world; w.air_ang = 0.9; w.air_lin = 0.4;
+#ifdef CW_TILT
+    tilt_world(&w);
+#endif
     /* while swung by hand the screen edges are slick and springy: a flailing arm or foot glances off the
        floor/wall instead of catching (friction would grab the limb and brake the whole swing) */
     w.mu = 0.04; w.e = 0.5; w.e_thresh = 80;
@@ -3753,7 +3808,7 @@ static void despawn(Pet *p)
     plat_blood_release(p);
     plat_pet_destroy(p);
     for (int k = 0; k < SLOT_COUNT; k++) { free(p->wear[k].px); p->wear[k].px = NULL; }
-    free(p->cimg); p->cimg = NULL; free(p->dress); p->dress = NULL;
+    free(p->cimg); p->cimg = NULL; free(p->dress); p->dress = NULL; free(p->wide); p->wide = NULL; p->wide_uq = 0;
     for (int f = 0; f < 2; f++) for (int i = 0; i < NF; i++) { free(p->frm[f][i]); p->frm[f][i] = NULL; rb_free(&p->shp[f][i]); }
     for (int i = 0; i < RB_MAXB; i++) rb_free(&p->rb[i]);
     for (int f = 0; f < 6; f++) for (int l = 0; l < L_COUNT; l++) { free(p->lay[f][l]); p->lay[f][l] = NULL; free(p->lhalo[f][l]); p->lhalo[f][l] = NULL; rb_free(&p->part[f][l]); }
@@ -4288,6 +4343,9 @@ static void laser_beams(Pet *w, Pet *v) { (void)w; (void)v; plat_evil_sound(1); 
 static void ai_tick(void);          /* ai.h */
 #endif
 /* one 60 Hz frame for everyone. legacy: a 30 ms behaviour tick is due too; refreshed: the window list is new */
+#ifdef CW_TILT
+#include "tilt.h"
+#endif
 static void core_frame(int legacy, int refreshed)
 {
     g_frame++;
@@ -4300,6 +4358,9 @@ static void core_frame(int legacy, int refreshed)
         if (p->st == ST_BYE && p->alpha <= 0) { despawn(p); continue; }
     }
     if (legacy) { static int once; if (!once) { once = 1; g_winmove = ini_get(L"General", L"move_windows", 1); } bring_tick(); ev_tick(); wp_tick();
+#ifdef CW_TILT
+        tilt_tick();
+#endif
 #ifdef CW_AI
         ai_tick();
 #endif

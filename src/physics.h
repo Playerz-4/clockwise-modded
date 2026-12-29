@@ -59,7 +59,7 @@ typedef struct {                       /* a plane that bodies cannot pass */
 } RBSurf;
 
 typedef struct {
-    double g;                          /* px/s^2 */
+    double g, gx;                      /* px/s^2, down and sideways */
     double air_lin, air_ang;           /* velocity damping, 1/s */
     double mu, e;                      /* default friction / restitution */
     double e_thresh;                   /* below this approach speed (px/s) no bounce */
@@ -214,7 +214,7 @@ static inline void rb_step(RBody *bd, int nb, const RBJoint *jt, int nj, const R
         /* 1. forces */
         for (int b = 0; b < nb; b++) {
             RBody *o = &bd[b];
-            if (o->inv_m > 0) { o->vy += wd->g * h; double k = 1.0 / (1.0 + wd->air_lin * h); o->vx *= k; o->vy *= k; }
+            if (o->inv_m > 0) { o->vy += wd->g * h; o->vx += wd->gx * h; double k = 1.0 / (1.0 + wd->air_lin * h); o->vx *= k; o->vy *= k; }
             if (o->inv_I > 0) o->w *= 1.0 / (1.0 + wd->air_ang * h);
         }
         for (int j = 0; j < nj; j++) {                  /* joint springs (limp limbs: return toward rest) */

@@ -84,6 +84,13 @@ sleep 3; shot 6-after; cat ai.txt | tail -60
 log | grep "pressed " || { echo "nothing was pressed"; exit 1; }
 adb shell dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity"
 adb shell dumpsys activity activities | grep -E "topResumedActivity" | grep -qviE "launcher|mod.clockwise" || { echo "no app opened"; exit 1; }
+# gravity follows the device: on its left side, then upright again
+app; sleep 3; python3 android/tap.py "General"; sleep 1; python3 android/tap.py --switch "Gravity follows this device"; sleep 1; shot 7-tilt-switch
+adb shell input keyevent HOME; sleep 2
+adb emu sensor set acceleration 6.5:7.3:0; sleep 2; shot 7-tilt-slide
+adb emu sensor set acceleration 9.8:0:0; sleep 1; shot 7-tilt-turned; sleep 6; shot 7-tilt-standing
+adb emu sensor set acceleration 0:9.8:0; sleep 5; shot 7-tilt-back
+log | grep "floor side" || { echo "tilting did nothing"; exit 1; }
 # how fast is it with everyone out?
 app; sleep 4
 python3 android/tap.py "Bring everyone"

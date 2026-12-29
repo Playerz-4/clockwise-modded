@@ -20,6 +20,7 @@ import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
+import android.widget.Toast;
 import android.webkit.WebViewClient;
 import android.net.Uri;
 import android.util.Log;
@@ -54,7 +55,7 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     if (web == null) return;
                     String word = request.split("[ \n]", 2)[0];
-                    boolean mine = word.equals("android") || word.equals("perm") || word.equals("start") || word.equals("stop") || word.equals("speed");
+                    boolean mine = word.equals("android") || word.equals("perm") || word.equals("start") || word.equals("stop") || word.equals("speed") || word.equals("export");
                     if (!mine && !Overlay.running()) return;
                     if (!word.equals("android")) Log.i("Clockwise", "studio " + word);
                     String reply = mine ? own(request) : request.equals("paste") ? "{data:'" + clipboard() + "'}" : Overlay.studio(request);
@@ -81,6 +82,7 @@ public class MainActivity extends Activity {
 
     /** What the page asks the app itself: the permissions, start and stop. Always answers with how things are. */
     private String own(String request) {
+        if (request.startsWith("export ")) export(request);
         try {
             switch (request) {
                 case "start": start(); break;
@@ -127,7 +129,29 @@ public class MainActivity extends Activity {
         } catch (Exception e) { return ""; }
     }
 
+    private byte[] exported;
+
+    /** "export NAME" and the file: Android asks where it should go. */
+    private void export(String request) {
+        String[] part = request.substring(7).split("\n", 2);
+        if (part.length < 2) return;
+        try {
+            exported = Base64.decode(part[1], Base64.DEFAULT);
+            startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, part[0]), 3);
+        } catch (Exception e) { Toast.makeText(this, "Could not export that character.", Toast.LENGTH_LONG).show(); }
+    }
+
     @Override protected void onActivityResult(int code, int result, Intent data) {
+        if (code == 3) {
+            byte[] file = exported; exported = null;
+            if (result != RESULT_OK || data == null || data.getData() == null || file == null) return;
+            String say = "Exported";
+            try (java.io.OutputStream out = getContentResolver().openOutputStream(data.getData(), "wt")) { out.write(file); }
+            catch (Exception e) { say = "Could not write that file."; }
+            Toast.makeText(this, say, Toast.LENGTH_LONG).show();
+            return;
+        }
         if (picking != null) picking.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
         picking = null;
     }

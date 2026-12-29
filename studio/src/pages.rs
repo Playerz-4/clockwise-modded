@@ -220,7 +220,13 @@ fn gallery(app: &mut App, ui: &mut Ui) {
     let mine: Vec<Value> = app.friends().into_iter().filter(|f| num(&f["slot"]) >= 0).collect();
     heading(ui, "My characters", |ui| {
         ui.label(dim(format!("{} of 8", mine.len())));
+        if ui.button("Import").clicked() {
+            if let Some(path) = rfd::FileDialog::new().add_filter("Clockwise characters", &["clockchar"]).pick_file() {
+                app.import(&path);
+            }
+        }
     });
+    ui.label(dim("Export makes a .clockchar file you can send to anyone. They open it with Import, or drop it on this window."));
     if app.delete_armed.is_some_and(|(_, at)| at.elapsed() > Duration::from_secs(4)) {
         app.delete_armed = None;
     }
@@ -231,7 +237,7 @@ fn gallery(app: &mut App, ui: &mut Ui) {
     for row in 0..cards.div_ceil(columns) {
         ui.horizontal(|ui| {
             for i in row * columns..((row + 1) * columns).min(cards) {
-                let (rect, resp) = ui.allocate_exact_size(vec2(width, 210.0), Sense::click());
+                let (rect, resp) = ui.allocate_exact_size(vec2(width, 240.0), Sense::click());
                 let Some(f) = mine.get(i) else {
                     let p = ui.painter();
                     let edge = if resp.hovered() { theme::DIM } else { theme::LINE };
@@ -276,10 +282,15 @@ fn mine_card(app: &mut App, ui: &mut Ui, rect: egui::Rect, f: &Value) {
     }
     let half = (rect.width() - 30.0) / 2.0;
     if ui.place(place(176.0, 12.0, half), egui::Button::new("Edit")).clicked() {
+        app.export = None;
         app.link.send(format!("get {slot}"));
     }
     let armed = app.delete_armed.is_some_and(|(s, _)| s == slot);
-    if ui.place(place(176.0, 18.0 + half, half), egui::Button::new(if armed { "Sure?" } else { "Delete" })).clicked() {
+    if ui.place(place(176.0, 18.0 + half, half), egui::Button::new("Export")).clicked() {
+        app.export = Some((slot, text(&f["name"]).to_owned()));
+        app.link.send(format!("get {slot}"));
+    }
+    if ui.place(place(206.0, 12.0, rect.width() - 24.0), egui::Button::new(if armed { "Sure?" } else { "Delete" })).clicked() {
         if armed {
             app.delete_armed = None;
             app.link.send(format!("delete {slot}"));

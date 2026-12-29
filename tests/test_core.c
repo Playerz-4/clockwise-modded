@@ -40,7 +40,8 @@ static void plat_bubble_place(Pet *p) { (void)p; }
 static void plat_bubble_hide(Pet *p) { (void)p; }
 static void plat_pet_create(Pet *p) { (void)p; }
 static void plat_pet_destroy(Pet *p) { free(g_img[p->who].buf); memset(&g_img[p->who], 0, sizeof(Shot)); }
-static void plat_pet_monitor(Pet *p) { p->work_l = 0; p->work_t = 0; p->work_r = SW; p->work_b = WORK_B; p->dpi_k = 1; p->mon_l = 0; p->mon_t = 0; p->mon_r = SW; p->mon_b = SH; }
+static int mon_w = SW, mon_h = WORK_B;
+static void plat_pet_monitor(Pet *p) { p->work_l = 0; p->work_t = 0; p->work_r = mon_w; p->work_b = mon_h; p->dpi_k = 1; p->mon_l = 0; p->mon_t = 0; p->mon_r = SW; p->mon_b = SH; }
 static Blood *plat_blood(Pet *p, float *ox, float *oy) { (void)p; *ox = 0; *oy = 0; return &g_blood; }
 static void plat_blood_release(Pet *p) { bl_release(&g_blood, p); }
 static void plat_blood_clear(void) { bl_clear(&g_blood); }
@@ -134,7 +135,7 @@ int main(int argc, char **argv)
         }
         if (!strcmp(scenario, "hang")) {
             if (f == 200) { Pet *p = P(WHO_YOTTSU); p->px = 1000; set_state(p, ST_STAND, 400); printf("hang try: %d\n", try_hang(p)); }
-            if (f == 200) { Pet *p = P(WHO_CCW); p->px = 520; p->py = 430; attach_plat(p, 101); set_state(p, ST_STAND, 400); printf("edge try: %d plat=%lu\n", try_edge(p), (unsigned long)p->plat); }
+            if (f == 200) { Pet *p = P(WHO_CCW); p->px = 520; p->py = 430; attach_plat(p, 101, 0); set_state(p, ST_STAND, 400); printf("edge try: %d plat=%lu\n", try_edge(p), (unsigned long)p->plat); }
             if (f == 500) { Pet *p = P(WHO_CLOCKWISE); double hx, hy; head_center(p, &hx, &hy); press(p, (int)p->px, (int)(p->py - 60)); }
             if (f > 500 && f < 540) { g_cy -= 4; }
             if (f == 760) release(P(WHO_CLOCKWISE));

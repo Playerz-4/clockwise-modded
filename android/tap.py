@@ -1,6 +1,7 @@
 """CI helper: tap the button with this label on the emulator; says what is on screen if it is not there."""
 import re, subprocess, sys, time
 awake = "--awake" in sys.argv               # looking switches our accessibility service off for a moment: wait until it is back, then tap
+switch = "--switch" in sys.argv             # not the words next to a switch: the switch
 once = "--once" in sys.argv                 # look one time only; "Talk to*" = starts with
 want, seen = sys.argv[-1].lower(), []
 
@@ -22,6 +23,8 @@ for attempt in range(1 if once else 8):
     for node in re.findall(r'<node (?:[^>"]|"[^"]*")*>', xml):
         label = re.search(r' text="([^"]+)"', node) or re.search(r' content-desc="([^"]+)"', node)
         box = re.search(r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', node)
+        if switch and 'checkable="true"' not in node:
+            continue
         if not label or not box:         # some views come without a label or a place: they are not the button
             continue
         text, a = label.group(1), list(map(int, box.groups()))

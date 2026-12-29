@@ -18,6 +18,7 @@
 #include <jni.h>
 typedef unsigned long Window;
 #define CW_CURSOR_GRAB 1
+#define CW_TILT 1
 #define CW_NO_CARRY 1
 #define CW_ROPE 1
 #define CW_AI 1
@@ -30,7 +31,7 @@ static int g_draw = 1;
 /* ------------------------------------------------------------------ calls into Java (Overlay.java) */
 static JNIEnv *g_env; static jclass g_cls;
 static jmethodID m_present, m_move, m_gone, m_bubble, m_bubbleAt, m_bubbleHide, m_rope, m_blood, m_bloodClear,
-                 m_store, m_load, m_soundLoad, m_soundPlay, m_menu, m_quit,
+                 m_store, m_load, m_soundLoad, m_soundPlay, m_menu, m_quit, m_side, m_tilt,
                  m_http, m_caps, m_look, m_click, m_type, m_key, m_talk, m_confirm, m_hideBox, m_settings, m_open, m_notice;
 #define CALL(m, ...) (*g_env)->CallStaticVoidMethod(g_env, g_cls, m, ##__VA_ARGS__)
 
@@ -249,6 +250,9 @@ static void plat_pet_monitor(Pet *p)
 /* there are no other windows to stand on */
 static int win_rect(Window w, int *x0, int *yt, int *x1, int *yb) { (void)w; (void)x0; (void)yt; (void)x1; (void)yb; return 0; }
 static void plat_win_nudge(Window w, int dx, int dy, int dw, int dh) { (void)w; (void)dx; (void)dy; (void)dw; (void)dh; }
+static int g_bl_w;
+static void plat_side(int side, int w, int h) { g_vw = w; g_vh = h; g_bl_w = 0; CALL(m_side, side); }      /* (g_bl_w: the blood is wiped) */
+static void plat_tilt(int on) { CALL(m_tilt, (jboolean)on); }
 static void refresh_plats(void) { plats_begin(); work_l = 0; work_t = 0; work_r = g_vw; work_b = g_vh; }
 
 static double g_ex = -100000, g_ey = -100000;
@@ -272,7 +276,7 @@ static Pet *pet_at(int x, int y)
 
 /* ------------------------------------------------------------------ blood: one see-through layer over the screen */
 static Blood *g_bl; static uint32_t *g_blbits;
-static int g_bl_w, g_bl_h, g_bl_idle;
+static int g_bl_h, g_bl_idle;
 static Blood *plat_blood(Pet *p, float *ox, float *oy)
 {
     (void)p;
@@ -661,7 +665,7 @@ static void frame(double now)
 }
 
 #define JNI(ret, name) JNIEXPORT ret JNICALL Java_mod_clockwise_Overlay_##name
-JNI(void, boot)(JNIEnv *env, jclass cls, jint w, jint h, jfloat scale, jint slop, jdouble now)
+JNI(void, boot)(JNIEnv *env, jclass cls, jint w, jint h, jfloat scale, jint slop, jint rot, jdouble now)
 {
     g_env = env;
     if (!g_cls) g_cls = (jclass)(*env)->NewGlobalRef(env, cls);
@@ -672,7 +676,7 @@ JNI(void, boot)(JNIEnv *env, jclass cls, jint w, jint h, jfloat scale, jint slop
     M(m_store, "store", "([B)V"); M(m_load, "load", "()[B"); M(m_soundLoad, "soundLoad", "(I[B)V"); M(m_soundPlay, "soundPlay", "(I)V");
     M(m_http, "http", "(I[B[B[B)V"); M(m_caps, "caps", "()I"); M(m_look, "look", "(ZZ)V"); M(m_click, "click", "(III)V"); M(m_type, "type", "([B)Z"); M(m_key, "key", "([B)V");
     M(m_talk, "talk", "(I[B)V"); M(m_confirm, "confirm", "([B[B)V"); M(m_hideBox, "hideBox", "()V"); M(m_settings, "settings", "()V"); M(m_open, "open", "([B)V"); M(m_notice, "notice", "([B[B)V");
-    M(m_menu, "menu", "([BI)V"); M(m_quit, "quit", "()V");
+    M(m_menu, "menu", "([BI)V"); M(m_quit, "quit", "()V"); M(m_side, "side", "(I)V"); M(m_tilt, "tilt", "(Z)V");
     g_vw = w; g_vh = h; g_dpr = scale; g_slop = slop; g_quit = 0; g_bq_n = 0;
     g_px = g_py = -100000; g_pdown = 0; g_ex = g_ey = -100000;
     srand((unsigned)(now * 1000));
@@ -681,6 +685,8 @@ JNI(void, boot)(JNIEnv *env, jclass cls, jint w, jint h, jfloat scale, jint slop
     core_init();
     sound_init();
     if (ini_get(L"General", L"size", -1) < 0) g_size = SIZE_MEDIUM;
+    tilt_screen(w, h, rot);
+    if (ini_get(L"General", L"tilt", 0)) tilt_set(1);
     refresh_plats();
     spawn_starters();
     g_next = now;
@@ -707,7 +713,8 @@ JNI(jbyteArray, ui)(JNIEnv *env, jclass cls, jbyteArray req)  /* the settings sc
     return a;
 }
 JNI(void, frame)(JNIEnv *env, jclass cls, jdouble now) { (void)cls; g_env = env; frame(now); }
-JNI(void, resize)(JNIEnv *env, jclass cls, jint w, jint h) { (void)cls; g_env = env; g_vw = w; g_vh = h; }
+JNI(void, resize)(JNIEnv *env, jclass cls, jint w, jint h, jint rot) { (void)cls; g_env = env; tilt_screen(w, h, rot); }
+JNI(void, sense)(JNIEnv *env, jclass cls, jfloat x, jfloat y, jdouble t) { (void)cls; g_env = env; tilt_sense(x, y, t); }
 JNI(jboolean, down)(JNIEnv *env, jclass cls, jint who, jint x, jint y, jboolean dbl)
 {
     (void)cls; g_env = env;

@@ -14,7 +14,7 @@ static unsigned g_uq_next;
 
 /* ---- painting (only onto the canvas of the pet doing it) */
 typedef struct { uint32_t *px; int w, h; double s, ox, oy; int dir; } Pic;
-static void pic_px(Pic *c, int x, int y, uint32_t col) { if (x >= 0 && y >= 0 && x < c->w && y < c->h) c->px[(size_t)y * c->w + x] = col; }
+static void pic_px(Pic *c, int x, int y, uint32_t col) { if (x >= 0 && y >= 0 && x < c->w && y < c->h) c->px[(size_t)y * c->w + x] = col; else out_of(x, y, c->w, c->h); }
 #define INK 0xff17141cu
 static void pic_blob(Pic *c, double ax, double ay, double bx, double by, double r, uint32_t col)     /* a fat line */
 {
@@ -66,12 +66,12 @@ static void pic_text(Pic *c, double x, double y, const char *t, double size, uin
 static double uq_hx(Pet *p, int fr)                                     /* the near hand */
 {
     if (fr >= F_COUNT) { need_frame(p, p->facing > 0, fr); return (p->xhand[p->facing > 0][fr - F_COUNT][0] - as_x(p)) / p->s * p->facing; }
-    return (FS(p)->joint[p->facing > 0][fr][J_AN][0] * 0.1 - CV_W * 0.5) * p->facing;
+    return (FS(p)->joint[p->facing > 0][fr][J_WN][0] * 0.1 - CV_W * 0.5) * p->facing;
 }
 static double uq_hy(Pet *p, int fr)
 {
     if (fr >= F_COUNT) { need_frame(p, p->facing > 0, fr); return (as_y(p) - p->xhand[p->facing > 0][fr - F_COUNT][1]) / p->s; }
-    return CV_GROUND - FS(p)->joint[p->facing > 0][fr][J_AN][1] * 0.1;
+    return CV_GROUND - FS(p)->joint[p->facing > 0][fr][J_WN][1] * 0.1;
 }
 static double uq_headx(Pet *p, int fr) { return (FS(p)->head[p->facing > 0][TBL(fr)][0] * 0.1 - CV_W * 0.5) * p->facing; }
 static double uq_heady(Pet *p, int fr) { return CV_GROUND - FS(p)->head[p->facing > 0][TBL(fr)][1] * 0.1; }
@@ -110,7 +110,8 @@ static void uq_end(Pet *p)
     if (was == UQ_BOP && !p->rb_on) p->angle = 0;
     p->uq = 0; p->gen++; p->hop = 0; p->shown_frame = -1; if (p->st != ST_BYE) p->alpha = 255;
     memset(p->bit, 0, sizeof p->bit);
-    if (!has_extras(p)) { free(p->dress); p->dress = NULL; }                       /* nothing keeps a second picture around */
+    if (!has_extras(p)) { free(p->dress); p->dress = NULL; }
+    free(p->wide); p->wide = NULL; p->wide_uq = 0;                                  /* nothing keeps a second picture around */
     if (p->alive && p->st == ST_EVENT && p->act == ACT_SCENE) act_end(p);
     if (was == UQ_CASTLE || was == UQ_PARTNER) {                                   /* never leave the other half mid-air */
         Pet *o = &g_pets[p->uq_with];
@@ -147,6 +148,10 @@ static int start_unique_any(Pet *p)
     if (p->who == WHO_AADEN) {                          /* his one: tells Trey to work on jumpline (needs Trey close by) */
         if (!uq_free(p) || !jl_ok(p) || !start_gang(GX_JUMPLINE, p->who)) return 0;
         say(p, L"hold on", 25); return 1;
+    }
+    if (p->who == WHO_TREY && rnd(0, 99) < 40) {        /* now and then Brandon gets the laser, for nothing at all */
+        Pet *b = &g_pets[WHO_BRANDON];
+        if (uq_free(p) && uq_free(b) && jl_ok(b) && start_gang(GX_JUMPLINE, WHO_BRANDON)) return 1;
     }
     int custom = p->who >= WHO_CUSTOM0;
     if (p->who < 0 || (p->who >= 17 && p->who != WHO_SINGUS && p->who != WHO_JASON && p->who != WHO_SETH && p->who != WHO_MACE && p->who != WHO_AFFECTION && p->who != WHO_ELENA && p->who != WHO_PINK && p->who != WHO_PLUM && p->who != WHO_SEBITA && p->who != WHO_BAD && p->who != WHO_COCO && p->who != WHO_AIDEN && p->who != WHO_CRYOGEN && p->who != WHO_OCTAGON && p->who != WHO_NORMAL && p->who != WHO_GURT && !custom) /* one per character */ || !uq_free(p)) return 0;
@@ -497,13 +502,13 @@ static int uq_step(Pet *p)
 
 static void uq_draw(Pet *p, uint32_t *buf, int fr)
 {
-    Pic c = { buf, p->fw, p->fh, p->s, p->fw * 0.5, CV_GROUND * p->s, p->facing };
+    Pic c = { buf, p->fw + p->pad[0] + p->pad[2], p->fh + p->pad[1] + p->pad[3], p->s, p->fw * 0.5 + p->pad[0], CV_GROUND * p->s + p->pad[1], p->facing };
     int t = p->uq_t, sec = TPS;
     if (p->uq >= GX_HIGHFIVE) { ga_draw(p, buf); return; }
     double hx = uq_hx(p, fr), hy = uq_hy(p, fr), ex = uq_headx(p, fr), ey = uq_heady(p, fr), er = uq_headr(p);
     switch (p->uq) {
     case UQ_WINGS: {
-        wings_draw(buf, p->fw, p->fh, p->s, c.ox, c.oy);
+        wings_draw(buf, c.w, c.h, p->s, c.ox, c.oy);
         break; }
     case UQ_ROTOR:
         if (p->uq_t > TPS) for (int i = 0; i < 3; i++) {      /* the whoosh of the blades */

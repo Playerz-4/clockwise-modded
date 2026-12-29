@@ -57,6 +57,9 @@ pub struct App {
     /// the slot just saved, lit up in the gallery
     pub fresh_slot: Option<usize>,
     pub delete_armed: Option<(usize, Instant)>,
+    /// the character whose file we asked for, to save it somewhere (and not to edit it)
+    pub export: Option<(usize, String)>,
+    importing: Option<usize>,
     #[cfg(debug_assertions)]
     shots: Option<shots::Shots>,
 }
@@ -95,6 +98,7 @@ impl App {
             if let Some(e) = v["error"].as_str() {
                 let e = e.to_owned();
                 self.creator.saving = None;
+                self.importing = None;
                 self.toast(e);
             } else if req == "faces" {
                 self.take_faces(ctx, &v);
@@ -102,6 +106,10 @@ impl App {
                 self.ai.take_slide(ctx, n.parse().unwrap_or(0), &v);
             } else if req.starts_with("get ") {
                 let data = art::unb64(v["data"].as_str().unwrap_or(""));
+                if let Some((_, name)) = self.export.take_if(|(slot, _)| req[4..].parse() == Ok(*slot)) {
+                    self.save_file(&name, &data);
+                    continue;
+                }
                 match art::Creature::open(&data) {
                     Some(mut c) => {
                         c.slot = req[4..].parse().ok();
@@ -124,6 +132,7 @@ impl App {
                 self.state = v;
                 if req.starts_with("save ") {
                     self.saved();
+                    self.imported();
                 } else if req.starts_with("delete ") {
                     self.stamp += 1;
                 }
@@ -146,6 +155,42 @@ impl App {
         self.creator = Default::default();
         self.fresh_slot = Some(slot);
         self.tab = Tab::Gallery;
+    }
+
+    /// a .clockchar file is the character exactly as Clockwise keeps it
+    fn save_file(&mut self, name: &str, data: &[u8]) {
+        let clean: String = name.chars().filter(|c| !c.is_control() && !"\\/:*?\"<>|".contains(*c)).collect();
+        let clean = clean.trim_matches(['.', ' ']);
+        let file = format!("{}.clockchar", if clean.is_empty() { "character" } else { clean });
+        let Some(mut path) = rfd::FileDialog::new().add_filter("Clockwise characters", &["clockchar"]).set_file_name(file).save_file() else { return };
+        if path.extension().is_none() {
+            path.set_extension("clockchar");
+        }
+        let done = std::fs::write(&path, data).is_ok();
+        self.toast(if done { format!("{name} is exported.") } else { "Could not write that file.".to_owned() });
+    }
+
+    pub fn import(&mut self, path: &std::path::Path) {
+        const MAX: u64 = 6 * 1024 * 1024;
+        let data = std::fs::metadata(path).ok().filter(|m| m.is_file() && m.len() <= MAX).and_then(|_| std::fs::read(path).ok());
+        let Some(data) = data else { return self.toast("That is not a Clockwise character.") };
+        let slot = self.state["slots"].as_array().and_then(|s| s.iter().position(|v| *v == 0));
+        let Some(slot) = slot else { return self.toast("All your character spots are full. Delete one first.") };
+        self.importing = Some(slot);
+        self.link.send(format!("save {slot}\n{}", art::b64(&data)));
+    }
+
+    fn imported(&mut self) {
+        let Some(slot) = self.importing.take() else { return };
+        self.stamp += 1;
+        self.fresh_slot = Some(slot);
+        self.tab = Tab::Gallery;
+        if let Some(f) = self.friends().into_iter().find(|f| f["slot"] == slot) {
+            if f["out"] != 1 {
+                self.cmd(self.id("bring") + f["who"].as_i64().unwrap_or(0), -1);
+            }
+            self.toast(format!("{} is here!", f["name"].as_str().unwrap_or("")));
+        }
     }
 
     /// everyone's picture, asked for again only when someone new turns up
@@ -316,6 +361,10 @@ impl eframe::App for App {
             self.link.send("upfocus");         // coming back to the window looks for a new version
         }
         self.was_focused = focused;
+        let dropped = ctx.input(|i| i.raw.dropped_files.first().map(|f| f.path().to_path_buf()));
+        if let Some(path) = dropped.filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("clockchar"))) {
+            self.import(&path);
+        }
         #[cfg(debug_assertions)]
         if let Some(mut s) = self.shots.take() {
             s.step(self, &ctx);
@@ -393,6 +442,8 @@ fn main() -> eframe::Result {
                 was_focused: false,
                 fresh_slot: None,
                 delete_armed: None,
+                export: None,
+                importing: None,
                 #[cfg(debug_assertions)]
                 shots: shots::Shots::from_env(),
             }))

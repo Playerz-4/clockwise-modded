@@ -18,6 +18,10 @@ import android.hardware.display.DisplayManager;
 import android.media.AudioAttributes;
 import android.media.SoundPool;
 import android.net.Uri;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -67,11 +71,12 @@ import org.json.JSONObject;
 final class Overlay {
     static { System.loadLibrary("clockwise"); }
 
-    private static native void boot(int w, int h, float scale, int slop, double now);
+    private static native void boot(int w, int h, float scale, int slop, int rot, double now);
     private static native void frame(double now);
     private static native void dir(byte[] path);
     private static native byte[] ui(byte[] request);
-    private static native void resize(int w, int h);
+    private static native void resize(int w, int h, int rot);
+    private static native void sense(float x, float y, double t);
     private static native boolean down(int who, int x, int y, boolean dbl);
     private static native void pointer(int x, int y, boolean down);
     private static native void menu(int who);
@@ -122,7 +127,7 @@ final class Overlay {
         addLayer(s, d);
         showSpeed = s.getSharedPreferences("app", 0).getBoolean("speed", false);
         dir(service.getFilesDir().getPath().getBytes(StandardCharsets.UTF_8));
-        boot((int) (vw / res), (int) (vh / res), density * 0.8f / res, (int) (slop / res), System.nanoTime() / 1e9);
+        boot((int) (vw / res), (int) (vh / res), density * 0.8f / res, (int) (slop / res), rotation(), System.nanoTime() / 1e9);
         Log.i("Clockwise", "started " + vw + "x" + vh + " pets=" + pets.size());
         Choreographer.getInstance().postFrameCallback(tick);
     }
@@ -156,11 +161,13 @@ final class Overlay {
     static void pause(boolean p) {
         if (p == paused) return;
         paused = p;
+        listen();
         if (!p) Choreographer.getInstance().postFrameCallback(tick);
     }
 
     static void stop() {
         stopped = true;
+        listen();
         if (menuBox != null) menuBox.box.dismiss();
         hideBox();
         for (int i = 0; i < touches.size(); i++) touches.valueAt(i).remove();
@@ -215,7 +222,35 @@ final class Overlay {
         }
     }
 
-    static void measure() { ui.postDelayed(() -> { if (!stopped) { size(); resize((int) (vw / res), (int) (vh / res)); } }, 200); }
+    static void measure() { ui.postDelayed(() -> { if (!stopped) { size(); resize((int) (vw / res), (int) (vh / res), rotation()); } }, 200); }
+    private static int rotation() { return display == null ? 0 : display.getRotation(); }
+
+    /* ---------- gravity follows the device (tilt.h): the world may lie on its side ---------- */
+    private static int side;            // how it is drawn: 0 its floor is the bottom of the screen, 1 the right edge, 2 the top, 3 the left
+    static void side(int s) { if (s != side) Log.i("Clockwise", "floor side=" + s); side = s; changed(); }
+    private static int worldW() { return (side & 1) == 0 ? vw : vh; }
+    private static int worldH() { return (side & 1) == 0 ? vh : vw; }
+    /** A point of the screen (without the system bars), in the world; both in screen pixels. */
+    private static float worldX(float x, float y) { return side == 0 ? x : side == 1 ? vh - y : side == 2 ? vw - x : y; }
+    private static float worldY(float x, float y) { return side == 0 ? y : side == 1 ? x : side == 2 ? vh - y : vw - x; }
+    /** And back. */
+    private static float screenX(float x, float y) { return side == 0 ? x : side == 1 ? y : side == 2 ? vw - x : vw - y; }
+    private static float screenY(float x, float y) { return side == 0 ? y : side == 1 ? vh - x : side == 2 ? vh - y : x; }
+
+    private static boolean tilting, listening;
+    private static final SensorEventListener feel = new SensorEventListener() {
+        @Override public void onSensorChanged(SensorEvent e) { if (!stopped) sense(e.values[0], e.values[1], e.timestamp / 1e9); }
+        @Override public void onAccuracyChanged(Sensor s, int a) { }
+    };
+    static void tilt(boolean on) { tilting = on; listen(); }
+    private static void listen() {
+        boolean want = tilting && !paused && !stopped;
+        SensorManager m = service.getSystemService(SensorManager.class);
+        Sensor s = m == null ? null : m.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+        if (s == null || want == listening) return;
+        listening = want;
+        if (want) m.registerListener(feel, s, SensorManager.SENSOR_DELAY_GAME, ui); else m.unregisterListener(feel);
+    }
 
     private static WindowManager.LayoutParams params(int w, int h, boolean touch) {
         int flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
@@ -257,6 +292,8 @@ final class Overlay {
             behind(c, asking);
             c.translate(offX, offY);
             c.save();
+            if (side != 0) { c.translate(screenX(0, 0), screenY(0, 0)); c.rotate(-90 * side); }
+            c.save();
             c.scale(res, res);
             if (blood != null) c.drawBitmap(blood, 0, 0, null);
             float w = 2.5f * density / res;
@@ -293,11 +330,12 @@ final class Overlay {
                 if (pet != null && pet.shown) {
                     bx = (pet.x + pet.bmp.getWidth() / 2f) * res - s.bmp.getWidth() / 2f;
                     by = pet.y * res - s.bmp.getHeight();
-                    bx = Math.max(0, Math.min(bx, vw - s.bmp.getWidth()));
+                    bx = Math.max(0, Math.min(bx, worldW() - s.bmp.getWidth()));
                     by = Math.max(0, by);
                 }
                 c.drawBitmap(s.bmp, bx, by, pic);
             }
+            c.restore();
             drawNs += System.nanoTime() - began;
             if (showSpeed) {
                 p.setStyle(Paint.Style.FILL); p.setTextSize(14 * density);
@@ -327,8 +365,10 @@ final class Overlay {
 
         /** How far the window is from where its pet is now; a missing window is added at once. */
         int want(Item s) {
-            wantW = (int) (s.bmp.getWidth() * res); wantH = (int) (s.bmp.getHeight() * res);
-            wantX = (int) (s.x * res) + offX; wantY = (int) (s.y * res) + offY;
+            float x0 = s.x * res, y0 = s.y * res, x1 = x0 + s.bmp.getWidth() * res, y1 = y0 + s.bmp.getHeight() * res;
+            float ax = screenX(x0, y0), ay = screenY(x0, y0), bx = screenX(x1, y1), by = screenY(x1, y1);
+            wantW = (int) Math.abs(bx - ax); wantH = (int) Math.abs(by - ay);
+            wantX = (int) Math.min(ax, bx) + offX; wantY = (int) Math.min(ay, by) + offY;
             if (!shown) {
                 lp = params(wantW, wantH, !through);
                 lp.x = wantX; lp.y = wantY;
@@ -348,7 +388,8 @@ final class Overlay {
         void remove() { removeCallbacks(hold); if (shown) { wm.removeViewImmediate(this); shown = false; } }
 
         @Override public boolean onTouchEvent(MotionEvent e) {
-            int x = (int) ((e.getRawX() - offX) / res), y = (int) ((e.getRawY() - offY) / res);
+            float px = e.getRawX() - offX, py = e.getRawY() - offY;
+            int x = (int) (worldX(px, py) / res), y = (int) (worldY(px, py) / res);
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     Log.i("Clockwise", "touched " + who);
@@ -469,7 +510,7 @@ final class Overlay {
     }
 
     static void blood(int[] px, int x, int y, int w, int h) {
-        int bw = (int) (vw / res), bh = (int) (vh / res);
+        int bw = (int) (worldW() / res), bh = (int) (worldH() / res);
         if (layer.blood == null || layer.blood.getWidth() != bw || layer.blood.getHeight() != bh) layer.blood = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888);
         Bitmap part = bitmap(px, w, h, null);
         Paint p = new Paint();
@@ -635,7 +676,9 @@ final class Overlay {
 
     /** A place on the screen in the engine's pixels: x, y, width, height. */
     static int[] toEngine(Rect r) {
-        return new int[] { Math.round((r.left - offX) / res), Math.round((r.top - offY) / res), Math.round(r.width() / res), Math.round(r.height() / res) };
+        float l = r.left - offX, t = r.top - offY, rr = r.right - offX, b = r.bottom - offY;
+        float ax = worldX(l, t), ay = worldY(l, t), bx = worldX(rr, b), by = worldY(rr, b);
+        return new int[] { Math.round(Math.min(ax, bx) / res), Math.round(Math.min(ay, by) / res), Math.round(Math.abs(bx - ax) / res), Math.round(Math.abs(by - ay) / res) };
     }
 
     static void http(int tag, byte[] url, byte[] key, byte[] body) {
@@ -696,7 +739,7 @@ final class Overlay {
         ui.removeCallbacks(solidAgain);
         pressing = true;
         letThrough();
-        s.press(i, (int) (x * res) + offX, (int) (y * res) + offY);
+        s.press(i, (int) screenX(x * res, y * res) + offX, (int) screenY(x * res, y * res) + offY);
         ui.postDelayed(solidAgain, 400);
     }
     static boolean type(byte[] text) { return SmoothService.instance != null && SmoothService.instance.write(str(text), 0); }
