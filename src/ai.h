@@ -350,7 +350,7 @@ static void ai_answer(int status, const char *text)
         JsV er = js_get(root, "error"); if (!js_str(js_get(er, "message"), e, sizeof e)) js_str(er, e, sizeof e);
         char w[200];
         if (!status) snprintf(w, sizeof w, "Could not reach the API. Check the address and your internet.");
-        else if (status == 401 || status == 403) snprintf(w, sizeof w, "The API did not accept the key.");
+        else if (status == 401) snprintf(w, sizeof w, "The API did not accept the key.");
         else snprintf(w, sizeof w, "The API said %d. %.150s", status, e);
         ai_fail(w); return;
     }
@@ -698,7 +698,11 @@ static void cw_http_done(int tag, int status, const char *text)
     else {
         char m[100]; js_str(js_get(js_root(text), "model"), m, sizeof m);
         if (status == 200) snprintf(g_ai.note, sizeof g_ai.note, "It works! %s answered.", m[0] ? m : "The model");
-        else if (status == 401 || status == 403) strcpy(g_ai.note, "The API did not accept the key.");
+        else if (status == 401) strcpy(g_ai.note, "The API did not accept the key. Copy all of it again and press Paste.");
+        else if (status == 403) {
+            char e[120] = ""; js_str(js_get(js_get(js_root(text), "error"), "message"), e, sizeof e);
+            snprintf(g_ai.note, sizeof g_ai.note, "The API does not allow this key to do that. %s", e);
+        }
         else if (!status) strcpy(g_ai.note, "Could not reach the API. Check the address and your internet.");
         else snprintf(g_ai.note, sizeof g_ai.note, "The API said %d. Check the address and the model.", status);
     }
@@ -740,7 +744,9 @@ static const char *ai_request(const char *req, const char *body)
         if (v[0] && strncmp(v, "https://", 8) && strncmp(v, "http://127.0.0.1", 16) && strncmp(v, "http://localhost", 16)) return "The address has to start with https://";       /* or the key travels in the open */
         ai_puts(L"url", v); snprintf(g_ai.url, sizeof g_ai.url, "%s", v[0] ? v : AI_URL); g_ai.note[0] = 0;
     } else if (!strncmp(req, "aikey", 5)) {
+        body += strspn(body, " \t\r\n"); if (!strncmp(body, "Bearer ", 7)) body += 7;
         if ((err = ai_plain(body, v, sizeof v))) return err;
+        if (strstr(v, "...") || strstr(v, "**")) return "That is only a part of the key. Copy all of it.";
         if (strchr(v, '"') || strchr(v, '\\')) return "That does not look like a key.";
         ai_puts(L"key", v); snprintf(g_ai.key, sizeof g_ai.key, "%s", v); g_ai.note[0] = 0;
     } else if (!strncmp(req, "aimodel", 7)) {
