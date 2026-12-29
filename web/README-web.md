@@ -44,7 +44,7 @@ WebAssembly from other places. Chrome may ask permission the first time a public
 
 * The friends cannot take hold of your real mouse pointer (browsers don't allow moving it), so that feature is off.
 * "Windows" are page elements: friends stand on the top edges of images, buttons, cards and so on, and move with them when you scroll.
-* No tray icon; use the right-click menu. Mouse only for now (no touch screens).
+* No tray icon; use the right-click menu. On touch screens: drag and throw with a finger, hold still on a friend for the menu.
 * Custom image: any picture your browser can open (PNG, JPG, GIF, WebP...).
 
 ## Building it yourself

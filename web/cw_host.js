@@ -190,13 +190,16 @@ Module.cw = (function () {
       if (it.y === 3) {
         var ar = document.createElement('span'); ar.className = 'ar'; ar.textContent = '▸'; r.appendChild(ar);
         var child = buildMenu(it.s || [], who, true); r.appendChild(child);
-        r.addEventListener('mouseenter', function () {
+        var open = function () {
+          for (var o = d.firstChild; o; o = o.nextSibling) if (o !== r && o.lastChild && o.lastChild.className === 'm sub') o.lastChild.style.display = 'none';
           child.style.display = 'block'; child.style.left = '100%'; child.style.right = 'auto'; child.style.top = '-5px';
           var b = child.getBoundingClientRect();
           if (b.right > window.innerWidth) { child.style.left = 'auto'; child.style.right = '100%'; }
+          if (b.height > window.innerHeight - 8) { child.style.maxHeight = (window.innerHeight - 20) + 'px'; child.style.overflowY = 'auto'; b = child.getBoundingClientRect(); }   /* too many friends for the screen: the list scrolls */
           if (b.bottom > window.innerHeight) child.style.top = (-5 - (b.bottom - window.innerHeight)) + 'px';
-        });
-        r.addEventListener('mouseleave', function () { child.style.display = 'none'; });
+        };
+        r.addEventListener('mouseenter', open); r.addEventListener('click', open);
+        r.addEventListener('mouseleave', function () { if (performance.now() - touched > 1200) child.style.display = 'none'; });      /* (a tap makes the browser say the mouse came and left) */
       } else if (it.y === 0) {
         r.addEventListener('click', function (e) { e.stopPropagation(); closeMenu(); M._cw_menu_cmd(who, it.c); });
       }
@@ -254,6 +257,39 @@ Module.cw = (function () {
     if (M._cw_hit(p[0], p[1])) { e.preventDefault(); e.stopPropagation(); M._cw_context(p[0], p[1]); }
   }
 
+  /* ---------- fingers: drag and throw with one, tap, or hold still for the menu ---------- */
+  var touch = null, touched = -1e9;
+  function touchAt(e) { for (var i = 0; i < e.changedTouches.length; i++) if (touch && e.changedTouches[i].identifier === touch.id) return e.changedTouches[i]; return null; }
+  function touchEnd(x, y) { clearTimeout(touch.hold); touch = null; M._cw_pointer(x, y, 0); setTimeout(function () { if (!touch && running) M._cw_pointer(-100000, -100000, 0); }, 80); }   /* (let go there first, then the finger is gone) */
+  function onTouchStart(e) {
+    touched = performance.now();
+    if (touch) { e.preventDefault(); return; }
+    var t = e.changedTouches[0], over = root.elementFromPoint(t.clientX, t.clientY), at = null;
+    if (menuEl && over && menuEl.contains(over)) return;                     /* the menu gets it */
+    [[0, 0], [-12, 0], [12, 0], [0, -12], [0, 12]].forEach(function (o) {   /* a finger is not that exact */
+      if (!at && M._cw_hit(Math.round((t.clientX + o[0]) * dpr), Math.round((t.clientY + o[1]) * dpr))) at = o;
+    });
+    closeMenu();
+    if (!at) return;
+    var x = Math.round((t.clientX + at[0]) * dpr), y = Math.round((t.clientY + at[1]) * dpr);
+    M._cw_pointer(x, y, 0);
+    if (!M._cw_down(x, y, e.timeStamp)) { M._cw_pointer(-100000, -100000, 0); return; }
+    e.preventDefault(); e.stopPropagation();                                 /* no scrolling, no second click made up by the browser */
+    touch = { id: t.identifier, x: t.clientX, y: t.clientY, dx: at[0], dy: at[1] };
+    touch.hold = setTimeout(function () { touchEnd(x, y); M._cw_context(x, y); }, 550);
+  }
+  function onTouchMove(e) {
+    var t = touchAt(e); if (!t) return;
+    e.preventDefault();
+    if (Math.abs(t.clientX - touch.x) + Math.abs(t.clientY - touch.y) > 12) clearTimeout(touch.hold);
+    M._cw_pointer(Math.round((t.clientX + touch.dx) * dpr), Math.round((t.clientY + touch.dy) * dpr), 1);
+  }
+  function onTouchEnd(e) {
+    touched = performance.now();
+    var t = touchAt(e); if (!t) return;
+    e.preventDefault(); touchEnd(Math.round((t.clientX + touch.dx) * dpr), Math.round((t.clientY + touch.dy) * dpr));
+  }
+
   /* ---------- lifecycle ---------- */
   function resize() {
     /* the engine draws every friend at full size in memory: on a 2x screen that is 4x the pixels and memory, so by default we render at CSS-pixel size
@@ -295,6 +331,10 @@ Module.cw = (function () {
     on(window, 'contextmenu', onCtx, true);
     on(window, 'keydown', function (e) { if (e.key === 'Escape') closeMenu(); }, true);
     on(window, 'mousedown', function (e) { if (menuEl && e.target !== host) closeMenu(); }, true);      /* clicks inside our shadow tree arrive retargeted to the host */
+    on(window, 'touchstart', onTouchStart, { capture: true, passive: false });
+    on(window, 'touchmove', onTouchMove, { capture: true, passive: false });
+    on(window, 'touchend', onTouchEnd, { capture: true, passive: false });
+    on(window, 'touchcancel', onTouchEnd, { capture: true, passive: false });
     on(cv, 'mousedown', onDown);
     on(cv, 'contextmenu', onCtx);
     for (var slot = 0; slot < 8; slot++) {                      /* characters made earlier on this site */
@@ -345,5 +385,5 @@ Module.cw = (function () {
   }
   return { start: start, quit: quit, present: present, move: move, petGone: petGone, bubble: bubble, bubbleAt: bubbleAt, bubbleHide: bubbleHide,
            scan: scan, blood: blood, bloodClear: bloodClear, store: store, load: load, soundLoad: soundLoad, soundPlay: soundPlay,
-           menu: menu, openStudio: openStudio, closeStudio: closeStudio, pickImage: pickImage, cursor: cursor, rope: rope, nudge: nudge };
+           menu: menu, openStudio: openStudio, closeStudio: closeStudio, pickImage: pickImage, cursor: cursor, rope: rope, nudge: nudge, touch: true };
 })();
