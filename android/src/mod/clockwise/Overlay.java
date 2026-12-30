@@ -425,6 +425,7 @@ final class Overlay {
             int x = (int) (worldX(px, py) / res), y = (int) (worldY(px, py) / res);
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
+                    if (pressing) { Log.i("Clockwise", "his own finger landed on " + who); return false; }       // nobody grabbed him
                     Log.i("Clockwise", "touched " + who);
                     if ((e.getButtonState() & MotionEvent.BUTTON_SECONDARY) != 0) { menu(who); return true; }
                     boolean dbl = e.getEventTime() - lastTap < 350;
@@ -783,10 +784,13 @@ final class Overlay {
     /* The pets' touch windows lie above everything, so they must not take the taps that are meant for a button under a pet
        (while one presses it) or for our own menu and boxes. */
     private static boolean through, pressing;
+    private static long throughAt;
+    /** Android needs a moment until a touch really goes through them. */
+    static long settle() { return Math.max(10, 300 - (SystemClock.uptimeMillis() - throughAt)); }
     private static void letThrough() {
         boolean on = pressing || menuBox != null || asking != null && asking.isShowing();
         if (on == through) return;
-        through = on;
+        through = on; if (on) throughAt = SystemClock.uptimeMillis();
         for (int i = 0; i < touches.size(); i++) {
             Touch t = touches.valueAt(i);
             if (!t.shown) continue;
@@ -811,14 +815,16 @@ final class Overlay {
     static boolean pen(int how, int x, int y) {
         SmoothService s = SmoothService.instance;
         if (s == null) return false;
+        ui.removeCallbacks(solidAgain);                         // from the way to the first line until the last one is drawn: the pen starts right where he is
+        pressing = true;
+        letThrough();
+        ui.postDelayed(solidAgain, 4000);
         if (how == 3) return true;
         if (how == 1) line.clear();
         line.add(new float[] { screenX(x * res, y * res) + offX, screenY(x * res, y * res) + offY });
         if (how != 0) return true;
         ui.removeCallbacks(solidAgain);
-        pressing = true;
-        letThrough();
-        s.draw(new java.util.ArrayList<>(line), () -> { ui.removeCallbacks(solidAgain); ui.postDelayed(solidAgain, 400); });
+        s.draw(new java.util.ArrayList<>(line), () -> { ui.removeCallbacks(solidAgain); ui.postDelayed(solidAgain, 1500); });
         return true;
     }
     static boolean type(byte[] text) { return SmoothService.instance != null && SmoothService.instance.write(str(text), 0); }

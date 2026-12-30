@@ -15,6 +15,9 @@ static void hang_with(Pet *p, int other)
     if (!p->alive || !o->alive || o == p) return;
     hang_ready(p); hang_ready(o);
     int r = rand() % 10;                                     /* chat, hug, tag, wave, or one of the two-pet games */
+#ifdef CW_CURSOR_GRAB
+    if (r == 9 && uq_free(p) && uq_free(o) && aim_double_fun(p, o)) return;
+#endif
     if (r >= 4 && !g_ga.kind && hang_gang(p, GX_HIGHFIVE, &other, 1)) return;
     handle_cmd(p, IDM_ACT + other * 4 + (r < 4 ? r : rand() % 4));
 }

@@ -3907,12 +3907,31 @@ static void pet_knock(Pet *v, double vx, double vy, Window keep)
     v->was_thrown = 1;
     if (aaden_did_it(v)) slime_threat(v); else say(v, pick(CHARS[v->who].knock), 55);
 }
+/* hanging from a window, from the top of the screen, from a web or from a friend: somebody thrown at him takes him down */
+static int hangs(const Pet *p) { return p->st == ST_WHANG || p->st == ST_EDGE; }
+static int dangles(const Pet *p) { return p->st == ST_BRIDGE && (p->pup == PUP_TOWER || p->pup == PUP_SPIDER || p->pup == PUP_SWING || p->pup == PUP_CLING || p->pup == PUP_WALL); }
+static int was_hurled(const Pet *p) { return p->rb_on && !hangs(p) && (p->st == ST_RAGDOLL || p->st == ST_FALL) && p->was_thrown; }
+static void hang_knock(Pet *v, double vx, double vy)
+{
+    if (hangs(v)) {
+        release_scripted(v, 1); v->job = 0;
+        for (int k = 0; k < v->nrb; k++) { v->rb[k].vx += vx; v->rb[k].vy += vy; }
+        rb_sync_pet(v);
+    } else {
+        double a = v->angle; v->hop = 0;
+        rb_begin_body(v, F_FALL0, v->px, v->py, a, vx, vy, (vx >= 0 ? 1 : -1) * (2.0 + fabs(vx) / 300.0));
+        v->pup = PUP_NONE; v->web = 0; v->plat = 0; v->angle = 0; v->flight = FLIGHT_ANY; v->tgt_kind = TGT_NONE; memset(v->dec_st, 0, sizeof v->dec_st);
+        rb_sync_pet(v); set_state(v, ST_RAGDOLL, 0); limbs_begin(v);
+    }
+    v->was_thrown = 1;
+    say(v, pick(CHARS[v->who].knock), 55);
+}
 static void pets_collide(void)
 {
     PetCol pc[WHO_COUNT]; int np = 0;
     for (int i = 0; i < WHO_COUNT; i++) {
         Pet *p = &g_pets[i];
-        if (!p->alive || p->st == ST_BYE || p->st == ST_BRIDGE || p->alpha < 128 || p->popping || p->first_landing) continue;   /* a jumping pet is solid too */
+        if (!p->alive || p->st == ST_BYE || (p->st == ST_BRIDGE && !dangles(p)) || p->alpha < 128 || p->popping || p->first_landing) continue;   /* a jumping pet is solid too */
         PetCol *c = &pc[np]; memset(c, 0, sizeof *c); c->p = p;
         if (p->rb_on && p->nrb > 0) {
             for (int k = 0; k < p->nrb; k++) { RBody *b = &p->rb[k]; b->c = cos(b->phi); b->s = sin(b->phi); c->b[c->n++] = b; }
@@ -3933,7 +3952,9 @@ static void pets_collide(void)
         PetCol *A = &pc[a], *B = &pc[b];
         if (A->p->popping || B->p->popping) continue;         /* just arriving */
         if (on_task(A->p) || on_task(B->p)) continue;         /* somebody flying past does not knock them over */
-        if (A->p->job || B->p->job) continue;                 /* off to hang somewhere: nobody gets in the way */
+        int down = (hangs(A->p) || dangles(A->p)) && was_hurled(B->p) ? 1 : (hangs(B->p) || dangles(B->p)) && was_hurled(A->p) ? 2 : 0;
+        if (!down && (dangles(A->p) || dangles(B->p))) continue;
+        if (!down && (A->p->job || B->p->job)) continue;                 /* off to hang somewhere: nobody gets in the way */
         if ((A->p->pounce > 1 && A->p->pounce_who == B->p->who) || (B->p->pounce > 1 && B->p->pounce_who == A->p->who)) continue;   /* leapfrog / hug: no collision */
         if (!A->p->rb_on && !B->p->rb_on) continue;           /* two pets on their feet walk through each other */
         double maxc = 0, kx = 0, ky = 0; int touched = 0;
@@ -3950,6 +3971,11 @@ static void pets_collide(void)
 #ifdef CW_ROPE
         if (A->p->rope || B->p->rope) hitv *= 0.6;               /* a pet swung on a rope hits harder than he looks */
 #endif
+        if (down) {
+            double sp = 0.6 * maxc;
+            if (maxc > hitv * 0.6) hang_knock(down == 1 ? A->p : B->p, (down == 1 ? kx : -kx) * sp, (down == 1 ? ky : -ky) * sp - 60);
+            continue;
+        }
         if (maxc > hitv) {                                /* a hard hit: whoever was not already flying is knocked down */
             double sp = 0.45 * maxc;
             if (!A->p->rb_on || A->p->st == ST_FALL) pet_knock(A->p, kx * sp, ky * sp - 170, 0);
