@@ -290,7 +290,7 @@ static int aimed_step(int t)
 }
 
 /* one tick of a group action once everyone is in place; returns 0 when it is over */
-static int arm_less(const Pet *p) { return FS(p)->rigid || p->no_arm || !p->lay[5][L_TORSO]; }
+static int arm_less(Pet *p) { return FS(p)->rigid || p->no_arm || !p->lay[5][L_TORSO]; }
 /* arm wrestling: the pose for how it stands, and the feet where his hand is on the other one's. by is the top of the table, (bx, bvy) the two hands */
 static void arm_place(Pet *p, double f)
 {

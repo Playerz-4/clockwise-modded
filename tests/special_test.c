@@ -33,7 +33,7 @@ int main(int c, char **v)
 {
     g_dir = c > 1 ? v[1] : NULL; int s0 = c > 2 ? atoi(v[2]) : 1, sn = c > 3 ? atoi(v[3]) : 2, only = c > 4 ? atoi(v[4]) : -1, bad = 0;        /* fourth: 0-11 one of the moves, 12 the hits */
     static const int WHO[] = { WHO_CIRCUIT, WHO_CCW, WHO_ROCK, WHO_ELENA, WHO_SETH, WHO_WEBSIM, WHO_TREY, WHO_KAI, WHO_SARAH, WHO_TREY, WHO_VERITY, WHO_JUMPLINE }, T[] = { WHO_MINA, WHO_PINK, WHO_CLOCKWISE, WHO_BRANDON, WHO_DEW };
-    work_r = SW; work_b = WORK_B; nwins = 0; core_init(); g_size = SIZE_MEDIUM; bl_init(&g_blood, SW, WORK_B, 1.0f); refresh_plats(); g_cx = g_cy = 5;
+    work_r = SW; work_b = WORK_B; nwins = 0; core_init(); g_size = SIZE_MEDIUM; bl_init(&g_blood, SW, WORK_B, 1.0f); refresh_plats(); g_cx = g_cy = 5; g_uq_hold_random = 1;
     for (int seed = s0; seed < s0 + sn; seed++) for (int k = 0; k < 12; k++) {
         if (only >= 0 && only != k) continue;
         srand(seed * 100 + k); sp_stop();

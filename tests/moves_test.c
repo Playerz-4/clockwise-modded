@@ -38,13 +38,16 @@ static void stuck(const char *what, int who)
 }
 static void throw_(int V)
 {
-    only(V, (V + 7) % WHO_CUSTOM0, (V + 19) % WHO_CUSTOM0); Pet *o = &g_pets[V]; double wj = 0; int on = 0, thrown = 0;
-    g_hv.v = -1; for (int k = 0; k < 60000 && g_hv.v != V; k++) { if (k % 900 == 300) { place(V, 640); place((V + 7) % WHO_CUSTOM0, 420); place((V + 19) % WHO_CUSTOM0, 860); } if (!g_hv.on) start_heave(); if (g_hv.on && g_hv.v != V) heave_end(); frame(); }
+    only(V, (V + 7) % WHO_CUSTOM0, (V + 19) % WHO_CUSTOM0); Pet *o = &g_pets[V]; double wj = 0; int on = 0, thrown = 0, go = 0;
+    for (; go < 5 && !thrown; go++) {        /* (now and then somebody stumbles on the way there, and they give up) */
+    on = 0; if (g_hv.on) heave_end(); g_hv.v = -1; for (int k = 0; k < 60000 && g_hv.v != V; k++) { if (k % 900 == 300) { place(V, 640); place((V + 7) % WHO_CUSTOM0, 420); place((V + 19) % WHO_CUSTOM0, 860); } if (!g_hv.on) start_heave(); if (g_hv.on && g_hv.v != V) heave_end(); frame(); }
     for (int f = 0; f < 60 * 20 && g_hv.on; f++) {
         frame();
         if (o->st == ST_BRIDGE && o->rb_on) { on++; double j = joints(o); if (j > wj) wj = j; }
         if (o->st == ST_RAGDOLL && !thrown) { thrown = 1; double v = hypot(o->rb[0].vx, o->rb[0].vy); int b = wj > 28 || v < 350 || on < 60; bad += b; printf("%s%ls thrown at %.0f after %d frames as a ragdoll, joints %.1f\n", b ? "FAIL " : "", CHARS[V].name, v, on, wj); }
     }
+    }
+    if (go > 1) printf("%ls: %d tries\n", CHARS[V].name, go);
     if (!thrown) { bad++; printf("FAIL %ls not thrown\n", CHARS[V].name); }
     stuck("a throw", V);
 }

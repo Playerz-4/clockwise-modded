@@ -60,7 +60,7 @@ static void zandro_tick(void)
     int on = p->alive && zd_on(p), calm = p->uq != UQ_ZANDRO && !p->dead && !p->rb_on && !p->limbs && on_ground(p) && (p->st == ST_STAND || p->st == ST_WALK || p->st == ST_SIT || p->st == ST_TALK);
     CHARS[WHO_CIRCUIT] = on && p->uq != UQ_ZANDRO ? is : was;
     if (!on) { until = 0; return; }
-    if (!until) { until = g_tick + (unsigned)(rnd(150, 300) * TPS); eye = g_tick + (unsigned)(rnd(25, 60) * TPS); }
+    if (!until) { until = g_tick + (unsigned)(rnd(150, 300) * TPS); eye = g_tick + (unsigned)((p->set == SET_ZANDROB ? 3 : rnd(25, 60)) * TPS); }        /* (a shadow: somebody knocked him over in the middle of it) */
     if (calm && g_tick > eye) { int sh = p->set == SET_ZANDRO; set_look(p, sh ? SET_ZANDROB : SET_ZANDRO); eye = g_tick + (unsigned)((sh ? rnd(2, 4) : rnd(25, 60)) * TPS); }
     if (g_tick > until && !on_task(p) && zandro_begin(p)) until = 0;
 }

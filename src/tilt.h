@@ -91,8 +91,10 @@ static void tilt_turn(int q)
         for (int i = 0; i < WHO_COUNT; i++) {
             Pet *p = &g_pets[i];
             if (!p->alive) continue;
+            if ((much || abs(w - ow) > 100) && p->uq) uq_end(p);        /* a game where the screen was wider */
             if (much && p->st == ST_BRIDGE) tilt_loosen(p, 0, 0);       /* hanging or standing on something that is not there now */
             if (p->rb_on) { tilt_inside(p, w, h); rb_sync_pet(p); }
+            else if (p->st != ST_BYE) p->px = clampd(p->px, 0, w);
         }
     }
     work_l = work_t = 0; work_r = w; work_b = h; g_tl.limp = 0;

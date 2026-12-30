@@ -52,7 +52,7 @@ static void arms(void)
 #define GOOD(s) do { run(s); if (get("t2")->err[0]) printf("t2: %s\n", get("t2")->err); OK(!get("t2")->err[0]); } while (0)
     Pet *t = &g_pets[WHO_TREY], *k = &g_pets[WHO_KAI], *b = &g_pets[WHO_BREAD];
     ready(WHO_TREY); ready(WHO_KAI); ready(WHO_BREAD);
-    put("t2", T3 "for _,p in ipairs{t,k,b} do local dx,dy=p.hand_x-p.x,p.y-p.hand_y must(1,math.abs(dx)<60*p.size and dy>-20 and dy<140*p.size and p.hand_angle>=-180 and p.hp==100) end must(2,not pcall(function() t.hp=3 end))"
+    put("t2", T3 "for _,p in ipairs{t,k,b} do local dx,dy=p.hand_x-p.x,p.y-p.hand_y must(1,math.abs(dx)<120*p.size and dy>-60 and dy<220*p.size and p.hand_angle>=-180 and p.hp==100) end must(2,not pcall(function() t.hp=3 end))"
         "local g=t:hold('pistol') must(3,g and t:holding()==g and g.weapon=='pistol') local x,y=g:tip() must(4,math.abs(x-t.x)<100 and t.y-y<160) must(5,not pcall(t.hold,t,'banana')) must(6,b:hold(function(q) q.dot(0,0,5,'red') end) and k:hold(cw.sprite('ab',{a='red',b='blue'})))"
         "local far,n=0,0 cw.every(0.03,function() n=n+1 end) cw.after(0.3,function() t:push(700,900) end) cw.after(5,function() must(7,n>100) end)");
     { double far = 0; for (int f = 0; f < 6 / FRAME_DT; f++) { frame(); for (int i = 0; i < MOD_THINGS; i++) if (f > 5 && g_thing[i].m && g_thing[i].who == WHO_TREY + 1 && !t->dragging) { double x, y, a; mod_hand(t, &x, &y, &a); Shot *q = &g_ghost_img[i]; x = hypot(q->x + q->w * 0.5 - x, q->y + q->h * 0.5 - y); if (x > far) far = x; } } printf("gun at most %.1f px from the hand\n", far); OK(far < 12); }

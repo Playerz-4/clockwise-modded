@@ -2,7 +2,7 @@
  * Aaden wants to tell him something. Then somebody butts in, or there is nobody and he says never mind */
 #pragma once
 static struct { int kind, t, who; unsigned next; } g_crush;      /* kind: 1 somebody says it, 2 he wants to tell him */
-static int cr_free(const Pet *p) { return p->alive && !p->dead && !p->rb_on && !p->uq && !p->limbs && p->partner < 0 && p->b_life <= 0 && on_ground(p) && (p->st == ST_STAND || p->st == ST_WALK) && !on_task(p); }
+static int cr_free(Pet *p) { return p->alive && !p->dead && !p->rb_on && !p->uq && !p->limbs && p->partner < 0 && p->b_life <= 0 && on_ground(p) && (p->st == ST_STAND || p->st == ST_WALK) && !on_task(p); }
 static int cr_here(const Pet *p) { return p->alive && !p->dead && !p->rb_on && !p->uq && (p->st == ST_STAND || p->st == ST_WALK || p->st == ST_SIT); }
 static int crush_busy(const Pet *p) { return g_crush.kind && (p->who == WHO_AADEN || (p->who == WHO_KETCHUP && (g_crush.kind == 2 || g_crush.t > 4 * TPS)) || p->who == g_crush.who); }      /* (no tricks in the middle of it) */
 static double cr_far(const Pet *a, const Pet *b) { return hypot(a->px - b->px, a->py - b->py) / a->s; }

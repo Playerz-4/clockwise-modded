@@ -1486,7 +1486,11 @@ static void ai_do(void)
         g_ai.down = 0; g_ai.t0 += g_tick - g_ai.down_t;                    /* that time does not count */
         if (g_ai.at < g_ai.nact && g_ai.act[g_ai.at].kind == AA_CLICK && g_ai.sub < 4) { ai_let_go(); g_ai.sub = 0; g_ai.t0 = g_tick; }       /* had not pressed it yet: once more from the start */
         else if (g_ai.at < g_ai.nact && g_ai.act[g_ai.at].kind == AA_DRAW && g_ai.sub == 1) g_ai.sub = 0;
-        else if (g_ai.at < g_ai.nact && g_ai.act[g_ai.at].kind == AA_HOLD) { g_ai.at++; g_ai.sub = 0; g_ai.t0 = g_tick; }        /* that moment has passed */
+        else if (g_ai.at < g_ai.nact && g_ai.act[g_ai.at].kind == AA_HOLD) {
+            int any = 0; for (int k = 0; k < g_hold.cn[g_ai.at]; k++) any |= g_hold.c[g_ai.at][k].st;
+            if (any) g_ai.at++;                                              /* that moment has passed. (Nothing pressed yet: from the start) */
+            g_ai.sub = 0; g_ai.t0 = g_tick;
+        }
         if (!p->dead && g_ai.at < g_ai.nact) say(p, L"ow. okay, where was i", 45);
     }
     if (g_ai.at >= g_ai.nact) {
