@@ -600,6 +600,7 @@ static void plat_http(int tag, const char *url, const char *key, const char *bod
 static int plat_ai_caps(void) { return 0; }
 static void plat_ai_look(int content) { (void)content; ai_seen(""); }
 static void plat_ai_shot(void) { ai_shot(NULL, 0, 0, 0, 0, 0, 0); }
+static int plat_ai_save(const unsigned char *d, size_t n, const char *name, char *where, size_t cap) { (void)d; (void)n; (void)name; (void)where; (void)cap; return 0; }
 static void plat_ai_click(int i, int x, int y) { (void)i; (void)x; (void)y; }
 static int plat_ai_pen(int how, int x, int y) { (void)how; (void)x; (void)y; return 0; }
 static void plat_ai_type(const char *t) { (void)t; }

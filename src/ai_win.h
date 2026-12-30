@@ -202,7 +202,7 @@ static DWORD WINAPI look_thread(LPVOID a)
         static const PROPERTYID P[] = { UIA_NamePropertyId, UIA_ControlTypePropertyId, UIA_BoundingRectanglePropertyId, UIA_IsPasswordPropertyId, UIA_IsOffscreenPropertyId, UIA_IsEnabledPropertyId, UIA_ValueValuePropertyId };
         for (size_t i = 0; i < sizeof P / sizeof *P; i++) IUIAutomationCacheRequest_AddProperty(cr, P[i]);
         IUIAutomationCacheRequest_put_AutomationElementMode(cr, AutomationElementMode_None);
-        int n = 0, out = 0;
+        int n = 0, out = 0, typed = 0;
         if (SUCCEEDED(IUIAutomationElement_FindAllBuildCache(root, TreeScope_Descendants, cv, cr, &all)) && all) IUIAutomationElementArray_get_Length(all, &n);
         wchar_t last[160] = L"";
         for (int i = 0; i < n && out < AI_ELS; i++) {
@@ -220,6 +220,11 @@ static DWORD WINAPI look_thread(LPVOID a)
                     VARIANT v; memset(&v, 0, sizeof v); IUIAutomationElement_GetCachedPropertyValue(e, UIA_ValueValuePropertyId, &v);
                     if (!t[0]) wcscpy(t, L"text box");
                     t[50] = 0; if (v.vt == VT_BSTR && v.bstrVal && v.bstrVal[0]) { wcscat(t, L" (contains: "); wcsncat(t, v.bstrVal, 80); wcscat(t, L")"); } else wcscat(t, L" (empty)");
+                    if (v.vt == VT_BSTR && v.bstrVal && v.bstrVal[0] && typed++ < 5) {         /* the end of it: what was typed last */
+                        size_t l = wcslen(v.bstrVal); wchar_t b[602]; const wchar_t *s = v.bstrVal + (l > 600 ? l - 600 : 0); if (*s >= 0xDC00 && *s < 0xE000) s++;
+                        wcsncpy(b, s, 601); b[601] = 0; for (wchar_t *c = b; *c; c++) if (*c < 32) *c = ' ';
+                        ui_add(&u, "T\t"); ai_w8(&u, b); ui_add(&u, "\n");
+                    }
                     if (v.vt == VT_BSTR) sfree(v.bstrVal);
                 }
                 for (wchar_t *c = t; *c; c++) if (*c < 32) *c = ' ';
@@ -255,7 +260,7 @@ static void plat_ai_look(int content)
     }
     free(g_look_w); g_look_w = u.s;
     if (!content || !g_target) { ai_seen(g_look_w); return; }
-    if ((g_ai.sw & AI_ACT) && !g_ai.chatter) aw_front(g_target);
+    if ((g_ai.sw & AI_ACT) && !g_ai.chatter && g_ai.notes != 1) aw_front(g_target);
     LookReq *q = (LookReq *)malloc(sizeof *q); q->h = g_target; q->n = ++g_look_n;
     aw_thread(look_thread, q);
 }
@@ -272,6 +277,15 @@ static void plat_ai_shot(void)
     if (old) SelectObject(m, old);
     if (b) DeleteObject(b);
     DeleteDC(m); ReleaseDC(NULL, s);
+}
+static int plat_ai_save(const unsigned char *png, size_t n, const char *name, char *where, size_t cap)
+{
+    wchar_t w[MAX_PATH + 16]; char d[900], p[1000];
+    if (FAILED(SHGetFolderPathW(NULL, 0x27 /* CSIDL_MYPICTURES */ | 0x8000 /* made if missing */, NULL, 0, w))) return 0;
+    wcscat(w, L"\\Clockwise"); CreateDirectoryW(w, NULL);
+    if (!WideCharToMultiByte(CP_UTF8, 0, w, -1, d, sizeof d, NULL, NULL)) return 0;
+    snprintf(p, sizeof p, "%s\\%s", d, name); snprintf(where, cap, "%s", d);
+    return png_put(p, png, n);
 }
 static void ai_message(AiMsg *m)
 {
@@ -357,6 +371,17 @@ static void plat_ai_key(const char *k)
 {
     static const WORD V[] = { VK_RETURN, VK_TAB, VK_ESCAPE, VK_BACK, VK_SPACE, VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_PRIOR, VK_NEXT };
     if (!typing_ok()) return;
+    static const struct { const char *k; WORD v; } ED[] = { { "copy", 'C' }, { "cut", 'X' }, { "paste", 'V' }, { "selectall", 'A' } };
+    for (int i = 0; i < 4; i++) if (!strcmp(ED[i].k, k)) {
+        wchar_t c[64] = L""; GetClassNameW(GetForegroundWindow(), c, 64);
+        int con = !wcscmp(c, L"ConsoleWindowClass") || !wcscmp(c, L"CASCADIA_HOSTING_WINDOW_CLASS");       /* there Ctrl+C would stop the program */
+        WORD mod = con && i == 2 ? VK_SHIFT : VK_CONTROL, v = con && i < 3 ? VK_INSERT : ED[i].v;
+        INPUT in; memset(&in, 0, sizeof in); in.type = INPUT_KEYBOARD; in.ki.wVk = mod; in.ki.wScan = (WORD)MapVirtualKeyW(mod, MAPVK_VK_TO_VSC); SendInput(1, &in, sizeof in);
+        if (v == VK_INSERT) { INPUT q[2]; memset(q, 0, sizeof q); q[0].type = q[1].type = INPUT_KEYBOARD; q[0].ki.wVk = q[1].ki.wVk = v; q[0].ki.dwFlags = KEYEVENTF_EXTENDEDKEY; q[1].ki.dwFlags = KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP; SendInput(2, q, sizeof *q); }
+        else aw_key(v, 0);
+        in.ki.dwFlags = KEYEVENTF_KEYUP; SendInput(1, &in, sizeof in);
+        return;
+    }
     for (size_t i = 0; i < sizeof V / sizeof *V; i++) if (!strcmp(AI_KEYS[i], k)) aw_key(V[i], 0);
 }
 

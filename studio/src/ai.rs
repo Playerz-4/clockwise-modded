@@ -7,7 +7,7 @@ use std::collections::HashMap;
 
 /// the switches in groups: the bit in the engine, the name, what it does
 type Switch = (i64, &'static str, &'static str);
-const GROUPS: [(&str, &[Switch]); 4] = [
+const GROUPS: [(&str, &[Switch]); 5] = [
     ("Talking", &[
         (1, "You can talk to pets", "Right-click one and pick Talk to. Write in the box above them and press Enter. They answer in their bubble."),
         (512, "Pets talk to each other", "Now and then two of them get into a conversation of their own, and others join in when you talk to one."),
@@ -27,6 +27,9 @@ const GROUPS: [(&str, &[Switch]); 4] = [
     ]),
     ("Memory", &[
         (64, "Memory", "Each of them keeps a notebook of their own and sees the last 200 things you two said. Off: nothing is written down or looked at."),
+    ]),
+    ("On their own", &[
+        (4096, "Pets look for things you typed for them", "Now and then a random pet has a look at the text boxes in the window in front. If you typed something for them there, like \"trey open the calculator\", they do it. They always ask once first, because it could be somebody else's words. What you typed there goes to the API address, and a picture of the screen too if \"Pets can look at the screen\" is on. \"Turn everything on\" leaves this one alone."),
     ]),
 ];
 
@@ -151,7 +154,7 @@ pub fn page(app: &mut App, ui: &mut Ui) {
                     ui.add_space(3.0);
                     ui.spacing_mut().item_spacing.y = 1.0;
                     ui.label(RichText::new(if has_key { "Your pets can think" } else { "One thing is missing: a key" }).size(16.0).strong());
-                    let line = if has_key { format!("{} of 12 switches are on. Right-click a pet and pick Talk to.", on) } else { "It is free. The guide below shows where to get one.".into() };
+                    let line = if has_key { format!("{} of 13 switches are on. Right-click a pet and pick Talk to.", on) } else { "It is free. The guide below shows where to get one.".into() };
                     ui.label(dim(line));
                 });
             });
@@ -221,7 +224,7 @@ pub fn page(app: &mut App, ui: &mut Ui) {
             }
             let now = ui.input(|i| i.time);
             let sure = now < app.ai.sure_on;
-            if ui.add_enabled(on < 12, egui::Button::new(if sure { "Yes, everything" } else { "Turn everything on" })).clicked() {
+            if ui.add_enabled(on - ((sw & 4096 != 0) as usize) < 12, egui::Button::new(if sure { "Yes, everything" } else { "Turn everything on" })).clicked() {
                 if sure {
                     app.link.send("aiall 1");
                     app.toast("Everything is on");

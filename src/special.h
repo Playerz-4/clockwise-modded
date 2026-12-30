@@ -27,8 +27,37 @@ static void sp_up(Pet *o)                               /* leaves whatever he wa
 {
     if (o->st == ST_SIT || ((o->st == ST_TALK || o->st == ST_HUG || o->st == ST_CHASE || o->st == ST_FLEE) && !o->uq)) { end_inter(o); o->sit_sleep = 0; set_state(o, ST_STAND, 80); }
 }
+#ifdef CW_CURSOR_GRAB                                   /* (moves.h) */
+/* over to where a friend stands, whatever that is: a jump that gets there. He comes down on his feet next to them (sp_beside, once he is there) */
+static void sp_over(Pet *p, Pet *o)
+{
+    double x = o->px + (p->px < o->px ? -90 : 90) * p->s;
+    if (o->plat && o->plat_x1 - o->plat_x0 > 80 * p->s) x = clampd(x, o->plat_x0 + 25 * p->s, o->plat_x1 - 25 * p->s);
+    static const int WAY[] = { MV_LEAP, MV_FLIP, MV_ZOOM, MV_LOOP };
+    aim_go(p, clampd(x, p->work_l + 40 * p->s, p->work_r - 40 * p->s), o->py + frame_low(o, o->frame) - frame_low(p, F_STAND), 1, WAY[rnd(0, 3)]);
+}
+static void sp_beside(Pet *p, Pet *o)
+{
+    if (!on_ground(o) || (o->plat && (p->px < o->plat_x0 || p->px > o->plat_x1)) || fabs(o->py + frame_low(o, o->frame) - frame_low(p, F_STAND) - p->py) > 40) { aim_drop(p, 0, 0); return; }        /* gone in the meantime */
+    Window w = o->plat; int bot = o->plat_bot;
+    g_aim[p->who].on = 0; p->cg = 0; p->angle = 0; p->vx = p->vy = 0; p->hop = 0; attach_plat(p, w, bot); if (w && !p->plat) { aim_drop(p, 0, 0); return; } p->frame = F_STAND; p->py = ground_y(p) - frame_low(p, F_STAND); set_state(p, ST_STAND, 80);
+}
+#else
+static void sp_over(Pet *p, Pet *o) { launch_to(p, o->px + (p->px < o->px ? -90 : 90) * p->s, o->py); }
+#endif
+/* he has waited for them long enough: whatever keeps them busy is over */
+static void sp_free(Pet *p, Pet *o)
+{
+    if (g_ga.kind) { int in = 0; for (int i = 0; i < g_ga.n; i++) in |= g_ga.m[i] == p->who; if (!in) ga_end(); }
+    if (o->uq) uq_end(o);
+    if (o->rope || o->pressed || o->dragging || o->rb_on) return;
+    if (o->st == ST_WHANG || o->st == ST_EDGE) release_scripted(o, 0);
+    else if (o->st == ST_BRIDGE && o->pup != PUP_FLY && o->pup != PUP_NONE) pup_drop(o, 0, 0);
+    else if (o->st == ST_WALK || o->st == ST_CROUCH || o->st == ST_EVENT) { end_inter(o); o->walk_follow = 0; o->walk_to = -1; set_state(o, ST_STAND, 80); }
+    else if (o->st == ST_STAND && o->st_dur - o->st_t < 30) o->st_dur = o->st_t + 60;
+}
 static void sp_next(int hit) { g_sp.i++; g_sp.t = g_sp.tries = g_sp.busy = 0; g_sp.got += hit; g_sp_at = -1; }
-static void sp_tick(void)                               /* every 30 ms */
+static void sp_step(void)
 {
     if (!g_sp.on) return;
     Pet *p = &g_pets[g_sp.who]; int kind = sp_kind(p), sec = TPS;
@@ -54,6 +83,9 @@ static void sp_tick(void)                               /* every 30 ms */
         return;
     }
     if (g_sp.t > 15 * sec) { if (g_sp.n) sp_next(0); else sp_stop(); return; }        /* it can't be done now */
+#ifdef CW_CURSOR_GRAB
+    if (g_sp.n && p->st == ST_CARRY && g_aim[p->who].on == 2) sp_beside(p, &g_pets[g_sp.m[g_sp.i]]);
+#endif
     sp_up(p);
     if (!uq_free(p)) return;
     if (g_sp.t < sec / 3) return;                       /* a breath in between */
@@ -64,6 +96,7 @@ static void sp_tick(void)                               /* every 30 ms */
     }
     Pet *o = &g_pets[g_sp.m[g_sp.i]];
     if (!o->alive || o->dead || o->st == ST_BYE) { sp_next(0); return; }
+    if (g_sp.t > 3 * sec && g_sp.t % 10 == 0) sp_free(p, o);
     if (kind == SPK_LASER) {                            /* from anywhere to anywhere */
         if (o->pressed || o->dragging || o->rope || o->st == ST_BRIDGE) return;
         p->facing = o->px < p->px ? -1 : 1; p->gen++; set_state(p, ST_STAND, 60); laser_beams(p, o); g_sp.busy = 1; g_sp.t = 0; return;
@@ -86,7 +119,7 @@ static void sp_tick(void)                               /* every 30 ms */
     if (o->plat != p->plat || o->plat_bot != p->plat_bot) {        /* somewhere else: over there first */
         if (!on_ground(o) || o->rb_on || !on_ground(p)) return;
         if (g_sp.tries++ > 2) { sp_next(0); return; }
-        launch_to(p, o->px + (p->px < o->px ? -90 : 90) * p->s, o->py); return;
+        sp_over(p, o); return;
     }
     if (!uq_free(o)) return;
     g_sp_at = o->who;
@@ -101,3 +134,5 @@ static void sp_tick(void)                               /* every 30 ms */
     }
     g_sp.busy = 1;
 }
+/* every 30 ms. It is his own move, so the job he is on does not keep him from it (the others still leave him alone) */
+static void sp_tick(void) { int own = g_task_own; g_task_own = 1; sp_step(); g_task_own = own; }

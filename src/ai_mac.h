@@ -206,7 +206,7 @@ static const char *mac_role(NSString *r)
         @"AXPopUpButton" : @"combo box", @"AXMenuButton" : @"button", @"AXLink" : @"link", @"AXMenuItem" : @"menu item", @"AXStaticText" : @"text", @"AXHeading" : @"text", @"AXSlider" : @"slider", @"AXDisclosureTriangle" : @"button" }; });
     return [d[r] UTF8String];
 }
-typedef struct { int nodes, out; CFAbsoluteTime until; CGRect win; } MacLook;
+typedef struct { int nodes, out; CFAbsoluteTime until; CGRect win; int typed; } MacLook;
 static void mac_walk(AXUIElementRef e, NSMutableString *o, MacLook *l, int depth)
 {
     if (depth > 45 || l->nodes++ > 5000 || l->out >= AI_ELS || CFAbsoluteTimeGetCurrent() > l->until) return;
@@ -230,6 +230,10 @@ static void mac_walk(AXUIElementRef e, NSMutableString *o, MacLook *l, int depth
             [o appendFormat:@"E\t%s\t", role]; mac_clean(o, n, 90);
             if (box) { if (str(4).length) { [o appendString:@" (contains: "]; mac_clean(o, str(4), 80); [o appendString:@")"]; } else [o appendString:@" (empty)"]; }
             [o appendFormat:@"\t%d\t%d\t%d\t%d\n", (int)r.origin.x, (int)r.origin.y, (int)r.size.width, (int)r.size.height]; l->out++;
+            if (box && str(4).length && l->typed++ < 5) {        /* the end of it: what was typed last */
+                NSString *t = str(4); if (t.length > 600) t = [t substringFromIndex:[t rangeOfComposedCharacterSequenceAtIndex:t.length - 600].location];
+                [o appendString:@"T\t"]; mac_clean(o, t, 700); [o appendString:@"\n"];
+            }
         }
     }
     if (secret || ![v[8] isKindOfClass:NSArray.class]) return;
@@ -258,7 +262,7 @@ static void mac_look(int content, NSDictionary *names)
     }
     if (!content || !g_target || !AXIsProcessTrusted()) { ai_seen(o.UTF8String); return; }
     pid_t pid = g_target; unsigned n = ++g_look_n;
-    if ((g_ai.sw & AI_ACT) && !g_ai.chatter) [[NSRunningApplication runningApplicationWithProcessIdentifier:pid] activateWithOptions:0];
+    if ((g_ai.sw & AI_ACT) && !g_ai.chatter && g_ai.notes != 1) [[NSRunningApplication runningApplicationWithProcessIdentifier:pid] activateWithOptions:0];
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         AXUIElementRef app = AXUIElementCreateApplication(pid); CFTypeRef win = NULL;
         AXUIElementSetMessagingTimeout(app, 1.0f);
@@ -286,6 +290,14 @@ static void plat_ai_look(int content)
 }
 
 /* the system asks the user once whether we may; without that a picture would only show the wallpaper */
+static int plat_ai_save(const unsigned char *png, size_t n, const char *name, char *where, size_t cap)
+{
+    NSString *d = [NSSearchPathForDirectoriesInDomains(NSPicturesDirectory, NSUserDomainMask, YES).firstObject stringByAppendingPathComponent:@"Clockwise"];
+    if (!d) return 0;
+    [NSFileManager.defaultManager createDirectoryAtPath:d withIntermediateDirectories:YES attributes:nil error:nil];
+    snprintf(where, cap, "%s", d.stringByAbbreviatingWithTildeInPath.UTF8String);
+    return png_put([d stringByAppendingPathComponent:@(name)].fileSystemRepresentation, png, n);
+}
 static void plat_ai_shot(void)
 {
     Pet *p = ai_pet(); CGDirectDisplayID d = CGMainDisplayID(); uint32_t n = 0;
@@ -358,16 +370,19 @@ static void plat_ai_front(int i, const char *name)
     });
 }
 static int typing_ok(void) { return g_target && NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier == g_target; }     /* only into the program they were looking at */
-static void mac_key(CGKeyCode k, const UniChar *u, int n)
+static void mac_key_with(CGKeyCode k, const UniChar *u, int n, CGEventFlags fl)
 {
     for (int down = 1; down >= 0; down--) {
         CGEventRef e = CGEventCreateKeyboardEvent(NULL, k, down); if (!e) return;
-        CGEventSetFlags(e, 0); if (n) CGEventKeyboardSetUnicodeString(e, (UniCharCount)n, u);
+        CGEventSetFlags(e, fl); if (n) CGEventKeyboardSetUnicodeString(e, (UniCharCount)n, u);
         CGEventPostToPid(g_target, e); CFRelease(e);
     }
 }
+static void mac_key(CGKeyCode k, const UniChar *u, int n) { mac_key_with(k, u, n, 0); }
 static void plat_ai_key(const char *k)
 {
+    static const struct { const char *k; CGKeyCode c; UniChar u; } ED[] = { { "copy", 8, 'c' }, { "cut", 7, 'x' }, { "paste", 9, 'v' }, { "selectall", 0, 'a' } };
+    for (int i = 0; i < 4; i++) if (!strcmp(ED[i].k, k)) { if (typing_ok() && !IsSecureEventInputEnabled()) mac_key_with(ED[i].c, &ED[i].u, 1, kCGEventFlagMaskCommand); return; }
     static const CGKeyCode V[] = { 36, 48, 53, 51, 49, 126, 125, 123, 124, 116, 121 };        /* in the order of AI_KEYS */
     if (!typing_ok()) return;
     for (size_t i = 0; i < sizeof V / sizeof *V; i++) if (!strcmp(AI_KEYS[i], k)) mac_key(V[i], NULL, 0);

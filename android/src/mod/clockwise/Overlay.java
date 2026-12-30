@@ -107,6 +107,8 @@ final class Overlay {
     private static boolean paused, stopped;
     private static Display display;
     private static MenuBox menuBox;
+    private static String[] question;    // what the open question says: name, plan
+    private static boolean layerSolid;
     private static Dialog asking;  // the box you write in, or the one that asks
     private static final Handler ui = new Handler(Looper.getMainLooper());
     private static final SparseArray<Item> pets = new SparseArray<>(), bubbles = new SparseArray<>();
@@ -203,6 +205,7 @@ final class Overlay {
             layer.blood = old.blood;
             for (int i = 0; i < old.ropes.size(); i++) layer.ropes.put(old.ropes.keyAt(i), old.ropes.valueAt(i));
             try { oldWm.removeViewImmediate(old); } catch (RuntimeException e) { Log.w("Clockwise", e); }       // went away with its service
+            if (asking instanceof AlertDialog && question != null) { hideBox(); ask("asks again"); }          // so did the question, or it can move there now
         });
     }
 
@@ -232,7 +235,7 @@ final class Overlay {
         WindowManager.LayoutParams lp = params(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, false);
         lp.type = type; lp.alpha = alpha;
         m.addView(l, lp);
-        layerWm = m; layer = l;
+        layerWm = m; layer = l; layerSolid = type == WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY;
     }
 
     /* ---------- the screen: the part between the status bar and the navigation bar ---------- */
@@ -742,6 +745,25 @@ final class Overlay {
         SmoothService s = SmoothService.instance;
         if (s != null && Build.VERSION.SDK_INT >= 30) s.shot(); else shotDone(null, 0, 0);
     }
+    /** A screenshot the user asked for: into the gallery (needs no permission since Android 10, and pictures of the screen need 11). */
+    static boolean savePicture(byte[] png, byte[] name) {
+        if (Build.VERSION.SDK_INT < 29 || ctx == null) return false;
+        android.content.ContentResolver r = ctx.getContentResolver(); android.net.Uri u = null;
+        try {
+            android.content.ContentValues v = new android.content.ContentValues();
+            v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, str(name));
+            v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "image/png");
+            v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "Pictures/Clockwise");
+            u = r.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+            if (u == null) return false;
+            try (java.io.OutputStream o = r.openOutputStream(u)) { o.write(png); }
+            return true;
+        } catch (java.io.IOException | RuntimeException e) {
+            android.util.Log.w("Clockwise", "save", e);
+            if (u != null) try { r.delete(u, null, null); } catch (RuntimeException x) { /* nothing more to do */ }
+            return false;
+        }
+    }
     static void shotDone(int[] px, int w, int h) {
         ui.post(() -> { if (!running()) return; int[] b = toEngine(new Rect(0, 0, full[0], full[1])); aiShot(px, w, h, b[0], b[1], b[2], b[3]); });
     }
@@ -826,7 +848,7 @@ final class Overlay {
     static void front(int i, byte[] name) { if (SmoothService.instance != null) SmoothService.instance.front(str(name)); }
     static void key(byte[] k) { if (SmoothService.instance != null) SmoothService.instance.key(str(k)); }
 
-    static void hideBox() { if (asking != null) { Dialog d = asking; asking = null; d.dismiss(); } }
+    static void hideBox() { if (asking != null) { Dialog d = asking; asking = null; try { d.dismiss(); } catch (RuntimeException e) { Log.w("Clockwise", e); } } }
 
     /** What is on the clipboard, if it is text. */
     static String clipText(Context c) {
@@ -835,6 +857,11 @@ final class Overlay {
             CharSequence t = clip == null || clip.getItemCount() == 0 ? null : clip.getItemAt(0).getText();
             return t == null ? "" : t.toString();
         } catch (Exception e) { return ""; }
+    }
+
+    static String copyText(Context c, String t) {
+        try { c.getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("Clockwise", t)); return "{\"ok\":1}"; }
+        catch (RuntimeException e) { return "{}"; }
     }
 
     /** A text box above a pet, looking like the speech bubble it answers in. The keyboard's send key (or Enter) sends, a tap next to it
@@ -921,18 +948,28 @@ final class Overlay {
         Log.i("Clockwise", "talk box");
     }
 
-    static void confirm(byte[] name, byte[] plan) {
-        hideBox();
+    static void confirm(byte[] name, byte[] plan) { hideBox(); question = new String[] { str(name), str(plan) }; ask("asks first"); }
+    /** Some apps (forms, permission questions) hide what ordinary apps show on top of them. The layer of the accessibility service stays,
+        so the question goes there when there is one: otherwise he would wait for an answer to a question nobody can see. */
+    private static void ask(String log) {
+        SmoothService s = SmoothService.instance;
+        Context solid = s != null && layer != null && layerSolid ? layer.getContext() : null;
+        if (solid != null) try { ask(solid, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, log); return; }
+            catch (RuntimeException e) { Log.w("Clockwise", "asks on the ordinary layer: " + e); }
+        ask(ctx, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, log);
+    }
+    private static void ask(Context c, int type, String log) {
         boolean[] said = new boolean[1];
-        AlertDialog d = new AlertDialog.Builder(new ContextThemeWrapper(ctx, android.R.style.Theme_DeviceDefault_Dialog_Alert))
-                .setTitle(str(name) + " wants to do this for you").setMessage(str(plan))
+        AlertDialog d = new AlertDialog.Builder(new ContextThemeWrapper(c, android.R.style.Theme_DeviceDefault_Dialog_Alert))
+                .setTitle(question[0] + " wants to do this for you").setMessage(question[1])
                 .setPositiveButton("Do it", (q, w) -> { said[0] = true; asking = null; ui.postDelayed(() -> { if (running()) aiConfirm(true); }, 350); })
                 .setNegativeButton("No", null).create();
         d.setOnDismissListener(q -> { if (!said[0] && asking == d) { asking = null; if (running()) aiConfirm(false); } });
-        d.getWindow().setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY);
-        asking = d;
+        d.getWindow().setType(type);
         d.show();
-        Log.i("Clockwise", "asks first");
+        asking = d;
+        android.view.View yes = d.getButton(AlertDialog.BUTTON_POSITIVE);
+        yes.postDelayed(() -> { int[] at = new int[2]; yes.getLocationOnScreen(at); Log.i("Clockwise", log + " yes=" + (at[0] + yes.getWidth() / 2) + "," + (at[1] + yes.getHeight() / 2)); }, 600);
     }
 
     private static Intent app() { return new Intent(service, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); }

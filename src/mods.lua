@@ -105,6 +105,38 @@ function g.sprite(s, x, y, size)
   size = size or 2
   for i = 1, #s do C.pixels(x, y + (#s - i) * size, s[i], s.pal, size) end
 end
+-- pictures: PNG files of the mod
+local images = setmetatable({}, { __mode = "k" })                -- what cw.image gave out: a mod cannot make one up
+function cw.image(file, o)
+  need(file, "string", "the name of the picture"); o = o or {}; need(o, "table", "the second part")
+  local cols, rows = floor(tonumber(o.columns) or 1), floor(tonumber(o.rows) or 1)
+  if cols < 1 or cols > 64 or rows < 1 or rows > 64 then error("columns and rows have to be from 1 to 64", 2) end
+  local n, w, h = C.image(file); if w < cols or h < rows then error("the picture is too small for that many columns and rows", 2) end
+  local im = { width = w / cols, height = h / rows, frames = cols * rows }; images[im] = { n, cols, rows, w / cols, h / rows }; return im
+end
+local function sized(im, o, what)
+  local i = type(im) == "table" and images[im]; if not i then error(what .. " wants a picture made with cw.image", 3) end
+  if type(o) ~= "table" then o = { height = o } end
+  local w, h = tonumber(o.width), tonumber(o.height); if not w and not h then h = 40 end
+  return i, o, w or h * i[4] / i[5], h or w * i[5] / i[4]
+end
+function g.image(im, x, y, o)
+  local i, s, w, h = sized(im, o, "g.image")
+  C.picture(i[1], i[2], i[3], floor(tonumber(s.frame) or 0), x, y, w, h, s.angle or 0, s.flip, s.alpha or 1)
+end
+function Pet.carry(p, im, o)
+  local id, place, now_ = idof(p), nil, {}
+  local function show()
+    local i, s, w, h = sized(im, now_, "pet:carry")
+    return C.attach(id, place or 0, i[1], i[2], i[3], floor(tonumber(s.frame) or 0), s.x or 0, s.y or 0, w, h, s.angle or 0, s.flip, s.alpha or 1, s.at or "body")
+  end
+  for k, v in pairs(o or {}) do now_[k] = v end
+  place = show(); if not place then return nil end
+  local it = {}
+  function it:change(t) if not place then return false end for k, v in pairs(need(t, "table", "the changes")) do now_[k] = v end show() return true end
+  function it:remove() if place then C.attach(id, place) place = nil end end
+  return it
+end
 function H.draw(id) local r = acts[id]; if r and r.a.draw then local p = objects[id]; g.hand_x, g.hand_y, g.head_x, g.head_y, g.head_r = C.body(id); r.a.draw(g, r.t, p) end end
 
 function cw.sprite(text, colors)
@@ -182,7 +214,7 @@ function cw.speed(x) if x == nil then return C.world("speed") end C.world("speed
 function cw.notify(title, text) return C.notify(tostring(title), tostring(text or "")) end
 function cw.log(...) local t = pack(...); for i = 1, t.n do t[i] = tostring(t[i]) end C.log(concat(t, " ")) end
 print = cw.log
-cw.version, cw.api = C.version(), 1
+cw.version, cw.api = C.version(), 2
 
 ---------------------------------------------------------------- menu lines and AI tools
 local menus, tools = {}, {}
@@ -268,13 +300,14 @@ end
 local real = setmetatable({}, { __index = function(_, k) if k == "store" then return store end return cw[k] end,
   __newindex = function(_, k, v) if k == "store" then error("fill cw.store instead of replacing it: cw.store.name = value", 2) end cw[k] = v end, __metatable = false })
 
+function H.info(name, about, author, version) info.name, info.about, info.author, info.version = name, about, author, version end     -- from manifest.json
 function H.stop() fire("stop") end
 
 -- require "name": another file of the same mod folder
 local loaded = {}
 function require(name)
   need(name, "string", "the name"); if loaded[name] ~= nil then return loaded[name] end
-  local text = C.file(name); if not text then error('there is no "' .. name .. '.lua" next to main.lua', 2) end
+  local text = C.file(name .. ".lua"); if not text then error('there is no "' .. name .. '.lua" next to main.lua', 2) end
   local f, e = load(text, "@" .. name .. ".lua", "t"); if not f then error(e, 0) end
   loaded[name] = true; local r = f(name); if r ~= nil then loaded[name] = r end
   return loaded[name]

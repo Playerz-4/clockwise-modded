@@ -352,11 +352,12 @@ const AI_SW = [
   [1024, 'Show off', 'Backflips, grapples, wall kicks, cannonballs... a different way to every button. Off: they just jump there.'],
   [128, 'Stack up for high buttons', 'If a button is too high, friends climb on each other.'],
   [256, 'Tricks when asked', 'Wave, sit, hug, build a tower and so on.'],
-  [64, 'Memory', 'Each of them keeps a notebook of their own and sees the last 200 things you two said. Off: nothing is written down or looked at.']];
+  [64, 'Memory', 'Each of them keeps a notebook of their own and sees the last 200 things you two said. Off: nothing is written down or looked at.'],
+  [4096, 'Pets look for things you typed for them', "Now and then a random pet has a look at the text boxes in the window in front. If you typed something for them there, like \"trey open the calculator\", they do it. They always ask once first, because it could be somebody else's words. What you typed there goes to the API address, and a picture of the screen too if \"Pets can look at the screen\" is on. \"Turn everything on\" leaves this one alone."]];
 /* a web page cannot see or press anything outside of it: those switches are only in the app */
 const aiGroups = () => S.ai.web ? [['Talking', [1, 512, 32]], ['What they can do', [256]], ['Memory', [64]]] : AI_GROUPS;
 const aiSw = () => { const bits = aiGroups().flatMap(g => g[1]); return AI_SW.filter(x => bits.includes(x[0])); };
-const AI_GROUPS = [['Talking', [1, 512, 32]], ['What they can see', [2, 4, 2048]], ['What they can do', [8, 16, 1024, 128, 256]], ['Memory', [64]]];
+const AI_GROUPS = [['Talking', [1, 512, 32]], ['What they can see', [2, 4, 2048]], ['What they can do', [8, 16, 1024, 128, 256]], ['Memory', [64]], ['On their own', [4096]]];
 let aiSureT = 0;
 /* everything at once includes clicking without asking, so the first press only says so */
 async function aiAllOn() {
@@ -421,7 +422,7 @@ function aiSync(fields) {
   $('#ai-stand').textContent = a.key ? 'Your pets can think' : 'One thing is missing: a key';
   $('#ai-count').textContent = a.key ? on + ' of ' + aiSw().length + ' switches are on. ' + (window.cwAndroid ? 'Press and hold' : 'Right-click') + ' a pet and pick Talk to.' : 'It is free. The guide below shows where to get one.';
   $('#ai-how').style.display = a.key ? '' : 'none'; $('#ai-free').style.display = a.key ? 'none' : '';
-  $('#ai-allon').disabled = on === aiSw().length; $('#ai-alloff').disabled = !on;
+  $('#ai-allon').disabled = on - (a.sw & 4096 ? 1 : 0) >= aiSw().filter(([bit]) => bit !== 4096).length; $('#ai-alloff').disabled = !on;
   aiMissing();
   $('#ai-caps').textContent = a.web ? 'Seeing windows, pressing buttons and typing only work in the app for Windows, Mac, Linux and Android.' : a.caps & 4 ? (a.caps & 2 ? '' : 'Pets cannot read window content here' + (window.cwAndroid ? ' yet: allow Accessibility in Permissions.' : ': the accessibility service (at-spi) is not installed.'))
     : window.cwAndroid ? 'To see and press things they need Accessibility: allow it in Permissions.' : S.mac ? 'To see and press things they need Accessibility: allow it in Permissions.' : 'On Wayland no program may look at or press things in other windows, so here they can only talk. Log in with an X11 session to use the rest.';
@@ -464,25 +465,33 @@ function modOption(m, o) {
   return el('div', { className: 'setting' }, el('span', {}, o.name, o.about && el('small', {}, o.about)), c);
 }
 async function importMod(file) {
-  if (!/\.lua$/i.test(file.name)) return toast('A mod is a file that ends in .lua');
-  if (file.size > 1e6) return toast('That file is too big to be a mod.');
+  if (!/\.(lua|zip)$/i.test(file.name)) return toast('A mod is a .zip or a file that ends in .lua');
+  if (file.size > (/zip$/i.test(file.name) ? 7e6 : 1e6)) return toast('That file is too big to be a mod.');
   const all = new Uint8Array(await file.arrayBuffer()); let bin = '';
   for (let i = 0; i < all.length; i += 32768) bin += String.fromCharCode.apply(null, all.subarray(i, i + 32768));
   if (await send('modadd\n' + file.name + '\n' + btoa(bin))) toast(file.name + ' is in.');
+}
+async function copyPrompt() {
+  let ok = false;
+  if (window.cwAndroid) try { ok = !!(await call('copytext\n' + S.modprompt)).ok; } catch (e) { }
+  else try { await navigator.clipboard.writeText(S.modprompt); ok = true; } catch (e) {
+    const t = el('textarea', { style: 'position:fixed;left:0;top:0;opacity:0' }); t.value = S.modprompt; document.body.append(t); t.select(); ok = document.execCommand('copy'); t.remove();
+  }
+  toast(ok ? 'Copied. Paste it into your AI and write what mod you want at the end.' : 'Could not copy it.');
 }
 let modArmed = '';
 function pageMods() {
   if (!S.mods) return [head('Mods'), el('div', { className: 'card' }, 'Mods work in the app for Windows, Mac, Linux and Android, not in the browser version.')];
   const pick = el('input', { type: 'file', style: 'display:none', onchange: e => { const f = e.target.files[0]; e.target.value = ''; if (f) importMod(f); } });
-  return [head('Mods', el('button', { className: 'pri', onclick: () => pick.click() }, 'Add a mod'), !window.cwAndroid && el('button', { onclick: () => send('modfolder') }, 'Open folder'), el('button', { onclick: () => send('modhelp') }, 'How to make one')), pick,
-    el('p', { className: 'dim' }, 'A mod is a small .lua file that teaches your friends something new. Mods can do anything with the pets and nothing with your computer: no files, no internet, no clicking or typing.'),
-    !S.mods.length && el('div', { className: 'card' }, el('b', {}, 'No mods yet'), el('p', { className: 'dim' }, 'Try one of the examples below' + (window.cwAndroid ? '.' : ', or put a .lua file in the mods folder. It starts right away.'))),
+  return [head('Mods', el('button', { className: 'pri', onclick: () => pick.click() }, 'Add a mod'), !window.cwAndroid && el('button', { onclick: () => send('modfolder') }, 'Open folder'), el('button', { onclick: () => send('modhelp') }, 'How to make one'), S.modprompt && el('button', { onclick: copyPrompt }, 'Copy AI prompt')), pick,
+    el('p', { className: 'dim' }, 'A mod is a .zip, a folder or a small .lua file that teaches your friends something new. Copy AI prompt gives you a text for ChatGPT, Claude or another AI, so that it can make one for you. Mods can do anything with the pets and nothing with your computer: no files, no internet, no clicking or typing.'),
+    !S.mods.length && el('div', { className: 'card' }, el('b', {}, 'No mods yet'), el('p', { className: 'dim' }, 'Try one of the examples below' + (window.cwAndroid ? '.' : ', or put a .zip, a folder or a .lua file in the mods folder. It starts right away.'))),
     S.mods.map(m => el('div', { className: 'card' + (m.on && m.err ? ' warn' : '') },
       el('div', { className: 'setting' }, el('span', {}, m.name + (m.version ? ' ' + m.version : ''), el('small', {}, [m.about, m.author && 'by ' + m.author].filter(Boolean).join(' ') || m.id)),
         el('button', { className: 'switch' + (m.on ? ' on' : ''), role: 'switch', 'aria-checked': String(!!m.on), 'aria-label': m.name, onclick: () => modSend('modtog', m.id) })),
       m.on && m.err && el('p', { style: 'overflow-wrap:anywhere;margin:6px 0' }, m.err),
       m.on && m.opts.length > 0 && el('div', { className: 'list' }, m.opts.map(o => modOption(m, o))),
-      !m.dir && el('div', { className: 'row', style: 'justify-content:flex-end' }, el('button', { onclick: () => { if (modArmed === m.id) { modArmed = ''; modSend('moddel', m.id); } else { modArmed = m.id; render(); toast('Press again to delete the file ' + m.id + '.lua for good.'); } } }, modArmed === m.id ? 'Sure?' : 'Delete')))),
+      m.dir !== 1 && el('div', { className: 'row', style: 'justify-content:flex-end' }, el('button', { onclick: () => { if (modArmed === m.id) { modArmed = ''; modSend('moddel', m.id); } else { modArmed = m.id; render(); toast('Press again to delete the file ' + m.file + ' for good.'); } } }, modArmed === m.id ? 'Sure?' : 'Delete')))),
     S.modex.some(x => !x.have) && el('h4', {}, 'Examples'),
     S.modex.some(x => !x.have) && el('div', { className: 'card list' }, S.modex.map((x, i) => !x.have && el('div', { className: 'setting' }, el('span', {}, x.name, el('small', {}, x.about)), el('button', { onclick: () => send('modex ' + i) }, 'Add')))),
     S.modlog.length > 0 && el('h4', {}, 'What they said'),

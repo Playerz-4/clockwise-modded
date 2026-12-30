@@ -15,6 +15,11 @@ timeout 600 sh -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")
 sleep 20
 shot() { adb exec-out screencap -p > "shots/$1.png"; }
 log() { adb logcat -d -s Clockwise; }
+asks() { log | grep -c "asks first" || true; }
+yes_() {       # "Do it", where the app says it is: looking for it with uiautomator would switch our accessibility service off
+    at=$(log | grep -o "yes=[0-9]*,[0-9]*" | tail -1 | cut -c5- | tr , ' '); [ -n "$at" ] || { echo "no question to answer"; exit 1; }
+    echo "Do it at $at"; adb shell input tap $at
+}
 app() { adb shell am start -W -n mod.clockwise/.MainActivity; }
 adb root; sleep 3; adb wait-for-device
 adb install Clockwise-android.apk
@@ -78,8 +83,7 @@ log | grep -q "touched " || { echo "no touch reached a pet"; exit 1; }
 sleep 3; for w in open%s the%s phone; do adb shell input text "$w"; sleep 1; done;        # in one go a slow emulator loses the end of it
  shot 3-talk
 python3 android/tap.py --awake --enter "open the phone"   # what was typed is in the box above the pet; Enter sends it
-sleep 12; shot 4-asks
-python3 android/tap.py --awake "Do it"
+sleep 12; shot 4-asks; yes_
 done=
 for i in 1 2 3 4 5 6 7 8 9 10 11 12; do shot 5-doing-$i; sleep 1; if log | grep -q "pressed "; then done=1; break; fi; done
 sleep 3; shot 6-after; cat ai.txt | tail -60
@@ -87,7 +91,6 @@ grep PICTURE ai.txt || { echo "the pet got no picture of the screen"; exit 1; }
 log | grep "pressed " || { echo "nothing was pressed"; exit 1; }
 adb shell dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity"
 adb shell dumpsys activity activities | grep -E "topResumedActivity" | grep -qviE "launcher|mod.clockwise" || { echo "no app opened"; exit 1; }
-asks() { log | grep -c "asks first" || true; }
 before=$(asks)
 # and he goes on: a form with text boxes comes up, and he types there on the keyboard on the screen, jumping from key to key
 adb shell am start -W -a android.intent.action.INSERT -t vnd.android.cursor.dir/contact || true
@@ -96,7 +99,8 @@ planned() {       # tap.py makes the pet blind for a moment, so not before the q
     echo "no question for the plan: $1"; shot failed-plan; tail -40 ai.txt; exit 1
 }
 planned '"typing"'
-for i in 1 2 3; do python3 android/tap.py --awake --once "Do it" || true; for k in 1 2 3 4 5 6 7 8 9 10 11 12; do shot "6-typing-$i-$k"; done; log | grep -q "tapped a key" && break; done
+shot 6-asks; yes_
+for i in 1 2; do for k in 1 2 3 4 5 6 7 8 9 10 11 12; do shot "6-typing-$i-$k"; done; log | grep -q "tapped a key" && break; done
 sleep 4; shot 6-typed; tail -30 ai.txt | grep ANSWER || true
 log | grep -E "keyboard |tapped a key" | tail -30
 [ "$(log | grep -c 'tapped a key')" -gt 5 ] || { echo "he did not type on the keyboard"; exit 1; }
@@ -113,9 +117,8 @@ python3 android/tap.py --awake --enter "run it"; sleep 1
 before=$(asks)
 adb shell am start -W -n com.termux/.app.TermuxActivity || true
 planned '"running it"'; shot 6-terminal-plan
-ran=
+ran=; yes_
 for i in 1 2 3 4 5; do
-    python3 android/tap.py --awake --once "Do it" || true
     for k in 1 2 3 4 5 6 7 8; do shot "6-terminal-$i-$k"; done
     adb shell ls /data/data/com.termux/files/home | grep cw_ok && { ran=1; break; }
 done

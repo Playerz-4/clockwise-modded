@@ -118,6 +118,10 @@ public class SmoothService extends AccessibilityService {
                 int[] b = Overlay.toEngine(r);
                 o.append("E\t").append(role).append('\t').append(name).append('\t').append(b[0]).append('\t').append(b[1]).append('\t').append(b[2]).append('\t').append(b[3]).append('\n');
                 found.add(n);
+                if (n.isEditable() && !n.isShowingHintText() && n.getText() != null && n.getText().length() > 0) {       // the end of it: what was typed last
+                    String t = clean(n.getText(), 100000);
+                    o.append("T\t").append(t.substring(Math.max(0, t.length() - 600))).append('\n');
+                }
             }
         }
         for (int i = 0; i < n.getChildCount(); i++) walk(n.getChild(i), o, found, count, until, depth + 1);
@@ -236,6 +240,10 @@ public class SmoothService extends AccessibilityService {
             c.commitText(t, 1, null);
             return true;
         }
+        static void edit(SmoothService s, int what) {
+            android.accessibilityservice.InputMethod.AccessibilityInputConnection c = open(s);
+            if (c != null) c.performContextMenuAction(what);
+        }
         static boolean key(SmoothService s, int code) {
             android.accessibilityservice.InputMethod.AccessibilityInputConnection c = open(s);
             if (c == null) return false;
@@ -306,6 +314,7 @@ public class SmoothService extends AccessibilityService {
                 for (int i = 0; i < names.length; i++) if (names[i].equals(k) && Line.key(this, codes[i])) return;
             }
             switch (k) {
+                case "copy": case "cut": case "paste": case "selectall": edit(k); break;
                 case "enter":
                     AccessibilityNodeInfo n = writing();
                     if (n != null && Build.VERSION.SDK_INT >= 30) n.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId());
@@ -320,6 +329,26 @@ public class SmoothService extends AccessibilityService {
         } catch (RuntimeException e) { android.util.Log.w("Clockwise", "key", e); }
     }
 
+    /** With the box itself; where there is none (a terminal), as if it were chosen from the menu of the keyboard. */
+    private void edit(String k) {
+        if (secret()) return;                                   // nothing goes out of or into a password box
+        AccessibilityNodeInfo n = writing();
+        if (n == null) {
+            if (Build.VERSION.SDK_INT >= 33) Line.edit(this, k.equals("copy") ? android.R.id.copy : k.equals("cut") ? android.R.id.cut : k.equals("paste") ? android.R.id.paste : android.R.id.selectAll);
+            return;
+        }
+        n.refresh();
+        int len = n.getText() == null || n.isShowingHintText() ? 0 : n.getText().length();
+        n.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
+        if (k.equals("paste")) { n.performAction(AccessibilityNodeInfo.ACTION_PASTE); return; }
+        if (k.equals("selectall") || n.getTextSelectionStart() == n.getTextSelectionEnd()) {      // nothing selected: all of it is meant
+            Bundle b = new Bundle();
+            b.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, 0);
+            b.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, len);
+            n.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, b);
+        }
+        if (!k.equals("selectall")) n.performAction(k.equals("cut") ? AccessibilityNodeInfo.ACTION_CUT : AccessibilityNodeInfo.ACTION_COPY);
+    }
     private void scroll(int action) {
         for (AccessibilityWindowInfo w : getWindows()) {
             AccessibilityNodeInfo root = w.getType() == AccessibilityWindowInfo.TYPE_APPLICATION ? w.getRoot() : null;

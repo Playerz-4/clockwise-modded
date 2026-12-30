@@ -23,7 +23,7 @@ pub fn broken(state: &Value) -> bool {
 pub fn import(app: &mut App, path: &std::path::Path) {
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     match std::fs::read(path) {
-        Ok(d) if d.len() < 1_000_000 => {
+        Ok(d) if d.len() < if name.to_ascii_lowercase().ends_with(".zip") { 7_000_000 } else { 1_000_000 } => {
             app.link.send(format!("modadd\n{name}\n{}", crate::art::b64(&d)));
             app.tab = crate::Tab::Mods;
         }
@@ -108,22 +108,26 @@ pub fn page(app: &mut App, ui: &mut Ui) {
         if ui.button("How to make one").clicked() {
             app.link.send("modhelp");
         }
+        if ui.button("Copy AI prompt").on_hover_text("A text for ChatGPT, Claude or another AI, so that it can make a mod for you").clicked() {
+            ui.ctx().copy_text(text(&app.state["modprompt"]).to_owned());
+            app.toast("Copied. Paste it into your AI and write what mod you want at the end.");
+        }
         if ui.button("Open folder").clicked() {
             app.link.send("modfolder");
         }
         if primary(ui, "Add a mod").clicked() {
-            if let Some(path) = rfd::FileDialog::new().add_filter("Clockwise mods", &["lua"]).pick_file() {
+            if let Some(path) = rfd::FileDialog::new().add_filter("Clockwise mods", &["zip", "lua"]).pick_file() {
                 import(app, &path);
             }
         }
     });
-    ui.add(egui::Label::new(dim("A mod is a small .lua file that teaches your friends something new. Mods can do anything with the pets and nothing with your computer: no files, no internet, no clicking or typing.")).wrap());
+    ui.add(egui::Label::new(dim("A mod is a .zip, a folder or a small .lua file that teaches your friends something new. Copy AI prompt gives you a text for ChatGPT, Claude or another AI, so that it can make one for you. Mods can do anything with the pets and nothing with your computer: no files, no internet, no clicking or typing.")).wrap());
     ui.add_space(6.0);
     let mods = app.state["mods"].as_array().cloned().unwrap_or_default();
     if mods.is_empty() {
         boxed(ui, |ui| {
             ui.label(RichText::new("No mods yet").strong());
-            ui.add(egui::Label::new(dim("Try one of the examples below, drop a .lua file on this window, or put it in the mods folder. It starts right away.")).wrap());
+            ui.add(egui::Label::new(dim("Try one of the examples below, drop a .zip or .lua file on this window, or put it in the mods folder. It starts right away.")).wrap());
         });
     }
     if app.mods.armed.as_ref().is_some_and(|(_, at)| at.elapsed() > Duration::from_secs(4)) {
@@ -148,7 +152,7 @@ pub fn page(app: &mut App, ui: &mut Ui) {
                     option(app, ui, &id, o);
                 }
             }
-            if num(&m["dir"]) == 0 {
+            if num(&m["dir"]) != 1 {
                 ui.horizontal(|ui| ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let armed = app.mods.armed.as_ref().is_some_and(|(a, _)| *a == id);
                     if ui.button(if armed { "Sure?" } else { "Delete" }).clicked() {
@@ -157,7 +161,7 @@ pub fn page(app: &mut App, ui: &mut Ui) {
                             app.link.send(format!("moddel\n{id}"));
                         } else {
                             app.mods.armed = Some((id.clone(), Instant::now()));
-                            app.toast(format!("Press again to delete the file {id}.lua for good."));
+                            app.toast(format!("Press again to delete the file {} for good.", text(&m["file"])));
                         }
                     }
                 }));

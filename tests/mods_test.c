@@ -4,6 +4,7 @@
 static char g_dir[400];
 #define STRESS_MAIN ai_stress_main
 #include "ai_stress.c"
+#include <sys/stat.h>
 static void press_seen(void) { }
 static int bad;
 static void put(const char *name, const char *text) { char p[640], n[80]; snprintf(n, sizeof n, "%s.lua", name); mod_root(p, sizeof p, n); if (text) mod_write(p, text, strlen(text)); else remove(p); mods_scan(); }
@@ -17,6 +18,60 @@ static void hostile(const char *code, const char *want)            /* has to end
     if (getenv("V")) printf("   %.2f s\n", s); if (!m || (want ? !strstr(m->err, want) : m->err[0] != 0) || s > 8) { printf("FAIL: %.90s\n   -> \"%s\" after %.2f s, wanted \"%s\"\n", code, m ? m->err : "?", s, want ? want : ""); bad++; }
     put("evil", NULL); frame(); if (m && m->L) { printf("FAIL: still there\n"); bad++; }
 }
+/* ---- mods that are a folder or a zip: manifest, textures, and broken ones of each */
+static char *tob64(const unsigned char *d, size_t n) { static const char A[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"; char *o = malloc(n * 4 / 3 + 8), *q = o; for (size_t i = 0; i < n; i += 3) { unsigned v = d[i] << 16 | (i + 1 < n ? d[i + 1] << 8 : 0) | (i + 2 < n ? d[i + 2] : 0); *q++ = A[v >> 18]; *q++ = A[v >> 12 & 63]; *q++ = i + 1 < n ? A[v >> 6 & 63] : '='; *q++ = i + 2 < n ? A[v & 63] : '='; } *q = 0; return o; }
+static char *give(const char *file, const unsigned char *d, size_t n) { char *b = tob64(d, n), *q = malloc(strlen(b) + 200); sprintf(q, "modadd\n%s\n%s", file, b); free(b); char *u = cw_ui_call(q); free(q); return u; }
+static void put32(unsigned char *p, unsigned v) { p[0] = v; p[1] = v >> 8; p[2] = v >> 16; p[3] = v >> 24; }
+static size_t zip_of(unsigned char *o, int n, const char *const *name, const unsigned char *const *d, const size_t *len)       /* not squeezed */
+{
+    size_t p = 0, at[16], cd; for (int i = 0; i < n; i++) { size_t l = strlen(name[i]); at[i] = p; memset(o + p, 0, 30); put32(o + p, 0x04034b50); put32(o + p + 18, len[i]); put32(o + p + 22, len[i]); o[p + 26] = l; memcpy(o + p + 30, name[i], l); memcpy(o + p + 30 + l, d[i], len[i]); p += 30 + l + len[i]; }
+    cd = p; for (int i = 0; i < n; i++) { size_t l = strlen(name[i]); memset(o + p, 0, 46); put32(o + p, 0x02014b50); put32(o + p + 20, len[i]); put32(o + p + 24, len[i]); o[p + 28] = l; put32(o + p + 42, at[i]); memcpy(o + p + 46, name[i], l); p += 46 + l; }
+    memset(o + p, 0, 22); put32(o + p, 0x06054b50); o[p + 8] = o[p + 10] = n; put32(o + p + 12, p - cd); put32(o + p + 16, cd); return p + 22;
+}
+static char *slurp(const char *f, size_t *n) { FILE *h = fopen(f, "rb"); char *o = malloc(1 << 20); *n = h ? fread(o, 1, 1 << 20, h) : 0; if (h) fclose(h); return o; }
+#define TXT(s) (const unsigned char *)(s), sizeof(s) - 1
+static int wears(int who, const char *id) { for (int k = 0; k < 6; k++) if (g_mworn[who][k].m && !strcmp(g_mworn[who][k].m->id, id)) return 1; return 0; }
+static void packs(int seed)
+{
+    static unsigned char z[1 << 21]; size_t un, an, n; char *png = slurp("mods/ufo/textures/ufo.png", &un), *ant = slurp("mods/ufo/textures/antennas.png", &an), *u; OK(un > 1000 && an > 300); (void)seed;
+    static const char MAN[] = "\xef\xbb\xbf{\"name\": \"My \\\"hat\\\"\", \"description\": \"what it does\", \"author\": \"Bob\", \"version\": \"1.2\"}";
+    static const char CODE[] = "local m = require 'more' assert(m.x == 5) local h = cw.image('textures/hat.png', {columns=4}) assert(h.width==160 and h.height==88 and h.frames==4) assert(cw.image('textures/a b.png'))"
+        "assert(not pcall(cw.image,'nope.png')) assert(not pcall(cw.image,'../../settings.ini')) assert(not pcall(cw.image,'/etc/passwd')) assert(not pcall(cw.image,'main.lua')) assert(not pcall(require,'../x'))"
+        "local p=cw.pet('trey') local w=p:carry(h,{at='head',y=30,height=30}) assert(w) w:change{frame=2,angle=30,flip=true,alpha=0.5} cw.after(2,function() w:remove() assert(w:change{}==false)"
+        "local t={} for i=1,6 do t[i]=p:carry(h,{at=({'body','hand','head'})[i%3+1],x=i*60-200,y=i*30,width=50}) assert(t[i]) end assert(p:carry(h)==nil) cw.store.six=true end)"
+        "cw.menu('hat',function(q) assert(q:act{seconds=2,draw=function(g,t) g.image(h,0,200,{width=300,frame=t*9//1,angle=t*100}) g.image(h,g.head_x,g.head_y,9) assert(not pcall(g.image,{width=1},0,0)) cw.store.drawn=true end}) end)";
+    const char *name[] = { "my hat/", "__MACOSX/my hat/main.lua", "my hat/manifest.json", "my hat/main.lua", "my hat/more.lua", "my hat/textures/hat.png", "my hat/textures/a b.png" };
+    const unsigned char *d[] = { (const unsigned char *)"", (const unsigned char *)"junk", (const unsigned char *)MAN, (const unsigned char *)CODE, (const unsigned char *)"return {x=5}", (const unsigned char *)png, (const unsigned char *)ant };
+    size_t len[] = { 0, 4, sizeof MAN - 1, sizeof CODE - 1, 12, un, an };
+    ready(WHO_TREY); n = zip_of(z, 7, name, d, len); u = give("my hat (1).zip", z, n); OK(strstr(u, "My \\\"hat\\\"") && strstr(u, "\"dir\":2") && strstr(u, "\"author\":\"Bob\"")); OK(js_get(js_root(u), "modprompt") != NULL); free(u);
+    Mod *m = get("my hat (1)"); OK(m); if (!m) return; if (m->err[0]) printf("zip: %s\n", m->err); OK(m->L && !m->err[0] && m->nimg == 2); OK(wears(WHO_TREY, "my hat (1)") && !wears(WHO_KAI, "my hat (1)"));
+    run(4); if (m->err[0]) printf("zip: %s\n", m->err); OK(!m->err[0]); if (g_pets[WHO_TREY].alive) { ready(WHO_TREY); int on, cmd; mod_menu_line(mod_menus() - 1, &cmd, &on); handle_cmd(&g_pets[WHO_TREY], cmd); run(3); } if (m->err[0]) printf("zip: %s\n", m->err); OK(!m->err[0]);
+    free(cw_ui_call("modtog\nmy hat (1)")); OK(!m->L && !m->nimg && !m->zip && !wears(WHO_TREY, "my hat (1)")); u = cw_ui_call("state"); OK(strstr(u, "\"version\":\"1.2\"")); free(u); free(cw_ui_call("modtog\nmy hat (1)")); OK(m->L);
+    free(cw_ui_call("moddel\nmy hat (1)")); run(0.2); OK(!get("my hat (1)")->L); { char p[700]; mod_root(p, sizeof p, "my hat (1).zip"); OK(!mod_stamp(p)); }
+    /* cut off and shuffled ones: whatever is in them, no crash and no hang */
+    char home[256], e[256]; unsigned at[4]; size_t k; static unsigned char y[1 << 21];
+    for (int i = 0; i < 3000; i++) {
+        size_t c = n; memcpy(y, z, n); if (i % 3 == 0) c = (size_t)rnd(0, (int)n); for (int j = rnd(0, 8); j > 0 && c; j--) y[rnd(0, 1) && c > 700 ? c - 1 - rnd(0, 690) : rnd(0, (int)c - 1)] = (unsigned char)rnd(0, 255);
+        unsigned char *q = malloc(c + 1); memcpy(q, y, c); if (zip_home(q, c, home)) for (int j = 0; j < 7; j++) { char *f = zip_file(q, c, home, j ? name[j] + 7 : "main.lua", MOD_FILE, &k); if (f) OK(f[k] == 0); free(f); } for (unsigned j = 0; j < 9; j++) zip_entry(q, c, j, e, at); free(q);
+    }
+    for (int i = 0; i < 1500; i++) {
+        const char *s = i & 1 ? png : ant; size_t c = i & 1 ? un : an; unsigned char *q = malloc(c); memcpy(q, s, c); for (int j = rnd(1, 6); j > 0; j--) q[rnd(0, 2) ? rnd(8, 40) : rnd(8, (int)c - 1)] = (unsigned char)rnd(0, 255); if (i % 5 == 0) c = (size_t)rnd(0, (int)c);
+        int w, h; const char *why; uint32_t *px = png_read(q, c, &w, &h, &why); OK(!px == !!why); free(px); free(q);
+    }
+    /* the ones that are not mods */
+    u = give("x.zip", TXT("PK\3\4 not really")); OK(strstr(u, "no main.lua")); free(u); u = give("..\\x.zip", z, n); OK(!strstr(u, "\"id\":\"..")); free(u); u = give("x.exe", TXT("MZ")); OK(!get("x")); free(u);
+    /* folders */
+    char p[700]; const char *F[] = { "fold/fold/main.lua", "fold/fold/manifest.json", "fold/fold/t/p.png" };
+#ifdef _WIN32
+#define mkdir(a, b) _mkdir(a)
+#endif
+    mod_root(p, sizeof p, "fold"); mkdir(p, 0755); mod_root(p, sizeof p, "fold/fold"); mkdir(p, 0755); mod_root(p, sizeof p, "fold/fold/t"); mkdir(p, 0755);
+    mod_root(p, sizeof p, F[1]); mod_write(p, TXT("{\"name\":\"Folder\"}")); mod_root(p, sizeof p, F[2]); mod_write(p, ant, an); mod_root(p, sizeof p, F[0]); mod_write(p, TXT("local h=cw.image('t/p.png') cw.pet('trey'):carry(h)")); mods_scan();
+    m = get("fold"); OK(m && m->L && m->dir == 1 && !m->err[0] && m->nimg == 1 && !strcmp(m->name, "Folder")); if (m && m->err[0]) printf("folder: %s\n", m->err);
+    lua_State *was = m ? m->L : NULL; (void)was; mod_root(p, sizeof p, F[2]); mod_write(p, png, un); mods_scan(); OK(m && m->nimg && m->img[0]->w == 640);        /* a new texture: it started again */
+    mod_root(p, sizeof p, F[1]); mod_write(p, TXT("{\"name\" \"Folder\"")); mods_scan(); OK(m && strstr(m->err, "manifest.json") && m->L);
+    for (int i = 0; i < 3; i++) { mod_root(p, sizeof p, F[i]); remove(p); } mods_scan(); OK(!m->L); free(png); free(ant);
+}
 int main(int c, char **v)
 {
     setvbuf(stdout, NULL, _IOLBF, 0); snprintf(g_dir, sizeof g_dir, "%s", c > 1 ? v[1] : "/tmp/cw-mods"); int seed = c > 2 ? atoi(v[2]) : 1, secs = c > 3 ? atoi(v[3]) : 20; char *u;
@@ -26,9 +81,9 @@ int main(int c, char **v)
     /* the settings window's side */
     for (int i = 0; i < MOD_EXAMPLES; i++) { char q[20]; snprintf(q, sizeof q, "modex %d", i); u = cw_ui_call(q); OK(js_get(js_root(u), "mods") != NULL); free(u); }
     run(1); for (int i = 0; i < g_nmod; i++) { if (g_mod[i].err[0]) printf("%s: %s\n", g_mod[i].id, g_mod[i].err); OK(g_mod[i].L && !g_mod[i].err[0]); }
-    OK(g_nmod == MOD_EXAMPLES && mod_menus() == 3);
+    OK(g_nmod == MOD_EXAMPLES && mod_menus() == 4);
     u = cw_ui_call("modset\njuggler\nballs\n6"); OK(strstr(u, "\"value\":6")); free(u);
-    u = cw_ui_call("modtog\nparty"); OK(!get("party")->L && mod_menus() == 2); free(u); free(cw_ui_call("modtog\nparty")); OK(get("party")->L && mod_menus() == 3);
+    u = cw_ui_call("modtog\nparty"); OK(!get("party")->L && mod_menus() == 3); free(u); free(cw_ui_call("modtog\nparty")); OK(get("party")->L && mod_menus() == 4);
     OK(mod_talk(WHO_TREY, "hello, my name is Bob")); OK(!mod_talk(WHO_TREY, "what do you think about bread"));
     free(cw_ui_call("modreload")); u = NULL; OK(mod_talk(WHO_TREY, "who am i")); 
     { int on, cmd; for (int i = 0; i < mod_menus(); i++) { mod_menu_line(i, &cmd, &on); handle_cmd(&g_pets[WHO_KAI], cmd); run(2); } } run(8);
@@ -48,6 +103,7 @@ int main(int c, char **v)
       put("t1", "local s=cw.store assert(s.a[3].b=='x\\ny\"' and s.timer and s.film and s.spawned=='Mina' and s.left=='Mina' and s.click=='Kai')"); if (get("t1")->err[0]) printf("t1: %s\n", get("t1")->err); OK(!get("t1")->err[0]); }
     put("t1", "local i=0 cw.on('say',function(p,t) i=i+1 if t=='abc' then return 'changed' end if t=='quiet' then return false end end) cw.after(0.1,function() assert(i>=2) end)");
     { wchar_t b[300]; OK(!wcscmp(mod_say(&g_pets[0], L"abc", b, 300), L"changed")); OK(!mod_say(&g_pets[0], L"quiet", b, 300)); OK(!wcscmp(mod_say(&g_pets[0], L"other", b, 300), L"other")); } run(0.5); OK(!get("t1")->err[0]); put("t1", NULL);
+    packs(seed);
     /* mods that misbehave */
     hostile("while true do end", "took too long");
     hostile("while true do pcall(function() while true do end end) end", "took too long");

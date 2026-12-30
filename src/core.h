@@ -33,6 +33,7 @@ extern "C" {
 #include "sprites.h"
 #define CW_CUSTOM 8
 #include "lines.h"
+#include "middle.h"
 #include "evil_data.h"     /* the Evil Gotham hat: tools/evil_render.m */
 #define IDM_EVIL 900
 #define FX_BEAMS 2
@@ -385,7 +386,7 @@ typedef struct Pet {
     /* talking to each other */
     int partner, pending, lead, tag_left;
     const wchar_t *cv_line[8]; int cv_who[8], cv_n, cv_i, cv_wait;
-    int think, think_t; int hover_t, stare_cd, ride_cd, knock_cd, was_thrown, talk_anim, run_t, self_hop;
+    int think, think_t; int hover_t, stare_cd, ride_cd, knock_cd, mid, was_thrown, talk_anim, run_t, self_hop;
     /* accessories: built-in index per slot (-1 none), optional custom picture */
     int acc[SLOT_COUNT];
     uint32_t *cimg; int cimg_w, cimg_h, cslot, csize, cworn; wchar_t cpath[260];
@@ -710,10 +711,18 @@ static void out_of(int x, int y, int w, int h)
     if (y - h + 1 > g_out[3]) g_out[3] = y - h + 1;
 }
 static int pads_all(Pet *p);                        /* gangs.h: 0 = somebody else already draws all of it */
+#ifdef CW_MODS
+static int mod_wears(Pet *p);                       /* mods.h: pictures of a mod that he carries around */
+static void mod_worn_on(Pet *p, uint32_t *buf, int fr);
+#else
+#define mod_wears(p) 0
+#define mod_worn_on(p, buf, fr) ((void)0)
+#endif
 static const uint32_t *widened(Pet *p, int fi, int fr, const uint32_t *src)
 {
-    if (p->wide && p->wide_uq == p->uq && p->wide_frame == fr && p->wide_fi == fi && p->wide_gen == p->gen) return p->wide;
-    if (p->wide_uq != p->uq) { memset(p->pad, 0, sizeof p->pad); free(p->wide); p->wide = NULL; p->wide_uq = p->uq; }
+    int why = p->uq | mod_wears(p) << 12;
+    if (p->wide && p->wide_uq == why && p->wide_frame == fr && p->wide_fi == fi && p->wide_gen == p->gen) return p->wide;
+    if (p->wide_uq != why) { memset(p->pad, 0, sizeof p->pad); free(p->wide); p->wide = NULL; p->wide_uq = why; }
     int cap = (int)(400 * p->s), step = (int)(24 * p->s) + 1;
     for (int go = 0; ; go++) {
         int W = p->fw + p->pad[0] + p->pad[2], H = p->fh + p->pad[1] + p->pad[3], more = 0;
@@ -722,8 +731,9 @@ static const uint32_t *widened(Pet *p, int fi, int fr, const uint32_t *src)
         memset(p->wide, 0, (size_t)W * H * 4);
         for (int y = 0; y < p->fh; y++) memcpy(p->wide + (size_t)(y + p->pad[1]) * W + p->pad[0], src + (size_t)y * p->fw, (size_t)p->fw * 4);
         memset(g_out, 0, sizeof g_out);
-        uq_draw(p, p->wide, fr);
-        if (go || !pads_all(p)) break;
+        if (p->uq) uq_draw(p, p->wide, fr);
+        if (why >> 12) mod_worn_on(p, p->wide, fr);
+        if (go || (p->uq && !pads_all(p))) break;
         for (int i = 0; i < 3; i++) if (g_out[i] > 0 && p->pad[i] < cap) {      /* (not downwards: what falls through the floor is gone) */
             int to = (p->pad[i] + g_out[i] + step - 1) / step * step;
             p->pad[i] = to > cap ? cap : to; more = 1;
@@ -1551,7 +1561,7 @@ static void present(Pet *p)
     }
     const uint32_t *src = dressed(p, fi, p->frame);
     int sw = p->fw, sh = p->fh;                         /* the picture's size: with room for his props while he does something */
-    if (p->uq && src) { src = widened(p, fi, p->frame, src); sw += p->pad[0] + p->pad[2]; sh += p->pad[1] + p->pad[3]; piv_sx += p->pad[0]; piv_sy += p->pad[1]; }
+    if ((p->uq || mod_wears(p)) && src) { src = widened(p, fi, p->frame, src); sw += p->pad[0] + p->pad[2]; sh += p->pad[1] + p->pad[3]; piv_sx += p->pad[0]; piv_sy += p->pad[1]; }
     int W, H; double dst_piv_x, dst_piv_y;
     if (!rotating) {
         W = sw; H = sh; dst_piv_x = piv_sx; dst_piv_y = piv_sy;
@@ -1985,6 +1995,7 @@ static void ride_platform(Pet *p)
         if (p->wt_n > 4 && rsp > 1050.0 / g_sens && on_ground(p) && p->st != ST_BYE) {
             double sx = (p->wl_hist[0] - p->wl_hist[3]) / (3 * FRAME_DT), sy = (p->wt_hist[0] - p->wt_hist[3]) / (3 * FRAME_DT);
             Window w = p->plat;
+            if (on_task(p) && !g_task_own) { drop_off(p); return; }        /* (the windows he opens and moves himself, too) */
             pet_knock(p, sx * 0.45, sy * 0.45 - 140, w);
             return;
         }
@@ -2212,6 +2223,7 @@ static void fall_frame(Pet *p)
         double hardv = p->hop_soft == 2 ? 1e9 : p->hop_soft ? 1800.0 : HARD_LANDING;       /* 2: after pressing something, always, he may have more to do */
                /* a hop he chose himself is landed on his feet from higher up */
         p->hop_soft = 0;
+        if (on_task(p) && !g_task_own) p->angle = 0, hardv = 1e9;           /* doing a job for the user: he always comes down on his feet */
         if (imp > hardv || fabs(wrap_pi(p->angle)) > 0.45) {
             /* a hard landing: he crumples, topples and tumbles (real rigid-body bounce) */
             p->flight = FLIGHT_TARGET;
@@ -2936,9 +2948,11 @@ static void end_drag(Pet *p)
         }
         set_state(p, ST_RAGDOLL, 0);
         limbs_begin(p);
+        if (p->mid && !p->dead) { g_say_keep[p->who] = 0; say(p, (p->who < WHO_CUSTOM0 ? MIDDLE[p->who] : MIDDLE_ANY)[rnd(0, 2)], 110); g_say_keep[p->who] = g_tick + 80; }
+        p->mid = 0;
         if (sp > 700) {
             p->was_thrown = 1;
-            if (rnd(0, 99) < 65) say(p, pick(CHARS[p->who].thrown), 50);
+            if (!p->mid && rnd(0, 99) < 65) say(p, pick(CHARS[p->who].thrown), 50);
             for (int i = 0; i < WHO_COUNT; i++) {
                 Pet *o = &g_pets[i];
                 if (o == p || !o->alive || o->dead || o->rb_on || o->st == ST_BYE || o->b_life > 0) continue;
@@ -3498,8 +3512,15 @@ static void begin_bye(Pet *p)
     say(p, pick(CHARS[p->who].bye), 40);
 }
 
+/* is he in the middle of something that he would mind being pulled out of? */
+static int doing_something(const Pet *p)
+{
+    return p->uq || on_task(p) || p->partner >= 0 || p->climb_kind || p->edge_pending || p->st == ST_TALK || p->st == ST_HUG || p->st == ST_CHASE || p->st == ST_FLEE || p->st == ST_CARRY ||
+           p->st == ST_EVENT || p->st == ST_BRIDGE || p->st == ST_WAVE || p->st == ST_WHANG;
+}
 static void step(Pet *p)
 {
+    if (!p->pressed && !p->dragging) p->mid = doing_something(p);          /* (as it was before he was touched) */
     /* drag can also start from polled pointer position (in case motion
        events were not delivered to us, e.g. pointer over another client) */
     if (p->pressed && !p->dragging && p->st != ST_BYE) {

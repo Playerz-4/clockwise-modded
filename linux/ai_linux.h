@@ -156,6 +156,22 @@ static void activate(Window w)
 }
 static Window g_wins[AI_WINS]; static int g_nwins;       /* the W and M lines */
 static void plat_ai_front(int i, const char *name) { (void)name; if (i >= 0 && i < g_nwins) { XMapWindow(dpy, g_wins[i]); activate(g_target = g_wins[i]); } }
+/* the pictures folder, whatever it is called in the user's language */
+static int plat_ai_save(const unsigned char *png, size_t n, const char *name, char *where, size_t cap)
+{
+    const char *home = getenv("HOME"), *cfg = getenv("XDG_CONFIG_HOME"); char f[600], l[600], d[700] = "", p[900]; if (!home) return 0;
+    if (cfg && *cfg) snprintf(f, sizeof f, "%s/user-dirs.dirs", cfg); else snprintf(f, sizeof f, "%s/.config/user-dirs.dirs", home);
+    FILE *in = fopen(f, "r");
+    while (in && fgets(l, sizeof l, in)) if (!strncmp(l, "XDG_PICTURES_DIR=\"", 18)) {
+        char *v = l + 18, *e = strchr(v, '"'); if (e) *e = 0;
+        if (!strncmp(v, "$HOME", 5)) snprintf(d, sizeof d, "%s%s", home, v + 5); else if (*v == '/') snprintf(d, sizeof d, "%s", v);
+    }
+    if (in) fclose(in);
+    if (!d[0]) snprintf(d, sizeof d, "%s/Pictures", home);
+    mkdir(d, 0755); snprintf(p, sizeof p, "%s/Clockwise", d); mkdir(p, 0755); snprintf(where, cap, "%s", p);
+    size_t k = strlen(p); snprintf(p + k, sizeof p - k, "/%s", name);
+    return png_put(p, png, n);
+}
 static void plat_ai_shot(void)
 {
     Pet *p = ai_pet(); XWindowAttributes ra; uint32_t *px = NULL;
@@ -194,7 +210,7 @@ static void plat_ai_look(int content)
     if (there) ui_add(&u, "R\t%d\t%d\t%d\t%d\n", x0, y0, x1 - x0, y1 - y0);
     free(g_look_w); g_look_w = u.s;
     if (!content || !there) { ai_seen(u.s); return; }
-    if ((g_ai.sw & AI_ACT) && !g_ai.chatter && (Window)win_card(root_win, "_NET_ACTIVE_WINDOW", XA_WINDOW) != g_target) activate(g_target);
+    if ((g_ai.sw & AI_ACT) && !g_ai.chatter && g_ai.notes != 1 && (Window)win_card(root_win, "_NET_ACTIVE_WINDOW", XA_WINDOW) != g_target) activate(g_target);
     char a[6][24], t[300]; win_title(g_target, t, sizeof t);
     snprintf(a[0], 24, "%ld", win_card(g_target, "_NET_WM_PID", XA_CARDINAL));
     snprintf(a[1], 24, "%d", x0); snprintf(a[2], 24, "%d", y0); snprintf(a[3], 24, "%d", x1 - x0); snprintf(a[4], 24, "%d", y1 - y0);
@@ -231,7 +247,9 @@ static void rd_walk(void *o, int depth, const char *above)
             if (!nm[0] && !tx[0]) { char *d = A.desc(o, NULL); if (d) { snprintf(nm, sizeof nm, "%s", d); A.gfree(d); } }
             if (box) snprintf(line, sizeof line, tx[0] ? "%.60s (contains: %.120s)" : "%.60s (empty)", nm[0] ? nm : "text box", tx); else snprintf(line, sizeof line, "%.150s", nm[0] ? nm : tx);
             rd_clean(line); int blank = 1; for (char *q = line; *q; q++) if (*q != ' ' && (unsigned char)*q != 0xEF && (unsigned char)*q != 0xBF && (unsigned char)*q != 0xBC) blank = 0;
-            if (!blank && rr - l > 3 && b - t > 3 && strcmp(line, above)) { printf("E\t%s\t%s\t%d\t%d\t%d\t%d\n", box ? "text box" : !strcmp(role, "push button") ? "button" : !strcmp(role, "section") || !strcmp(role, "paragraph") ? "text" : role, line, l, t, rr - l, b - t); rd_out++; snprintf(nm, sizeof nm, "%s", line); }
+            if (!blank && rr - l > 3 && b - t > 3 && strcmp(line, above)) { printf("E\t%s\t%s\t%d\t%d\t%d\t%d\n", box ? "text box" : !strcmp(role, "push button") ? "button" : !strcmp(role, "section") || !strcmp(role, "paragraph") ? "text" : role, line, l, t, rr - l, b - t); rd_out++; snprintf(nm, sizeof nm, "%s", line);
+                static int typed; void *q = box && tx[0] && strcmp(role, "terminal") && typed++ < 5 ? A.text(o) : NULL;       /* the end of it: what was typed last */
+                if (q) { int n = A.len(q, NULL); char *g = n > 0 ? A.get(q, n > 600 ? n - 600 : 0, n, NULL) : NULL; if (g) { rd_clean(g); printf("T\t%.2400s\n", g); A.gfree(g); } A.unref(q); } }
         }
         if (r) A.gfree(r);
         if (c) A.unref(c);
@@ -360,6 +378,22 @@ static void plat_ai_key(const char *k)
 {
     static const KeySym S[] = { XK_Return, XK_Tab, XK_Escape, XK_BackSpace, XK_space, XK_Up, XK_Down, XK_Left, XK_Right, XK_Prior, XK_Next };
     if (!typing_ok()) return;
+    static const struct { const char *k; KeySym s; } ED[] = { { "copy", XK_c }, { "cut", XK_x }, { "paste", XK_v }, { "selectall", XK_a } };
+    for (int i = 0; i < 4; i++) if (!strcmp(ED[i].k, k)) {
+        static const char *const TERM[] = { "term", "konsole", "kitty", "tilix", "ptyxis", "console", "ghostty", "warp" };        /* there Ctrl+C would stop the program: they want Shift as well */
+        XClassHint h = { NULL, NULL }; int shift = 0;
+        if (XGetClassHint(dpy, (Window)win_card(root_win, "_NET_ACTIVE_WINDOW", XA_WINDOW), &h)) {
+            for (size_t q = 0; q < sizeof TERM / sizeof *TERM; q++) if ((h.res_class && strcasestr(h.res_class, TERM[q])) || (h.res_name && strcasestr(h.res_name, TERM[q]))) shift = 1;
+            if (h.res_name) XFree(h.res_name);
+            if (h.res_class) XFree(h.res_class);
+        }
+        KeyCode c = XKeysymToKeycode(dpy, XK_Control_L), sh = XKeysymToKeycode(dpy, XK_Shift_L); if (!c) return;
+        x_key(dpy, c, 1, 0); if (shift) x_key(dpy, sh, 1, 0);
+        key_sym(ED[i].s);
+        if (shift) x_key(dpy, sh, 0, 0);
+        x_key(dpy, c, 0, 0); XSync(dpy, False);
+        return;
+    }
     for (size_t i = 0; i < sizeof S / sizeof *S; i++) if (!strcmp(AI_KEYS[i], k)) key_sym(S[i]);
 }
 

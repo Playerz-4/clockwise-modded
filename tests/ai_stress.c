@@ -13,13 +13,15 @@ static void plat_http(int tag, const char *u, const char *k, const char *b) { (v
 static int plat_ai_caps(void) { return g_caps; }
 static void plat_ai_look(int c) { (void)c; g_look = 1; }
 static void plat_ai_shot(void) { g_shot = 1; }
+static int g_saved; static unsigned char *g_png; static size_t g_pngn; static char g_key[20];
+static int plat_ai_save(const unsigned char *d, size_t n, const char *name, char *where, size_t cap) { (void)name; free(g_png); g_png = (unsigned char *)malloc(n); memcpy(g_png, d, n); g_pngn = n; snprintf(where, cap, "Pictures"); g_saved++; return 1; }
 static void press_seen(void);
 static void plat_ai_click(int i, int x, int y) { (void)i; (void)x; (void)y; press_seen(); }
 static char g_typed[2000];
 static void plat_ai_type(const char *t) { if (strlen(g_typed) + strlen(t) < sizeof g_typed) strcat(g_typed, t); }
 static int plat_ai_pen(int how, int x, int y) { if (how == PEN_DOWN && rnd(0, 60) == 0) return 0; g_cx = x; g_cy = y; return 1; }
 static void plat_ai_front(int i, const char *n) { (void)i; (void)n; }
-static void plat_ai_key(const char *k) { (void)k; }
+static void plat_ai_key(const char *k) { snprintf(g_key, sizeof g_key, "%s", k); }
 static void plat_ai_talk(Pet *p) { (void)p; }
 static void plat_ai_confirm(const char *plan) { (void)plan; g_yes = 1; }
 static void plat_ai_settings(void) { }
