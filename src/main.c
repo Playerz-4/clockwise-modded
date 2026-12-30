@@ -564,8 +564,8 @@ static void plat_pet_create(Pet *p)
     POINT c = { (LONG)p->px, (LONG)p->py };
     w->dpi = monitor_dpi(MonitorFromPoint(c, MONITOR_DEFAULTTOPRIMARY));
     HDC sdc = GetDC(NULL); w->dc = CreateCompatibleDC(sdc); ReleaseDC(NULL, sdc);
-    w->wnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
-                             L"ClockwiseFamilyPet", CHARS[p->who].name, WS_POPUP, 0, 0, 10, 10, NULL, NULL, g_inst, p);
+    w->wnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | (p->who >= GHOST0 ? WS_EX_TRANSPARENT : 0),
+                             L"ClockwiseFamilyPet", p->who >= GHOST0 ? L"" : CHARS[p->who].name, WS_POPUP, 0, 0, 10, 10, NULL, NULL, g_inst, p);
     w->bub = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT,
                              L"ClockwiseFamilyBubble", L"", WS_POPUP, 0, 0, 10, 10, w->wnd, NULL, g_inst, NULL);
     p->wnd = w->wnd; p->bub = w->bub;
@@ -751,7 +751,10 @@ static BYTE *make_bang(int kind)
     }
     return buf;
 }
-static void plat_evil_sound(int which) { PlaySoundW((LPCWSTR)(which ? EVIL_LASER : EVIL_VOICE), NULL, SND_MEMORY | SND_ASYNC | SND_NODEFAULT); }
+static void plat_evil_sound(int which) { PlaySoundW((LPCWSTR)EVIL_WAV(which), NULL, SND_MEMORY | SND_ASYNC | SND_NODEFAULT); }
+#ifdef CW_MODS
+static void plat_mod_sound(int slot, const unsigned char *wav, size_t n) { static int last = -1; (void)n; if (wav) { last = slot; PlaySoundW((LPCWSTR)wav, NULL, SND_MEMORY | SND_ASYNC | SND_NODEFAULT); } else if (last == slot) { last = -1; PlaySoundW(NULL, NULL, 0); } }
+#endif
 static void plat_shot_sound(int weapon)
 {
     if (g_gun_sound && g_snd[weapon]) PlaySoundW((LPCWSTR)g_snd[weapon], NULL, SND_MEMORY | SND_ASYNC | SND_NODEFAULT);

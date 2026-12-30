@@ -479,6 +479,7 @@ final class Overlay {
         int worstBy = 24;
         for (int i = 0; i < pets.size(); i++) {
             int id = pets.keyAt(i);
+            if (id >= 1000) continue;                       // only a picture in the air
             Touch t = touches.get(id);
             if (t == null) touches.put(id, t = new Touch(id));
             int by = t.want(pets.valueAt(i));

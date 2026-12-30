@@ -13,7 +13,9 @@ static int nwins = 2;
 static int g_cx = 640, g_cy = 300;
 static int g_quit_flag;
 typedef struct { uint32_t *buf; int w, h, x, y, alpha; } Shot;
-static Shot g_img[WHO_COUNT];
+static Shot g_ghost_img[64], g_pet_img[WHO_COUNT];
+static Shot *img_of(int who) { return who >= 1000 ? &g_ghost_img[who - 1000] : &g_pet_img[who]; }
+#define g_img g_pet_img
 static Blood g_blood;
 static uint32_t g_blood_bits[WORK_B * SW];
 static int g_said_frame;
@@ -26,12 +28,12 @@ static int win_rect(Window w, int *x0, int *yt, int *x1, int *yb)
 static void pointer_pos(int *x, int *y) { *x = g_cx; *y = g_cy; }
 static void plat_present(Pet *p, const uint32_t *bits, int W, int H, int x, int y, int alpha)
 {
-    Shot *s = &g_img[p->who];
+    Shot *s = img_of(p->who);
     if (g_pdirty[2] > 0 && s->buf && s->w == W && s->h == H) { for (int r = g_pdirty[1]; r < g_pdirty[3]; r++) memcpy(s->buf + (size_t)r * W + g_pdirty[0], bits + (size_t)r * W + g_pdirty[0], (size_t)(g_pdirty[2] - g_pdirty[0]) * 4); }        /* like Windows: only what changed */
     else {s->buf = (uint32_t *)realloc(s->buf, (size_t)W * H * 4); memcpy(s->buf, bits, (size_t)W * H * 4); }
     s->w = W; s->h = H; s->x = x; s->y = y; s->alpha = alpha;
 }
-static void plat_move(Pet *p, int x, int y) { g_img[p->who].x = x; g_img[p->who].y = y; }
+static void plat_move(Pet *p, int x, int y) { Shot *s = img_of(p->who); s->x = x; s->y = y; s->alpha = p->alpha; }
 static wchar_t g_heard[WHO_COUNT][160];                 /* what each of them said last */
 static void plat_say(Pet *p, const wchar_t *text, int ticks)
 { wcsncpy(g_heard[p->who], text, 159);
@@ -41,7 +43,7 @@ static void plat_say(Pet *p, const wchar_t *text, int ticks)
 static void plat_bubble_place(Pet *p) { (void)p; }
 static void plat_bubble_hide(Pet *p) { (void)p; }
 static void plat_pet_create(Pet *p) { (void)p; }
-static void plat_pet_destroy(Pet *p) { free(g_img[p->who].buf); memset(&g_img[p->who], 0, sizeof(Shot)); }
+static void plat_pet_destroy(Pet *p) { Shot *s = img_of(p->who); free(s->buf); memset(s, 0, sizeof(Shot)); }
 static int mon_w = SW, mon_h = WORK_B;
 static void plat_pet_monitor(Pet *p) { p->work_l = 0; p->work_t = 0; p->work_r = mon_w; p->work_b = mon_h; p->dpi_k = 1; p->mon_l = 0; p->mon_t = 0; p->mon_r = SW; p->mon_b = SH; }
 static Blood *plat_blood(Pet *p, float *ox, float *oy) { (void)p; *ox = 0; *oy = 0; return &g_blood; }
@@ -59,7 +61,11 @@ static int plat_custom_file(int slot, char *path, int cap) { if (!g_dir[0]) retu
 static int plat_custom_file(int slot, char *path, int cap) { (void)slot; (void)path; (void)cap; return 0; }
 #endif
 static void plat_win_nudge(Window w, int dx, int dy, int dw, int dh) { (void)w; (void)dx; (void)dy; (void)dw; (void)dh; }
-static void plat_evil_sound(int which) { (void)which; }
+static int g_sounds[3]; 
+#ifdef CW_MODS
+static int g_mod_played; static void plat_mod_sound(int slot, const unsigned char *wav, size_t n) { (void)slot; g_mod_played += wav && n > 0; }
+#endif
+static void plat_evil_sound(int which) { g_sounds[which]++; }
 static void plat_quit(void) { g_quit_flag = 1; }
 static void refresh_plats(void)
 {
@@ -92,6 +98,7 @@ static void compose(void)
             if (x >= 0 && x < SW && y >= 0) fb[y][x] = y < wins[i].y0 + 30 ? 0xc9ced8 : wins[i].col;
     }
     blend(g_blood_bits, SW, SW, WORK_B, 0, 0, 255);
+    for (int i = 0; i < 64; i++) { Shot *q = &g_ghost_img[i]; if (q->buf) blend(q->buf, q->w, q->w, q->h, q->x, q->y, q->alpha); }
     for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive && g_img[i].buf) blend(g_img[i].buf, g_img[i].w, g_img[i].w, g_img[i].h, g_img[i].x, g_img[i].y, g_img[i].alpha);
     for (int dy = -5; dy <= 5; dy++) for (int dx = -5; dx <= 5; dx++)                /* the cursor */
         if ((dx == 0 || dy == 0) && g_cx + dx >= 0 && g_cx + dx < SW && g_cy + dy >= 0 && g_cy + dy < SH) fb[g_cy + dy][g_cx + dx] = 0xffff40;

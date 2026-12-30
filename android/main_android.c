@@ -67,8 +67,8 @@ static void sound_send(int kind, const unsigned char *wav, int len)
 }
 static void plat_evil_sound(int which)
 {
-    static int up[2];
-    if (!up[which]) { sound_send(GUN_COUNT + which, which ? EVIL_LASER : EVIL_VOICE, which ? (int)sizeof EVIL_LASER : (int)sizeof EVIL_VOICE); up[which] = 1; }
+    static int up[3];
+    if (!up[which]) { sound_send(GUN_COUNT + which, EVIL_WAV(which), (int)EVIL_LEN(which)); up[which] = 1; }
     CALL(m_soundPlay, GUN_COUNT + which);
 }
 
@@ -393,6 +393,9 @@ static void sound_init(void)
         free(buf);
     }
 }
+#ifdef CW_MODS
+static void plat_mod_sound(int slot, const unsigned char *wav, size_t n) { static char up[MOD_SOUNDS]; if (!wav) { up[slot] = 0; return; } if (!up[slot]) { sound_send(GUN_COUNT + 10 + slot, wav, (int)n); up[slot] = 1; } CALL(m_soundPlay, GUN_COUNT + 10 + slot); }
+#endif
 static void plat_shot_sound(int weapon) { if (g_gun_sound && weapon >= 0 && weapon < GUN_COUNT) CALL(m_soundPlay, weapon); }
 
 /* ------------------------------------------------------------------ the right-click menu (built here, shown by the page as HTML) */

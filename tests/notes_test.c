@@ -41,5 +41,8 @@ int main(void)
     was = asked; g_ai.sw |= AI_SEE; strcat(screen_, "E\ttext\tmore\t0\t0\t9\t9\n"); strcpy(reply, "{\"say\":\"\",\"actions\":[],\"done\":true}"); run(300, -1); OK(asked == was + 1);
     /* the user can talk to somebody while one is having a look */
     g_ai.sw |= AI_TALK; g_ai.notes_t = 0; g_ai.notes_seen = 0; for (int f = 0; f < 4000 && g_ai.notes != 1; f++) frame(); OK(g_ai.notes == 1 && !ai_busy()); OK(!ai_request("aisay 0", "hello")); OK(!g_ai.notes && ai_busy());
+    { Pet *v = &g_pets[WHO_VERITY]; if (!v->alive) spawn(WHO_VERITY, NULL); run(20, -1); const wchar_t *hi = L"Hello, I'm Verity, your personal helper friend! Ask me anything; I know everything!";      /* his voice: when he says that, not twice in a row, and not when it is switched off */
+      int n = g_sounds[2]; say(v, hi, 50); say(v, hi, 50); OK(g_sounds[2] == n + 1 && v->b_life >= 4 * TPS - 1); say(v, L"Something.", 50); say(&g_pets[WHO_TREY], hi, 50); OK(g_sounds[2] == n + 1);
+      run(20, -1); n = g_sounds[2]; handle_cmd(NULL, IDM_VOICE); say(v, hi, 50); OK(!g_voice && g_sounds[2] == n); handle_cmd(NULL, IDM_VOICE); OK(g_voice); }
     printf("notes: %d looks, asked %d times, %d bad\n", looks, asked, bad); return bad != 0;
 }

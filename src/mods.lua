@@ -70,6 +70,7 @@ Pet.act = M(function(p, a)
   need(a, "table", "the performance"); local id = idof(p)
   if not C.act(id, "perform") then return false end
   acts[id] = { a = a, t = 0 }
+  if a.wrap then C.set(id, "wrap", true) end if a.steady then C.set(id, "steady", true) end
   if a.say then C.say(id, tostring(a.say), a.say_seconds or 3) end
   if a.start then a.start(p) end
   return true
@@ -104,6 +105,11 @@ function g.sprite(s, x, y, size)
   if type(s) ~= "table" or type(rawget(s, 1)) ~= "string" then error("g.sprite wants a sprite made with cw.sprite", 2) end
   size = size or 2
   for i = 1, #s do C.pixels(x, y + (#s - i) * size, s[i], s.pal, size) end
+end
+function g.bar(x, y, w, part, c, h)                               -- a health bar: part is 0 (empty) to 1 (full)
+  h = h or 7; part = part < 0 and 0 or part > 1 and 1 or part
+  C.draw(3, x - w / 2, y, w, h, 0, 0x30303a)
+  if part > 0 then C.draw(4, x - w / 2, y, w * part, h, 0, color(c or (part > 0.5 and "#54d06a" or part > 0.25 and "yellow" or "red"))) end
 end
 -- pictures: PNG files of the mod
 local images = setmetatable({}, { __mode = "k" })                -- what cw.image gave out: a mod cannot make one up
@@ -154,7 +160,7 @@ function cw.sprite(text, colors)
 end
 
 ---------------------------------------------------------------- what happens
-local EVENTS = {}; for _, n in ipairs { "tick", "second", "minute", "spawn", "leave", "state", "grab", "drop", "thrown", "land", "window", "die", "revive", "click", "rub", "say", "talk", "option", "stop" } do EVENTS[n] = {} end
+local EVENTS = {}; for _, n in ipairs { "tick", "second", "minute", "spawn", "leave", "state", "grab", "drop", "thrown", "land", "window", "die", "revive", "click", "rub", "say", "talk", "option", "stop", "hurt", "knocked_out" } do EVENTS[n] = {} end
 function cw.on(name, f)
   if not EVENTS[name] then error('there is no event "' .. tostring(name) .. '"', 2) end
   need(f, "function", "what to do")
@@ -182,6 +188,7 @@ function cw.time() return now end
 function cw.clock() local y, mo, d, h, mi, s, w = C.clock(); return { year = y, month = mo, day = d, hour = h, minute = mi, second = s, weekday = w } end
 
 local sec, min, last = 0, 0, ""
+local things_tick
 function H.tick(dt)
   now = now + dt
   if #later > 0 then local l = later; later = {}; for i = 1, #l do l[i]() end end
@@ -194,9 +201,123 @@ function H.tick(dt)
     end
   end
   fire("tick", dt)
+  things_tick(dt)
   if now >= sec then sec = now + 1; fire("second") end
   if now >= min then if min > 0 then fire("minute") end min = now + 60 end
 end
+
+---------------------------------------------------------------- things of their own: bullets, balls, clouds, whatever
+local things = {}
+local Thing = {}
+Thing.__index = Thing
+function Thing:remove() if self.id then C.thing(self.id) self.id = nil if self.gone then self:gone() end end end
+function Thing:push(vx, vy) self.vx, self.vy = self.vx + (vx or 0), self.vy + (vy or 0) end
+function Thing:draw_again() self.fresh = true end
+-- o: x, y (on the screen), vx, vy (a second), gravity, bounce, spin, life, reach, image or draw, step, hit, land, gone, wall
+cw.thing = function(o)
+  need(o, "table", "the thing")
+  if C.busy() and not rawget(o, "_ready") then local t = setmetatable(o, Thing); o._ready = true; later[#later + 1] = function() cw.thing(o) end return t end
+  local s = tonumber(o.size) or C.size()
+  o.vx, o.vy, o.angle, o.t, o.size = o.vx or 0, o.vy or 0, o.angle or 0, 0, s
+  need(o.x, "number", "x of the thing") need(o.y, "number", "y of the thing")
+  o.id = C.thing(o.reach or 40, s); if not o.id then return nil end
+  o.fresh = true; things[#things + 1] = setmetatable(o, Thing); return o
+end
+local function near(o, p) return C.get(p, "x"), C.get(p, "y") - 55 * o.size end          -- the middle of a pet
+function things_tick(dt)
+  if #things == 0 then return end
+  local l, t, r, b = C.screen()
+  for i = #things, 1, -1 do
+    local o = things[i]
+    if o.id then
+      o.t = o.t + dt
+      if o.gravity then o.vy = o.vy + 2600 * o.size * (o.gravity == true and 1 or o.gravity) * dt end
+      local ox, oy = o.x, o.y
+      o.x, o.y, o.angle = o.x + o.vx * dt, o.y + o.vy * dt, o.angle + (o.spin or 0) * dt
+      if o.step and o:step(o.t, dt) == false then o:remove() end
+      local rad = (o.radius or 8) * o.size
+      if o.id and o.y + rad > b and o.vy > 0 and (o.bounce or o.land) then
+        o.y = b - rad
+        if o.land and o:land() == false then o:remove() elseif o.bounce then o.vy, o.vx = -o.vy * o.bounce, o.vx * 0.86 if o.vy > -90 * o.size then o.vy = 0 end end
+      end
+      if o.id and o.bounce and (o.x < l + rad or o.x > r - rad) then o.vx = -o.vx * o.bounce o.x = o.x < l + rad and l + rad or r - rad end
+      if o.id and o.hit then
+        for _, id in ipairs(C.list(true)) do
+          local p = objects[id]
+          if p ~= o.from then
+            local px, py = near(o, id); local dx, dy = o.x - ox, o.y - oy; local k = dx * dx + dy * dy     -- the way it came, so nothing fast flies through
+            k = k > 0 and ((px - ox) * dx + (py - oy) * dy) / k or 0; k = k < 0 and 0 or k > 1 and 1 or k
+            local ax, ay = (ox + dx * k - px) / (30 * o.size + rad), (oy + dy * k - py) / (55 * o.size + rad)
+            if ax * ax + ay * ay < 1 then if o:hit(p) ~= true then o:remove() end break end
+          end
+        end
+      end
+      if o.id and (o.t >= (o.life or 10) or not o.stays and (o.x < l - 600 or o.x > r + 600 or o.y > b + 600 or o.y < t - 3000)) then o:remove() end
+    end
+    if not o.id then table.remove(things, i)
+    else
+      local painter
+      if o.draw then painter = function() o.draw(g, o.t, o) end
+      elseif o.image and (o.fresh or o.spin or o.frames_a_second or o.angle ~= o.shown) then
+        painter = function() g.image(o.image, 0, 0, { width = o.width, height = o.height or not o.width and 40 or nil, angle = o.angle, flip = o.flip, frame = o.frames_a_second and floor(o.t * o.frames_a_second) or o.frame }) end
+      end
+      o.fresh, o.shown = false, o.angle
+      C.thing(o.id, o.x, o.y, 1, o.alpha or 1, painter)
+    end
+  end
+end
+-- sparks, smoke, confetti: many little dots in one window
+function cw.burst(x, y, o)
+  o = o or {}; local n, dots, life = o.count or 14, {}, o.life or 0.8
+  if n > 60 then n = 60 end
+  local cs = type(o.colors) == "table" and o.colors or { o.color or "yellow" }
+  for i = 1, n do local w, v = (o.angle and (math.random() - 0.5) * (o.spread or 60) + o.angle or math.random() * 360) * 0.0174533, (0.35 + 0.65 * math.random()) * (o.speed or 160)
+    dots[i] = { math.cos(w) * v, math.sin(w) * v, (o.dot or 4) * (0.6 + math.random() * 0.8), color(cs[i % #cs + 1]), 0.6 + math.random() * 0.4 } end
+  local fall = (o.gravity or 0) * 600
+  return cw.thing{ x = x, y = y, vx = o.vx, vy = o.vy, life = life, reach = math.min(320, (o.speed or 160) * life + 20), stays = true, draw = function(_, t)
+    for i = 1, n do local d = dots[i]; local k = t / (life * d[5]); if k < 1 then local e = life * d[5] * (1 - (1 - k) * (1 - k)) * 0.6; C.draw(2, d[1] * e, d[2] * e - fall * t * t / 2, d[1] * e, d[2] * e - fall * t * t / 2, d[3] * (1 - k * k), d[4]) end end
+  end }
+end
+-- boom: fire, smoke, a flash, and everybody close by is thrown
+function cw.explode(x, y, o)
+  o = o or {}; local size, power, puffs = o.size or 100, o.power or 1, {}
+  for i = 1, 16 do local w, v = math.random() * 6.283, math.random(); puffs[i] = { math.cos(w) * v, math.sin(w) * v, 0.5 + math.random() * 0.5, math.random() * 0.25 } end
+  cw.thing{ x = x, y = y, life = 1.1, reach = math.min(320, size * 1.7), stays = true, draw = function(_, t)
+    for i = 1, 16 do local p = puffs[i]; local k = (t - p[4]) / 0.85
+      if k > 0 and k < 1 then local far = size * (0.35 + 0.75 * k); local c = k < 0.16 and 0xfff6c0 or k < 0.34 and 0xffc040 or k < 0.55 and 0xf07020 or 0x4a4650
+        C.draw(2, p[1] * far, p[2] * far + size * 0.4 * k * k, p[1] * far, p[2] * far + size * 0.4 * k * k, size * 0.42 * p[3] * (k < 0.3 and 0.4 + 2 * k or 1.43 * (1 - k)), c) end end
+    if t < 0.1 then C.draw(2, 0, 0, 0, 0, size * 0.8, 0xffffff) end
+  end }
+  if o.sound ~= false then C.sound(type(o.sound) == "string" and o.sound or "shotgun") end
+  if power > 0 then
+    local s = C.size(); local far = size * 2.2 * s
+    for _, id in ipairs(C.list(true)) do local p = objects[id]
+      if p ~= o.except then local px, py = C.get(id, "x"), C.get(id, "y") - 55 * s; local dx, dy = px - x, py - y; local d = (dx * dx + dy * dy) ^ 0.5
+        if d < far then local k = (1 - d / far) * 0.7 + 0.3; local side = dx == 0 and (math.random(2) == 1 and 1 or -1) or dx > 0 and 1 or -1
+          if o.damage then p:hurt(o.damage * k) end
+          C.act(id, "throw", side * 1500 * power * k, 1700 * power * k) end end
+    end
+  end
+end
+cw.explode = M(cw.explode)
+function cw.sound(name) return C.sound(need(name, "string", "the sound")) end
+
+-- health: only there once a mod hurts somebody. Everybody has 100
+local health, bars = {}, {}
+local function show_bar(p)
+  local id = p.id; if bars[id] and bars[id].id then bars[id].t = 0 return end
+  bars[id] = cw.thing{ x = p.x, y = p.y, life = 2.5, reach = 34, stays = true, step = function(o) if not p.out then return false end o.x, o.y = p.head_x, p.head_y - 48 * o.size end,
+    draw = function(q) q.bar(0, -3, 54, (health[id] or 100) / 100) end }
+end
+Pet.hurt = M(function(p, n)
+  local id = idof(p); if not p.out or p.dead then return 0 end
+  local h = (health[id] or 100) - need(n, "number", "how much"); h = h < 0 and 0 or h > 100 and 100 or h; health[id] = h; show_bar(p)
+  if n > 0 then fire("hurt", p, n) end
+  if h == 0 then health[id] = nil; C.act(id, "ragdoll"); fire("knocked_out", p) end
+  return h
+end)
+Pet.heal = function(p, n) return p:hurt(-(n or 100)) end
+Pet.health = function(p) return health[idof(p)] or 100 end
 
 ---------------------------------------------------------------- the world
 function cw.pet(name) if type(name) == "table" then return name end local id = C.who(need(name, "string", "the name")); return id and objects[id] or nil end

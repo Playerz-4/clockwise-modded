@@ -177,6 +177,9 @@ p:act{
 `p.x`, `p.lift`, `p.angle` and `p.hidden` can only be set in there. With a `p.lift` of more than 40 the pet is flying: nobody on the floor
 can bump into it or call it to a game, `p.x` may go past the edges of the screen (up to 500), and `p.lift` can be up to 2400. `p:stop()` ends it.
 
+Two switches for daring ones, both for `p:act{ ... }`: `steady = true`, and nobody knocks the pet over in the middle of it; `wrap = true`, and a pet
+that flies over the edge of the screen is seen on both sides at once while it crosses. Move it by `cw.screen().width` when its middle is over the edge.
+
 **Poses:** stand walk run sit sleep wave fall leap clap cheer balance jacks point dab flex kick punch shrug guitar march stretch disco
 sneeze shiver pull swing hold sip broom bop think conga.
 
@@ -188,6 +191,7 @@ sneeze shiver pull swing hold sip broom bop think conga.
 | `g.line(x1, y1, x2, y2, color, width)` `g.disc(x, y, radius, color)` `g.box(x, y, w, h, color)` | with the dark outline the pets have |
 | `g.ink(...)` `g.dot(...)` `g.fill(...)` | the same three without it |
 | `g.text(x, y, "TEXT", size, color)` | small capital letters and digits |
+| `g.bar(x, y, width, part)` | a health bar, `part` from 0 (empty) to 1 (full). A colour and a height may follow |
 | `g.sprite(picture, x, y, size)` | pixel art |
 | `g.image(image, x, y, height)` | one of your [pictures](#pictures), with its middle at x, y |
 
@@ -222,6 +226,34 @@ worn:remove()
 `frame` counts from 0 and starts over at the end. An `image` has `.width`, `.height` and `.frames`. For `pet:carry` there is `at`
 (`"body"`: between the feet, `"head"` or `"hand"`) with `x` and `y` from there, and everything `g.image` knows. A pet can carry 6
 pictures; `pet:carry` returns nil if there are more. They are not shown while the pet tumbles about. 64 pictures per mod.
+
+## Things that fly around by themselves
+
+`cw.thing{ ... }` puts something on the screen that belongs to nobody: a ball, a bullet, a cloud. Up to 48 for all mods together. Only `x`, `y` and
+`image` or `draw` are needed:
+
+```lua
+local p = cw.pet("Trey")
+cw.thing{
+  x = p.x, y = p.head_y,          -- where on the screen
+  vx = 1200 * p.facing, vy = 0,   -- how fast, a second. There is also spin (degrees a second), gravity (true or a number) and bounce (0 to 1)
+  life = 4,                       -- seconds
+  radius = 6, reach = 20,         -- how big it is for hitting, how far it is drawn at most (up to 320)
+  from = p,                       -- goes through this pet
+  draw = function(g, t) g.dot(0, 0, 6, "yellow") end,     -- 0, 0 is its middle. Or image = cw.image("ball.png"), height = 30
+  hit = function(it, pet) pet:hurt(20) end,               -- it touches a pet. Return true to fly on
+}
+```
+
+`step = function(it, t, dt)` runs many times a second (return `false`: gone), `land` when it touches the floor, `gone` at the end. `it.x`, `it.vx`, `it.angle`,
+`it.alpha` and the others can be changed at any time; `it:push(vx, vy)` and `it:remove()` do what they say.
+
+| | |
+|---|---|
+| `cw.explode(x, y, {size = 100, power = 1, damage = 40})` | boom: whoever is close is thrown. `except = pet` spares one, `sound = false` is a quiet one |
+| `cw.burst(x, y, {count = 20, speed = 200, life = 1, colors = {"red", "gold"}, gravity = 1})` | sparks, smoke, confetti. `angle` and `spread` for one direction |
+| `cw.sound("pistol")` | also `"machine gun"` `"shotgun"` `"knife"` `"laser"`, or a `.wav` file of your mod. Quiet when the user switched the gunshot sound off |
+| `p:hurt(20)` `p:heal(20)` `p:health()` | everybody has 100. A bar shows it for a moment; at 0 they fall over and start again. `cw.on("hurt", ...)` gets the pet and how much, `cw.on("knocked_out", ...)` the pet |
 
 ## Menu, settings, remembering
 
@@ -262,7 +294,7 @@ Now "can you juggle?" works. **Pets can do things** has to be on in Pet AI. Up t
 | `cw.gravity(1)` `cw.bounce(1)` `cw.speed(1)` | gravity 0 to 5, bounce 0 to 2.4, speed 0.05 to 1. Without a number: what it is. `cw.gravity(false)` gives it back to the user |
 | `cw.notify("title", "text")` | a notification, one a minute at most (not on Android) |
 | `cw.log(...)` or `print(...)` | a line in the mod's log |
-| `cw.version` `cw.api` | of Clockwise; `cw.api` is 3 (pictures came with 2, flying with 3) |
+| `cw.version` `cw.api` | of Clockwise; `cw.api` is 3 (pictures came with 2; flying, things, explosions, sounds and health with 3) |
 
 From Lua itself there are `string`, `table`, `math`, `utf8`, `coroutine`, `pcall`, `load` for text, and so on, but no `io` or `os`.
 

@@ -44,8 +44,8 @@ EM_JS(void, js_rope, (int id, const int *xy, int n), { if (id >= 0) Module.cw.ro
 static void plat_rope(int id, const int *xy, int n) { if (id >= WHO_COUNT) id += 1000 - WHO_COUNT; js_rope(id, xy, n); }
 static void plat_evil_sound(int which)
 {
-    static int up[2];
-    if (!up[which]) { js_sound_load(GUN_COUNT + which, which ? EVIL_LASER : EVIL_VOICE, which ? (int)sizeof EVIL_LASER : (int)sizeof EVIL_VOICE); up[which] = 1; }
+    static int up[3];
+    if (!up[which]) { js_sound_load(GUN_COUNT + which, EVIL_WAV(which), (int)EVIL_LEN(which)); up[which] = 1; }
     js_sound_play(GUN_COUNT + which);
 }
 

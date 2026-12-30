@@ -462,7 +462,7 @@ static void plat_present(Pet *p, const uint32_t *bits, int W, int H, int x, int 
         XMoveResizeWindow(dpy, w->wnd, x, y, (unsigned)w->cw, (unsigned)w->ch);
     } else if (x != w->x || y != w->y) XMoveWindow(dpy, w->wnd, x, y);
     w->w = W; w->h = H; w->x = x; w->y = y;
-    set_shape(w->wnd, w->bits, W, H, 0);
+    set_shape(w->wnd, w->bits, W, H, p->who >= GHOST0);
     set_opacity(w->wnd, &w->opa, alpha);
     if (!w->mapped) { raise_win(w->wnd); w->mapped = 1; }      /* first: drawing on a window that is not shown is lost */
     put_bits(w->wnd, w->bits, W, H, 0, 0, W, H);
@@ -965,7 +965,7 @@ static void plat_evil_sound(int which)
     snprintf(path, sizeof path, "%s/clockwise-%ld-evil%d.wav", (rt && *rt) ? rt : "/tmp", (long)getuid(), which);
     if (access(path, R_OK) != 0) {
         FILE *f = fopen(path, "wb"); if (!f) return;
-        fwrite(which ? EVIL_LASER : EVIL_VOICE, 1, which ? sizeof EVIL_LASER : sizeof EVIL_VOICE, f); fclose(f);
+        fwrite(EVIL_WAV(which), 1, EVIL_LEN(which), f); fclose(f);
     }
     if (fork() != 0) return;
     int nul = open("/dev/null", O_WRONLY);
@@ -975,6 +975,20 @@ static void plat_evil_sound(int which)
     execlp("aplay", "aplay", "-q", path, (char *)NULL);
     _exit(0);
 }
+#ifdef CW_MODS
+static void plat_mod_sound(int slot, const unsigned char *wav, size_t n)
+{
+    static char up[MOD_SOUNDS]; char path[256]; const char *rt = getenv("XDG_RUNTIME_DIR");
+    snprintf(path, sizeof path, "%s/clockwise-%ld-mod%d.wav", (rt && *rt) ? rt : "/tmp", (long)getuid(), slot);
+    if (!wav) { if (up[slot]) unlink(path); up[slot] = 0; return; }
+    if (!up[slot]) { unlink(path); int fd = open(path, O_WRONLY | O_CREAT | O_EXCL, 0600); if (fd < 0) return; FILE *f = fdopen(fd, "wb"); if (!f) { close(fd); return; } fwrite(wav, 1, n, f); fclose(f); up[slot] = 1; }
+    if (fork() != 0) return;
+    int nul = open("/dev/null", O_WRONLY);
+    if (nul >= 0) { dup2(nul, 1); dup2(nul, 2); }
+    execlp("paplay", "paplay", path, (char *)NULL); execlp("pw-play", "pw-play", path, (char *)NULL); execlp("aplay", "aplay", "-q", path, (char *)NULL);
+    _exit(0);
+}
+#endif
 static void plat_shot_sound(int weapon)
 {
     static unsigned last;

@@ -35,6 +35,7 @@ extern "C" {
 #include "lines.h"
 #include "middle.h"
 #include "evil_data.h"     /* the Evil Gotham hat: tools/evil_render.m */
+#include "voice_data.h"
 #define IDM_EVIL 900
 #define FX_BEAMS 2
 #define FX_IDS (FX_BEAMS + 12)
@@ -116,7 +117,7 @@ enum { IDM_SAY = 100, IDM_WAVE, IDM_SIT, IDM_FOLLOW, IDM_HEAD, IDM_TINY, IDM_MED
        IDM_BYE_ONE, IDM_BYE_ALL, IDM_JUMP, IDM_HANG, IDM_EDGE, IDM_ACC_CLEAR, IDM_CUSTOM_LOAD, IDM_CUSTOM_DEL,
        IDM_GUN, IDM_GUNSND, IDM_CLEAN, IDM_REVIVE, IDM_PATCH, IDM_REVIVE_ALL, IDM_CGRAB,
        IDM_BRING = 200, IDM_SET = 300, IDM_ACC = 500, IDM_CSLOT = 600, IDM_CSIZE = 610, IDM_WEAPON = 620, IDM_BYE_OTHERS = 701, IDM_MAKE_DEFAULT = 702, IDM_DISCORD = 703, IDM_STUDIO = 704, IDM_QUIT = 705,   /* 704: the front ends open the settings window */
-       IDM_TALKTO = 710, IDM_AISTOP = 711, 
+       IDM_TALKTO = 710, IDM_AISTOP = 711, IDM_VOICE = 712, 
        /* these have one or more for everybody, so they are kept far apart */
        IDM_ACT = 2000 /* + who * 4 + kind */, IDM_WITH = 2500 /* + who */, IDM_WITH_N = 2600 /* + 2,3,4, or 0 for a lot */, IDM_MOD = 2700 /* + a menu line of a mod */ };     /* (700 is the front ends' "bring all") */
 #define IDM_ROPE 2400            /* + who: tie / untie that friend to the cursor */
@@ -431,7 +432,7 @@ extern "C"
 #endif
 const unsigned char *cw_blob(int i, unsigned long *len);   /* a character's compressed pixels: art_blobs.c, or main.c's resources */
 static unsigned g_frame;
-static int g_gun, g_weapon, g_gun_sound = 1;
+static int g_gun, g_weapon, g_gun_sound = 1, g_voice = 1;
 
 static int alive_count(void) { int n = 0; for (int i = 0; i < WHO_COUNT; i++) n += g_pets[i].alive; return n; }
 #define CW_PADX 40                              /* extra room round every picture, grid units */
@@ -478,6 +479,7 @@ static void cg_swing(Pet *p);
 #endif
 static int g_pdirty[4];                              /* plat_present: only this part changed (left, top, right, bottom; right 0: all of it) */
 static void plat_present(Pet *p, const uint32_t *bits, int W, int H, int x, int y, int alpha);   /* premultiplied BGRA */
+#define GHOST0 1000          /* a "pet" with who from here on is only a picture in the air (mods.h): clicks go through it */
 static void plat_move(Pet *p, int x, int y);                            /* same picture, new place */
 static void plat_say(Pet *p, const wchar_t *text, int ticks);           /* show a speech bubble */
 static void plat_bubble_place(Pet *p);
@@ -516,6 +518,9 @@ static void say(Pet *p, const wchar_t *text, int ticks)
 #ifdef SAY_HOOK
     SAY_HOOK(text)
 #endif
+    if (p->who == WHO_VERITY && g_voice && wcsstr(text, L"I'm Verity, your personal helper friend")) {       /* out loud, but not twice in a row */
+        static unsigned last; if (!last || g_tick - last > 15 * TPS) { last = g_tick + 1; if (ticks < 4 * TPS) ticks = (int)(4 * TPS); plat_evil_sound(2); }
+    }
     plat_say(p, text, ticks);
 }
 static void bubble_tick(Pet *p) { if (p->b_life > 0 && --p->b_life == 0) plat_bubble_hide(p); }
@@ -709,6 +714,8 @@ static const uint32_t *dressed(Pet *p, int fi, int fr)
 /* what he is doing draws its props round him, and they can reach far past his own picture (a ball thrown high): then the
  * canvas gets bigger. It never gets smaller before the action is over, so his window is not resized all the time. */
 static int g_out[4];                                /* how far the last drawing went past the canvas, in pixels */
+static int soaring(const Pet *p);
+static Pet *g_twin_want; static const uint32_t *g_twin_bits;      /* mods.h: the other half of somebody who goes out on one side and comes in on the other */
 static void out_of(int x, int y, int w, int h)
 {
     if (-x > g_out[0]) g_out[0] = -x;
@@ -740,7 +747,7 @@ static const uint32_t *widened(Pet *p, int fi, int fr, const uint32_t *src)
         if (p->uq) uq_draw(p, p->wide, fr);
         if (why >> 12) mod_worn_on(p, p->wide, fr);
         if (go || (p->uq && !pads_all(p))) break;
-        for (int i = 0; i < 3; i++) if (g_out[i] > 0 && p->pad[i] < cap) {      /* (not downwards: what falls through the floor is gone) */
+        for (int i = 0; i < (soaring(p) ? 4 : 3); i++) if (g_out[i] > 0 && p->pad[i] < cap) {      /* (not downwards: what falls through the floor is gone) */
             int to = (p->pad[i] + g_out[i] + step - 1) / step * step;
             p->pad[i] = to > cap ? cap : to; more = 1;
         }
@@ -1635,12 +1642,18 @@ static void present(Pet *p)
             }
         }
     }
-    plat_present(p, out, W, H, wx, wy, p->alpha);
+    plat_present(p, out, W, H, wx, wy, p->alpha); if (g_twin_want == p) g_twin_bits = out;
     p->pv_valid = 1; p->pv_x = wx; p->pv_y = wy; p->pv_w = W; p->pv_h = H;
     p->shown_frame = p->frame; p->shown_face = fi; p->shown_angle_q = aq; p->shown_alpha = p->alpha; p->shown_gen = p->gen;
     plat_bubble_place(p);
 }
 
+#ifdef CW_MODS
+static void twin_present(Pet *p);
+#define TWIN_PRESENT(p) twin_present(p)
+#else
+#define TWIN_PRESENT(p) present(p)
+#endif
 static int any_dead(void);
 static void bleed_tick(Pet *p);
 static void body_box(Pet *p, double *mnx, double *mny, double *mxx, double *mxy);
@@ -1973,7 +1986,7 @@ static void attach_plat(Pet *p, Window w, int bot)
 
 static int seg_contains(Plat *q, double x) { return q && x >= q->x0 - 2 && x <= q->x1 + 2; }
 
-static int soaring(const Pet *p);
+static int steady(const Pet *p);
 static void pet_knock(Pet *v, double vx, double vy, Window keep);
 static void slime_threat(Pet *k); static const wchar_t *slime_line(void); static int aaden_did_it(Pet *k);
 /* Every frame while he stands on a window: ride its motion with real contact physics.
@@ -3893,7 +3906,7 @@ static double pc_solve(RBody *A, int am, RBody *B, int bm, double px, double py,
 }
 static void pet_knock(Pet *v, double vx, double vy, Window keep)
 {
-    if (v->st == ST_BYE || v->dragging || soaring(v)) return;
+    if (v->st == ST_BYE || v->dragging || soaring(v) || steady(v)) return;
     if (v->rb_on) {                                   /* already flying: just make sure he is limp */
         if (v->st == ST_FALL && !v->limbs) { set_state(v, ST_RAGDOLL, 0); limbs_begin(v); }
         return;
@@ -4387,6 +4400,7 @@ static void handle_cmd(Pet *p, int cmd)
         for (int i = 0; i < WHO_COUNT; i++) begin_bye(&g_pets[i]);
         return;
     case IDM_GUN: set_gun(!g_gun); return;
+    case IDM_VOICE: g_voice = !g_voice; ini_put(L"General", L"verityvoice", g_voice); if (g_voice) plat_evil_sound(2); return;
     case IDM_GUNSND: g_gun_sound = !g_gun_sound; ini_put(L"Gun", L"sound", g_gun_sound); return;
 #ifdef CW_CURSOR_GRAB
     case IDM_CGRAB: g_cgrab = !g_cgrab; ini_put(L"General", L"cursor_grab", g_cgrab); return;
@@ -4551,6 +4565,7 @@ static void core_init(void)
     g_size = sz == 1 ? SIZE_MEDIUM : sz == 2 ? SIZE_BIG : SIZE_TINY;
     g_weapon = ini_get(L"Gun", L"weapon", GUN_PISTOL);
     if (g_weapon < 0 || g_weapon >= GUN_COUNT) g_weapon = GUN_PISTOL;
+    g_voice = ini_get(L"General", L"verityvoice", 1) != 0;
     g_gun_sound = ini_get(L"Gun", L"sound", 1) != 0;
     g_discord_on = ini_get(L"General", L"discord", 1) != 0;
 #ifdef CW_CURSOR_GRAB
@@ -4657,7 +4672,7 @@ static void core_frame(int legacy, int refreshed)
 #ifndef CW_DRAW_NOW
 #define CW_DRAW_NOW 1                                   /* a front-end may skip drawing on frames nobody will see */
 #endif
-        if (CW_DRAW_NOW) present(p);
+        if (CW_DRAW_NOW) TWIN_PRESENT(p);
         if (legacy) bubble_tick(p);
     }
 #ifdef CW_ROPE

@@ -790,10 +790,19 @@ static NSData *make_bang(int kind)
 }
 static void plat_evil_sound(int which)
 {
-    static NSSound *s[2];
-    if (!s[which]) s[which] = [[NSSound alloc] initWithData:which ? [NSData dataWithBytes:EVIL_LASER length:sizeof EVIL_LASER] : [NSData dataWithBytes:EVIL_VOICE length:sizeof EVIL_VOICE]];
+    static NSSound *s[3];
+    if (!s[which]) s[which] = [[NSSound alloc] initWithData:[NSData dataWithBytes:EVIL_WAV(which) length:EVIL_LEN(which)]];
     [s[which] stop]; [s[which] play];
 }
+#ifdef CW_MODS
+static void plat_mod_sound(int slot, const unsigned char *wav, size_t n)
+{
+    static NSSound *s[MOD_SOUNDS];
+    [s[slot] stop]; if (!wav) { s[slot] = nil; return; }
+    if (!s[slot]) s[slot] = [[NSSound alloc] initWithData:[NSData dataWithBytes:wav length:n]];
+    [s[slot] play];
+}
+#endif
 static void plat_shot_sound(int weapon)
 {
     if (!g_gun_sound || !g_snd[weapon]) return;

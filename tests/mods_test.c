@@ -157,6 +157,19 @@ int main(int c, char **v)
         put("readme", NULL); frame();
     }
     free(rd); OK(blocks >= 7);
+    { /* things in the air, health, the other half at the edge */
+        int boom = g_mod_played; ready(WHO_TREY); ready(WHO_KAI); int ghosts = 0, twins = 0;
+        put("air", "local t,k=cw.pet('trey'),cw.pet('kai') cw.store.hit=0 cw.on('hurt',function() cw.store.hit=cw.store.hit+1 end) cw.on('knocked_out',function() cw.store.out=true end)"
+            "local s=cw.screen() for i=1,60 do cw.thing{x=s.left+100+i*9,y=s.top+50,gravity=1,bounce=0.7,spin=90,life=2,draw=function(g) g.disc(0,0,8,'red') g.bar(0,0,30,i/60) end} end "
+            "cw.after(2.2,function() cw.thing{x=k.x-300,y=k.y-55*k.size,vx=9000,vy=0,life=1,draw=function(g) g.dot(0,0,5,'gold') end,hit=function(it,p) p:hurt(30) end} cw.burst(k.x,k.y,{gravity=1}) end)"
+            "cw.after(3,function() cw.explode(k.x+30,k.y,{damage=200}) cw.sound('laser') end)");
+        for (int f = 0; f < 5 / FRAME_DT; f++) { frame(); int n = 0; for (int i = 0; i < MOD_THINGS; i++) n += g_thing[i].m != NULL; if (n > ghosts) ghosts = n; }
+        Mod *m = get("air"); OK(m && !m->err[0]); if (m && m->err[0]) printf("%s\n", m->err); OK(ghosts > 40 && ghosts <= MOD_THINGS);
+        put("air2", "local s=cw.store cw.log('x')"); frame(); if (m && mod_begin(m, "save")) mod_run(m, 0, 0, MOD_FUEL); char p[640]; size_t n; char *x = mod_data(m, p, sizeof p) ? mod_read(p, &n) : NULL; OK(x && strstr(x, "[\"hit\"]=") && !strstr(x, "[\"hit\"]=0") && strstr(x, "\"out\"")); free(x);
+        put("air", NULL); put("air2", NULL); frame(); for (int i = 0; i < MOD_THINGS; i++) OK(!g_thing[i].m); (void)boom;
+        ready(WHO_TREY); put("wrap", "local t=cw.pet('trey') local x=t.x cw.on('tick',function() if not t.busy then t:act{seconds=20,wrap=true,steady=true,step=function(p) local s=cw.screen() x=x+30 if x>s.right then x=x-s.width end p.x=x p.lift=300 p.angle=x end} end end)");
+        for (int f = 0; f < 8 / FRAME_DT; f++) { frame(); for (int i = 0; i < 4; i++) twins += g_twin[i].who == WHO_TREY + 1; } OK(twins > 10); OK(get("wrap") && !get("wrap")->err[0]);
+        put("wrap", NULL); frame(); frame(); for (int i = 0; i < 4; i++) OK(!g_twin[i].who); }
     { put("readme", "local p=cw.pet('trey') cw.log('HIGH', p.height/p.size)"); for (int i = 0; i < 80; i++) frame(); put("readme", NULL); }
     hostile("this is not lua", "syntax error");
     hostile("cw.on('tick', function() error('oops') end)", "oops");

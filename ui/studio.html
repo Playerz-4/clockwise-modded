@@ -572,6 +572,7 @@ function pageGeneral() {
       setting('Size', seg(['Tiny', 'Medium', 'Big'], S.size, i => cmd([I.tiny, I.medium, I.big][i]))),
       I.cgrab !== undefined && sw('Friends may grab the cursor', S.cgrab, () => cmd(I.cgrab)),
       sw('Friends may move windows', S.winmove, () => cmd(I.winmove)),
+      sw('Verity says hello out loud', S.voice, () => cmd(I.voice)),
       S.discord >= 0 && sw('Show on Discord', S.discord, () => cmd(I.discord)),
       !embedded && !window.cwAndroid && sw('Open this window when Clockwise starts', S.launch, () => send('launch')),
       S.tilt !== undefined && sw('Gravity follows this device', S.tilt, () => send('tilt')),
