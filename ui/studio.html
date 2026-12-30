@@ -353,7 +353,7 @@ const AI_SW = [
   [16, 'No approval mode', 'They click and type right away, without showing you the list first. They can get things wrong, so watch them. Stop is in their menu.'],
   [1024, 'Show off', 'Backflips, grapples, wall kicks, cannonballs... a different way to every button. Off: they just jump there.'],
   [128, 'Stack up for high buttons', 'If a button is too high, friends climb on each other.'],
-  [256, 'Tricks when asked', 'Wave, hug, parkour around the screen, their special move, in any order you like.'],
+  [256, 'Tricks when asked', 'Wave, hug, parkour around the screen, their special move, in any order you like. With looking at the screen on: ask one to watch a video with you, and up to five of them sit down on a sofa.'],
   [64, 'Memory', 'Each of them keeps a notebook of their own and sees the last 200 things you two said. Off: nothing is written down or looked at.'],
   [4096, 'Pets look at your screen on their own', "Now and then a random pet looks at your screen and says or does something about it. They look for their names, and tell a friend whose name they find. If you typed something for them, like \"trey open the calculator\", they do it, but always ask once first, because it could be somebody else's words. What is in the window in front goes to the API address, and a picture of the screen too if \"Pets can look at the screen\" is on. \"Turn everything on\" leaves this one alone."]];
 /* a web page cannot see or press anything outside of it: those switches are only in the app */
@@ -397,6 +397,7 @@ function pageAI() {
     head('Pet AI'),
     el('div', { className: 'card aihead' }, el('i', { id: 'ai-dot' }), el('div', {}, el('b', { id: 'ai-stand' }), el('span', { className: 'dim', id: 'ai-count' })), el('button', { id: 'ai-how', onclick: () => tutorial(1) }, 'How to get a key')),
     el('button', { id: 'ai-free', className: 'free', onclick: () => tutorial(1) }, el('span', {}, el('b', {}, 'Need a free API?'), el('small', {}, 'A short guide with pictures. It takes about two minutes.')), el('i', { className: 'arrow' })),
+    el('div', { className: 'card list' }, el('div', { className: 'setting' }, el('span', {}, 'Talk to everyone', el('small', {}, 'Say one thing and everybody on the screen answers. A box opens above one of them.')), el('button', { onclick: () => cmd(S.ids.talkAll) }, 'Talk'))),
     el('h4', {}, 'Connection'),
     el('div', { className: 'card list' },
       field('url', 'API URL', 'aiurl', 'https://www.freeai.com/api/v1'), field('key', 'API key', 'aikey', 'Paste your key'), field('model', 'Model', 'aimodel', ''),

@@ -422,7 +422,7 @@ static void plat_ai_type(const char *t)
 }
 static void plat_ai_key(const char *k)
 {
-    static const WORD V[] = { VK_RETURN, VK_TAB, VK_ESCAPE, VK_BACK, VK_SPACE, VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_PRIOR, VK_NEXT };
+    static const WORD V[] = { VK_RETURN, VK_TAB, VK_ESCAPE, VK_BACK, VK_SPACE, VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_PRIOR, VK_NEXT, VK_DELETE };
     if (!typing_ok()) return;
     static const struct { const char *k; WORD v; } ED[] = { { "copy", 'C' }, { "cut", 'X' }, { "paste", 'V' }, { "selectall", 'A' } };
     for (int i = 0; i < 4; i++) if (!strcmp(ED[i].k, k)) {

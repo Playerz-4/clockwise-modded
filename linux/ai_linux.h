@@ -408,7 +408,7 @@ static void plat_ai_type(const char *t)
 }
 static void plat_ai_key(const char *k)
 {
-    static const KeySym S[] = { XK_Return, XK_Tab, XK_Escape, XK_BackSpace, XK_space, XK_Up, XK_Down, XK_Left, XK_Right, XK_Prior, XK_Next };
+    static const KeySym S[] = { XK_Return, XK_Tab, XK_Escape, XK_BackSpace, XK_space, XK_Up, XK_Down, XK_Left, XK_Right, XK_Prior, XK_Next, XK_Delete };
     if (!typing_ok()) return;
     static const struct { const char *k; KeySym s; } ED[] = { { "copy", XK_c }, { "cut", XK_x }, { "paste", XK_v }, { "selectall", XK_a } };
     for (int i = 0; i < 4; i++) if (!strcmp(ED[i].k, k)) {
@@ -517,7 +517,7 @@ static void box_open(Pet *p, const char *plan)
     XSetWindowAttributes at; at.background_pixmap = None; at.event_mask = ExposureMask | KeyPressMask | ButtonPressMask | FocusChangeMask | StructureNotifyMask;
     g_box.w = XCreateWindow(dpy, root_win, x, y, (unsigned)W, (unsigned)H, 0, CopyFromParent, InputOutput, CopyFromParent, CWBackPixmap | CWEventMask, &at);
     g_box.wd = W; g_box.ht = H; g_box.x = x; g_box.y = y; g_box.who = p->who; snprintf(g_box.plan, sizeof g_box.plan, "%s", plan ? plan : "");
-    char nm[100], t[130]; wc2u8(CHARS[p->who].name, nm, sizeof nm, NULL); snprintf(t, sizeof t, plan ? "%s asks" : "Talk to %s", nm);
+    char nm[100], t[130]; wc2u8(CHARS[p->who].name, nm, sizeof nm, NULL); snprintf(t, sizeof t, plan ? "%s asks" : g_all.on ? "Talk to everyone" : "Talk to %s", nm);
     XStoreName(dpy, g_box.w, t); XChangeProperty(dpy, g_box.w, a_wm_name_net, XInternAtom(dpy, "UTF8_STRING", False), 8, PropModeReplace, (unsigned char *)t, (int)strlen(t));
     XClassHint ch = { (char *)"clockwise", (char *)"Clockwise" }; XSetClassHint(dpy, g_box.w, &ch);
     long pid = getpid(); XChangeProperty(dpy, g_box.w, XInternAtom(dpy, "_NET_WM_PID", False), XA_CARDINAL, 32, PropModeReplace, (unsigned char *)&pid, 1);

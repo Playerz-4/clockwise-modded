@@ -117,7 +117,7 @@ enum { IDM_SAY = 100, IDM_WAVE, IDM_SIT, IDM_FOLLOW, IDM_HEAD, IDM_TINY, IDM_MED
        IDM_BYE_ONE, IDM_BYE_ALL, IDM_JUMP, IDM_HANG, IDM_EDGE, IDM_ACC_CLEAR, IDM_CUSTOM_LOAD, IDM_CUSTOM_DEL,
        IDM_GUN, IDM_GUNSND, IDM_CLEAN, IDM_REVIVE, IDM_PATCH, IDM_REVIVE_ALL, IDM_CGRAB,
        IDM_BRING = 200, IDM_SET = 300, IDM_ACC = 500, IDM_CSLOT = 600, IDM_CSIZE = 610, IDM_WEAPON = 620, IDM_BYE_OTHERS = 701, IDM_MAKE_DEFAULT = 702, IDM_DISCORD = 703, IDM_STUDIO = 704, IDM_QUIT = 705,   /* 704: the front ends open the settings window */
-       IDM_TALKTO = 710, IDM_AISTOP = 711, IDM_VOICE = 712, 
+       IDM_TALKTO = 710, IDM_AISTOP = 711, IDM_VOICE = 712, IDM_TALKALL = 713, 
        /* these have one or more for everybody, so they are kept far apart */
        IDM_ACT = 2000 /* + who * 4 + kind */, IDM_WITH = 2500 /* + who */, IDM_WITH_N = 2600 /* + 2,3,4, or 0 for a lot */, IDM_MOD = 2700 /* + a menu line of a mod */ };     /* (700 is the front ends' "bring all") */
 #define IDM_ROPE 2400            /* + who: tie / untie that friend to the cursor */
@@ -506,6 +506,8 @@ static int mod_step(Pet *p); static void mod_over(Pet *p);
 #endif
 static int g_say_action;       /* the one line a custom character may say while doing a borrowed action */
 static unsigned g_say_keep[WHO_COUNT];                    /* until then he is saying what the AI answered: his other lines do not wipe it away */
+static unsigned g_voice_at;                              /* when he last said it out loud */
+static int g_leaving;                                    /* "Quit Clockwise": since when they are waving */
 static void say(Pet *p, const wchar_t *text, int ticks)
 {
     if (p->b_life > 0 && g_tick < g_say_keep[p->who]) return;
@@ -519,7 +521,7 @@ static void say(Pet *p, const wchar_t *text, int ticks)
     SAY_HOOK(text)
 #endif
     if (p->who == WHO_VERITY && g_voice && wcsstr(text, L"I'm Verity, your personal helper friend")) {       /* out loud, but not twice in a row */
-        static unsigned last; if (!last || g_tick - last > 15 * TPS) { last = g_tick + 1; if (ticks < 4 * TPS) ticks = (int)(4 * TPS); plat_evil_sound(2); }
+        if (!g_voice_at || g_tick - g_voice_at > 15 * TPS) { g_voice_at = g_tick ? g_tick : 1; if (ticks < 4 * TPS) ticks = (int)(4 * TPS); plat_evil_sound(2); }
     }
     plat_say(p, text, ticks);
 }
@@ -1987,6 +1989,10 @@ static void attach_plat(Pet *p, Window w, int bot)
 static int seg_contains(Plat *q, double x) { return q && x >= q->x0 - 2 && x <= q->x1 + 2; }
 
 static int steady(const Pet *p);
+#ifdef CW_AI
+static void ai_menu_all(Pet *p);
+static void ai_end(void);
+#endif
 static void pet_knock(Pet *v, double vx, double vy, Window keep);
 static void slime_threat(Pet *k); static const wchar_t *slime_line(void); static int aaden_did_it(Pet *k);
 /* Every frame while he stands on a window: ride its motion with real contact physics.
@@ -3529,7 +3535,7 @@ static void begin_bye(Pet *p)
     if (p->st == ST_DRAG) {} /* grab released by caller/event path */
     p->flight = FLIGHT_ANY; p->tgt_kind = TGT_NONE;
     set_state(p, ST_BYE, 0);
-    say(p, pick(CHARS[p->who].bye), 40);
+    say(p, pick(CHARS[p->who].bye), g_leaving ? 80 : 40);
 }
 
 /* is he in the middle of something that he would mind being pulled out of? */
@@ -3796,7 +3802,8 @@ static void step(Pet *p)
     case ST_BYE:
         if (p->rb_on) p->frame = F_FALL0;            /* falling: simulated in phys_frame() */
         else p->frame = F_WAVE0 + (p->st_t / 6) % 2;
-        if (p->st_t > 22) p->alpha -= 26;
+        if (g_leaving && !p->rb_on) { p->hop = p->st_t < 60 ? -fabs(sin((p->st_t + p->who * 5) * 0.21)) * 13 * p->s : 0; p->angle = 0; }
+        if (p->st_t > (g_leaving ? 72 : 22)) p->alpha -= 26;
         if (p->alpha < 0) p->alpha = 0;
         break;
     }
@@ -4062,6 +4069,7 @@ static void spawn(int who, Pet *near_pet)
 static int g_bring;                             /* "bring all friends": one every few ticks, so nothing stalls */
 static void bring_tick(void)
 {
+    if (g_leaving) { if (alive_count() == 0 || g_tick - g_leaving > (unsigned)(5 * TPS)) plat_quit(); return; }
     static int wait;
     if (!g_bring || ++wait < 4) return;
     wait = 0;
@@ -4359,6 +4367,9 @@ static void hang_group(Pet *p, int count);
 static int g_discord_on = 1;       /* "Discord status" in the menu (front ends that have it define CW_DISCORD) */
 static void handle_cmd(Pet *p, int cmd)
 {
+#ifdef CW_AI
+    if (cmd == IDM_TALKALL) { ai_menu_all(p); return; }
+#endif
     if (cmd == IDM_DISCORD) { g_discord_on = !g_discord_on; ini_put(L"General", L"discord", g_discord_on); return; }
     if (p && cmd >= IDM_WITH && cmd < IDM_WITH + WHO_COUNT) { evil_touch(p); hang_with(p, cmd - IDM_WITH); return; }
     if (p && cmd >= IDM_WITH_N && cmd < IDM_WITH_N + 5) { evil_touch(p); hang_group(p, cmd - IDM_WITH_N); return; }
@@ -4395,7 +4406,15 @@ static void handle_cmd(Pet *p, int cmd)
         for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive) { rescale(&g_pets[i]); g_pets[i].b_life = 1; }
         ini_put(L"General", L"size", cmd == IDM_TINY ? 0 : cmd == IDM_MEDIUM ? 1 : 2);
         return;
-    case IDM_QUIT: plat_quit(); return;
+    case IDM_QUIT: {                                    /* everybody turns round and waves, then it ends. A second time: at once */
+        int n = 0; if (g_leaving) { plat_quit(); return; }
+        g_leaving = g_tick ? g_tick : 1; g_bring = 0;
+#ifdef CW_AI
+        ai_end();
+#endif
+        for (int i = 0; i < WHO_COUNT; i++) { Pet *q = &g_pets[i]; if (!q->alive) continue; if (q->uq) uq_end(q); end_inter(q); if (q->st == ST_BYE) { n++; continue; } begin_bye(q); if (!q->dead) n++; }
+        if (!n) plat_quit();
+        return; }
     case IDM_BYE_ALL:
         for (int i = 0; i < WHO_COUNT; i++) begin_bye(&g_pets[i]);
         return;

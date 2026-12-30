@@ -400,7 +400,7 @@ static void plat_ai_key(const char *k)
 {
     static const struct { const char *k; CGKeyCode c; UniChar u; } ED[] = { { "copy", 8, 'c' }, { "cut", 7, 'x' }, { "paste", 9, 'v' }, { "selectall", 0, 'a' } };
     for (int i = 0; i < 4; i++) if (!strcmp(ED[i].k, k)) { if (typing_ok() && !IsSecureEventInputEnabled()) mac_key_with(ED[i].c, &ED[i].u, 1, kCGEventFlagMaskCommand); return; }
-    static const CGKeyCode V[] = { 36, 48, 53, 51, 49, 126, 125, 123, 124, 116, 121 };        /* in the order of AI_KEYS */
+    static const CGKeyCode V[] = { 36, 48, 53, 51, 49, 126, 125, 123, 124, 116, 121, 117 };        /* in the order of AI_KEYS */
     if (!typing_ok()) return;
     for (size_t i = 0; i < sizeof V / sizeof *V; i++) if (!strcmp(AI_KEYS[i], k)) mac_key(V[i], NULL, 0);
 }

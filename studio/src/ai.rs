@@ -23,7 +23,7 @@ const GROUPS: [(&str, &[Switch]); 5] = [
         (16, "No approval mode", "They click and type right away, without showing you the list first. They can get things wrong, so watch them. Stop is in their menu."),
         (1024, "Show off", "Backflips, grapples, wall kicks, cannonballs... a different way to every button. Off: they just jump there."),
         (128, "Stack up for high buttons", "If a button is too high, friends climb on each other."),
-        (256, "Tricks when asked", "Wave, hug, parkour around the screen, their special move, in any order you like."),
+        (256, "Tricks when asked", "Wave, hug, parkour around the screen, their special move, in any order you like. With looking at the screen on: ask one to watch a video with you, and up to five of them sit down on a sofa."),
     ]),
     ("Memory", &[
         (64, "Memory", "Each of them keeps a notebook of their own and sees the last 200 things you two said. Off: nothing is written down or looked at."),
@@ -173,6 +173,13 @@ pub fn page(app: &mut App, ui: &mut Ui) {
         }
     }
 
+    crate::pages::list(ui, |ui| {
+        crate::pages::setting(ui, "Talk to everyone: say one thing and everybody on the screen answers", |ui| {
+            if ui.button("Talk").clicked() {
+                app.cmd(app.id("talkAll"), -1);
+            }
+        });
+    });
     section(ui, "Connection");
     list(ui, |ui| {
         if field(ui, "API URL", &mut app.ai.url, "https://www.freeai.com/api/v1", false) {

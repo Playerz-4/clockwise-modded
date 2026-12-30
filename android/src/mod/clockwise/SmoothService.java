@@ -294,7 +294,22 @@ public class SmoothService extends AccessibilityService {
             if (n == null) return cut == 0 && Build.VERSION.SDK_INT >= 33 && !secret() && Line.write(this, more);
             n.refresh();
             String t = n.getText() == null || n.isShowingHintText() ? "" : n.getText().toString();
-            if (cut > 0 && !t.isEmpty()) t = t.substring(0, t.offsetByCodePoints(t.length(), -1));
+            if (cut > 0) {                                       // what is selected, or the letter before the cursor (2: after it)
+                int a = n.getTextSelectionStart(), z = n.getTextSelectionEnd();
+                if (a < 0 || z < 0 || a > t.length() || z > t.length()) a = z = t.length();
+                if (a > z) { int q = a; a = z; z = q; }
+                if (a == z && cut == 1 && a > 0) a = t.offsetByCodePoints(a, -1);
+                else if (a == z && cut == 2 && z < t.length()) z = t.offsetByCodePoints(z, 1);
+                if (a == z) return true;
+                Bundle c = new Bundle();
+                c.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, t.substring(0, a) + t.substring(z));
+                if (!n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, c)) return false;
+                Bundle at = new Bundle();
+                at.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, a);
+                at.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, a);
+                n.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, at);
+                return true;
+            }
             Bundle b = new Bundle();
             b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, t + more);
             return n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
@@ -320,8 +335,8 @@ public class SmoothService extends AccessibilityService {
     void key(String k) {
         try {
             if (Build.VERSION.SDK_INT >= 33 && writing() == null && !secret()) {
-                String[] names = { "enter", "tab", "escape", "backspace", "space", "up", "down", "left", "right", "pageup", "pagedown" };
-                int[] codes = { 66, 61, 111, 67, 62, 19, 20, 21, 22, 92, 93 };          // KeyEvent.KEYCODE_
+                String[] names = { "enter", "tab", "escape", "backspace", "space", "up", "down", "left", "right", "pageup", "pagedown", "delete" };
+                int[] codes = { 66, 61, 111, 67, 62, 19, 20, 21, 22, 92, 93, 112 };          // KeyEvent.KEYCODE_
                 for (int i = 0; i < names.length; i++) if (names[i].equals(k) && Line.key(this, codes[i])) return;
             }
             switch (k) {
@@ -332,6 +347,7 @@ public class SmoothService extends AccessibilityService {
                     break;
                 case "space": write(" ", 0); break;
                 case "backspace": write("", 1); break;
+                case "delete": write("", 2); break;
                 case "escape": performGlobalAction(GLOBAL_ACTION_BACK); break;
                 case "pagedown": case "down": scroll(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD); break;
                 case "pageup": case "up": scroll(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD); break;

@@ -966,7 +966,7 @@ static NSMenu *build_menu(Pet *p)
         add_label(m, name);
         add_sep(m);
         if (p->nwounds) add_item(m, [@"Patch up " stringByAppendingString:name], IDM_PATCH, 0);
-        add_item(m, [NSString stringWithFormat:@"Talk to %@...", name], IDM_TALKTO, 0);
+        add_item(m, [NSString stringWithFormat:@"Talk to %@...", name], IDM_TALKTO, 0); add_item(m, @"Talk to everyone...", IDM_TALKALL, 0);
         if (ai_busy()) add_item(m, @"Stop what you're doing", IDM_AISTOP, 0);
         for (int i = 0, n = mod_menus(); i < n; i++) { int c, on; const wchar_t *t = mod_menu_line(i, &c, &on); add_item(m, wstr(t), c, on); }
         add_item(m, @"Say something", IDM_SAY, 0);

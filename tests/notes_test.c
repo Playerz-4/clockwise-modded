@@ -42,7 +42,19 @@ int main(void)
     /* the user can talk to somebody while one is having a look */
     g_ai.sw |= AI_TALK; g_ai.notes_t = 0; g_ai.notes_seen = 0; for (int f = 0; f < 4000 && g_ai.notes != 1; f++) frame(); OK(g_ai.notes == 1 && !ai_busy()); OK(!ai_request("aisay 0", "hello")); OK(!g_ai.notes && ai_busy());
     { Pet *v = &g_pets[WHO_VERITY]; if (!v->alive) spawn(WHO_VERITY, NULL); run(20, -1); const wchar_t *hi = L"Hello, I'm Verity, your personal helper friend! Ask me anything; I know everything!";      /* his voice: when he says that, not twice in a row, and not when it is switched off */
-      int n = g_sounds[2]; say(v, hi, 50); say(v, hi, 50); OK(g_sounds[2] == n + 1 && v->b_life >= 4 * TPS - 1); say(v, L"Something.", 50); say(&g_pets[WHO_TREY], hi, 50); OK(g_sounds[2] == n + 1);
-      run(20, -1); n = g_sounds[2]; handle_cmd(NULL, IDM_VOICE); say(v, hi, 50); OK(!g_voice && g_sounds[2] == n); handle_cmd(NULL, IDM_VOICE); OK(g_voice); }
+      g_voice_at = 0; g_say_keep[WHO_VERITY] = 0; int n = g_sounds[2]; say(v, hi, 50); OK(v->b_life >= 4 * TPS - 1); say(v, hi, 50); OK(g_sounds[2] == n + 1); say(v, L"Something.", 50); say(&g_pets[WHO_TREY], hi, 50); OK(g_sounds[2] == n + 1);
+      g_voice_at = 0; n = g_sounds[2]; handle_cmd(NULL, IDM_VOICE); say(v, hi, 50); OK(!g_voice && g_sounds[2] == n); handle_cmd(NULL, IDM_VOICE); OK(g_voice); }
+    { /* everyone at once: one request, everybody thinks at the same moment, everybody answers */
+      ai_end(); g_ai.sw = AI_TALK; for (int i = 0; i < 5; i++) if (!g_pets[i].alive) spawn(i, NULL); run(20, -1); int n = asked, live = 0, hm = 0, said = 0; UiStr r = { NULL, 0, 0 }; ui_add(&r, "{\"all\":[");
+      for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive) { ui_add(&r, live++ ? ",{\"name\":\"" : "{\"name\":\""); ai_w8(&r, CHARS[i].name); ui_add(&r, "\",\"say\":\"everyone line %d\"}", i); } ui_add(&r, "]}"); snprintf(reply, sizeof reply, "%s", r.s); free(r.s);
+      memset(g_heard, 0, sizeof g_heard); g_tag = -1; handle_cmd(NULL, IDM_TALKALL); OK(g_ai.writing && g_all.on == 1); ai_talk(g_ai.writing - 1, "hello all of you"); OK(g_ai.notes == 5 && ai_busy());
+      for (int f = 0; f < 200; f++) { frame(); int now = 0; for (int i = 0; i < WHO_COUNT; i++) now += g_pets[i].alive && g_pets[i].b_life > 0 && !wcsncmp(g_heard[i], L"hmm", 3); if (now > hm) hm = now; } OK(hm == live);
+      if (g_tag >= 0) answer(); static char got[WHO_COUNT]; for (int f = 0; f < 60 / FRAME_DT; f++) { frame(); for (int i = 0; i < WHO_COUNT; i++) got[i] |= wcsstr(g_heard[i], L"everyone line") != NULL; } for (int i = 0; i < WHO_COUNT; i++) said += got[i];
+      OK(said == live && asked == n + 1 && !ai_busy() && live >= 5); if (said != live) printf("%d hmm, %d of %d answered, asked %d, n %d, note %s, %s\n", hm, said, live, asked - n, g_ai.ntalk, g_ai.note, reply);
+      char k[40] = "Backspace"; ai_key_name(k, 40); OK(!strcmp(k, "backspace")); strcpy(k, "CTRL+A"); ai_key_name(k, 40); OK(!strcmp(k, "selectall")); strcpy(k, "Page_Down"); ai_key_name(k, 40); OK(!strcmp(k, "pagedown")); strcpy(k, "Enter key"); ai_key_name(k, 40); OK(!strcmp(k, "enter")); }
+    { /* quitting: everybody waves first */
+      int live = 0, waved = 0; for (int i = 0; i < WHO_COUNT; i++) live += g_pets[i].alive; g_quit_flag = 0; handle_cmd(NULL, IDM_QUIT); OK(!g_quit_flag); int f = 0;
+      for (; f < 8 / FRAME_DT && !g_quit_flag; f++) { frame(); int k = 0; for (int i = 0; i < WHO_COUNT; i++) k += g_pets[i].alive && g_pets[i].st == ST_BYE; if (k > waved) waved = k; }
+      OK(g_quit_flag && waved == live && f * FRAME_DT > 1.5 && f * FRAME_DT < 5.5); if (waved != live) printf("%d of %d waved\n", waved, live); }
     printf("notes: %d looks, asked %d times, %d bad\n", looks, asked, bad); return bad != 0;
 }

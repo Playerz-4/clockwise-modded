@@ -966,7 +966,7 @@ static void show_menu(Pet *p)
         AppendMenuW(m, MF_STRING | MF_GRAYED, 0, CHARS[p->who].name);
         AppendMenuW(m, MF_SEPARATOR, 0, NULL);
         if (p->nwounds) { swprintf(buf, 128, L"Patch up %ls", CHARS[p->who].name); AppendMenuW(m, MF_STRING, IDM_PATCH, buf); }
-        { wchar_t t[96]; swprintf(t, 96, L"Talk to %ls...", CHARS[p->who].name); AppendMenuW(m, MF_STRING, IDM_TALKTO, t); }
+        { wchar_t t[96]; swprintf(t, 96, L"Talk to %ls...", CHARS[p->who].name); AppendMenuW(m, MF_STRING, IDM_TALKTO, t); AppendMenuW(m, MF_STRING, IDM_TALKALL, L"Talk to everyone..."); }
         if (ai_busy()) AppendMenuW(m, MF_STRING, IDM_AISTOP, L"Stop what you're doing");
         for (int i = 0, n = mod_menus(); i < n; i++) { int c, on; const wchar_t *t = mod_menu_line(i, &c, &on); AppendMenuW(m, MF_STRING | (on ? MF_CHECKED : 0), c, t); }
         AppendMenuW(m, MF_STRING, IDM_SAY, L"Say something");

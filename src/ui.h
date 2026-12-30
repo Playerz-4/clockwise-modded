@@ -175,8 +175,8 @@ static void ui_state(UiStr *u)
     for (int i = 0; i < CW_CATS; i++) ui_add(u, "%s\"%s\"", i ? "," : "", CW_CAT_KEY[i]);
     ui_add(u, "],\"ids\":{\"tiny\":%d,\"medium\":%d,\"big\":%d,\"bring\":%d,\"bye\":%d,\"byeAll\":%d,\"def\":%d,\"say\":%d,\"wave\":%d,\"sit\":%d,\"follow\":%d,\"trick\":%d,",
            IDM_TINY, IDM_MEDIUM, IDM_BIG, IDM_BRING, IDM_BYE_ONE, IDM_BYE_ALL, IDM_MAKE_DEFAULT, IDM_SAY, IDM_WAVE, IDM_SIT, IDM_FOLLOW, IDM_TRICK);
-    ui_add(u, "\"gun\":%d,\"gunSound\":%d,\"voice\":%d,\"weapon\":%d,\"clean\":%d,\"revive\":%d,\"winmove\":%d,\"set\":%d,\"discord\":%d,\"quit\":%d",
-           IDM_GUN, IDM_GUNSND, IDM_VOICE, IDM_WEAPON, IDM_CLEAN, IDM_REVIVE_ALL, IDM_WINMOVE, IDM_SET, IDM_DISCORD, IDM_QUIT);
+    ui_add(u, "\"gun\":%d,\"talkAll\":%d,\"gunSound\":%d,\"voice\":%d,\"weapon\":%d,\"clean\":%d,\"revive\":%d,\"winmove\":%d,\"set\":%d,\"discord\":%d,\"quit\":%d",
+           IDM_GUN, IDM_TALKALL, IDM_GUNSND, IDM_VOICE, IDM_WEAPON, IDM_CLEAN, IDM_REVIVE_ALL, IDM_WINMOVE, IDM_SET, IDM_DISCORD, IDM_QUIT);
 #ifdef CW_CURSOR_GRAB
     ui_add(u, ",\"cgrab\":%d", IDM_CGRAB);
 #endif
