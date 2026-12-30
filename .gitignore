@@ -12,3 +12,16 @@ web-out/
 android-out/
 studio/target/
 *.idsig
+
+windowsphone/www/engine/
+windowsphone/Clockwise.WP/bin/
+windowsphone/Clockwise.WP/obj/
+windowsphone/Clockwise.WP/AppPackages/
+*.appx
+*.appxbundle
+
+windowsphone/native/stage/
+windowsphone/native/*.exe
+windowsphone/native/*.obj
+windowsphone/native/*.pdb
+windowsphone/native/priconfig.xml
