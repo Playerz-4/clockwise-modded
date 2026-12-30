@@ -19,7 +19,9 @@ static void press_seen(void);
 static void plat_ai_click(int i, int x, int y) { (void)i; (void)x; (void)y; press_seen(); }
 static char g_typed[2000];
 static void plat_ai_type(const char *t) { if (strlen(g_typed) + strlen(t) < sizeof g_typed) strcat(g_typed, t); }
+#ifndef STRESS_PEN
 static int plat_ai_pen(int how, int x, int y) { if (how == PEN_DOWN && rnd(0, 60) == 0) return 0; g_cx = x; g_cy = y; return 1; }
+#endif
 static void plat_ai_front(int i, const char *n) { (void)i; (void)n; }
 static void plat_ai_key(const char *k) { snprintf(g_key, sizeof g_key, "%s", k); }
 static void plat_ai_talk(Pet *p) { (void)p; }
