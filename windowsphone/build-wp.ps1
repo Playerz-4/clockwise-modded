@@ -45,7 +45,7 @@ if (-not $xamlTargets) {
 }
 
 & $msbuild "Clockwise.WP\Clockwise.WP.csproj" "/t:Restore;Build" "/p:Configuration=$Configuration" "/p:Platform=$Platform" `
-    "/p:AppxBundle=Never" "/p:AppxPackageSigningEnabled=$($Package.IsPresent.ToString().ToLower())" `
+    "/p:AppxBundle=Never" "/p:AppxPackageSigningEnabled=false" `
     "/p:GenerateAppxPackageOnBuild=$($Package.IsPresent.ToString().ToLower())"
 if ($LASTEXITCODE -ne 0) { throw "The build failed (see the MSBuild output above)." }
 Write-Host "Built Clockwise.WP ($Configuration, $Platform)."

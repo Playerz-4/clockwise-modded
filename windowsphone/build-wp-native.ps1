@@ -2,9 +2,12 @@
 # packs a Windows Phone / Windows 10 UWP .appx with the Windows SDK tools.
 #
 # Default: ARM package for Windows 10 Mobile (ClockwiseWP_<Version>_arm.appx).
-# Needs Visual Studio with the v141 ARM compiler (MSVC 14.16) and Windows 11 SDK
-# 10.0.22621.0 (which has the ARM libraries).  In Visual Studio Installer add
+# Needs Visual Studio with the v141 ARM compiler (MSVC 14.16), Windows 10 SDK
+# 10.0.16299.91 (the last SDK with Windows 10 Mobile tools, ARM libraries and
+# extension SDK), and C++/WinRT headers from Windows 11 SDK 10.0.22621.0 (or a
+# newer SDK).  In Visual Studio Installer add
 #   Microsoft.VisualStudio.Component.VC.v141.ARM
+#   Microsoft.VisualStudio.Component.Windows10SDK.16299
 #   Microsoft.VisualStudio.Component.Windows11SDK.22621
 # Use -Platform x64 for the Windows 10 PC package (uses the latest MSVC/SDK).
 #
@@ -62,19 +65,27 @@ function Find-ArmToolset {
     return $null
 }
 
-function Find-SdkWithArm {
+function Find-MobileSdk {
+    $ver = "10.0.16299.0"
+    if ((Test-Path (Join-Path $kits "Include\$ver\um\windows.h")) -and
+        (Test-Path (Join-Path $kits "Lib\$ver\um\arm\WindowsApp.lib")) -and
+        (Test-Path (Join-Path $kits "Lib\$ver\ucrt\arm\ucrt.lib")) -and
+        (Test-Path (Join-Path $kits "Extension SDKs\WindowsMobile\$ver\SDKManifest.xml"))) {
+        return $ver
+    }
+    return $null
+}
+
+function Find-CppWinRtSdk {
+    $preferred = "10.0.22621.0"
+    if (Test-Path (Join-Path $kits "Include\$preferred\cppwinrt\winrt\base.h")) { return $preferred }
     $base = Join-Path $kits "Include"
     if (-not (Test-Path $base)) { return $null }
     $dirs = Get-ChildItem $base -Directory -ErrorAction SilentlyContinue |
         Where-Object { $_.Name -match '^10\.0\.\d+\.0$' } |
         Sort-Object { [version]$_.Name } -Descending
     foreach ($d in $dirs) {
-        $ver = $d.Name
-        if ((Test-Path (Join-Path $d.FullName "cppwinrt\winrt\base.h")) -and
-            (Test-Path (Join-Path $kits "Lib\$ver\um\arm\WindowsApp.lib")) -and
-            (Test-Path (Join-Path $kits "Lib\$ver\ucrt\arm\ucrt.lib"))) {
-            return $ver
-        }
+        if (Test-Path (Join-Path $d.FullName "cppwinrt\winrt\base.h")) { return $d.Name }
     }
     return $null
 }
@@ -93,23 +104,29 @@ if ($Platform -eq "ARM") {
     if (-not $vc) {
         throw "The MSVC v141 ARM compiler (14.16) was not found. In Visual Studio Installer, add 'MSVC v141 - VS 2017 C++ ARM build tools' (Microsoft.VisualStudio.Component.VC.v141.ARM)."
     }
-    $sdkArmVer = Find-SdkWithArm
+    $sdkArmVer = Find-MobileSdk
     if (-not $sdkArmVer) {
-        throw "A Windows SDK with ARM libraries and C++/WinRT headers was not found (need Windows 11 SDK 10.0.22621.0). In Visual Studio Installer, add 'Windows 11 SDK (10.0.22621.0)' (Microsoft.VisualStudio.Component.Windows11SDK.22621)."
+        throw "Windows 10 SDK 10.0.16299.91 was not found. Install it from https://go.microsoft.com/fwlink/p/?linkid=864422 (the last SDK with Windows 10 Mobile tools and ARM libraries)."
+    }
+    $cppWinRtVer = Find-CppWinRtSdk
+    if (-not $cppWinRtVer) {
+        throw "C++/WinRT headers were not found (need Windows 11 SDK 10.0.22621.0 or newer). In Visual Studio Installer, add 'Windows 11 SDK (10.0.22621.0)' (Microsoft.VisualStudio.Component.Windows11SDK.22621)."
     }
     $sdkInc = Join-Path $kits "Include\$sdkArmVer"
     $sdkLib = Join-Path $kits "Lib\$sdkArmVer"
+    $cppWinRt = Join-Path $kits "Include\$cppWinRtVer\cppwinrt"
     $sdkBin = Join-Path $kits "bin\$sdkArmVer\x64"
     $cpp = Join-Path $native "ClockwiseWP.cpp"
     @"
 @echo off
 set "V=$vc"
 set "SDK=$sdkInc"
+set "CPP=$cppWinRt"
 set "SDKLIB=$sdkLib"
-set "INCLUDE=%V%\include;%SDK%\cppwinrt;%SDK%\shared;%SDK%\ucrt;%SDK%\um;%SDK%\winrt"
+set "INCLUDE=%V%\include;%CPP%;%SDK%\shared;%SDK%\ucrt;%SDK%\um;%SDK%\winrt"
 set "LIB=%V%\lib\arm\store;%V%\lib\arm;%SDKLIB%\um\arm;%SDKLIB%\ucrt\arm"
 set "PATH=%V%\bin\HostX64\arm;%V%\bin\HostX64\x64;$sdkBin;%PATH%"
-cl /nologo /EHsc /std:c++17 /D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS /MT /DUNICODE /D_UNICODE /DWINAPI_FAMILY=WINAPI_FAMILY_APP "$cpp" /Fe:"$exe" /Fo:"$obj" /link /SUBSYSTEM:WINDOWS /APPCONTAINER WindowsApp.lib
+cl /nologo /EHsc /std:c++17 /D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS /MT /DUNICODE /D_UNICODE /DWINAPI_FAMILY=WINAPI_FAMILY_APP "$cpp" /Fe:"$exe" /Fo:"$obj" /link /SUBSYSTEM:WINDOWS /APPCONTAINER WindowsApp.lib OleAut32.lib
 "@ | Set-Content $bat -Encoding ASCII
 } else {
     $vs = Find-VsInstall
@@ -137,7 +154,13 @@ $sdkLatest = Get-ChildItem (Join-Path $kits "Include") -Directory -ErrorAction S
     Where-Object { $_.Name -match '^10\.0\.\d+\.0$' } | Sort-Object { [version]$_.Name } -Descending |
     Select-Object -First 1
 if (-not $sdkLatest) { throw "A Windows 10 SDK was not found." }
-$sdkBin = Join-Path $kits "bin\$($sdkLatest.Name)\x64"
+# ARM uses the SDK 16299 pack tools so the package has the block map format that
+# Windows 10 Mobile accepts (newer makeappx writes the 2021 block map).
+$packSdk = $sdkLatest.Name
+if ($Platform -eq "ARM" -and (Test-Path (Join-Path $kits "bin\10.0.16299.0\x64\makeappx.exe"))) {
+    $packSdk = "10.0.16299.0"
+}
+$sdkBin = Join-Path $kits "bin\$packSdk\x64"
 $makeappx = Join-Path $sdkBin "makeappx.exe"
 $makepri = Join-Path $sdkBin "makepri.exe"
 if (-not (Test-Path $makeappx) -or -not (Test-Path $makepri)) { throw "makeappx.exe / makepri.exe were not found in $sdkBin." }

@@ -21,7 +21,7 @@ his menu, tap a tile or the bar to open Settings.
 | `www/index.html` | The Windows Phone Start screen host page.  Its tiles, the bar buttons and the hint are page elements, so the engine treats them as windows and ledges to stand on, jump to, hang from and climb. |
 | `www/engine/` | `clockwise.js` + `clockwise.wasm` from the upstream v3.3 release, plus the optional `clockwise.asm.js` fallback for phones without WebAssembly.  Not in git; the fetch and build scripts put them here. |
 | `Clockwise.WP/` | The UWP app: `App.xaml`, `MainPage.xaml` with the `WebView`, `Package.appxmanifest` (Windows.Mobile and Windows.Desktop) and tile logos. |
-| `native/ClockwiseWP.cpp` | The same host written in C++/WinRT with no XAML files. It compiles for ARM with the MSVC v141 ARM toolset and Windows 11 SDK 10.0.22621.0, and for x64 with the latest MSVC and SDK. |
+| `native/ClockwiseWP.cpp` | The same host written in C++/WinRT with no XAML files. It compiles for ARM with the MSVC v141 ARM toolset and Windows 10 SDK 10.0.16299.91 (the last SDK with Windows 10 Mobile tools), using C++/WinRT headers from SDK 10.0.22621.0, and for x64 with the latest MSVC and SDK. |
 | `fetch-engine.sh`, `fetch-engine.ps1` | Download and unpack the prebuilt 3.3 WebAssembly engine from the `gigachadtrey/clockwise-modded` v3.3 release. |
 | `build-asmjs.sh` | Builds `www/engine/clockwise.asm.js` from the shared C source with Emscripten for Windows 10 Mobile 1709's EdgeHTML 15, which has no WebAssembly. |
 | `build-wp.ps1` | Restores and builds the C# UWP project with MSBuild (and makes an unsigned `.appx` with `-Package`). |
@@ -45,19 +45,24 @@ In Visual Studio Installer, add these components to Visual Studio 2026:
   UWP support components.
 * **MSVC v141 - VS 2017 C++ ARM build tools**
   (`Microsoft.VisualStudio.Component.VC.v141.ARM`).
-* **Windows 11 SDK (10.0.22621.0)** (`Microsoft.VisualStudio.Component.Windows11SDK.22621`),
-  which has the ARM libraries and C++/WinRT headers. Windows 11 SDK 10.0.26100 has no ARM32
-  libraries, so the ARM build uses 22621.
+* **Windows 10 SDK (10.0.16299.91)** (`Microsoft.VisualStudio.Component.Windows10SDK.16299`),
+  the last SDK with the Windows 10 Mobile extension SDK, ARM libraries, and `makeappx` /
+  `makepri` tools. If Visual Studio Installer does not offer it, install it from
+  <https://go.microsoft.com/fwlink/p/?linkid=864422>.
+* **Windows 11 SDK (10.0.22621.0)** (`Microsoft.VisualStudio.Component.Windows11SDK.22621`)
+  or newer, used only for the C++/WinRT headers.
 
 Then run:
 
     powershell -ExecutionPolicy Bypass -File windowsphone\build-wp-native.ps1
 
-This compiles `native\ClockwiseWP.cpp` for ARM with MSVC 14.16 (v141), uses the SDK 22621
-ARM libraries and C++/WinRT headers, makes `resources.pri` and packs
-`windowsphone\ClockwiseWP_3.3.0.0_arm.appx`. The package is unsigned. To install it on a
-phone, enable Developer Mode and use Device Portal's App deployment or WinAppDeployCmd;
-if the phone rejects an unsigned package, sign the `.appx` with your own certificate
+This compiles `native\ClockwiseWP.cpp` for ARM with MSVC 14.16 (v141), uses the SDK 16299
+ARM headers and libraries, links `WindowsApp.lib` and `OleAut32.lib`, makes `resources.pri`
+and packs `windowsphone\ClockwiseWP_3.3.0.0_arm.appx` with the SDK 16299 `makepri` and
+`makeappx` (so the block map is the older format that Windows 10 Mobile accepts). The
+package is unsigned and has no framework package dependencies. To install it on a phone,
+enable Developer Mode and use Device Portal's App deployment or WinAppDeployCmd; if the
+phone rejects an unsigned package, sign the `.appx` with your own certificate
 (`signtool sign /fd SHA256 /f your.pfx ClockwiseWP_3.3.0.0_arm.appx`) and install that
 certificate on the phone first.
 
@@ -72,11 +77,13 @@ Developer Mode.
 ### C# project in Visual Studio
 
 The `Clockwise.WP\Clockwise.WP.csproj` project is the C#/XAML host. Install the
-**Universal Windows Platform development** workload, open the project, pick `Release` and
-`ARM`, and deploy to your phone or emulator. From a shell,
-`powershell -ExecutionPolicy Bypass -File build-wp.ps1 -Platform ARM` builds the same C#
-project (it produces managed assemblies; use the native ARM build above for a
-self-contained ARM executable).
+**Universal Windows Platform development** workload and Windows 10 SDK 10.0.16299.91,
+open the project, pick `Release` and `ARM`, and deploy to your phone or emulator. From a
+shell, `powershell -ExecutionPolicy Bypass -File build-wp.ps1 -Platform ARM` builds the
+same C# project (Release compiles with .NET Native and needs the Microsoft.NET.Native and
+VCLibs framework packages on the phone; use the native ARM build above for a
+self-contained ARM executable). Add `-Package` to also create an unsigned `.appx` in
+`Clockwise.WP\AppPackages`.
 
 In the C# host, the phone hardware Back button closes Settings if it is open
 (`MainPage.xaml.cs`).
