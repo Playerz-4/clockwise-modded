@@ -1,6 +1,6 @@
 """A stand-in for the AI service, for tests: python3 tests/fake_ai.py PORT "Name to press|or this one" ["text to type" "Name of the text box"]
 It answers like an OpenAI-compatible API: first a plan for the named things in the list the pet sent, then done. Prints what it was asked.
-With THEN="text" it goes on after that: opens the search of whatever app came up and types the text there.
+With THEN="text" it goes on after that: waits until a text box is on the screen and types the text there.
 With EYES=file.jpg it first asks to look at the screen, and keeps the picture it gets there."""
 import base64, json, os, re, sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -34,15 +34,12 @@ class H(BaseHTTPRequestHandler):
             do = [{"do": "click", "target": int(b[0])}, {"do": "type", "text": write}] if b else []
             do.append({"do": "click", "target": int(a[0])})
             answer = {"say": "on it", "actions": do, "done": not then}
-        elif then and typed[0] < 10:                  # waits for the app, opens its search, types
+        elif then and typed[0] < 10:                  # waits for a text box, then types
             typed[0] += 1
             boxes = [m for m in here.values() if m[1] == "text box"]
-            search = next((m for m in here.values() if m[2].lower().startswith("search")), None)
             if boxes:
                 typed[0] = 9
                 answer = {"say": "typing", "actions": [{"do": "click", "target": int(boxes[0][0])}, {"do": "type", "text": then}], "done": True}
-            elif search:
-                answer = {"say": "the search", "actions": [{"do": "click", "target": int(search[0])}], "done": False}
             else:
                 answer = {"say": "loading", "actions": [{"do": "wait", "after": 3}], "done": False}
         else:
