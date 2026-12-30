@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Clockwise &amp; family - Windows Phone</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="msapplication-tap-highlight" content="no">
+<style>
+html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#0078d7;color:#fff;
+  font-family:"Segoe WP","Segoe UI",system-ui,sans-serif;-webkit-text-size-adjust:100%;
+  -webkit-user-select:none;user-select:none;-ms-touch-action:manipulation;touch-action:manipulation}
+#start{position:absolute;left:0;right:0;top:0;bottom:0;padding:14px 12px 66px;box-sizing:border-box;overflow:hidden}
+.brand{display:flex;align-items:baseline;margin:2px 4px 10px}
+.brand .name{font-size:23px;font-weight:300;letter-spacing:-.5px}
+.brand .family{font-size:13px;font-weight:600;margin-left:8px;opacity:.8}
+.brand .net{margin-left:auto;font-size:12px;opacity:.72}
+.tiles{display:flex;flex-wrap:wrap;margin:0 -3px}
+.tile{box-sizing:border-box;margin:3px;width:calc(50% - 6px);height:104px;padding:10px 12px;
+  position:relative;overflow:hidden;color:#fff;background:#1f6dd1;text-decoration:none;display:block}
+.tile.wide{width:calc(100% - 6px);height:98px}
+.tile.tall{height:142px}
+.tile .big{font-size:22px;font-weight:300;line-height:1.1}
+.tile .sub{position:absolute;left:12px;bottom:9px;font-size:12px;opacity:.85}
+.tile .glyph{position:absolute;right:10px;bottom:6px;font-size:44px;line-height:1;opacity:.30;font-weight:700}
+.tile.cw{background:#6a30b8}
+.tile.people{background:#0f7f8c}
+.tile.store{background:#b4009e}
+.tile.phone{background:#d24726}
+.tile.msg{background:#0072c6}
+.tile.photos{background:#2e8b57}
+.tile.settings{background:#4d4d4d}
+.tile.web{background:#00a300}
+.tile .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#fff;opacity:.8;margin-right:5px;vertical-align:middle}
+.hint{margin:10px 4px 0;font-size:12px;line-height:1.45;opacity:.86}
+.bar{position:fixed;left:0;right:0;bottom:0;height:56px;background:rgba(0,0,0,.28);
+  display:flex;align-items:center;padding:0 8px;box-sizing:border-box;z-index:1}
+.bar button{flex:1;height:38px;margin:0 4px;border:0;background:rgba(255,255,255,.16);color:#fff;
+  font:600 14px "Segoe WP","Segoe UI",sans-serif;border-radius:0;outline:none}
+.bar button:active{background:rgba(255,255,255,.32)}
+#boot{position:fixed;left:0;right:0;top:0;bottom:0;z-index:20;background:#0078d7;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;box-sizing:border-box}
+#boot .ring{width:34px;height:34px;border:3px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;
+  animation:spin 1s linear infinite;-webkit-animation:spin 1s linear infinite;margin-bottom:14px}
+@keyframes spin{to{transform:rotate(360deg)}}
+@-webkit-keyframes spin{to{-webkit-transform:rotate(360deg)}}
+#boot .t{font-size:19px;font-weight:300}
+#boot .m{font-size:12px;line-height:1.5;margin-top:8px;opacity:.85;max-width:300px}
+#boot.err .ring{display:none}
+</style>
+</head>
+<body>
+<div id="start">
+  <div class="brand">
+    <span class="name">start</span>
+    <span class="family">Clockwise &amp; family</span>
+    <span class="net">Windows Phone</span>
+  </div>
+
+  <div class="tiles">
+    <div class="tile cw wide" role="button" tabindex="0">
+      <div class="big">Clockwise</div>
+      <div class="sub">and all his friends</div>
+      <div class="glyph">CW</div>
+    </div>
+    <div class="tile people" role="button" tabindex="0">
+      <div class="big">Friends</div>
+      <div class="sub">people</div>
+      <div class="glyph">2</div>
+    </div>
+    <div class="tile msg" role="button" tabindex="0">
+      <div class="big">Messaging</div>
+      <div class="sub">talk to them</div>
+      <div class="glyph">...</div>
+    </div>
+    <div class="tile phone" role="button" tabindex="0">
+      <div class="big">Phone</div>
+      <div class="sub">hold a friend for the menu</div>
+      <div class="glyph">T</div>
+    </div>
+    <div class="tile store" role="button" tabindex="0">
+      <div class="big">Store</div>
+      <div class="sub">dress them up</div>
+      <div class="glyph">+</div>
+    </div>
+    <div class="tile photos" role="button" tabindex="0">
+      <div class="big">Photos</div>
+      <div class="sub">custom picture</div>
+      <div class="glyph">o</div>
+    </div>
+    <div class="tile web" role="button" tabindex="0">
+      <div class="big">Internet</div>
+      <div class="sub">they can stand here</div>
+      <div class="glyph">e</div>
+    </div>
+    <div class="tile settings" role="button" tabindex="0">
+      <div class="big">Settings</div>
+      <div class="sub">size, gun mode, friends</div>
+      <div class="glyph">*</div>
+    </div>
+  </div>
+
+  <div class="hint">Drag a friend with your finger and throw him. Hold still on a friend to open his menu. Tap Settings for size, accessories and more friends.</div>
+</div>
+
+<div class="bar">
+  <button type="button" onclick="openSettings()">Settings &amp; characters</button>
+  <button type="button" onclick="closeMenus()">Close menus</button>
+</div>
+
+<div id="boot">
+  <div class="ring"></div>
+  <div class="t"></div>
+  <div class="m"></div>
+</div>
+
+<script>
+function openSettings() { if (window.cwOpenMenu) window.cwOpenMenu(); }
+function closeMenus() { if (window.cwCloseMenu) window.cwCloseMenu(); window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); }
+(function () {
+  var boot = document.getElementById('boot');
+  var started = Date.now(), failed = false;
+  boot.querySelector('.t').textContent = 'Loading Clockwise...';
+  function fail(title, text) {
+    if (failed) return;
+    failed = true;
+    boot.style.display = 'flex';
+    boot.className = 'err';
+    boot.querySelector('.t').textContent = title;
+    boot.querySelector('.m').textContent = text;
+  }
+  /* WebAssembly when the Edge engine has it; otherwise the asm.js build (EdgeHTML 15, Windows 10 Mobile 1709). */
+  var hasWasm = (typeof WebAssembly === 'object' && WebAssembly !== null && typeof WebAssembly.instantiate === 'function');
+  var src = hasWasm ? 'engine/clockwise.js' : 'engine/clockwise.asm.js';
+  var engine = document.createElement('script');
+  engine.src = src;
+  engine.onerror = function () {
+    if (!hasWasm) fail('The asm.js engine is missing', 'This phone has no WebAssembly. Put clockwise.asm.js in the engine folder (run windowsphone/build-asmjs.sh).');
+    else fail('The engine is missing', 'Run windowsphone/fetch-engine.sh or fetch-engine.ps1 to download the engine files.');
+  };
+  document.body.appendChild(engine);
+  var timer = setInterval(function () {
+    if (window.__clockwise && !window.__clockwise.loading) {
+      clearInterval(timer);
+      boot.style.display = 'none';
+    } else if (Date.now() - started > 60000) {
+      clearInterval(timer);
+      fail('Clockwise did not start', hasWasm ? 'Close the app and open it again.' : 'The asm.js engine is slow to unpack. Close other apps and open Clockwise again.');
+    }
+  }, 200);
+})();
+</script>
+</body>
+</html>
