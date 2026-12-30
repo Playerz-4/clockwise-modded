@@ -986,4 +986,15 @@ final class Overlay {
         nm.notify(2, new Notification.Builder(service, "updates").setSmallIcon(R.drawable.icon).setContentTitle(str(title)).setContentText(str(text))
                 .setAutoCancel(true).setContentIntent(PendingIntent.getActivity(service, 2, app(), PendingIntent.FLAG_IMMUTABLE)).build());
     }
+
+    /** A mod went wrong: its name, what failed, and a button that opens its log. */
+    static void modNotice(byte[] title, byte[] text, byte[] mod) {
+        NotificationManager nm = service.getSystemService(NotificationManager.class);
+        nm.createNotificationChannel(new NotificationChannel("mods", "Mods that fail", NotificationManager.IMPORTANCE_DEFAULT));
+        String id = str(mod);
+        PendingIntent see = PendingIntent.getActivity(service, 100 + (id.hashCode() & 0xffff), app().putExtra("mod", id), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        nm.notify("mod " + id, 3, new Notification.Builder(service, "mods").setSmallIcon(R.drawable.icon).setContentTitle(str(title)).setContentText(str(text))
+                .setStyle(new Notification.BigTextStyle().bigText(str(text))).setAutoCancel(true).setContentIntent(see)
+                .addAction(new Notification.Action.Builder(null, "See more", see).build()).build());
+    }
 }

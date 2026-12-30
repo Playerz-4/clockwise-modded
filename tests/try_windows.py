@@ -67,6 +67,20 @@ try:
     print("state", json.loads(ask("state"))["ai"])
     ok = os.path.exists(result) and open(result).read() == "Trey" and pet.poll() is None
     print("pressed:", open(result).read() if os.path.exists(result) else None, "alive:", pet.poll() is None)
+    # a mod that fails: a notification with a button, which opens its log
+    import ctypes
+    u = ctypes.WinDLL("user32"); u.FindWindowW.restype = u.GetDlgItem.restype = ctypes.c_void_p; u.GetDlgItem.argtypes = [ctypes.c_void_p, ctypes.c_int]; u.PostMessageW.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_void_p, ctypes.c_void_p]
+    os.makedirs(os.path.join(conf, "mods"), exist_ok=True); bad = os.path.join(conf, "mods", "hats.lua")
+    with open(bad, "w") as f: f.write("cw.mod{name='Bad hats'}\nlocal function wobble() error('no hat here') end\ncw.after(1, function() wobble() end)\n")
+    note = None
+    for i in range(30):
+        time.sleep(0.4); note = u.FindWindowW("ClockwiseNote", None)
+        if note: break
+    time.sleep(1); shot("6-mod-note"); print("mod notification:", bool(note))
+    if note: u.PostMessageW(u.GetDlgItem(note, 1), 0x00F5, None, None); time.sleep(7); shot("6-mod-log")       # BM_CLICK on See more
+    s = json.loads(ask("state")); print("mod log:", s["modlog"]); os.remove(bad)
+    if not note or u.FindWindowW("ClockwiseNote", None) or not any(l["m"] == "hats" and l.get("fn") == "wobble()" for l in s["modlog"]): sys.exit("a failing mod is not told about")
+    subprocess.run(["taskkill", "/IM", "msedge.exe", "/F"], capture_output=True)
     # and a house in Paint, if this Windows has it: the picture has to be on the canvas afterwards
     paint = shutil.which("mspaint")
     print("Paint:", paint)

@@ -131,6 +131,16 @@ adb emu sensor set acceleration 6.5:7.3:0; sleep 2; shot 7-tilt-slide
 adb emu sensor set acceleration 9.8:0:0; sleep 1; shot 7-tilt-turned; sleep 6; shot 7-tilt-standing
 adb emu sensor set acceleration 0:9.8:0; sleep 5; shot 7-tilt-back
 log | grep "floor side" || { echo "tilting did nothing"; exit 1; }
+# a mod that fails: a notification with a button, which opens its log
+printf "cw.mod{name='Bad hats'}\nlocal function wobble() error('no hat here') end\ncw.after(1, function() wobble() end)\n" > hats.lua
+adb shell mkdir -p /data/data/mod.clockwise/files/mods; adb push hats.lua /data/data/mod.clockwise/files/mods/hats.lua >/dev/null
+adb shell chown -R "$U" /data/data/mod.clockwise/files; adb shell restorecon -R /data/data/mod.clockwise/files
+for i in $(seq 20); do sleep 1; adb shell dumpsys notification --noredact > notes.txt; grep -q "wobble() failed" notes.txt && break; done
+grep -E "wobble|See more|Bad hats" notes.txt | head -5
+grep -q "wobble() failed" notes.txt && grep -q "See more" notes.txt || { echo "no notification about the mod"; exit 1; }
+adb shell am start -W -n mod.clockwise/.MainActivity --es mod hats; sleep 6; shot 7-mod-log         # (what the button does)
+log | grep "studio modsee" || { echo "the log of the mod did not open"; exit 1; }
+adb shell rm /data/data/mod.clockwise/files/mods/hats.lua
 # how fast is it with everyone out?
 app; sleep 4
 python3 android/tap.py "Friends"; sleep 1          # (it was left on General)

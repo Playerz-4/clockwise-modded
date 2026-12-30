@@ -24,7 +24,7 @@
 #define MOD_FUEL_START 40000            /* ...and for starting up */
 #define MOD_FUEL_IN 300                 /* ...and inside of something the program is doing */
 extern int cw_lua_fuel;                 /* lua_all.c */
-typedef struct { char id[64], path[640], err[300]; unsigned long long stamp; int dir, on, stop, errs, seen; lua_State *L; int H; size_t mem; unsigned wants; unsigned noted;
+typedef struct { char id[64], path[640], err[300]; unsigned long long stamp; int dir, on, stop, errs, seen; unsigned told[8]; int ntold; lua_State *L; int H; size_t mem; unsigned wants; unsigned noted;
     unsigned char *zip; size_t zipn; char home[256];                /* dir: 1 a folder, 2 a zip (kept here while it runs; home: the folder in it) */
     char name[80], about[300], author[80], version[24], file[80];    /* from its manifest.json; file: what lies in the mods folder */
     ModImg *img[MOD_IMGS]; int nimg; size_t imgmem; } Mod;
@@ -34,7 +34,11 @@ static Mod g_mod[MOD_MAX]; static int g_nmod, g_mod_depth, g_mod_sync, g_mod_wan
 static Mod *g_mod_cur;
 static struct { Mod *m; int id, on; wchar_t t[64]; } g_mmenu[48]; static int g_mmenu_id;
 static struct { Mod *m; char name[32], about[200]; } g_mtool[16];
-static char g_mod_log[60][240]; static int g_mod_logn;
+/* the log: what the mods print, what went wrong and when they start and stop. The same thing again only counts up */
+#define MOD_LOGS 240
+typedef struct { char mod[64], t[340], fn[100], trace[900], at[20]; int err, n; } ModLog;
+static ModLog g_mod_log[MOD_LOGS]; static int g_mod_logn;
+static char g_mod_fn[100], g_mod_tb[900];                           /* which function of the mod failed, and how it got there */
 static Mod *g_mod_of[WHO_COUNT];                                    /* whose performance he is doing */
 static double g_mod_goal[WHO_COUNT]; static char g_mod_going[WHO_COUNT];
 static Pic *g_mod_pic; static Pet *g_mod_picp;
@@ -110,11 +114,41 @@ static int mod_ends(const char *n, const char *e) { size_t a = strlen(n), b = st
 static int mod_plain(const char *n) { size_t k = strlen(n); if (!k || k > 48 || n[0] == ' ' || n[0] == '.' || n[k - 1] == ' ' || n[k - 1] == '.') return 0; for (; *n; n++) if (!((*n >= 'a' && *n <= 'z') || (*n >= 'A' && *n <= 'Z') || (*n >= '0' && *n <= '9') || strchr(" -_.()", *n))) return 0; return 1; }
 
 /* ------------------------------------------------------------------ running Lua, safely */
-static void mod_logs(const char *who, const char *t)
+static void mod_cut(char *o, size_t cap, const char *t)             /* a copy that does not end in the middle of a letter */
 {
-    if (g_mod_logn == 60) { memmove(g_mod_log[0], g_mod_log[1], sizeof g_mod_log[0] * 59); g_mod_logn--; }
-    char *o = g_mod_log[g_mod_logn++]; int n = snprintf(o, sizeof g_mod_log[0], "%s: %s", who, t);
-    if (n >= (int)sizeof g_mod_log[0]) { n = (int)sizeof g_mod_log[0] - 1; while (n > 0 && ((unsigned char)o[n] & 0xC0) == 0x80) o[n--] = 0; if ((unsigned char)o[n] >= 0xC0) o[n] = 0; }
+    int n = snprintf(o, cap, "%s", t); if (n < (int)cap) return;
+    n = (int)cap - 1; while (n > 0 && ((unsigned char)o[n - 1] & 0xC0) == 0x80) n--;
+    if (n > 0 && (unsigned char)o[n - 1] >= 0xC0) n--;
+    o[n] = 0;
+    { const char *full = t + n; unsigned char c = (unsigned char)*full; int len = c >= 0xF0 ? 4 : c >= 0xE0 ? 3 : c >= 0xC0 ? 2 : 0; if (len && n + len < (int)cap) { memcpy(o + n, full, (size_t)len); o[n + len] = 0; } }
+}
+static void mod_log_add(const char *who, const char *t, int err)
+{
+    char x[sizeof g_mod_log[0].t]; mod_cut(x, sizeof x, t); ModLog *l = NULL;
+    for (int i = g_mod_logn - 1; i >= 0 && !l; i--) if (!strcmp(g_mod_log[i].mod, who)) { l = &g_mod_log[i]; if (l->err != err || strcmp(l->t, x) || (err && strcmp(l->fn, g_mod_fn))) l = NULL; break; }
+    if (l) l->n++;
+    else {
+        if (g_mod_logn == MOD_LOGS) { memmove(g_mod_log, g_mod_log + 1, sizeof *g_mod_log * (MOD_LOGS - 1)); g_mod_logn--; }
+        l = &g_mod_log[g_mod_logn++]; memset(l, 0, sizeof *l); snprintf(l->mod, sizeof l->mod, "%s", who); strcpy(l->t, x); l->err = err; l->n = 1;
+        if (err) { strcpy(l->fn, g_mod_fn); mod_cut(l->trace, sizeof l->trace, g_mod_tb); }
+    }
+    time_t now = time(NULL); struct tm *q = localtime(&now); if (q) snprintf(l->at, sizeof l->at, "%02d:%02d:%02d", q->tm_hour, q->tm_min, q->tm_sec);
+}
+static void mod_logs(const char *who, const char *t) { mod_log_add(who, t, 0); }
+static void plat_mod_notice(const char *title, const char *text, const char *id);      /* a notification with a button "See more", which calls mods_see(id) */
+static void plat_mod_page(void);                                    /* the settings window to the front (it asks for the state, and g_ui_goto says where to go) */
+static void mods_see(const char *id) { static char go[80]; snprintf(go, sizeof go, "modlog:%.60s", id); g_ui_goto = go; plat_mod_page(); }
+/* a failure: into the log, and the user is told, once for each thing that goes wrong until the mod is started again */
+static void mod_failed(Mod *m, const char *t)
+{
+    mod_log_add(m->id, t, 1);
+    char k[440]; snprintf(k, sizeof k, "%s|%s", g_mod_fn, t); unsigned h = 2166136261u; for (const char *c = k; *c; c++) h = (h ^ (unsigned char)*c) * 16777619u;
+    for (int i = 0; i < 8; i++) if (m->told[i] == h) return;
+    if (m->ntold >= 8) return;
+    m->told[m->ntold++] = h;
+    char x[260], title[120]; mod_cut(title, sizeof title, m->name[0] ? m->name : m->id);
+    if (g_mod_fn[0]) { snprintf(k, sizeof k, "%s failed: %s", g_mod_fn, t); mod_cut(x, sizeof x, k); } else mod_cut(x, sizeof x, t);
+    plat_mod_notice(title, x, m->id);
 }
 static void *mod_alloc(void *ud, void *ptr, size_t old, size_t n)
 {
@@ -129,14 +163,54 @@ static void mod_hook(lua_State *L, lua_Debug *a)
     (void)a;
     if (--cw_lua_fuel < 0) { lua_sethook(L, mod_hook, LUA_MASKCOUNT, 1); luaL_error(L, "took too long"); }      /* and again at the next step: a pcall does not save it */
 }
-static int mod_trace(lua_State *L) { const char *s = lua_tostring(L, 1); if (s) luaL_traceback(L, L, s, 1); return 1; }
+static char *mod_res(Mod *m, const char *name, size_t most, size_t *n);
+/* a line of one of the mod's files, for the name of a function that has none when it is called: local function jump(...), cw.menu("hat", function(... */
+static int mod_line(Mod *m, const char *src, int line, char *o, size_t cap)
+{
+    size_t n; char *s = m->dir ? mod_res(m, src, MOD_FILE, &n) : mod_read(m->path, &n), *p = s; if (!s) return 0;
+    while (p && --line > 0) { p = strchr(p, '\n'); if (p) p++; }
+    if (p) { while (*p == ' ' || *p == '\t') p++; char *e = p + strcspn(p, "\r\n"); *e = 0; mod_cut(o, cap, p); }
+    free(s); return p != NULL && *o;
+}
+/* who failed: the first function of the mod itself on the way up from the error, and what it had called */
+static void mod_blame(lua_State *L, int level)
+{
+    lua_Debug a; char call[60] = "", line[140] = "", fn[60] = "", src[80] = ""; if (g_mod_fn[0]) return;
+    for (; lua_getstack(L, level, &a); level++) {
+        lua_getinfo(L, "Snl", &a);
+        if (a.source[0] != '@') { snprintf(call, sizeof call, "%.50s", a.name && a.namewhat[0] && strcmp(a.name, "error") ? a.name : ""); continue; }       /* cw's own: the last one is what the mod called, if Lua still knows its name */
+        snprintf(src, sizeof src, "%.70s", a.source + 1);
+        if (!strcmp(a.what, "main")) snprintf(fn, sizeof fn, "the main part");
+        else if (g_mod_cur && mod_line(g_mod_cur, src, a.linedefined, line, sizeof line)) {
+            char *f = strstr(line, "function"), *b = f ? f + 8 : NULL; size_t k;
+            if (b) { b += strspn(b, " "); k = strcspn(b, "( "); if (k) snprintf(fn, sizeof fn, "%.*s()", (int)(k > 50 ? 50 : k), b); }
+            if (!fn[0] && f && f > line) {                /* name = function(    cw.on("tick", function( */
+                *f = 0; char *q = line + strlen(line); while (q > line && (q[-1] == ' ' || q[-1] == ',' || q[-1] == '=')) *--q = 0;
+                q = !strncmp(line, "local ", 6) ? line + 6 : line; char *eq = strchr(q, '('); int open = eq != NULL && !strchr(eq, ')'); snprintf(fn, sizeof fn, "%.50s%s", q, open ? ")" : eq ? "" : "()");
+            }
+        }
+        if (!fn[0]) { if (a.name && a.namewhat[0]) snprintf(fn, sizeof fn, "%.50s()", a.name); else snprintf(fn, sizeof fn, "the function in line %d", a.linedefined); }
+        break;
+    }
+    if (!fn[0]) return;
+    if (call[0]) snprintf(g_mod_fn, sizeof g_mod_fn, "%.55s, calling %.30s,", fn, call); else snprintf(g_mod_fn, sizeof g_mod_fn, "%.90s", fn);
+}
+static void mod_keep(lua_State *L, lua_State *of, int level)        /* the way to the error, without cw's own part of it */
+{
+    if (g_mod_tb[0]) return;
+    luaL_traceback(L, of, NULL, level); const char *s = lua_tostring(L, -1); size_t n = 0;
+    while (s && *s) { size_t k = strcspn(s, "\n"); if (!strstr(s, "[C]") || strstr(s, "[C]") > s + k) { char l[200]; snprintf(l, sizeof l, "%.*s", (int)(k > 190 ? 190 : k), s); if (strncmp(l, "\tcw:", 4) && n + strlen(l) + 2 < sizeof g_mod_tb) n += (size_t)snprintf(g_mod_tb + n, sizeof g_mod_tb - n, "%s%s", n ? "\n" : "", l); } s += k; if (*s) s++; }
+    lua_pop(L, 1);
+}
+static int mod_trace(lua_State *L) { int left = cw_lua_fuel; if (cw_lua_fuel < 2000) { cw_lua_fuel = 2000; } mod_blame(L, 1); mod_keep(L, L, 1); cw_lua_fuel = left; if (!lua_tostring(L, 1)) { lua_pushfstring(L, "(an error that is a %s)", luaL_typename(L, 1)); lua_replace(L, 1); } lua_settop(L, 1); return 1; }
+static int mc_failed(lua_State *L) { lua_State *co = lua_tothread(L, 1); if (co) { g_mod_fn[0] = g_mod_tb[0] = 0; mod_blame(co, 0); mod_keep(L, co, 0); } return 0; }       /* (a film of cw.run: its own stack is still there) */
 static void mod_bad(Mod *m, const char *e)
 {
     char t[300]; snprintf(t, sizeof t, "%.290s", e ? e : "?"); char *nl = strchr(t, '\n'); if (nl) *nl = 0;
-    if (strcmp(t, m->err)) mod_logs(m->id, t);
-    snprintf(m->err, sizeof m->err, "%s", t);
+    mod_failed(m, t); snprintf(m->err, sizeof m->err, "%s", t);
     if (cw_lua_fuel < 0) m->stop = 1;
     if (strstr(t, "not enough memory") || ++m->errs >= 25) m->stop = 1;
+    if (m->stop & 1) mod_logs(m->id, "stopped. Switch it off and on again, or change its file, to start it once more");
 }
 /* H.<fn> is pushed; push the arguments, then mod_run. Leaves nr results on the stack when it returns 1, nothing otherwise */
 static int mod_begin(Mod *m, const char *fn)
@@ -154,8 +228,9 @@ static int mod_run(Mod *m, int na, int nr, int fuel)
     lua_pushcfunction(L, mod_trace); lua_insert(L, base);
     g_mod_cur = m; g_mod_depth++; cw_lua_fuel = give;
     lua_sethook(L, mod_hook, LUA_MASKCOUNT, 1000);
+    if (g_mod_depth == 1) g_mod_fn[0] = g_mod_tb[0] = 0;
     int ok = lua_pcall(L, na, nr, base) == LUA_OK;
-    if (!ok) { const char *e = lua_tostring(L, -1); mod_bad(m, e); lua_settop(L, base - 1); }
+    if (!ok) { const char *e = lua_tostring(L, -1); mod_bad(m, e); g_mod_fn[0] = g_mod_tb[0] = 0; lua_settop(L, base - 1); }
     else lua_remove(L, base);
     int used = give - cw_lua_fuel;
     g_mod_depth--; g_mod_cur = was; cw_lua_fuel = left - (g_mod_depth ? used + 1 : 0);
@@ -351,6 +426,7 @@ static int mc_windows(lua_State *L)                                 /* where the
     return 1;
 }
 static int mc_clock(lua_State *L) { time_t t = time(NULL); struct tm *q = localtime(&t); if (!q) return 0; int v[7] = { q->tm_year + 1900, q->tm_mon + 1, q->tm_mday, q->tm_hour, q->tm_min, q->tm_sec, q->tm_wday + 1 }; for (int i = 0; i < 7; i++) lua_pushinteger(L, v[i]); return 7; }
+static int mc_named(lua_State *L) { mod_cut(g_mod_cur->name, sizeof g_mod_cur->name, luaL_checkstring(L, 1)); return 0; }     /* what notifications call it */
 static int mc_log(lua_State *L) { mod_logs(g_mod_cur->id, luaL_checkstring(L, 1)); return 0; }
 static int mc_json(lua_State *L)                                    /* a string as JSON, whatever is in it */
 {
@@ -521,7 +597,7 @@ static int mod_boot(lua_State *L)                                   /* (protecte
     static const luaL_Reg F[] = { { "count", mc_count }, { "name", mc_name }, { "id", mc_id }, { "busy", mc_busy }, { "version", mc_version }, { "who", mc_who }, { "list", mc_list }, { "known", mc_known }, { "settable", mc_settable },
         { "get", mc_get }, { "set", mc_set }, { "say", mc_say }, { "act", mc_act }, { "wear", mc_wear }, { "chat", mc_chat }, { "screen", mc_screen }, { "mouse", mc_mouse }, { "windows", mc_windows }, { "clock", mc_clock }, { "log", mc_log },
         { "json", mc_json }, { "world", mc_world }, { "notify", mc_notify }, { "want", mc_want }, { "menu", mc_menu }, { "tool", mc_tool }, { "save", mc_save }, { "saved", mc_saved }, { "file", mc_file }, { "draw", mc_draw }, { "text", mc_text },
-        { "pixels", mc_pixels }, { "body", mc_body }, { "image", mc_image }, { "picture", mc_picture }, { "attach", mc_attach }, { NULL, NULL } };
+        { "pixels", mc_pixels }, { "body", mc_body }, { "image", mc_image }, { "picture", mc_picture }, { "attach", mc_attach }, { "failed", mc_failed }, { "named", mc_named }, { NULL, NULL } };
     for (const luaL_Reg *l = LIB; l->func; l++) { luaL_requiref(L, l->name, l->func, 1); lua_pop(L, 1); }
     static const char *const GONE[] = { "dofile", "loadfile", "collectgarbage", "warn", NULL };
     for (int i = 0; GONE[i]; i++) { lua_pushnil(L); lua_setglobal(L, GONE[i]); }
@@ -569,11 +645,11 @@ static void mod_manifest(Mod *m)                                    /* its name 
         js_str(v, m->name, sizeof m->name); if ((v = js_get(j, "description")) || (v = js_get(j, "about"))) js_str(v, m->about, sizeof m->about);
         if ((v = js_get(j, "author"))) js_str(v, m->author, sizeof m->author); if ((v = js_get(j, "version"))) js_str(v, m->version, sizeof m->version);
     }
-    free(s); if (e[0]) { mod_logs(m->id, e); snprintf(m->err, sizeof m->err, "%s", e); }
+    free(s); if (e[0]) { mod_failed(m, e); snprintf(m->err, sizeof m->err, "%s", e); }
 }
 static void mod_open(Mod *m)
 {
-    m->stop = m->errs = 0; m->err[0] = 0; m->mem = 0; m->wants = 0; m->noted = 0; mod_manifest(m);
+    m->stop = m->errs = 0; m->ntold = 0; memset(m->told, 0, sizeof m->told); m->err[0] = 0; m->mem = 0; m->wants = 0; m->noted = 0; mod_manifest(m);
     m->L = lua_newstate(mod_alloc, m); if (!m->L) { snprintf(m->err, sizeof m->err, "not enough memory"); return; }
     lua_pushcfunction(m->L, mod_boot);
     if (!mod_run(m, 0, 1, MOD_FUEL_START)) { m->stop = 1; return; }
@@ -790,7 +866,11 @@ static void mods_state(UiStr *u)
         ui_add(u, "}");
     }
     ui_add(u, "],\"modlog\":[");
-    for (int i = 0; i < g_mod_logn; i++) { wchar_t w[260]; ai_u2w(g_mod_log[i], w, 260); if (i) ui_add(u, ","); ui_wstr(u, w); }
+    for (int i = 0; i < g_mod_logn; i++) {
+        ModLog *l = &g_mod_log[i]; ui_add(u, "%s{\"m\":", i ? "," : ""); ui_u8str(u, l->mod); ui_add(u, ",\"at\":\"%s\",\"n\":%d,\"e\":%d,\"t\":", l->at, l->n, l->err); ui_u8str(u, l->t);
+        if (l->err) { ui_add(u, ",\"fn\":"); ui_u8str(u, l->fn); ui_add(u, ",\"trace\":"); ui_u8str(u, l->trace); }
+        ui_add(u, "}");
+    }
     ui_add(u, "],\"modex\":[");
     for (int i = 0; i < MOD_EXAMPLES; i++) { int have = 0; for (int k = 0; k < g_nmod; k++) have |= g_mod[k].stamp && !strcmp(g_mod[k].id, MOD_EXAMPLE[i].name); ui_add(u, "%s{\"name\":\"%s\",\"about\":\"%s\",\"have\":%d}", i ? "," : "", MOD_EXAMPLE[i].name, MOD_EXAMPLE[i].about, have); }
     ui_add(u, "],\"modprompt\":"); mod_ask(u); ui_add(u, ",");
@@ -810,6 +890,8 @@ static const char *mods_request(const char *req, const char *body)
         plat_open_url(p);
 #endif
     } else if (!strncmp(req, "modhelp", 7)) plat_open_url("https://github.com/gigachadtrey/clockwise-modded/blob/main/mods/README.md");
+    else if (!strncmp(req, "modsee", 6)) mods_see(id);
+    else if (!strncmp(req, "modunlog", 8)) { int k = 0; for (int i = 0; i < g_mod_logn; i++) if (id[0] && strcmp(g_mod_log[i].mod, id)) g_mod_log[k++] = g_mod_log[i]; g_mod_logn = k; }       /* (without a name: all of it) */
     else if (!strncmp(req, "modreload", 9)) { for (int i = 0; i < g_nmod; i++) { mod_close(&g_mod[i]); g_mod[i].stamp = 0; } mods_files(); mods_scan(); }
     else if (sscanf(req, "modex %d", &a) == 1 && a >= 0 && a < MOD_EXAMPLES) {
         mods_files(); snprintf(n, sizeof n, "%s.%s", MOD_EXAMPLE[a].name, MOD_EXAMPLE[a].ext);

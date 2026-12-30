@@ -76,6 +76,14 @@ public class MainActivity extends Activity {
         if (!asked && Settings.canDrawOverlays(this)) { asked = true; start(); }     // opening the app brings them out
     }
 
+    /** "See more" on the notification about a mod: the page is told once whose log to show. */
+    private String seeMod() {
+        Intent i = getIntent(); String mod = i == null || !Overlay.running() ? null : i.getStringExtra("mod");
+        if (mod != null) i.removeExtra("mod");
+        return mod == null ? "" : mod;
+    }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); }
+
     @Override protected void onPause() { if (open == this) open = null; super.onPause(); }
 
     private void start() {
@@ -104,7 +112,7 @@ public class MainActivity extends Activity {
                     break;
                 default:
             }
-            return new JSONObject().put("overlay", Settings.canDrawOverlays(this)).put("running", Overlay.running())
+            return new JSONObject().put("mod", request.equals("android") ? seeMod() : "").put("overlay", Settings.canDrawOverlays(this)).put("running", Overlay.running())
                     .put("notif", Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
                     .put("access", SmoothService.instance != null).put("stuck", SmoothService.instance == null && switchedOn()).put("sdk", Build.VERSION.SDK_INT).put("speed", speed())
                     .put("battery", getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName())).toString();

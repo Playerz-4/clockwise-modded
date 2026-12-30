@@ -19,7 +19,8 @@ end)
 3. Save it. That's all: it is running already. Click a pet.
 
 Change the file and save it again, and the mod starts again with the new version. If something is wrong with it, the Mods page shows
-what and in which line. `cw.log("anything", 123)` writes to the bottom of that page.
+what and in which line, and a notification says which function failed. Its **See more** button opens the log of your mod, which also shows
+how the program got there. `cw.log("anything", 123)` writes to that log. On the Mods page, **Log** opens the one of a mod and **Mod logs** the one of all mods.
 
 The folder `examples` holds five finished mods to look at. Copy one next to this file (or press Add on the Mods page) to run it.
 
@@ -259,7 +260,7 @@ Now "can you juggle?" works. **Pets can do things** has to be on in Pet AI. Up t
 | `local x, y = cw.mouse()` | |
 | `cw.gravity(1)` `cw.bounce(1)` `cw.speed(1)` | gravity 0 to 5, bounce 0 to 2.4, speed 0.05 to 1. Without a number: what it is. `cw.gravity(false)` gives it back to the user |
 | `cw.notify("title", "text")` | a notification, one a minute at most (not on Android) |
-| `cw.log(...)` or `print(...)` | |
+| `cw.log(...)` or `print(...)` | a line in the mod's log |
 | `cw.version` `cw.api` | of Clockwise; `cw.api` is 2 (pictures came with 2) |
 
 From Lua itself there are `string`, `table`, `math`, `utf8`, `coroutine`, `pcall`, `load` for text, and so on, but no `io` or `os`.

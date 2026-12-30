@@ -58,6 +58,41 @@ static void plat_notify(const char *title, const char *text)
     Shell_NotifyIconW(NIM_MODIFY, &n);
 }
 
+#ifdef CW_MODS
+/* a balloon has no buttons, so this one is a small window of our own above the tray. It takes nobody's keyboard and goes away by itself */
+static HWND g_mn; static char g_mn_id[64];
+static void mn_done(int see) { HWND h = g_mn; char id[64]; if (!h) return; g_mn = NULL; strcpy(id, g_mn_id); DestroyWindow(h); if (see) mods_see(id); }
+static LRESULT CALLBACK mn_proc(HWND h, UINT m, WPARAM wp, LPARAM lp)
+{
+    if (m == WM_COMMAND && HIWORD(wp) == BN_CLICKED && (LOWORD(wp) == 1 || LOWORD(wp) == 2)) { if (h == g_mn) mn_done(LOWORD(wp) == 1); return 0; }
+    if (m == WM_TIMER || m == WM_CLOSE) { if (h == g_mn) mn_done(0); return 0; }
+    if (m == WM_MOUSEACTIVATE) return MA_NOACTIVATE;
+    if (m == WM_CTLCOLORSTATIC) { SetBkMode((HDC)wp, TRANSPARENT); return (LRESULT)GetSysColorBrush(COLOR_WINDOW); }
+    return DefWindowProcW(h, m, wp, lp);
+}
+static void plat_mod_notice(const char *title, const char *text, const char *id)
+{
+    static ATOM cls; static HFONT font, bold;
+    if (!cls) { WNDCLASSW c; memset(&c, 0, sizeof c); c.lpfnWndProc = mn_proc; c.hInstance = g_inst; c.hCursor = LoadCursor(NULL, IDC_ARROW); c.hbrBackground = GetSysColorBrush(COLOR_WINDOW); c.lpszClassName = L"ClockwiseNote"; cls = RegisterClassW(&c); }
+    if (g_mn) mn_done(0);                                           /* the newest one counts; the log has them all */
+    HDC dc = GetDC(NULL); int dpi = GetDeviceCaps(dc, LOGPIXELSX); ReleaseDC(NULL, dc);
+#define DX(v) MulDiv(v, dpi, 96)
+    if (!font) { font = CreateFontW(-DX(14), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Segoe UI"); bold = CreateFontW(-DX(15), 0, 0, 0, FW_BOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Segoe UI"); }
+    RECT a; SystemParametersInfoW(SPI_GETWORKAREA, 0, &a, 0); int W = DX(370), H = DX(150); wchar_t w[340];
+    HWND h = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, L"ClockwiseNote", L"Clockwise", WS_POPUP | WS_BORDER, a.right - W - DX(12), a.bottom - H - DX(12), W, H, NULL, NULL, g_inst, NULL); if (!h) return;
+    HWND k[4]; MultiByteToWideChar(CP_UTF8, 0, title, -1, w, 340); w[339] = 0;
+    k[0] = CreateWindowExW(0, L"STATIC", w, WS_CHILD | WS_VISIBLE | SS_NOPREFIX | SS_ENDELLIPSIS, DX(14), DX(10), W - DX(28), DX(22), h, NULL, g_inst, NULL);
+    MultiByteToWideChar(CP_UTF8, 0, text, -1, w, 340); w[339] = 0;
+    k[1] = CreateWindowExW(0, L"STATIC", w, WS_CHILD | WS_VISIBLE | SS_NOPREFIX | SS_EDITCONTROL, DX(14), DX(34), W - DX(28), DX(66), h, NULL, g_inst, NULL);
+    k[2] = CreateWindowExW(0, L"BUTTON", L"Close", WS_CHILD | WS_VISIBLE, W - DX(206), H - DX(40), DX(90), DX(28), h, (HMENU)2, g_inst, NULL);
+    k[3] = CreateWindowExW(0, L"BUTTON", L"See more", WS_CHILD | WS_VISIBLE, W - DX(108), H - DX(40), DX(94), DX(28), h, (HMENU)1, g_inst, NULL);
+#undef DX
+    for (int i = 0; i < 4; i++) SendMessageW(k[i], WM_SETFONT, (WPARAM)(i ? font : bold), TRUE);
+    snprintf(g_mn_id, sizeof g_mn_id, "%s", id); g_mn = h; SetTimer(h, 1, 15000, NULL); ShowWindow(h, SW_SHOWNOACTIVATE);
+}
+static void plat_mod_page(void) { g_ui_front++; open_studio(); }
+#endif
+
 /* ------------------------------------------------------------------ updates: the zip replaces this program where it stands; if it was installed, the new installer runs */
 static int aw_installed(void)
 {

@@ -384,24 +384,8 @@ jobs:
           - Others: [Windows on ARM](URL/Clockwise-windows-arm64.zip), Windows installer [x64](URL/Clockwise-windows-installer-x64.zip) or [ARM](URL/Clockwise-windows-installer-arm64.zip), [Haiku](URL/Clockwise-Haiku.zip), [web](URL/Clockwise-web-wasm.zip)
 
           **New in this version**
-          - New friend: Verity, your personal helper friend. Now and then it turns into its monster form, picks somebody up and throws them
-          - New friend: 99aka69, the blue stickman, who turns red when he is mad. If Aaden annoys him he threatens to remove miku slime
-          - Mods can be a folder or a zip with your own pictures in it and a manifest.json with the name and description. The Mods page also has a Copy AI prompt button: paste it into an AI and it makes a mod for you
-          - Pet AI is a lot quicker between steps, and friends remember the last 5 pictures of the screen while they work
-          - Pet AI: friends can copy, cut and paste, and save a screenshot in your pictures folder when you ask for one
-          - Pet AI: friends can do more in one go, like "parkour around the screen and shoot everyone"
-          - Pet AI: new switch at the bottom, "Pets look for things you typed for them". It is off until you turn it on, and they ask you first
-          - Throw a friend who is in the middle of something and they will tell you about it
-          - Friends no longer go limp for no reason in the middle of a task
-          - Chains: friends without arms, like Burrito, hang properly at both ends
-          - Updates: the page shows what is new in the latest version, and a progress bar with the percentage while it downloads
-          - Pet AI: friends no longer give up when something has to load first. They wait, look at the screen again and go on, for example to play the video you asked for
-          - Pet AI: the friend you ask does the job themselves. The others leave them alone meanwhile, and if they are knocked over they get up and go on
-          - Android: friends type on your on-screen keyboard now, jumping from key to key
-          - Android 13 and newer: friends can also type where there is no text box, like in Termux, and press Enter to run it
-          - Android: Accessibility no longer turns into "This service is malfunctioning" on older phones or after sending everyone home. If Android stopped it, Permissions says how to start it again
-          - Mac: permissions count right after you switch them on, without starting Clockwise again
-          - Mac: Restart now after an update opens Clockwise again. Before, it sometimes only closed
+          - Mods: when a mod fails you get a notification with its name and the function that failed. See more opens its log
+          - Mods: every mod has a Log button on the Mods page, and Mod logs shows the logs of all of them in one place
 
           **First run**
           - Android: allow installing from that source, open the app and press Allow in the red Permissions tab. To update, uninstall the old one first.

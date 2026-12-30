@@ -266,7 +266,8 @@ function took(r) {
   if (r.mac && !window.cwAndroid) { const t = $('#permtab'); t.classList.add('show'); t.classList.toggle('note', macNeeds(r).length > 0); }
   if (front !== null && r.front !== front) window.focus();
   front = r.front;
-  if (r.goto && r.goto !== tab) show(r.goto);
+  if (/^modlog:/.test(r.goto)) { modLog = r.goto.slice(7); show('mods'); }
+  else if (r.goto && r.goto !== tab) show(r.goto);
 }
 
 /* ---------- Android: permissions, start and stop (StudioActivity answers these) ---------- */
@@ -277,6 +278,7 @@ async function android(req) {
   if (!was && (!A.overlay || !A.running)) show(A.overlay ? 'friends' : 'perms');
   else if (!was || JSON.stringify(was) !== JSON.stringify(A)) { if (!(tab === 'ai' && S)) render(); }
   if (A.running && (!was || !was.running)) { S = null; send('state'); }
+  if (A.mod) send('modsee\n' + A.mod);
 }
 const mark = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#ff6b6b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 3L2.500 20h19zM12 10v4M12 17v.2"/></svg>';
 function permission(name, text, ok, req, must) {
@@ -295,7 +297,7 @@ function pageMac() {
     el('div', { className: 'card list' + (need.length ? ' warn' : '') },
       row('ax', 'Accessibility', 'So they can push, pull and climb your windows, and read, press and type if you switch that on in Pet AI.', m.ax),
       row('rec', 'Screen Recording', 'Called Screen and System Audio Recording on newer Macs. For the names of your windows and for "Pets can look at the screen" in Pet AI. Nothing is recorded or saved.', m.rec),
-      row('note', 'Notifications', 'To hear about new versions.', m.note === 1, m.note === 2 ? 'Open settings' : 'Allow')),
+      row('note', 'Notifications', 'To hear about new versions, and when a mod fails.', m.note === 1, m.note === 2 ? 'Open settings' : 'Allow')),
     el('div', { className: 'card' }, el('b', {}, 'How'), el('ol', { className: 'dim', style: 'margin:8px 0 0;padding-left:22px;line-height:1.7' },
       ['Press Open settings and switch Clockwise on in the list.', 'Come back here: it says Allowed after a few seconds. If macOS offers to quit and open Clockwise again, you can press Later.', 'It is on but still not allowed here? Take Clockwise out of the list with the minus button and press Open settings again.', 'Clockwise is not in the list? Press the plus button there and pick it in Applications.'].map(t => el('li', {}, t))))];
 }
@@ -472,19 +474,36 @@ async function importMod(file) {
   for (let i = 0; i < all.length; i += 32768) bin += String.fromCharCode.apply(null, all.subarray(i, i + 32768));
   if (await send('modadd\n' + file.name + '\n' + btoa(bin))) toast(file.name + ' is in.');
 }
-async function copyPrompt() {
-  let ok = false;
-  if (window.cwAndroid) try { ok = !!(await call('copytext\n' + S.modprompt)).ok; } catch (e) { }
-  else try { await navigator.clipboard.writeText(S.modprompt); ok = true; } catch (e) {
-    const t = el('textarea', { style: 'position:fixed;left:0;top:0;opacity:0' }); t.value = S.modprompt; document.body.append(t); t.select(); ok = document.execCommand('copy'); t.remove();
+async function copyText(text) {
+  if (window.cwAndroid) try { return !!(await call('copytext\n' + text)).ok; } catch (e) { return false; }
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) {
+    const t = el('textarea', { style: 'position:fixed;left:0;top:0;opacity:0' }); t.value = text; document.body.append(t); t.select(); const ok = document.execCommand('copy'); t.remove(); return ok;
   }
-  toast(ok ? 'Copied. Paste it into your AI and write what mod you want at the end.' : 'Could not copy it.');
 }
-let modArmed = '';
+async function copyPrompt() { toast(await copyText(S.modprompt) ? 'Copied. Paste it into your AI and write what mod you want at the end.' : 'Could not copy it.'); }
+let modArmed = '', modLog = null;             // modLog: whose log is open ('' = everybody's), null = none
+const modName = id => ((S.mods || []).find(m => m.id === id) || { name: id }).name;
+const modLines = id => S.modlog.filter(l => !id || l.m === id).reverse();
+async function copyLog(id) {
+  const t = modLines(id).reverse().map(l => l.at + ' ' + l.m + ': ' + (l.fn ? l.fn + ' failed: ' : '') + l.t + (l.n > 1 ? ' (' + l.n + ' times)' : '') + (l.trace ? '\n' + l.trace : '')).join('\n');
+  toast(await copyText(t) ? 'Copied the log.' : 'Could not copy it.');
+}
+function pageModLog() {
+  const ids = [...new Set([...S.mods.map(m => m.id), ...S.modlog.map(l => l.m)])], lines = modLines(modLog);
+  const pick = el('select', { 'aria-label': 'Whose log', onchange: e => { modLog = e.target.value; render(); } }, el('option', { value: '' }, 'All mods'), ids.map(i => el('option', { value: i }, modName(i)))); pick.value = modLog;
+  return [head(modLog ? 'Log of ' + modName(modLog) : 'Mod logs', el('button', { className: 'pri', onclick: () => { modLog = null; render(); } }, 'Back')),
+    el('p', { className: 'dim' }, 'What the mods print and everything that went wrong, the newest first. It starts empty each time Clockwise starts.'),
+    el('div', { className: 'row', style: 'margin-bottom:10px' }, pick, lines.length > 0 && el('button', { onclick: () => copyLog(modLog) }, 'Copy'), lines.length > 0 && el('button', { onclick: () => modSend('modunlog', modLog) }, 'Clear')),
+    el('div', { className: 'card list', id: 'modlog' }, !lines.length && el('div', { className: 'setting dim' }, 'Nothing here yet.'), lines.map(l => el('div', { style: 'padding:8px 0;overflow-wrap:anywhere;font-size:13px' },
+      el('div', { className: 'dim', style: 'font-size:12px' }, l.at + (modLog ? '' : '  ' + modName(l.m)) + (l.n > 1 ? '  ' + l.n + ' times' : '')),
+      l.fn && el('b', { style: 'color:#ff8a8a' }, l.fn + ' failed'), el('div', { style: 'white-space:pre-wrap;font-family:monospace' + (l.e ? ';color:#ff8a8a' : '') }, l.t),
+      l.trace && el('div', { className: 'dim', style: 'white-space:pre-wrap;font-family:monospace;font-size:12px' }, l.trace))))];
+}
 function pageMods() {
+  if (S.mods && modLog !== null) return pageModLog();
   if (!S.mods) return [head('Mods'), el('div', { className: 'card' }, 'Mods work in the app for Windows, Mac, Linux and Android, not in the browser version.')];
   const pick = el('input', { type: 'file', style: 'display:none', onchange: e => { const f = e.target.files[0]; e.target.value = ''; if (f) importMod(f); } });
-  return [head('Mods', el('button', { className: 'pri', onclick: () => pick.click() }, 'Add a mod'), !window.cwAndroid && el('button', { onclick: () => send('modfolder') }, 'Open folder'), el('button', { onclick: () => send('modhelp') }, 'How to make one'), S.modprompt && el('button', { onclick: copyPrompt }, 'Copy AI prompt')), pick,
+  return [head('Mods', el('button', { className: 'pri', onclick: () => pick.click() }, 'Add a mod'), !window.cwAndroid && el('button', { onclick: () => send('modfolder') }, 'Open folder'), el('button', { onclick: () => send('modhelp') }, 'How to make one'), S.modprompt && el('button', { onclick: copyPrompt }, 'Copy AI prompt'), el('button', { onclick: () => { modLog = ''; render(); } }, 'Mod logs')), pick,
     el('p', { className: 'dim' }, 'A mod is a .zip, a folder or a small .lua file that teaches your friends something new. Copy AI prompt gives you a text for ChatGPT, Claude or another AI, so that it can make one for you. Mods can do anything with the pets and nothing with your computer: no files, no internet, no clicking or typing.'),
     !S.mods.length && el('div', { className: 'card' }, el('b', {}, 'No mods yet'), el('p', { className: 'dim' }, 'Try one of the examples below' + (window.cwAndroid ? '.' : ', or put a .zip, a folder or a .lua file in the mods folder. It starts right away.'))),
     S.mods.map(m => el('div', { className: 'card' + (m.on && m.err ? ' warn' : '') },
@@ -492,11 +511,10 @@ function pageMods() {
         el('button', { className: 'switch' + (m.on ? ' on' : ''), role: 'switch', 'aria-checked': String(!!m.on), 'aria-label': m.name, onclick: () => modSend('modtog', m.id) })),
       m.on && m.err && el('p', { style: 'overflow-wrap:anywhere;margin:6px 0' }, m.err),
       m.on && m.opts.length > 0 && el('div', { className: 'list' }, m.opts.map(o => modOption(m, o))),
-      m.dir !== 1 && el('div', { className: 'row', style: 'justify-content:flex-end' }, el('button', { onclick: () => { if (modArmed === m.id) { modArmed = ''; modSend('moddel', m.id); } else { modArmed = m.id; render(); toast('Press again to delete the file ' + m.file + ' for good.'); } } }, modArmed === m.id ? 'Sure?' : 'Delete')))),
+      el('div', { className: 'row', style: 'justify-content:flex-end' }, el('button', { onclick: () => { modLog = m.id; render(); } }, 'Log'), m.dir !== 1 && el('button', { onclick: () => { if (modArmed === m.id) { modArmed = ''; modSend('moddel', m.id); } else { modArmed = m.id; render(); toast('Press again to delete the file ' + m.file + ' for good.'); } } }, modArmed === m.id ? 'Sure?' : 'Delete')))),
     S.modex.some(x => !x.have) && el('h4', {}, 'Examples'),
     S.modex.some(x => !x.have) && el('div', { className: 'card list' }, S.modex.map((x, i) => !x.have && el('div', { className: 'setting' }, el('span', {}, x.name, el('small', {}, x.about)), el('button', { onclick: () => send('modex ' + i) }, 'Add')))),
-    S.modlog.length > 0 && el('h4', {}, 'What they said'),
-    S.modlog.length > 0 && el('pre', { className: 'card', id: 'modlog', style: 'white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto;font-size:12px;margin:0' }, S.modlog.slice().reverse().join('\n'))];
+  ];
 }
 function pageUpdates() {
   const u = S.up;
@@ -1047,7 +1065,7 @@ function show(name) {
   document.querySelectorAll('nav button').forEach(o => o.classList.toggle('on', o.dataset.tab === name));
   if (S || A) { $('#main').replaceChildren(); render(); $('#main').scrollTop = 0; }
 }
-document.querySelectorAll('nav button[data-tab]').forEach(b => b.onclick = () => { justSaved = -1; show(b.dataset.tab); if (!A || A.running) send('state'); });
+document.querySelectorAll('nav button[data-tab]').forEach(b => b.onclick = () => { justSaved = -1; modLog = null; show(b.dataset.tab); if (!A || A.running) send('state'); });
 if (embedded) { const c = $('#close'); c.style.display = 'block'; c.onclick = () => window.parent.cwCloseMenu(); }
 if (window.cwAndroid) { android(); setInterval(() => document.hidden || android(), 1200); } else send('state');
 window.addEventListener('focus', () => { if (S && S.up) send('upfocus'); });

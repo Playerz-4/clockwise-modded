@@ -31,6 +31,33 @@ static size_t zip_of(unsigned char *o, int n, const char *const *name, const uns
 static char *slurp(const char *f, size_t *n) { FILE *h = fopen(f, "rb"); char *o = malloc(1 << 20); *n = h ? fread(o, 1, 1 << 20, h) : 0; if (h) fclose(h); return o; }
 #define TXT(s) (const unsigned char *)(s), sizeof(s) - 1
 static int wears(int who, const char *id) { for (int k = 0; k < 6; k++) if (g_mworn[who][k].m && !strcmp(g_mworn[who][k].m->id, id)) return 1; return 0; }
+/* a mod that fails: one notification that says what, and a log for each mod */
+static void blames(const char *code, const char *fn, const char *what)
+{
+    int n = g_notes; put("Bad one", code); run(2.5); ModLog *l = NULL; for (int i = 0; i < g_mod_logn; i++) if (!strcmp(g_mod_log[i].mod, "Bad one") && g_mod_log[i].err) l = &g_mod_log[i];
+    if (!l || strcmp(l->fn, fn) || !strstr(l->t, what) || g_notes != n + 1 || !strstr(g_note[1], what) || strcmp(g_note[2], "Bad one")) { printf("FAIL: %.80s\n   -> \"%s\" / \"%s\", %d told, wanted \"%s\"\n", code, l ? l->fn : "-", l ? l->t : "-", g_notes - n, fn); bad++; }
+    put("Bad one", NULL); frame();
+}
+static void fails(void)
+{
+    blames("local function wobble(p) local x = nil + 1 end\ncw.on('tick', function(dt) wobble() end)", "wobble()", "arithmetic");
+    blames("cw.on('second', function() local t = nil; t.x = 1 end)", "cw.on('second')", "index");
+    blames("cw.every(1, function() error('oh no') end)", "cw.every(1)", "oh no");
+    blames("local film = function() cw.wait(0.2) error('cut') end\ncw.run(film)", "film()", "cut");
+    blames("local t = {}\nfunction t.jump(p) cw.pet('trey'):walk_to('x') end\ncw.after(0.5, function() t.jump() end)", "t.jump()", "number");
+    blames("cw.every(0.5, function() local x = cw.option(5) end)", "cw.every(0.5), calling option,", "table");
+    blames("local x = = 1", "", "unexpected symbol"); blames("cw.nothing()", "the main part", "nothing");
+    blames("cw.every(0.1, function() while true do end end)", "cw.every(0.1)", "took too long");
+    put("Bad one", "cw.mod{name='Bad mod'} print('hello') cw.every(0.1, function() error({}) end)"); put("Good one", "print('good', 1)"); run(1);
+    OK(!strcmp(g_note[0], "Bad mod"));
+    int a = 0, b = 0, many = 0; for (int i = 0; i < g_mod_logn; i++) { a += !strcmp(g_mod_log[i].mod, "Bad one"); b += !strcmp(g_mod_log[i].mod, "Good one"); if (g_mod_log[i].n > 3) many = 1; } OK(a && b && many);
+    char *u = cw_ui_call("state"); OK(strstr(u, "\"modlog\":[{\"m\":")); OK(js_get(js_root(u), "modlog")); free(u);
+    mods_see("Bad one"); OK(g_pages == 1); u = cw_ui_call("state"); OK(strstr(u, "\"goto\":\"modlog:Bad one\"")); free(u);
+    u = cw_ui_call("modunlog\nBad one"); free(u); a = b = 0; for (int i = 0; i < g_mod_logn; i++) { a += !strcmp(g_mod_log[i].mod, "Bad one") && strstr(g_mod_log[i].t, "hello"); b += !strcmp(g_mod_log[i].mod, "Good one"); } OK(!a && b);
+    for (int i = 0; i < 600; i++) { char t[500]; int k = i % 90; memset(t, 'x', k); t[k] = 0; for (int q = 0; q < 95; q++) strcat(t, q % 3 ? "\xe2\x82\xac" : "\xf0\x9f\x98\x80"); mod_logs("long", t); }
+    OK(g_mod_logn == MOD_LOGS); u = cw_ui_call("state"); OK(!strstr(u, "\\ufffd")); free(u); u = cw_ui_call("modunlog"); free(u); OK(!g_mod_logn);
+    put("Bad one", NULL); put("Good one", NULL); frame();
+}
 static void packs(int seed)
 {
     static unsigned char z[1 << 21]; size_t un, an, n; char *png = slurp("mods/ufo/textures/ufo.png", &un), *ant = slurp("mods/ufo/textures/antennas.png", &an), *u; OK(un > 1000 && an > 300); (void)seed;
@@ -103,7 +130,7 @@ int main(int c, char **v)
       put("t1", "local s=cw.store assert(s.a[3].b=='x\\ny\"' and s.timer and s.film and s.spawned=='Mina' and s.left=='Mina' and s.click=='Kai')"); if (get("t1")->err[0]) printf("t1: %s\n", get("t1")->err); OK(!get("t1")->err[0]); }
     put("t1", "local i=0 cw.on('say',function(p,t) i=i+1 if t=='abc' then return 'changed' end if t=='quiet' then return false end end) cw.after(0.1,function() assert(i>=2) end)");
     { wchar_t b[300]; OK(!wcscmp(mod_say(&g_pets[0], L"abc", b, 300), L"changed")); OK(!mod_say(&g_pets[0], L"quiet", b, 300)); OK(!wcscmp(mod_say(&g_pets[0], L"other", b, 300), L"other")); } run(0.5); OK(!get("t1")->err[0]); put("t1", NULL);
-    packs(seed);
+    packs(seed); fails();
     /* mods that misbehave */
     hostile("while true do end", "took too long");
     hostile("while true do pcall(function() while true do end end) end", "took too long");

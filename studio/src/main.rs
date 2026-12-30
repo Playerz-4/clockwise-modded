@@ -131,6 +131,10 @@ impl App {
                     ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
                 }
                 self.front = front;
+                if let Some(id) = v["goto"].as_str().and_then(|g| g.strip_prefix("modlog:")) {
+                    self.tab = Tab::Mods;
+                    self.mods.log = Some(id.to_owned());
+                }
                 if let Some(t) = ai::tab_named(v["goto"].as_str().unwrap_or("")) {
                     self.tab = t;
                     self.ai.tut = None;

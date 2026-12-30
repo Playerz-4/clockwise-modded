@@ -28,6 +28,9 @@ static void plat_ai_settings(void) { }
 static int g_opened, g_updates, g_restarts, g_replaces = 1;
 static void plat_open_url(const char *u) { (void)u; g_opened++; }
 static void plat_notify(const char *a, const char *b) { (void)a; (void)b; }
+static int g_notes, g_pages; static char g_note[3][300];
+static void plat_mod_notice(const char *a, const char *b, const char *c) { g_notes++; snprintf(g_note[0], 300, "%s", a); snprintf(g_note[1], 300, "%s", b); snprintf(g_note[2], 300, "%s", c); if (getenv("V")) printf("   [%s] %s\n", a, b); }
+static void plat_mod_page(void) { g_pages++; }
 static int plat_update(const char *u) { if (!u) { g_restarts++; return 1; } g_updates++; return g_replaces; }
 #define TWICE(what, n) do { up_request(what); up_request(what); if ((n) != 1) { printf("a double click on %s did it %d times\n", what, n); bad = 1; } } while (0)
 static int updates_once(void)          /* every button of the Updates page, clicked twice */

@@ -33,8 +33,9 @@ static void plat_open_url(const char *url) { NSURL *u = [NSURL URLWithString:@(u
 @implementation CWNote
 - (void)userNotificationCenter:(UNUserNotificationCenter *)c didReceiveNotificationResponse:(UNNotificationResponse *)r withCompletionHandler:(void (^)(void))done
 {
-    (void)c; (void)r;
-    dispatch_async(dispatch_get_main_queue(), ^{ g_ui_goto = "updates"; open_studio(); }); done();
+    (void)c; NSString *mod = r.notification.request.content.userInfo[@"mod"]; BOOL gone = [r.actionIdentifier isEqualToString:UNNotificationDismissActionIdentifier];
+    if (!gone) dispatch_async(dispatch_get_main_queue(), ^{ if (mod) mods_see(mod.UTF8String); else { g_ui_goto = "updates"; open_studio(); } });
+    done();
 }
 @end
 /* the Permissions page: everything macOS wants to be asked for */
@@ -126,18 +127,23 @@ static void mac_perm(const char *what)     /* macOS puts us in its list when we 
         else [UNUserNotificationCenter.currentNotificationCenter requestAuthorizationWithOptions:UNAuthorizationOptionAlert completionHandler:^(BOOL ok, NSError *e) { (void)ok; (void)e; mac_note_look(); }];
     }
 }
-static void plat_notify(const char *title, const char *text)
+static void mac_notify(const char *title, const char *text, const char *mod)
 {
     if (!NSBundle.mainBundle.bundleIdentifier) return;                 /* the bare program: there is nobody to notify as */
     static CWNote *del; if (!del) del = [CWNote new];
-    NSString *t = @(title), *b = @(text); UNUserNotificationCenter *c = UNUserNotificationCenter.currentNotificationCenter;
+    NSString *t = @(title), *b = @(text), *mid = mod ? @(mod) : nil; UNUserNotificationCenter *c = UNUserNotificationCenter.currentNotificationCenter;
     c.delegate = del;
+    [c setNotificationCategories:[NSSet setWithObject:[UNNotificationCategory categoryWithIdentifier:@"mod" actions:@[ [UNNotificationAction actionWithIdentifier:@"more" title:@"See more" options:UNNotificationActionOptionForeground] ] intentIdentifiers:@[] options:0]]];
     [c requestAuthorizationWithOptions:UNAuthorizationOptionAlert completionHandler:^(BOOL ok, NSError *e) {
         (void)e; if (!ok) return;
         UNMutableNotificationContent *n = [UNMutableNotificationContent new]; n.title = t; n.body = b;
-        [c addNotificationRequest:[UNNotificationRequest requestWithIdentifier:@"update" content:n trigger:nil] withCompletionHandler:nil];
+        if (mid) { n.userInfo = @{ @"mod": mid }; n.categoryIdentifier = @"mod"; }
+        [c addNotificationRequest:[UNNotificationRequest requestWithIdentifier:mid ? [@"mod-" stringByAppendingString:mid] : @"update" content:n trigger:nil] withCompletionHandler:nil];
     }];
 }
+static void plat_notify(const char *title, const char *text) { mac_notify(title, text, NULL); }
+static void plat_mod_notice(const char *title, const char *text, const char *id) { mac_notify(title, text, id); }
+static void plat_mod_page(void) { g_ui_front++; open_studio(); }
 
 #include <spawn.h>
 /* ------------------------------------------------------------------ updates: the new app takes the place of this one */

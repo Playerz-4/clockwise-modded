@@ -173,7 +173,7 @@ function cw.after(s, f) return job(need(s, "number", "the seconds"), need(f, "fu
 function cw.every(s, f) s = need(s, "number", "the seconds"); if s < 0.03 then s = 0.03 end return job(s, need(f, "function", "what to do"), s) end
 local function go(co, ...)
   local ok, s = co_resume(co, ...)
-  if not ok then error(s, 0) end
+  if not ok then C.failed(co) error(s, 0) end
   if co_status(co) ~= "dead" then job(tonumber(s) or 0, function() go(co) end) end
 end
 function cw.run(f, ...) go(co_new(need(f, "function", "what to do")), ...) end          -- a little film: inside it cw.wait(seconds) waits
@@ -236,7 +236,7 @@ function H.tool(name, who, text) if tools[name] then tools[name](wrap(who), text
 
 ---------------------------------------------------------------- about the mod, its settings, what it remembers
 local info, opts, values = {}, {}, {}
-function cw.mod(t) need(t, "table", "about the mod"); for _, k in ipairs { "name", "about", "author", "version" } do if t[k] ~= nil then info[k] = tostring(t[k]) end end end
+function cw.mod(t) need(t, "table", "about the mod"); for _, k in ipairs { "name", "about", "author", "version" } do if t[k] ~= nil then info[k] = tostring(t[k]) end end if t.name ~= nil then C.named(info.name) end end
 cw.opt = setmetatable({}, { __index = function(_, k) return values[k] end, __newindex = function() error("settings are changed by the user", 2) end, __metatable = false })
 local function fit(o, v)
   if o.kind == "switch" then return v == true or v == 1 end

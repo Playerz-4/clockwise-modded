@@ -10,13 +10,14 @@ static int open_egui(const char *url);
 static double now_s(void);
 
 /* ------------------------------------------------------------------ programs that run beside us and answer on a pipe */
-enum { JB_HTTP, JB_LOOK, JB_UPDATE };
-typedef struct { int fd, kind, tag; char *buf; size_t n, cap; } Job;
-static Job g_job[6];
+enum { JB_HTTP, JB_LOOK, JB_UPDATE, JB_NOTE };
+#define JOBS 10
+typedef struct { int fd, kind, tag; char mod[64]; char *buf; size_t n, cap; } Job;
+static Job g_job[JOBS];
 static char g_new_app[1100], g_relaunch[1100];
 static Job *job_new(int kind, int tag, int fd)
 {
-    for (int i = 0; i < 6; i++) if (!g_job[i].buf) {
+    for (int i = 0; i < JOBS; i++) if (!g_job[i].buf) {
         Job *j = &g_job[i]; j->kind = kind; j->tag = tag; j->fd = fd; j->n = 0; j->cap = 8192; j->buf = (char *)malloc(j->cap);
         fcntl(fd, F_SETFL, O_NONBLOCK);
         return j;
@@ -27,7 +28,7 @@ static Job *job_new(int kind, int tag, int fd)
 static int job_run(int kind, int tag, char *const *av, const char *in)
 {
     int p[2], m = -1;
-    for (int i = 0; ; i++) { if (i == 6) return 0; if (!g_job[i].buf) break; }
+    for (int i = 0; ; i++) { if (i == JOBS) return 0; if (!g_job[i].buf) break; }
     if (pipe2(p, O_CLOEXEC)) return 0;
     if (in) { m = memfd_create("clockwise", MFD_CLOEXEC); size_t n = strlen(in); if (m < 0 || write(m, in, n) != (ssize_t)n) { close(p[0]); close(p[1]); if (m >= 0) close(m); return 0; } lseek(m, 0, SEEK_SET); }
     pid_t c = fork();
@@ -73,6 +74,19 @@ static void run_quiet(char *const *av)
 static void plat_open_url(const char *url) { char *av[] = { (char *)"xdg-open", (char *)url, NULL }; run_quiet(av); }
 static void plat_notify(const char *title, const char *text) { char *av[] = { (char *)"notify-send", (char *)"-a", (char *)"Clockwise", (char *)title, (char *)text, NULL }; run_quiet(av); }
 
+#ifdef CW_MODS
+/* with a button, where notify-send knows how (libnotify 0.8); it waits for the answer, for two minutes. Otherwise without */
+static void plat_mod_notice(const char *title, const char *text, const char *id)
+{
+    int n = 0; for (int i = 0; i < JOBS; i++) n += g_job[i].buf && g_job[i].kind == JB_NOTE;
+    if (n >= 4) { plat_notify(title, text); return; }                /* the other places are for requests */
+    char *av[] = { (char *)"sh", (char *)"-c", (char *)"timeout 120 notify-send -a Clockwise -A default='See more' -A more='See more' -- \"$1\" \"$2\" | sed s/default/more/; [ -n \"$(notify-send --help 2>/dev/null | grep -e --action)\" ] || notify-send -a Clockwise -- \"$1\" \"$2\"", (char *)"sh", (char *)title, (char *)text, NULL };
+    int was[JOBS]; for (int i = 0; i < JOBS; i++) was[i] = g_job[i].buf != NULL;
+    if (job_run(JB_NOTE, 0, av, NULL)) for (int i = 0; i < JOBS; i++) if (!was[i] && g_job[i].buf) snprintf(g_job[i].mod, sizeof g_job[i].mod, "%s", id);
+}
+static void plat_mod_page(void) { g_ui_front++; open_studio(); }
+#endif
+
 /* the AppImage replaces itself; anything else opens the download */
 static int plat_update(const char *url)
 {
@@ -99,7 +113,7 @@ static void update_landed(int ok)
 }
 static void jobs_poll(void)
 {
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < JOBS; i++) {
         Job *j = &g_job[i];
         if (!j->buf) continue;
         if (j->kind == JB_UPDATE) { char f[1110]; struct stat st; snprintf(f, sizeof f, "%s.new", g_new_app); if (!stat(f, &st)) g_up.got = st.st_size; }
@@ -122,6 +136,10 @@ static void jobs_poll(void)
             extern char *g_look_w; UiStr u = { NULL, 0, 0 };
             ui_raw(&u, g_look_w ? g_look_w : "", g_look_w ? strlen(g_look_w) : 0); ui_raw(&u, d.buf, d.n);
             ai_seen(u.s); free(u.s);
+        } else if (d.kind == JB_NOTE) {
+#ifdef CW_MODS
+            if (strstr(d.buf, "more")) mods_see(d.mod);
+#endif
         } else update_landed(!strcmp(d.buf, "200"));
         free(d.buf);
     }
