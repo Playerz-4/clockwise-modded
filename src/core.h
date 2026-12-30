@@ -1973,6 +1973,7 @@ static void attach_plat(Pet *p, Window w, int bot)
 
 static int seg_contains(Plat *q, double x) { return q && x >= q->x0 - 2 && x <= q->x1 + 2; }
 
+static int soaring(const Pet *p);
 static void pet_knock(Pet *v, double vx, double vy, Window keep);
 static void slime_threat(Pet *k); static const wchar_t *slime_line(void); static int aaden_did_it(Pet *k);
 /* Every frame while he stands on a window: ride its motion with real contact physics.
@@ -3892,7 +3893,7 @@ static double pc_solve(RBody *A, int am, RBody *B, int bm, double px, double py,
 }
 static void pet_knock(Pet *v, double vx, double vy, Window keep)
 {
-    if (v->st == ST_BYE || v->dragging) return;
+    if (v->st == ST_BYE || v->dragging || soaring(v)) return;
     if (v->rb_on) {                                   /* already flying: just make sure he is limp */
         if (v->st == ST_FALL && !v->limbs) { set_state(v, ST_RAGDOLL, 0); limbs_begin(v); }
         return;

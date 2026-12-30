@@ -214,7 +214,7 @@ function cw.speed(x) if x == nil then return C.world("speed") end C.world("speed
 function cw.notify(title, text) return C.notify(tostring(title), tostring(text or "")) end
 function cw.log(...) local t = pack(...); for i = 1, t.n do t[i] = tostring(t[i]) end C.log(concat(t, " ")) end
 print = cw.log
-cw.version, cw.api = C.version(), 2
+cw.version, cw.api = C.version(), 3
 
 ---------------------------------------------------------------- menu lines and AI tools
 local menus, tools = {}, {}

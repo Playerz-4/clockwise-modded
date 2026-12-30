@@ -228,7 +228,7 @@ static void plat_ai_look(int content)
     if (there) ui_add(&u, "R\t%d\t%d\t%d\t%d\n", x0, y0, x1 - x0, y1 - y0);
     free(g_look_w); g_look_w = u.s;
     if (!content || !there) { ai_seen(u.s); return; }
-    if ((g_ai.sw & AI_ACT) && !g_ai.chatter && g_ai.notes != 1 && (Window)win_card(root_win, "_NET_ACTIVE_WINDOW", XA_WINDOW) != g_target) activate(g_target);
+    if ((g_ai.sw & AI_ACT) && !ai_quiet() && (Window)win_card(root_win, "_NET_ACTIVE_WINDOW", XA_WINDOW) != g_target) activate(g_target);
     char a[6][24], t[300]; win_title(g_target, t, sizeof t);
     snprintf(a[0], 24, "%ld", win_card(g_target, "_NET_WM_PID", XA_CARDINAL));
     snprintf(a[1], 24, "%d", x0); snprintf(a[2], 24, "%d", y0); snprintf(a[3], 24, "%d", x1 - x0); snprintf(a[4], 24, "%d", y1 - y0);
@@ -242,20 +242,22 @@ static struct {
     int (*init)(void); void *(*desktop)(int); int (*kids)(void *, void *); void *(*kid)(void *, int, void *); char *(*name)(void *, void *); char *(*role)(void *, void *); char *(*desc)(void *, void *);
     unsigned (*pid)(void *, void *); void *(*states)(void *); int (*has)(void *, int); void *(*comp)(void *); ARect *(*ext)(void *, int, void *); void *(*text)(void *); int (*len)(void *, void *); char *(*get)(void *, int, int, void *);
     void (*unref)(void *); void (*gfree)(void *); void (*timeout)(int, int);
+    void *(*attrs)(void *, void *); void *(*look)(void *, const void *); void (*hfree)(void *); void *(*link)(void *); char *(*uri)(void *, int, void *); void *(*doc)(void *); char *(*docval)(void *, const char *, void *);        /* these may be missing */
 } A;
 static int rd_x, rd_y, rd_w, rd_h, rd_out, rd_seen; static double rd_end;
 static void rd_clean(char *s) { for (; *s; s++) if ((unsigned char)*s < 32) *s = ' '; }
 static void rd_walk(void *o, int depth, const char *above)
 {
     if (!o || depth > 45 || rd_out >= AI_ELS || ++rd_seen > 4000 || now_s() > rd_end) return;
-    void *st = A.states(o); int showing = !st || A.has(st, 25), edit = st && A.has(st, 7); if (st) A.unref(st);
+    void *st = A.states(o); int showing = !st || A.has(st, 25), edit = st && A.has(st, 7), on = st && A.has(st, 4), sel = st && A.has(st, 23), off = st && !A.has(st, 8) && !A.has(st, 24); if (st) A.unref(st);
     char *role = A.role(o, NULL), *name = A.name(o, NULL); char nm[200]; snprintf(nm, sizeof nm, "%s", name ? name : "");
     if (name) A.gfree(name);
     if (depth > 1 && !showing) { if (role) A.gfree(role); return; }
     int secret = role && (strstr(role, "password") != NULL);
     static const char *const want[] = { "push button", "button", "toggle button", "check box", "radio button", "menu", "menu item", "check menu item", "radio menu item", "entry", "text", "link", "page tab", "combo box", "list item", "label", "heading", "paragraph",
-                                        "static", "spin button", "slider", "tree item", "table cell", "icon", "search box", "terminal", "document web", "editbar", "autocomplete", "push button menu", "switch", "section" };
+                                        "static", "spin button", "slider", "tree item", "table cell", "icon", "search box", "terminal", "document web", "editbar", "autocomplete", "push button menu", "switch", "section", "image" };
     int ok = 0; for (size_t i = 0; role && i < sizeof want / sizeof *want; i++) if (!strcmp(role, want[i])) ok = 1;
+    if (role && !strcmp(role, "document web") && A.doc && A.docval) { static int told; void *d = told ? NULL : A.doc(o); char *u = d ? A.docval(d, "DocURL", NULL) : NULL, t[200]; if (u) { ai_url(t, sizeof t, u); if (t[0]) { printf("U\t%s\n", t); told = 1; } A.gfree(u); } if (d) A.unref(d); }
     if (ok && !secret) {
         void *c = A.comp(o); ARect *r = c ? A.ext(c, 0, NULL) : NULL;
         if (r && r->width > 3 && r->height > 3) {
@@ -264,8 +266,17 @@ static void rd_walk(void *o, int depth, const char *above)
             if (!nm[0] || box) { void *q = A.text(o); if (q) { int n = A.len(q, NULL); int from = !strcmp(role, "terminal") && n > 160 ? n - 160 : 0; char *g = n > 0 ? A.get(q, from, from + 160 < n ? from + 160 : n, NULL) : NULL; if (g) { snprintf(tx, sizeof tx, "%s", g); A.gfree(g); } A.unref(q); } }
             if (!nm[0] && !tx[0]) { char *d = A.desc(o, NULL); if (d) { snprintf(nm, sizeof nm, "%s", d); A.gfree(d); } }
             if (box) snprintf(line, sizeof line, tx[0] ? "%.60s (contains: %.120s)" : "%.60s (empty)", nm[0] ? nm : "text box", tx); else snprintf(line, sizeof line, "%.150s", nm[0] ? nm : tx);
+            char more[130] = ""; int press = strcmp(role, "text") && strcmp(role, "label") && strcmp(role, "paragraph") && strcmp(role, "static") && strcmp(role, "heading");
+            if (press && A.attrs && A.look && A.hfree) {   /* what the HTML says about it */
+                void *h = A.attrs(o, NULL); const char *cls = h ? (const char *)A.look(h, "class") : NULL, *id = h ? (const char *)A.look(h, "id") : NULL; char *to = NULL;
+                if (h && !strcmp(role, "link") && A.link && A.uri) { void *k = A.link(o); if (k) { to = A.uri(k, 0, NULL); A.unref(k); } }
+                if (h && A.look(h, "tag")) ai_more(more, sizeof more, id, cls, to, on ? "on" : sel ? "selected" : off && strcmp(role, "section") && strcmp(role, "image") ? "disabled" : "");
+                if (to) A.gfree(to);
+                if (h) A.hfree(h);
+            }
+            static int bare; if (!line[0] && more[0] && r->width < 200 && r->height < 200 && !A.kids(o, NULL) && bare++ < 60) snprintf(line, sizeof line, "(no name) %.70s", more);
             rd_clean(line); int blank = 1; for (char *q = line; *q; q++) if (*q != ' ' && (unsigned char)*q != 0xEF && (unsigned char)*q != 0xBF && (unsigned char)*q != 0xBC) blank = 0;
-            if (!blank && rr - l > 3 && b - t > 3 && strcmp(line, above)) { printf("E\t%s\t%s\t%d\t%d\t%d\t%d\n", box ? "text box" : !strcmp(role, "push button") ? "button" : !strcmp(role, "section") || !strcmp(role, "paragraph") ? "text" : role, line, l, t, rr - l, b - t); rd_out++; snprintf(nm, sizeof nm, "%s", line);
+            if (!blank && rr - l > 3 && b - t > 3 && strcmp(line, above)) { printf("E\t%s\t%s\t%d\t%d\t%d\t%d\t%s\n", box ? "text box" : !strcmp(role, "push button") ? "button" : !strncmp(line, "(no name)", 9) && strcmp(role, "link") ? "icon" : !strcmp(role, "section") || !strcmp(role, "paragraph") ? "text" : role, line, l, t, rr - l, b - t, more); rd_out++; snprintf(nm, sizeof nm, "%s", line);
                 static int typed; void *q = box && tx[0] && strcmp(role, "terminal") && typed++ < 5 ? A.text(o) : NULL;       /* the end of it: what was typed last */
                 if (q) { int n = A.len(q, NULL); char *g = n > 0 ? A.get(q, n > 600 ? n - 600 : 0, n, NULL) : NULL; if (g) { rd_clean(g); printf("T\t%.2400s\n", g); A.gfree(g); } A.unref(q); } }
         }
@@ -285,6 +296,9 @@ static int read_window(char **v)
     FN(init, "atspi_init"); FN(desktop, "atspi_get_desktop"); FN(kids, "atspi_accessible_get_child_count"); FN(kid, "atspi_accessible_get_child_at_index"); FN(name, "atspi_accessible_get_name");
     FN(role, "atspi_accessible_get_role_name"); FN(desc, "atspi_accessible_get_description"); FN(pid, "atspi_accessible_get_process_id"); FN(states, "atspi_accessible_get_state_set"); FN(has, "atspi_state_set_contains");
     FN(comp, "atspi_accessible_get_component_iface"); FN(ext, "atspi_component_get_extents"); FN(text, "atspi_accessible_get_text_iface"); FN(len, "atspi_text_get_character_count"); FN(get, "atspi_text_get_text");
+#define TRY(f, n) *(void **)&A.f = dlsym(l, n)
+    TRY(attrs, "atspi_accessible_get_attributes"); TRY(look, "g_hash_table_lookup"); TRY(hfree, "g_hash_table_unref"); TRY(link, "atspi_accessible_get_hyperlink"); TRY(uri, "atspi_hyperlink_get_uri"); TRY(doc, "atspi_accessible_get_document_iface"); TRY(docval, "atspi_document_get_document_attribute_value");
+#undef TRY
     FN(unref, "g_object_unref"); FN(gfree, "g_free"); FN(timeout, "atspi_set_timeout");
 #undef FN
     unsigned pid = (unsigned)atoi(v[0]); rd_x = atoi(v[1]); rd_y = atoi(v[2]); rd_w = atoi(v[3]); rd_h = atoi(v[4]);

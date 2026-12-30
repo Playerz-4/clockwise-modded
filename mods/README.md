@@ -174,7 +174,8 @@ p:act{
 }
 ```
 
-`p.x`, `p.lift`, `p.angle` and `p.hidden` can only be set in there. `p:stop()` ends it.
+`p.x`, `p.lift`, `p.angle` and `p.hidden` can only be set in there. With a `p.lift` of more than 40 the pet is flying: nobody on the floor
+can bump into it or call it to a game, `p.x` may go past the edges of the screen (up to 500), and `p.lift` can be up to 2400. `p:stop()` ends it.
 
 **Poses:** stand walk run sit sleep wave fall leap clap cheer balance jacks point dab flex kick punch shrug guitar march stretch disco
 sneeze shiver pull swing hold sip broom bop think conga.
@@ -261,7 +262,7 @@ Now "can you juggle?" works. **Pets can do things** has to be on in Pet AI. Up t
 | `cw.gravity(1)` `cw.bounce(1)` `cw.speed(1)` | gravity 0 to 5, bounce 0 to 2.4, speed 0.05 to 1. Without a number: what it is. `cw.gravity(false)` gives it back to the user |
 | `cw.notify("title", "text")` | a notification, one a minute at most (not on Android) |
 | `cw.log(...)` or `print(...)` | a line in the mod's log |
-| `cw.version` `cw.api` | of Clockwise; `cw.api` is 2 (pictures came with 2) |
+| `cw.version` `cw.api` | of Clockwise; `cw.api` is 3 (pictures came with 2, flying with 3) |
 
 From Lua itself there are `string`, `table`, `math`, `utf8`, `coroutine`, `pcall`, `load` for text, and so on, but no `io` or `os`.
 

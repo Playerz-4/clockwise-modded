@@ -37,7 +37,7 @@
     X(32, WEBSIMBOT, "res/art/websimbot.bin", 1308469, 778884) \
     X(33, SARAH, "res/art/sarah.bin", 1267598, 706362) \
     X(34, VERITY, "res/art/verity.bin", 279850, 301432) \
-    X(35, VERITYM, "res/art/veritym.bin", 1072483, 705978) \
+    X(35, VERITYM, "res/art/veritym.bin", 1301956, 789432) \
     X(36, AKA99, "res/art/aka99.bin", 539393, 417672) \
     X(37, AKA99RED, "res/art/aka99red.bin", 629434, 451240) \
     X(38, JUMPLINE, "res/art/jumpline.bin", 391260, 325024) \

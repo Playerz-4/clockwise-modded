@@ -320,8 +320,8 @@ static int mc_set(lua_State *L)
     if (!mod_can(p)) return 0;
     if (K("facing")) { p->facing = mod_num(L, 3, -1, 1) < 0 ? -1 : 1; p->gen++; }
     else if (!mine) { if (K("x")) return luaL_error(L, "pet.x can only be set inside a performance (pet:act); use pet:walk_to or pet:teleport"); return luaL_error(L, "pet.%s can only be set inside a performance (pet:act)", k); }
-    else if (K("x")) { double l, r; int a, b; walk_bounds(p, &l, &r, &a, &b); p->px = clampd(mod_num(L, 3, -1e6, 1e6), l, r); }
-    else if (K("lift")) p->hop = -mod_num(L, 3, 0, 600) * p->s;
+    else if (K("x")) { double l, r; int a, b; walk_bounds(p, &l, &r, &a, &b); if (soaring(p)) { l = p->work_l - 500 * p->s; r = p->work_r + 500 * p->s; } p->px = clampd(mod_num(L, 3, -1e6, 1e6), l, r); }
+    else if (K("lift")) p->hop = -mod_num(L, 3, 0, 2400) * p->s;
     else if (K("angle")) p->angle = mod_num(L, 3, -36000, 36000) / 57.29577951;
     else if (K("hidden")) p->alpha = lua_toboolean(L, 3) ? 0 : 255;
     return 0;
@@ -761,6 +761,7 @@ static void mod_drawn(Pet *p, Pic *c)
 }
 static void mod_over(Pet *p)
 {
+    { double l, r; int a, b; walk_bounds(p, &l, &r, &a, &b); if (!p->rb_on && !p->dragging) p->px = clampd(p->px, l, r); }                /* it may have been outside */
     Mod *m = g_mod_of[p->who]; g_mod_of[p->who] = NULL;
     if (m && !(m->stop & 2) && mod_begin(m, "over")) { lua_pushinteger(m->L, p->who); g_mod_sync++; mod_run(m, 1, 0, MOD_FUEL_IN); g_mod_sync--; }
 }

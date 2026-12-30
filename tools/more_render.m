@@ -1,6 +1,6 @@
 /* more_render: five pictures out of one file (tools/render.sh picks one with -DLOOK=n):
      0 verity     Verity, a smiling yellow ball that floats (no limbs, one piece)
-     1 veritym    the monster it turns into: starved, dirty yellow, far too long arms, black balls for eyes, human teeth
+     1 veritym    the monster it turns into: starved, dirty yellow, far too long limbs, hollow eyes, a jaw that hangs open
      2 aka99      99aka69, a stickman with a blue cap, one blue eye and his blue thing in the hand
      3 aka99red   the same one after he turns red: a crooked red cap and a knife
      4 jumpline   Jumpline: a white circle for a head on a white bell, thick black line, no face, no arms, no legs (one piece)
@@ -66,7 +66,7 @@ typedef struct {
     double rot, pivy; int heart, wave;
 } Pose;
 typedef struct { V neck, sh[2], el[2], wr[2], glove[2], hipj[2], knee[2], ank[2], hc; double hang; V axis, perp; } Skel;
-static const double TORSO = MON ? 37 : 34, UARM = MON ? 26 : 17, FARM = MON ? 26 : 16, THIGH = MON ? 30 : 20.5, SHIN = MON ? 30 : 20.5;
+static const double TORSO = MON ? 37 : 34, UARM = MON ? 28 : 17, FARM = MON ? 30 : 16, THIGH = MON ? 32 : 20.5, SHIN = MON ? 32 : 20.5;
 
 static void ik(V hip, V t, V *knee)
 {
@@ -82,7 +82,7 @@ static void skel(const Pose *p, Skel *s)
     s->axis = (V){ -sn, -c }; s->perp = (V){ c, -sn };
     s->neck = vadd(p->hip, s->axis, TORSO);
     V base = vadd(s->neck, s->axis, -7);
-    s->sh[0] = vadd(base, s->perp, MON ? -8.5 : -1); s->sh[1] = vadd(base, s->perp, MON ? 8.5 : 1);
+    s->sh[0] = vadd(base, s->perp, MON ? -7 : -1); s->sh[1] = vadd(base, s->perp, MON ? 7 : 1);
     for (int i = 0; i < 2; i++) {
         s->el[i] = vadd(s->sh[i], dirv(p->arm[i][0]), UARM);
         s->wr[i] = vadd(s->el[i], dirv(p->arm[i][1]), FARM);
@@ -94,7 +94,7 @@ static void skel(const Pose *p, Skel *s)
         else { s->knee[i] = vadd(s->hipj[i], dirv(p->th[i]), THIGH); s->ank[i] = vadd(s->knee[i], dirv(p->sh[i]), SHIN); }
     }
     s->hang = p->lean + p->htilt;
-    s->hc = (V){ s->neck.x - sin(s->hang) * 13, s->neck.y - cos(s->hang) * 13 + p->hdy };
+    s->hc = (V){ s->neck.x - sin(s->hang) * (MON ? 12 : 13), s->neck.y - cos(s->hang) * (MON ? 12 : 13) + p->hdy };
 }
 /* ---------------------------------------------------------------- parts */
 
@@ -132,9 +132,9 @@ static void oval(double x, double y, double rx, double ry, uint32_t c, double o)
 }
 #define YEL 0xffde21
 #define YEL2 0xe9b90c
-#define MO1 0xb59a45                     /* the monster's skin */
-#define MO2 0x8d7430
-#define MO3 0x65521f
+#define MO1 0xb8a052                     /* the monster's skin */
+#define MO2 0x8a7536
+#define MO3 0x57471f
 #define HAT (RED ? 0xdc6e76 : 0x416efa)
 #define CLOTH (RED ? 0xdc7074 : 0xc2b9fb)
 static int LAYERS;                       /* drawing the ragdoll's parts: arms straight down, or the run-time poses would start crooked */
@@ -179,31 +179,44 @@ static void draw_jump(const Pose *P)
     CGContextSaveGState(C); CGContextTranslateCTM(C, c.x, c.y); CGContextRotateCTM(C, -(P->lean + P->htilt)); CGContextScaleCTM(C, 1 - k * 0.45, 1 + k * 0.45);
     oval(0, 0, J_R - 1.4, J_R - 1.4, 0xffffff, 3); CGContextRestoreGState(C);
 }
+/* a bone with skin on it: thick at the ends, thin between them */
+static void bone(V a, V b, double wa, double wm, double wb, double o, uint32_t c)
+{
+    double L = hypot(b.x - a.x, b.y - a.y); if (L < 0.1) return; V d = { (b.x - a.x) / L, (b.y - a.y) / L }, q = { -d.y, d.x };
+    V m1 = vadd(a, d, L * 0.3), m2 = vadd(a, d, L * 0.72); double A = wa / 2 + o, M = wm / 2 + o, B = wb / 2 + o;
+    const double p[8][2] = { { a.x + q.x * A, a.y + q.y * A }, { m1.x + q.x * (M + A) / 2, m1.y + q.y * (M + A) / 2 }, { m2.x + q.x * M, m2.y + q.y * M }, { b.x + q.x * B, b.y + q.y * B },
+                             { b.x - q.x * B, b.y - q.y * B }, { m2.x - q.x * M, m2.y - q.y * M }, { m1.x - q.x * (M + A) / 2, m1.y - q.y * (M + A) / 2 }, { a.x - q.x * A, a.y - q.y * A } };
+    blob(p, 8, c, 0); oval(a.x, a.y, A, A, c, 0); oval(b.x, b.y, B, B, c, 0);
+}
 static void draw_mon_head(const Pose *P, const Skel *s)
 {
-    int e = P->expr; double jaw = e == 1 ? 13 : e == 3 ? 8 : e == 2 ? 5 : 0;       /* it can open very far */
-    line(vadd(s->neck, s->axis, -3), s->hc, 5.4 + 2 * OL, C_OUT); line(vadd(s->neck, s->axis, -3), s->hc, 5.4, MO2);
+    int e = P->expr; double jaw = e == 1 ? 10 : e == 3 ? 6.5 : e == 4 ? 1.5 : e == 2 ? 5 : 3.6;       /* it always hangs a little, and opens very far */
+    V n0 = vadd(s->neck, s->axis, -4); bone(n0, vadd(s->hc, s->axis, -3), 6.4, 4, 4.4, OL, C_OUT); bone(n0, vadd(s->hc, s->axis, -3), 6.4, 4, 4.4, 0, MO2);
+    line(vadd(n0, s->perp, -1.4), vadd(s->hc, s->perp, -1.2), 0.7, MO3); line(vadd(n0, s->perp, 1.2), vadd(s->hc, s->perp, 1), 0.7, MO3);
     in_head(s);
-    { double p[10][2] = { { -9, -12 }, { 0, -15.4 }, { 9, -12 }, { 11.4, -3 }, { 10.4, 6 }, { 7, 12.4 + jaw }, { -0.4, 14.6 + jaw }, { -8, 12.4 + jaw }, { -11.4, 5 }, { -12, -4 } }; blob(p, 10, MO1, OL); }
-    { double p[5][2] = { { 6.4, -13 }, { 9.6, -11 }, { 11.2, -2 }, { 9.8, 6 }, { 7.6, 0 } }; blob(p, 5, MO2, 0); }
-    for (int k = 0; k < 2; k++) {
-        double x = k ? 4.4 : -6.4, y = -4.6;
-        oval(x, y + 0.5, 4.3, 4.7, MO3, 0);
-        if (e == 4 || e == 6) strand(x - 3.4, y, x, y + 2.4, x + 3.4, y, 1.5, C_OUT); else { oval(x, y, 3.5, 3.8, 0x050403, 0); oval(x - 1.1, y - 1.3, 0.75, 0.75, 0xf4efe0, 0); }
+    { double p[12][2] = { { -6.6, -10.6 }, { -0.4, -12.8 }, { 6.6, -11 }, { 9.4, -5 }, { 8, 1.4 }, { 6.2, 5 }, { 5, 9.6 + jaw }, { -0.6, 11.4 + jaw }, { -6, 9.6 + jaw }, { -7.4, 4.6 }, { -8.8, 1 }, { -9.6, -5 } }; blob(p, 12, MO1, OL); }
+    { double p[7][2] = { { 5, -10.8 }, { 8.6, -6 }, { 7.4, 1.4 }, { 5.6, 5 }, { 4.4, 9 + jaw }, { 3.6, 4 }, { 6, -3 } }; blob(p, 7, MO2, 0); }
+    strand(-7.6, 0.6, -5.6, 3, -6, 6 + jaw * 0.5, 0.9, MO3); strand(7, 0.6, 4.8, 3, 5, 6 + jaw * 0.5, 0.9, MO3);        /* hollow cheeks */
+    strand(-6, -9.4, -2, -8, 0.4, -9.8, 0.6, MO2);
+    for (int k = 0; k < 2; k++) {                                                 /* two holes, and something small deep inside */
+        double x = k ? 4 : -4.6, y = -3.6;
+        oval(x, y + 0.2, 3.9, 4.2, MO3, 0);
+        if (e == 4 || e == 6) strand(x - 3, y + 0.4, x, y + 2, x + 3, y + 0.4, 1.3, C_OUT);
+        else { oval(x, y, 3.2, 3.6, 0x050302, 0); oval(x - 0.5, y + 0.2, e == 1 ? 0.55 : 0.8, e == 1 ? 0.55 : 0.8, 0xfff3c0, 0); }
     }
-    if (e == 4) strand(-7, 7, -0.6, 9, 6, 7, 1.4, C_OUT);
-    else {                                                                        /* a wide mouth with people's teeth */
-        double top = 3.4, bot = 9.4 + jaw;
-        CGContextSaveGState(C); CGContextBeginPath(C); CGContextMoveToPoint(C, -10.2, top - 1.4);
-        CGContextAddQuadCurveToPoint(C, -1, top + 3.4, 8.6, top - 1.4); CGContextAddCurveToPoint(C, 8.4, bot, 4, bot + 2.4, -0.8, bot + 2.4); CGContextAddCurveToPoint(C, -5.4, bot + 2.4, -10, bot, -10.2, top - 1.4); CGContextClosePath(C);
-        fillc(0x1a0b08); CGContextClip(C); CGContextFillRect(C, CGRectMake(-14, -4, 28, 40));
-        for (int k = 0; k < 7; k++) {
-            double x = -10.4 + k * 2.75, d = 3 - fabs(k - 3.0); d = 0.5 * (d < 0 ? 0 : d);
-            block((V){ x + 1.3, top - 3 }, (V){ x + 1.3, top + 3.2 + d }, 2.5, 0.8, k % 3 ? 0xf0e6c4 : 0xe2d3a4, 0.35);
-            block((V){ x + 1.3, bot + 5 }, (V){ x + 1.3, bot - 1.4 + d }, 2.5, 0.8, k % 2 ? 0xe9dcb6 : 0xd9c897, 0.35);
+    line((V){ -1.2, 0.6 }, (V){ -1.4, 1.6 }, 0.9, C_OUT); line((V){ 0.4, 0.6 }, (V){ 0.6, 1.6 }, 0.9, C_OUT);
+    {                                                                             /* the mouth: the ball's grin, torn open downwards */
+        double top = 3.4, bot = 6.6 + jaw;
+        CGContextSaveGState(C); CGContextBeginPath(C); CGContextMoveToPoint(C, -7.6, top - 1.8);
+        CGContextAddQuadCurveToPoint(C, -0.6, top + 2.6, 6.4, top - 1.8); CGContextAddCurveToPoint(C, 5.4, bot - 1, 4, bot + 2.6, -0.6, bot + 2.6); CGContextAddCurveToPoint(C, -5.2, bot + 2.6, -6.6, bot - 1, -7.6, top - 1.8); CGContextClosePath(C);
+        fillc(0x140605); CGContextClip(C); CGContextFillRect(C, CGRectMake(-14, -4, 28, 40));
+        for (int k = 0; k < 8; k++) {
+            double x = -6.6 + k * 1.72, c = 1 - fabs(k - 3.5) / 3.5, h = 2 + (k * 5 % 3) * 0.5 + c;
+            V u[3] = { { x - 0.75, top - 2 + c * 2 }, { x + 0.75, top - 2 + c * 2 }, { x + 0.1, top + c * 1.4 + h } }; path_poly(u, 3); fillc(k & 1 ? 0xe6d8a8 : 0xd4c38c); CGContextFillPath(C);
+            V w[3] = { { x - 0.7, bot + 3 }, { x + 0.8, bot + 3 }, { x, bot + 1.4 - h * 0.75 - c * 0.4 } }; path_poly(w, 3); fillc(k & 1 ? 0xcdbb84 : 0xdccd9b); CGContextFillPath(C);
         }
         CGContextRestoreGState(C);
-        strand(-11, top - 2.6, -1, top + 3.6, 9.4, top - 2.6, 1.1, C_OUT);
+        strand(-8.2, top - 2.6, -0.6, top + 2.8, 7, top - 2.6, 1, C_OUT);
     }
     CGContextRestoreGState(C);
 }
@@ -243,10 +256,13 @@ static void draw_torso(const Pose *P, const Skel *s)
         CGContextBeginPath(C); CGContextMoveToPoint(C, a.x, a.y); CGContextAddLineToPoint(C, c.x, c.y); CGContextAddQuadCurveToPoint(C, m.x, m.y, b.x, b.y); CGContextClosePath(C);      /* the cloth on his shoulder */
         CGContextSetLineJoin(C, kCGLineJoinRound); CGContextSetLineWidth(C, 2.2); strokec(C_OUT); fillc(CLOTH); CGContextDrawPath(C, kCGPathFillStroke); line(a, b, 3.5, C_OUT); return; }
     CGContextSaveGState(C); CGContextTranslateCTM(C, P->hip.x, P->hip.y); CGContextRotateCTM(C, -P->lean);
-    { static const double p[][2] = { { -10, -35 }, { 0, -37.4 }, { 10, -35 }, { 9.4, -24 }, { 4.6, -14 }, { 4.4, -8 }, { 6.8, -1 }, { 3, 3.4 }, { -4, 3.4 }, { -7, -1 }, { -4.6, -8 }, { -5, -14 }, { -9.8, -24 } }; blob(p, 13, MO1, OL); }
-    { static const double p[][2] = { { 6, -34 }, { 9.2, -33 }, { 8.4, -24 }, { 3.8, -14 }, { 3.6, -8 }, { 5.8, -1 }, { 1.8, 2 }, { 1.6, -14 }, { 4.8, -24 } }; blob(p, 9, MO2, 0); }
-    for (int k = 0; k < 4; k++) { double y = -30 + k * 4.2, w = 7.6 - k * 1.1; strand(-w, y, -w * 0.4, y + 2.6, -0.8, y + 0.8, 0.9, MO3); strand(w, y, w * 0.4, y + 2.6, 0.8, y + 0.8, 0.9, MO3); }     /* ribs */
-    line((V){ 0, -33 }, (V){ 0, -17 }, 0.8, MO3); CGContextRestoreGState(C);
+    { static const double p[][2] = { { -7.6, -34.4 }, { -1, -36.6 }, { 7.4, -35 }, { 9.8, -29 }, { 8.6, -21 }, { 4.6, -14.4 }, { 2.8, -9 }, { 4.8, -2 }, { 3, 3 }, { -3.4, 3 }, { -5.4, -2 }, { -3, -9 }, { -5, -14.4 }, { -9.4, -21 }, { -9.6, -29 } }; blob(p, 15, MO1, OL); }
+    { static const double p[][2] = { { 5, -34.6 }, { 9, -29 }, { 7.8, -21 }, { 3.9, -14.4 }, { 2.1, -9 }, { 4, -2 }, { 1, 2 }, { 0.4, -9 }, { 2.6, -17 }, { 6, -25 } }; blob(p, 10, MO2, 0); }
+    { static const double p[][2] = { { -4.4, -14.6 }, { 0, -17 }, { 4, -14.6 }, { 2.4, -9.4 }, { 3.4, -4 }, { -0.4, -2 }, { -4, -4 }, { -2.6, -9.4 } }; blob(p, 8, MO2, 0); }        /* nothing in the belly */
+    for (int k = 0; k < 5; k++) { double y = -31.4 + k * 3.5, w = 8 - fabs(k - 1.2) * 0.9; strand(-0.9, y, -w * 0.7, y - 0.6, -w, y + 3, 1.15, MO3); strand(0.9, y, w * 0.7, y - 0.6, w, y + 3, 1.15, MO3);
+        strand(-1.2, y + 1.3, -w * 0.6, y + 0.8, -w + 1.2, y + 3.4, 0.5, 0xd0bb70); }     /* every rib */
+    line((V){ 0, -32 }, (V){ 0, -16 }, 1, MO3); strand(-6.8, -33.6, -3, -31.8, -0.6, -33, 0.9, MO3); strand(6.8, -33.6, 3, -31.8, 0.6, -33, 0.9, MO3);
+    strand(-4.6, -1.6, -2.6, 0.6, -1.4, 2.4, 0.8, MO3); strand(4, -1.6, 2.2, 0.6, 1.2, 2.4, 0.8, MO3); CGContextRestoreGState(C);
 }
 static void thing(V h, double a)         /* what 99aka69 carries: his blue thing with the two little eyes, or the knife */
 {
@@ -269,12 +285,16 @@ static void draw_arm(const Pose *P, const Skel *s, int i)
     }
     uint32_t c = i ? MO1 : MO2;
     V u = dirv(P->arm[i][0]);
-    for (int pass = 0; pass < 2; pass++) {                                      /* thin bones, knobbly elbows, long fingers */
-        double o = pass ? 0 : 2 * OL; uint32_t k = pass ? c : C_OUT;
-        line(vadd(s->sh[i], u, 1), s->el[i], 4 + o, k); line(s->el[i], s->wr[i], 3.4 + o, k); line(s->el[i], s->el[i], 5.8 + o, k);
-        line(s->wr[i], vadd(s->wr[i], f, 2), 5 + o, k);
-        for (int j = -1; j <= 1; j++) line(vadd(vadd(s->wr[i], f, 2), q, j * 1.9), vadd(vadd(s->wr[i], f, 8.4 - (j ? 1.4 : 0)), q, j * 3.6), 1.7 + o * 0.7, k);
+    V h = vadd(s->wr[i], f, 3);
+    for (int pass = 0; pass < 2; pass++) {                                      /* skin on bones, and fingers that never end */
+        double o = pass ? 0 : OL; uint32_t k = pass ? c : C_OUT;
+        bone(vadd(s->sh[i], u, 0.5), s->el[i], 5.4, 2.6, 4, o, k); bone(s->el[i], s->wr[i], 4, 2.3, 2.8, o, k); bone(s->wr[i], h, 3, 3.4, 4, o, k);
+        for (int j = 0; j < 4; j++) {
+            double sp = (j - 1.5) * 0.95, len = j == 0 || j == 3 ? 5.6 : 7; V r = vadd(h, q, sp), m = vadd(vadd(r, f, len * 0.55), q, sp * 0.9), t = vadd(vadd(m, f, len * 0.6), q, -sp * 0.15);
+            line(r, m, 1.3 + 2 * o * 0.75, k); line(m, t, 0.8 + 2 * o * 0.7, pass ? MO3 : k);
+        }
     }
+    line(vadd(vadd(s->sh[i], u, 5), q, i ? 0.5 : -0.5), vadd(s->el[i], u, -5), 0.6, i ? MO2 : MO3); line(vadd(s->el[i], f, 4), vadd(s->wr[i], f, -4), 0.6, i ? MO2 : MO3);
 }
 static void draw_leg(const Pose *P, const Skel *s, int i)
 {
@@ -284,9 +304,11 @@ static void draw_leg(const Pose *P, const Skel *s, int i)
     if (!MON) { line(a, k, 3.3, C_OUT); line(k, n, 3.3, C_OUT); line(n, heel, 3.3, C_OUT); line(heel, toe, 3.5, C_OUT); return; }
     uint32_t c = i ? MO1 : MO2;
     for (int pass = 0; pass < 2; pass++) {
-        double o = pass ? 0 : 2 * OL; uint32_t q = pass ? c : C_OUT;
-        line(a, k, 4.8 + o, q); line(k, n, 3.8 + o, q); line(k, k, 6.4 + o, q); line(n, heel, 3.8 + o, q); line(heel, toe, 3.6 + o, q);
+        double o = pass ? 0 : OL; uint32_t q = pass ? c : C_OUT;
+        bone(a, k, 6, 3, 4.6, o, q); bone(k, n, 4.6, 2.5, 3.2, o, q); bone(n, heel, 3, 3, 3, o, q);
+        bone(heel, toe, 3, 2.6, 2.8, o, q); V tip = vadd(toe, (V){ -cf, -sf }, 2.4); line(toe, tip, 1.4 + 2 * o * 0.8, pass ? MO3 : q);
     }
+    { V d = { k.x - a.x, k.y - a.y }, g = { n.x - k.x, n.y - k.y }; line(vadd(a, d, 0.25), vadd(a, d, 0.8), 0.6, i ? MO2 : MO3); line(vadd(k, g, 0.18), vadd(k, g, 0.8), 0.6, i ? MO2 : MO3); oval(k.x, k.y, 1.2, 1.2, i ? 0xcab564 : MO1, 0); }
 }
 static void draw_all(const Pose *P)
 {
@@ -405,10 +427,11 @@ static void frame_pose(int f, Pose *p)
         return;
     }
     if (MON) {
-        if (!sits) p->hip.y -= 18;
-        if (calm && !LAYERS) { p->lean += D2R(sits ? 12 : 9); p->htilt -= D2R(8); }                     /* stoops */
+        if (!sits) p->hip.y -= 21;
+        if (calm && !LAYERS) { p->lean += D2R(sits ? 18 : 17); p->htilt -= D2R(sits ? 12 : 10); }                     /* stoops, and looks at you from below */
+        if (f == F_SURPRISED) { p->arm[0][0] = D2R(-58); p->arm[0][1] = D2R(-104); p->arm[1][0] = D2R(52); p->arm[1][1] = D2R(100); }
         for (int i = 0; i < 2; i++) if (fabs(p->arm[i][0]) > D2R(100)) { double d = p->arm[i][0] < 0 ? -1 : 1, q = p->arm[i][1] - p->arm[i][0]; p->arm[i][0] = d * D2R(112); p->arm[i][1] = d * D2R(146) + q * 0.3; }      /* (or its hands would be over the top) */
-        if (f <= F_IDLE2) { p->arm[0][0] = D2R(16); p->arm[0][1] = D2R(26); p->arm[1][0] = D2R(2); p->arm[1][1] = D2R(16); }
+        if (f <= F_IDLE2) { p->arm[0][0] = D2R(20); p->arm[0][1] = D2R(6); p->arm[1][0] = D2R(-10); p->arm[1][1] = D2R(14); }
     } else if (calm && !LAYERS) { p->arm[0][0] = D2R(24); p->arm[0][1] = D2R(RED ? 96 : 128); }          /* holds it out in front of him */
     if (LAYERS && f == F_STAND) { p->lean = 0; p->arm[0][0] = p->arm[0][1] = p->arm[1][0] = p->arm[1][1] = 0; }
 }

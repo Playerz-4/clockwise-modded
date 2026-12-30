@@ -263,7 +263,7 @@ static int ev_start(Pet *near_pet, int kind)
         int c[WHO_COUNT], n = 0;
         for (int i = 0; i < WHO_COUNT; i++) {
             Pet *p = &g_pets[i];
-            if (p->alive && !on_task(p) && !p->dead && !p->rb_on && !p->rope && !p->pressed && on_ground(p) && p->st != ST_PET && p->plat == q->plat && p->plat_bot == q->plat_bot && p->work_l == q->work_l) c[n++] = i;
+            if (p->alive && !on_task(p) && !p->uq && !p->dead && !p->rb_on && !p->rope && !p->pressed && on_ground(p) && p->st != ST_PET && p->plat == q->plat && p->plat_bot == q->plat_bot && p->work_l == q->work_l) c[n++] = i;
         }
         if (n > nb) { nb = n; memcpy(best, c, sizeof(int) * n); }
         if (near_pet) break;
@@ -299,6 +299,17 @@ static int ev_start(Pet *near_pet, int kind)
     return 1;
 }
 /* once per behaviour tick */
+/* the pyramid comes down: everybody falls from where they stand, away from the one who slipped */
+static void pyr_fall(Pet *who)
+{
+    int m[WHO_COUNT], n = g_ev.n; memcpy(m, g_ev.m, sizeof m); double x = who ? who->px : g_ev.x;
+    double h[WHO_COUNT]; for (int i = 0; i < n; i++) h[i] = g_pets[m[i]].hop;
+    ev_stop();
+    for (int i = 0; i < n; i++) {
+        Pet *p = &g_pets[m[i]]; int side = p == who || fabs(p->px - x) < 3 ? (rnd(0, 1) ? 1 : -1) : p->px < x ? -1 : 1; Window w = p->plat;
+        p->angle = 0; p->py += h[i]; pet_knock(p, side * rnd(120, 420) * p->s, -rnd(60, 260) * p->s, w);
+    }
+}
 static void ev_tick(void)
 {
     if (!g_ev.kind) {
@@ -310,6 +321,7 @@ static void ev_tick(void)
     }
     int n = 0; for (int i = 0; i < g_ev.n; i++) if (ev_member(g_ev.m[i])) g_ev.m[n++] = g_ev.m[i];
     g_ev.n = n;                                             /* anyone picked up or knocked over drops out */
+    if (g_ev.kind == EV_PYRAMID && g_ev.phase == 1 && g_ev.t > 60 && n < g_ev.turn) { pyr_fall(NULL); return; }        /* somebody was pulled out of it */
     if (n < 2) { ev_stop(); return; }
     int t = ++g_ev.t;
     if (t > 900) { ev_stop(); return; }
@@ -318,7 +330,7 @@ static void ev_tick(void)
     if (g_ev.phase == 0) {                                  /* gather */
         int there = 0;
         for (int i = 0; i < n; i++) { Pet *p = &g_pets[g_ev.m[i]]; p->act_t++; if (ev_walk(p, p->act_x, ev_speed(p))) { there++; p->facing = p->px < mid ? 1 : -1; } }
-        if (there == n || t > 260) { g_ev.phase = 1; g_ev.t = 0; g_ev.x = g_ev.kind == EV_PYRAMID ? mid : 0; }
+        if (there == n || t > 260) { g_ev.phase = 1; g_ev.t = 0; g_ev.x = g_ev.kind == EV_PYRAMID ? mid : 0; if (g_ev.kind == EV_PYRAMID) g_ev.turn = n; }
         return;
     }
     for (int i = 0; i < n; i++) {
@@ -394,7 +406,28 @@ static void ev_tick(void)
             }
         }
         if (t == n * 14 + 40) say(&g_pets[g_ev.m[n - 1]], L"top of the world!!", 60);
-        if (t > n * 14 + 150) { for (int k = 0; k < n; k++) g_pets[g_ev.m[k]].hop = 0; ev_stop(); }
+        int e = t - (n * 14 + 150);                          /* and the end: one of them slips, or they all jump off */
+        if (e == 0) { g_ev.dir = rnd(0, 1); g_ev.phase = 2 + rnd(0, n - 1); }
+        if (e >= 0 && !g_ev.dir) {
+            Pet *p = &g_pets[g_ev.m[(g_ev.phase - 2) % n]]; double a = clampd(e / 45.0, 0, 1);
+            if (e == 2) say(p, rnd(0, 1) ? L"wait wait WAIT" : L"i'm slipping...", 45);
+            if (e == 34 && n > 1) say(&g_pets[g_ev.m[(g_ev.phase - 1) % n]], L"DON'T YOU DARE", 40);
+            for (int k = 0; k < n; k++) { Pet *o = &g_pets[g_ev.m[k]]; o->angle = sin(e * 0.32 + (o == p ? 0 : 1.2)) * a * (o == p ? 0.42 : 0.10); if (o == p) o->frame = XF_ANIM(AN_BALANCE, 0) + (e / 4) % 2; }
+            if (e > 55) pyr_fall(p);
+        } else if (e >= 0) {
+            int down = 0; if (e == 1) say(&g_pets[g_ev.m[n - 1]], L"everybody off!", 45);
+            for (int k = 0; k < n; k++) {                    /* from the top, to the left and to the right by turns */
+                Pet *p = &g_pets[g_ev.m[k]]; int nth = n - 1 - k, s0 = 20 + nth * 12; double h0 = p->act_x, u = clampd((e - s0) / 24.0, 0, 1);
+                if (e == 0) p->act_x = p->hop;
+                if (e < s0 || p->act_x >= 0) { down += p->act_x >= 0; if (p->act_x < 0) p->hop = p->act_x; continue; }
+                int side = nth & 1 ? 1 : -1; double l, r; int el, er; walk_bounds(p, &l, &r, &el, &er);
+                if (e == s0) p->act_n = (int)clampd(g_ev.x + side * (base + 0.4 + nth * 0.45) * w, l, r);
+                p->px += (p->act_n - p->px) * (u >= 1 ? 1 : 1 / fmax(1, 24 - (e - s0))); p->facing = side;
+                p->hop = h0 * (1 - u * u) - sin(u * M_PI) * 40 * p->s; p->frame = u < 1 ? XF_LEAP : e < s0 + 32 ? F_LAND : F_STAND;
+                if (u >= 1) { p->hop = 0; down++; }
+            }
+            if (down == n && e > 20 + n * 12 + 34) ev_stop();
+        }
         break;
     }
     case EV_RACE:

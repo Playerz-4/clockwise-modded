@@ -127,6 +127,7 @@ static void uq_end(Pet *p)
 #endif
 }
 static int uq_busy(void) { int n = 0; for (int i = 0; i < WHO_COUNT; i++) n += g_pets[i].alive && g_pets[i].uq != 0 && g_pets[i].uq <= UQ_PARTNER; return n; }
+static int soaring(const Pet *p) { return p->uq == UQ_MOD && p->hop < -40 * p->s; }       /* a mod flies him around: what happens on the floor is far away */
 static int uq_free(Pet *p) { return sc_free(p) && !p->uq && (p->st == ST_STAND || p->st == ST_WALK); }
 static void uq_begin(Pet *p, int kind)
 {
@@ -207,7 +208,7 @@ static int start_unique_any(Pet *p)
     else if (p->who == WHO_BREAD) say(p, L"i cant find robux.", 50);
     else if (p->who == WHO_SBUTTON) { static const wchar_t *const w[] = { L"lets find out what i do", L"i will press me", L"Well i do say, i am an inventor." }; say(p, w[rnd(0, 2)], 55); }
     else if (kind == UQ_MANGOS) { static const wchar_t *const w[] = { L"yo watch this", L"mango time", L"boiiii" }; say(p, w[rnd(0, 2)], 45); }
-    else if (kind == UQ_MONSTER) { static const wchar_t *const w[] = { L"I know everything.", L"Something is coming.", L"Are we friends?" }; say(p, w[rnd(0, 2)], 50); }
+    else if (kind == UQ_MONSTER) { static const wchar_t *const w[] = { L"Who were you talking to?", L"Something is coming.", L"You weren't listening to me." }; say(p, w[rnd(0, 2)], 50); }
     else if (kind == UQ_LISTEN) say(p, rnd(0, 1) ? L"ok lets hear it" : L"somebody sent me a song", 50);
     else if (kind == UQ_RED) say(p, p->set == SET_AKA99RED ? L"ok ok calming down" : L"ok now im mad", 45);
     else if (p->who == WHO_SARAH) say(p, rnd(0, 1) ? L"There is no god. Only me." : L"What are YOU looking at.", 55);
@@ -271,6 +272,7 @@ static int uq_throw(Pet *p, int t, double l, double r, const wchar_t *cry, const
 
 #include "monster.h"
 #include "jumpline.h"
+#include "sofa.h"
 /* one behaviour tick of the action. Returns 0 when it is over. */
 static int uq_step(Pet *p)
 {
@@ -280,6 +282,7 @@ static int uq_step(Pet *p)
     p->frame = F_STAND;
     uq_bits_step(p);
     switch (p->uq) {
+    case UQ_SOFA: return sofa_step(p);
 #ifdef CW_MODS
     case UQ_MOD: return mod_step(p);
 #endif
@@ -593,6 +596,8 @@ static void uq_draw(Pet *p, uint32_t *buf, int fr)
 #ifdef CW_MODS
     case UQ_MOD: mod_drawn(p, &c); break;
 #endif
+    case UQ_SOFA: sofa_draw(p, &c); break;
+    case UQ_MONSTER: monster_draw(p, &c); break;
     case UQ_WINGS: {
         wings_draw(buf, c.w, c.h, p->s, c.ox, c.oy);
         break; }
@@ -952,6 +957,7 @@ static void aim_wings_out(Pet *p) { if (g_fly.on) return; g_wing.phi = 2; g_wing
 #endif
 static void uq_tick(void)
 {
+    sofa_tick();
     for (int i = 0; i < WHO_COUNT; i++) {
         Pet *p = &g_pets[i];
         if (!p->uq) continue;

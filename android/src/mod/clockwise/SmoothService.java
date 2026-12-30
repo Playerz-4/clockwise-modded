@@ -116,7 +116,7 @@ public class SmoothService extends AccessibilityService {
             if (role.equals("check box") && !name.isEmpty()) name += n.isChecked() ? " (on)" : " (off)";
             if (!name.isEmpty() && r.width() > 3 && r.height() > 3) {
                 int[] b = Overlay.toEngine(r);
-                o.append("E\t").append(role).append('\t').append(name).append('\t').append(b[0]).append('\t').append(b[1]).append('\t').append(b[2]).append('\t').append(b[3]).append('\n');
+                o.append("E\t").append(role).append('\t').append(name).append('\t').append(b[0]).append('\t').append(b[1]).append('\t').append(b[2]).append('\t').append(b[3]).append('\t').append(html(n, role)).append('\n');
                 found.add(n);
                 if (n.isEditable() && !n.isShowingHintText() && n.getText() != null && n.getText().length() > 0) {       // the end of it: what was typed last
                     String t = clean(n.getText(), 100000);
@@ -125,6 +125,17 @@ public class SmoothService extends AccessibilityService {
             }
         }
         for (int i = 0; i < n.getChildCount(); i++) walk(n.getChild(i), o, found, count, until, depth + 1);
+    }
+
+    /** What the HTML of a web page says about an element: its id, its state and where a link goes (without what comes after ? or #). */
+    private static String html(AccessibilityNodeInfo n, String role) {
+        if (role.equals("text")) return "";
+        String id = n.getViewIdResourceName(); StringBuilder s = new StringBuilder();
+        if (id != null && !id.contains(":id/") && id.length() <= 32 && id.matches("[A-Za-z][A-Za-z_-]*[0-9]{0,2}")) s.append('#').append(id);
+        if (!n.isEnabled()) s.append(s.length() > 0 ? ", " : "").append("disabled"); else if (n.isSelected()) s.append(s.length() > 0 ? ", " : "").append("selected");
+        CharSequence to = n.getExtras() == null ? null : n.getExtras().getCharSequence("AccessibilityNodeInfo.targetUrl");
+        if (to != null && to.toString().startsWith("http")) { String u = to.toString().replaceAll("^[a-z]+://", "").replaceAll("[?#].*$", "").replaceAll("^[^/]*@", "").replaceAll("\\s", "_"); s.append(s.length() > 0 ? " " : "").append("-> ").append(u.substring(0, Math.min(70, u.length()))); }
+        return s.toString();
     }
 
     /** What is written on something that can be pressed but has no name of its own. */

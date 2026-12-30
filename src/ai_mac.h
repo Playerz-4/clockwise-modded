@@ -212,12 +212,12 @@ static const char *mac_role(NSString *r)
         @"AXPopUpButton" : @"combo box", @"AXMenuButton" : @"button", @"AXLink" : @"link", @"AXMenuItem" : @"menu item", @"AXStaticText" : @"text", @"AXHeading" : @"text", @"AXSlider" : @"slider", @"AXDisclosureTriangle" : @"button" }; });
     return [d[r] UTF8String];
 }
-typedef struct { int nodes, out; CFAbsoluteTime until; CGRect win; int typed; } MacLook;
+typedef struct { int nodes, out; CFAbsoluteTime until; CGRect win; int typed, bare, paged; } MacLook;
 static void mac_walk(AXUIElementRef e, NSMutableString *o, MacLook *l, int depth)
 {
     if (depth > 45 || l->nodes++ > 5000 || l->out >= AI_ELS || CFAbsoluteTimeGetCurrent() > l->until) return;
     static NSArray *want; static dispatch_once_t once;
-    dispatch_once(&once, ^{ want = @[ @"AXRole", @"AXSubrole", @"AXTitle", @"AXDescription", @"AXValue", @"AXPosition", @"AXSize", @"AXEnabled", @"AXChildren", @"AXPlaceholderValue" ]; });
+    dispatch_once(&once, ^{ want = @[ @"AXRole", @"AXSubrole", @"AXTitle", @"AXDescription", @"AXValue", @"AXPosition", @"AXSize", @"AXEnabled", @"AXChildren", @"AXPlaceholderValue", @"AXHelp", @"AXURL", @"AXDOMIdentifier", @"AXDOMClassList", @"AXSelected" ]; });
     CFArrayRef got = NULL;
     if (AXUIElementCopyMultipleAttributeValues(e, (__bridge CFArrayRef)want, 0, &got) != kAXErrorSuccess || !got) return;
     NSArray *v = CFBridgingRelease(got);
@@ -229,13 +229,24 @@ static void mac_walk(AXUIElementRef e, NSMutableString *o, MacLook *l, int depth
     CGRect r = CGRectIntersection(CGRectMake(at.x, at.y, size.width, size.height), l->win);
     const char *role = mac_role(str(0)); int text = role && !strcmp(role, "text"), box = role && !strcmp(role, "text box");
     BOOL secret = [str(1) isEqualToString:@"AXSecureTextField"], on = ![v[7] isKindOfClass:NSNumber.class] || [v[7] boolValue];
-    if (role && !secret && (on || text) && !CGRectIsNull(r) && r.size.width > 3 && r.size.height > 3) {
-        NSString *n = str(2).length ? str(2) : str(3).length ? str(3) : text ? str(4) : box ? str(9) : @"";
+    char more[130] = ""; NSArray *kids = [v[8] isKindOfClass:NSArray.class] ? v[8] : @[];
+    NSString *to = [v[11] isKindOfClass:NSURL.class] ? [v[11] absoluteString] : str(11);
+    if ([str(0) isEqualToString:@"AXWebArea"] && to.length && !l->paged) { char t[200]; ai_url(t, sizeof t, to.UTF8String); if (t[0]) { [o appendFormat:@"U\t%s\n", t]; l->paged = 1; } }
+    if (!text && !secret) {                              /* what the HTML of the page says about it */
+        BOOL sel = [v[14] isKindOfClass:NSNumber.class] && [v[14] boolValue], tick = ([str(0) isEqualToString:@"AXCheckBox"] || [str(0) isEqualToString:@"AXRadioButton"]) && [v[4] isKindOfClass:NSNumber.class] && [v[4] intValue] == 1;
+        NSArray *cls = [v[13] isKindOfClass:NSArray.class] ? v[13] : nil; NSMutableString *cs = [NSMutableString new]; for (id c in cls) if ([c isKindOfClass:NSString.class]) [cs appendFormat:@"%@ ", c];
+        if (role || cs.length || str(12).length) ai_more(more, sizeof more, str(12).UTF8String, cs.UTF8String, role && !strcmp(role, "link") ? to.UTF8String : NULL, !on ? "disabled" : tick ? "on" : sel ? "selected" : "");
+        /* icons that are only a picture or a box with a class: a drawing page's tools are often like that */
+        if (!role && more[0] && !kids.count && size.width < 200 && size.height < 200 && l->bare < 60 && ([str(0) isEqualToString:@"AXImage"] || [str(0) isEqualToString:@"AXGroup"])) role = "icon";
+    }
+    if (role && !secret && (on || text || more[0]) && !CGRectIsNull(r) && r.size.width > 3 && r.size.height > 3) {
+        NSString *n = str(2).length ? str(2) : str(3).length ? str(3) : text ? str(4) : box ? str(9) : str(10);
         if (box && !n.length) n = @"text box";
+        if (!n.length && more[0] && l->bare < 60) { l->bare++; n = [NSString stringWithFormat:@"(no name) %.70s", more]; }
         if (n.length) {
             [o appendFormat:@"E\t%s\t", role]; mac_clean(o, n, 90);
             if (box) { if (str(4).length) { [o appendString:@" (contains: "]; mac_clean(o, str(4), 80); [o appendString:@")"]; } else [o appendString:@" (empty)"]; }
-            [o appendFormat:@"\t%d\t%d\t%d\t%d\n", (int)r.origin.x, (int)r.origin.y, (int)r.size.width, (int)r.size.height]; l->out++;
+            [o appendFormat:@"\t%d\t%d\t%d\t%d\t%s\n", (int)r.origin.x, (int)r.origin.y, (int)r.size.width, (int)r.size.height, more]; l->out++;
             if (box && str(4).length && l->typed++ < 5) {        /* the end of it: what was typed last */
                 NSString *t = str(4); if (t.length > 600) t = [t substringFromIndex:[t rangeOfComposedCharacterSequenceAtIndex:t.length - 600].location];
                 [o appendString:@"T\t"]; mac_clean(o, t, 700); [o appendString:@"\n"];
@@ -268,7 +279,7 @@ static void mac_look(int content, NSDictionary *names)
     }
     if (!content || !g_target || !AXIsProcessTrusted()) { ai_seen(o.UTF8String); return; }
     pid_t pid = g_target; unsigned n = ++g_look_n;
-    if ((g_ai.sw & AI_ACT) && !g_ai.chatter && g_ai.notes != 1) [[NSRunningApplication runningApplicationWithProcessIdentifier:pid] activateWithOptions:0];
+    if ((g_ai.sw & AI_ACT) && !ai_quiet()) [[NSRunningApplication runningApplicationWithProcessIdentifier:pid] activateWithOptions:0];
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         AXUIElementRef app = AXUIElementCreateApplication(pid); CFTypeRef win = NULL;
         AXUIElementSetMessagingTimeout(app, 1.0f);

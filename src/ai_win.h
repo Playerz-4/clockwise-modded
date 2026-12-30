@@ -234,22 +234,39 @@ static DWORD WINAPI look_thread(LPVOID a)
     RECT wr = { 0, 0, 0, 0 }; GetWindowRect(rq.h, &wr);
     if (SUCCEEDED(make(&CL, NULL, CLSCTX_INPROC_SERVER, &II, (void **)&ui)) && ui && SUCCEEDED(IUIAutomation_CreateCacheRequest(ui, &cr)) && SUCCEEDED(IUIAutomation_get_ControlViewCondition(ui, &cv)) &&
         SUCCEEDED(IUIAutomation_ElementFromHandle(ui, rq.h, &root)) && root) {
-        static const PROPERTYID P[] = { UIA_NamePropertyId, UIA_ControlTypePropertyId, UIA_BoundingRectanglePropertyId, UIA_IsPasswordPropertyId, UIA_IsOffscreenPropertyId, UIA_IsEnabledPropertyId, UIA_ValueValuePropertyId };
+        static const PROPERTYID P[] = { UIA_NamePropertyId, UIA_ControlTypePropertyId, UIA_BoundingRectanglePropertyId, UIA_IsPasswordPropertyId, UIA_IsOffscreenPropertyId, UIA_IsEnabledPropertyId, UIA_ValueValuePropertyId, UIA_AutomationIdPropertyId, UIA_ClassNamePropertyId, UIA_FrameworkIdPropertyId, UIA_ToggleToggleStatePropertyId, UIA_SelectionItemIsSelectedPropertyId };
         for (size_t i = 0; i < sizeof P / sizeof *P; i++) IUIAutomationCacheRequest_AddProperty(cr, P[i]);
         IUIAutomationCacheRequest_put_AutomationElementMode(cr, AutomationElementMode_None);
-        int n = 0, out = 0, typed = 0;
+        int n = 0, out = 0, typed = 0, bare = 0, paged = 0;
         if (SUCCEEDED(IUIAutomationElement_FindAllBuildCache(root, TreeScope_Descendants, cv, cr, &all)) && all) IUIAutomationElementArray_get_Length(all, &n);
         wchar_t last[160] = L"";
         for (int i = 0; i < n && out < AI_ELS; i++) {
             IUIAutomationElement *e = NULL; if (FAILED(IUIAutomationElementArray_GetElement(all, i, &e)) || !e) continue;
             CONTROLTYPEID ct = 0; BOOL pass = FALSE, off = FALSE, en = TRUE; RECT r = { 0, 0, 0, 0 }; BSTR nm = NULL; const char *role;
             IUIAutomationElement_get_CachedControlType(e, &ct); IUIAutomationElement_get_CachedIsPassword(e, &pass); IUIAutomationElement_get_CachedIsOffscreen(e, &off); IUIAutomationElement_get_CachedIsEnabled(e, &en); IUIAutomationElement_get_CachedBoundingRectangle(e, &r);
-            role = aw_role(ct);
+            role = aw_role(ct); char more[130] = "", fw[24] = ""; int web = 0;
+            {   BSTR q = NULL; IUIAutomationElement_get_CachedFrameworkId(e, &q); if (q) { WideCharToMultiByte(CP_UTF8, 0, q, -1, fw, sizeof fw - 1, NULL, NULL); sfree(q); } web = !strcmp(fw, "Chrome") || !strcmp(fw, "Gecko"); }
+            if (web && ct == UIA_DocumentControlTypeId) {       /* the page itself: its value is the address */
+                VARIANT v; memset(&v, 0, sizeof v); IUIAutomationElement_GetCachedPropertyValue(e, UIA_ValueValuePropertyId, &v); int is = v.vt == VT_BSTR && v.bstrVal && wcsstr(v.bstrVal, L"://");
+                if (is && !paged) { char a8[900], t8[200]; if (WideCharToMultiByte(CP_UTF8, 0, v.bstrVal, -1, a8, sizeof a8, NULL, NULL)) { ai_url(t8, sizeof t8, a8); if (t8[0]) { ui_add(&u, "U\t%s\n", t8); paged = 1; } } }
+                if (v.vt == VT_BSTR) sfree(v.bstrVal);
+                if (is) role = NULL;
+            }
+            if (web && !pass && ct != UIA_TextControlTypeId && (role || ct == UIA_ImageControlTypeId || ct == UIA_GroupControlTypeId || ct == UIA_CustomControlTypeId)) {       /* what the HTML says about it */
+                char id[80] = "", cls[300] = "", to[400] = ""; BSTR q = NULL; const char *st = en ? "" : "disabled"; VARIANT v;
+                IUIAutomationElement_get_CachedAutomationId(e, &q); if (q) { WideCharToMultiByte(CP_UTF8, 0, q, -1, id, sizeof id - 1, NULL, NULL); sfree(q); } q = NULL;
+                IUIAutomationElement_get_CachedClassName(e, &q); if (q) { WideCharToMultiByte(CP_UTF8, 0, q, -1, cls, sizeof cls - 1, NULL, NULL); sfree(q); }
+                if (ct == UIA_HyperlinkControlTypeId) { memset(&v, 0, sizeof v); IUIAutomationElement_GetCachedPropertyValue(e, UIA_ValueValuePropertyId, &v); if (v.vt == VT_BSTR) { if (v.bstrVal) WideCharToMultiByte(CP_UTF8, 0, v.bstrVal, -1, to, sizeof to - 1, NULL, NULL); sfree(v.bstrVal); } }
+                if (ct == UIA_CheckBoxControlTypeId || ct == UIA_ButtonControlTypeId) { memset(&v, 0, sizeof v); IUIAutomationElement_GetCachedPropertyValueEx(e, UIA_ToggleToggleStatePropertyId, TRUE, &v); if (v.vt == VT_I4 && en) st = v.lVal == 1 ? "on" : v.lVal ? "" : "off"; }
+                if (ct == UIA_RadioButtonControlTypeId || ct == UIA_TabItemControlTypeId || ct == UIA_ListItemControlTypeId) { memset(&v, 0, sizeof v); IUIAutomationElement_GetCachedPropertyValueEx(e, UIA_SelectionItemIsSelectedPropertyId, TRUE, &v); if (v.vt == VT_BOOL && v.boolVal && en) st = "selected"; }
+                ai_more(more, sizeof more, id, cls, to, st);
+                if (!role && more[0] && r.right - r.left < 200 && r.bottom - r.top < 200 && bare < 60) role = "icon";
+            }
             if (r.left < wr.left) r.left = wr.left;
             if (r.top < wr.top) r.top = wr.top;
             if (r.right > wr.right) r.right = wr.right;
             if (r.bottom > wr.bottom) r.bottom = wr.bottom;
-            if (role && !pass && !off && (en || ct == UIA_TextControlTypeId) && r.right - r.left > 3 && r.bottom - r.top > 3) {
+            if (role && !pass && !off && (en || more[0] || ct == UIA_TextControlTypeId) && r.right - r.left > 3 && r.bottom - r.top > 3) {
                 IUIAutomationElement_get_CachedName(e, &nm); wchar_t t[160] = L""; if (nm) wcsncpy(t, nm, 110);
                 if (!strcmp(role, "text box")) {         /* and what is written in it */
                     VARIANT v; memset(&v, 0, sizeof v); IUIAutomationElement_GetCachedPropertyValue(e, UIA_ValueValuePropertyId, &v);
@@ -262,9 +279,10 @@ static DWORD WINAPI look_thread(LPVOID a)
                     }
                     if (v.vt == VT_BSTR) sfree(v.bstrVal);
                 }
+                if (!t[0] && more[0] && bare < 60) { bare++; wchar_t w[90]; ai_u2w(more, w, 70); wcscpy(t, L"(no name) "); wcscat(t, w); }
                 for (wchar_t *c = t; *c; c++) if (*c < 32) *c = ' ';
                 if (t[wcsspn(t, L" ")] && !(ct == UIA_TextControlTypeId && !wcscmp(t, last))) {
-                    ui_add(&u, "E\t%s\t", role); ai_w8(&u, t); ui_add(&u, "\t%ld\t%ld\t%ld\t%ld\n", r.left, r.top, r.right - r.left, r.bottom - r.top); out++; wcscpy(last, t);
+                    ui_add(&u, "E\t%s\t", role); ai_w8(&u, t); ui_add(&u, "\t%ld\t%ld\t%ld\t%ld\t%s\n", r.left, r.top, r.right - r.left, r.bottom - r.top, more); out++; wcscpy(last, t);
                 }
                 if (nm) sfree(nm);
             }
@@ -295,7 +313,7 @@ static void plat_ai_look(int content)
     }
     free(g_look_w); g_look_w = u.s;
     if (!content || !g_target) { ai_seen(g_look_w); return; }
-    if ((g_ai.sw & AI_ACT) && !g_ai.chatter && g_ai.notes != 1) aw_front(g_target);
+    if ((g_ai.sw & AI_ACT) && !ai_quiet()) aw_front(g_target);
     LookReq *q = (LookReq *)malloc(sizeof *q); q->h = g_target; q->n = ++g_look_n;
     aw_thread(look_thread, q);
 }
