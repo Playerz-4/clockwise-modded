@@ -13,7 +13,7 @@
 #
 # Usage: powershell -ExecutionPolicy Bypass -File windowsphone\build-wp-native.ps1 [-Platform ARM|x64]
 param(
-    [string]$Version = "3.5.0.0",
+    [string]$Version = "3.6.0.0",
     [string]$OutDir = "",
     [ValidateSet("ARM", "x64")]
     [string]$Platform = "ARM"
@@ -172,7 +172,7 @@ Copy-Item -Recurse "www" (Join-Path $stage "www")
 $arch = $Platform.ToLower()
 $manifest = Get-Content "Clockwise.WP\Package.appxmanifest" -Raw
 $manifest = $manifest.Replace('$targetnametoken$.exe', 'ClockwiseWP.exe')
-$manifest = $manifest.Replace('Version="3.5.0.0" />', "Version=`"$Version`" ProcessorArchitecture=`"$arch`" />")
+$manifest = $manifest.Replace('Version="3.6.0.0" />', "Version=`"$Version`" ProcessorArchitecture=`"$arch`" />")
 # Write UTF-8 without a BOM: Windows 10 Mobile installers that parse the manifest
 # with Android's XML parser reject a BOM as an unexpected text token at 1:2.
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
