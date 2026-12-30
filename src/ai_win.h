@@ -289,11 +289,21 @@ static int aw_shuts(int x, int y)                        /* is the X or the mini
     DWORD_PTR r = 0;
     return h && SendMessageTimeoutW(h, WM_NCHITTEST, 0, MAKELPARAM(x, y), SMTO_ABORTIFHUNG, 150, &r) && (r == HTCLOSE || r == HTMINBUTTON);
 }
+/* Clicks go through the pets. A program that is slow, or that looks which window is under the pointer when it gets round to the
+ * click (Windows Forms), must still find them out of the way, so they stay like that for a moment: win_click_tick ends it */
+static ULONGLONG g_glass_until;
+static void pets_glass(int on)
+{
+    for (int k = 0; k < WHO_COUNT; k++) if (g_pets[k].alive && g_pets[k].pdat) {
+        HWND h = PW(&g_pets[k])->wnd; LONG_PTR ex = GetWindowLongPtrW(h, GWL_EXSTYLE); SetWindowLongPtrW(h, GWL_EXSTYLE, on ? ex | WS_EX_TRANSPARENT : ex & ~(LONG_PTR)WS_EX_TRANSPARENT);
+    }
+}
+static void win_click_tick(void) { if (g_glass_until && GetTickCount64() > g_glass_until) { g_glass_until = 0; pets_glass(0); } }
 static void plat_ai_click(int i, int x, int y)
 {
     (void)i;
     if ((GetAsyncKeyState(VK_LBUTTON) | GetAsyncKeyState(VK_RBUTTON)) & 0x8000) return;      /* never while the user is holding a button */
-    for (int k = 0; k < WHO_COUNT; k++) if (g_pets[k].alive && g_pets[k].pdat) { HWND h = PW(&g_pets[k])->wnd; SetWindowLongPtrW(h, GWL_EXSTYLE, GetWindowLongPtrW(h, GWL_EXSTYLE) | WS_EX_TRANSPARENT); }     /* the pet is right on it: let the click through */
+    pets_glass(1);                                       /* the pet is right on it: let the click through */
     POINT was; GetCursorPos(&was);
     if (!ai_wants_shut() && aw_shuts(x, y)) snprintf(g_ai.note, sizeof g_ai.note, "Did not click a window's close button, because you did not ask for that.");
     else {
@@ -303,7 +313,7 @@ static void plat_ai_click(int i, int x, int y)
     SendInput(1, in, sizeof *in); Sleep(25); SendInput(1, in + 1, sizeof *in); Sleep(25);
     SetCursorPos(was.x, was.y);
     }
-    for (int k = 0; k < WHO_COUNT; k++) if (g_pets[k].alive && g_pets[k].pdat) { HWND h = PW(&g_pets[k])->wnd; SetWindowLongPtrW(h, GWL_EXSTYLE, GetWindowLongPtrW(h, GWL_EXSTYLE) & ~(LONG_PTR)WS_EX_TRANSPARENT); }
+    g_glass_until = GetTickCount64() + 500;
 }
 static int typing_ok(void);
 static int plat_ai_pen(int how, int x, int y)

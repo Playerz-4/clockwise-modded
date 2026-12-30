@@ -1064,7 +1064,7 @@ static void run_frames(void)
         int legacy = 0, refreshed = 0;
         if (g_acc_tick >= TICK_MS) { g_acc_tick -= TICK_MS; legacy = 1; }
         if (legacy) { refreshed = (++g_tick % 2) == 0; if (refreshed) refresh_plats(); }
-        core_frame(legacy, refreshed);
+        core_frame(legacy, refreshed); win_click_tick();
         if (legacy) {
             gore_tick(refreshed);
             if (g_firing) {
