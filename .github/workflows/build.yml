@@ -226,7 +226,7 @@ jobs:
         run: |
           lipo -archs Clockwise.app/Contents/MacOS/Clockwise
           # both programs have to open on Big Sur
-          for f in Clockwise ClockwiseStudio; do vtool -show-build Clockwise.app/Contents/MacOS/$f | grep -E "minos|version [0-9]" | tee /dev/stderr | awk '{ if ($2 + 0 > 11) bad = 1 } END { exit bad }' || { echo "$f wants a newer macOS"; exit 1; }; done
+          for f in Clockwise ClockwiseStudio; do vtool -show-build Clockwise.app/Contents/MacOS/$f | tee /dev/stderr | awk '$1 == "cmd" { old = $2 ~ /VERSION_MIN/ } $1 == "minos" || (old && $1 == "version") { n++; if ($2 + 0 > 11) bad = 1 } END { exit bad || !n }' || { echo "$f wants a newer macOS"; exit 1; }; done
           mkdir Clockwise-mac && cp -R Clockwise.app CREDITS.txt Clockwise-mac/
           ditto -c -k Clockwise-mac Clockwise-macos-universal-intel-arm.zip
       - name: The .dmg to drag it from (the zip stays, the app's own updater downloads that)
