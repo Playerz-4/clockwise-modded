@@ -1229,6 +1229,7 @@ static int ai_type(Pet *p, const char *text)
 #endif
         char ok[TY_COUNT]; static int last = -1; memset(ok, 1, sizeof ok);
         if (last >= 0) ok[last] = 0;
+        if (p->who == WHO_EMOTICON) ok[TY_PECK] = 0;    /* the fast typer never has to look for a letter */
         if (!e || e->w < 80 || e->y < p->work_t + stand_height(p)) ok[TY_STAGE] = 0;
         if (!ai_free(p)) { if (t < 60) return 0; ok[TY_STAGE] = ok[TY_RUN] = ok[TY_FLIPS] = 0; }
         do g_ai.tstyle = rnd(0, TY_COUNT - 1); while (!ok[g_ai.tstyle]);
@@ -1236,7 +1237,7 @@ static int ai_type(Pet *p, const char *text)
         last = g_ai.tstyle; g_ai.tpos = 0; g_ai.sub = 1; g_ai.t0 = g_tick; g_ai.lastt = 0;
         if (g_ai.tstyle == TY_STAGE) aim_go(p, e->x + 25, e->y + 2, 1, MV_FLIP);
         if (g_ai.tstyle == TY_SIT) { end_inter(p); p->sit_sleep = 0; set_state(p, ST_SIT, 400); say(p, L"tap tap tap", 60); }
-        if (g_ai.tstyle == TY_RUN) say(p, L"typing at top speed!", 60);
+        if (g_ai.tstyle == TY_RUN) say(p, p->who == WHO_EMOTICON ? L"helo watch how fast i type" : L"typing at top speed!", 60);
         if (g_ai.tstyle == TY_PECK) say(p, L"where's the... ah.", 60);
         return 0;
     }
@@ -1252,6 +1253,7 @@ static int ai_type(Pet *p, const char *text)
     int every = EVERY[g_ai.tstyle], per = (int)(n * every / (1.6 * TPS)) + 1;              /* never longer than about two seconds */
     if (g_ai.tstyle == TY_PECK && g_ai.tpos < 2 && n > 4) { every = 14; per = 1; }          /* looks for the first letters, then gets going */
     if (g_ai.tstyle == TY_FLIPS && per < 4) per = 4;
+    if (p->who == WHO_EMOTICON) per *= 2;
     if (t - g_ai.lastt < every) return 0;
     g_ai.lastt = t;
     int from = g_ai.tpos, to = from + per; if (to > n) to = n;

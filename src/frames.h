@@ -77,6 +77,7 @@ enum {
     SET_JUMPLINE,
     SET_RFM,
     SET_TAPHINE,
+    SET_EMOTICON,
     SET_PLAYERZ,
     SET_DEW,
     SET_KAI,

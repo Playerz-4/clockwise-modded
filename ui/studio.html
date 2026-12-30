@@ -471,7 +471,7 @@ function modOption(m, o) {
 }
 async function importMod(file) {
   if (!/\.(lua|zip)$/i.test(file.name)) return toast('A mod is a .zip or a file that ends in .lua');
-  if (file.size > (/zip$/i.test(file.name) ? 7e6 : 1e6)) return toast('That file is too big to be a mod.');
+  const most = /zip$/i.test(file.name) ? 32 : 1; if (file.size > most * 1e6) return toast('That file is ' + (file.size / 1e6).toFixed(1) + ' MB. A mod may have ' + most + ' MB at most.');
   const all = new Uint8Array(await file.arrayBuffer()); let bin = '';
   for (let i = 0; i < all.length; i += 32768) bin += String.fromCharCode.apply(null, all.subarray(i, i + 32768));
   if (await send('modadd\n' + file.name + '\n' + btoa(bin))) toast(file.name + ' is in.');
@@ -541,7 +541,8 @@ function pageCredits() {
   return [head('Credits'),
     el('div', { className: 'credit' }, pic('Cici'), el('div', {}, el('b', {}, 'Clockwise is by Cici'), el('div', { className: 'dim' }, 'The original desktop friends'))),
     el('div', { className: 'credit' }, pic('Trey'), el('div', {}, el('b', {}, 'This is a mod by Trey6383'), el('div', { className: 'dim' }, 'github.com/gigachadtrey/clockwise-modded'))),
-    el('div', { className: 'credit' }, pic('Singus'), el('div', {}, el('b', {}, 'More by PrinceSingus'), el('div', { className: 'dim' }, 'Haiku version, Discord status, Windows installer, Singus and Burrito'), el('div', { className: 'dim' }, 'github.com/PrinceSingus/clockwise-modded')))];
+    el('div', { className: 'credit' }, pic('Singus'), el('div', {}, el('b', {}, 'More by PrinceSingus'), el('div', { className: 'dim' }, 'Haiku version, Discord status, Windows installer, Singus and Burrito'), el('div', { className: 'dim' }, 'github.com/PrinceSingus/clockwise-modded'))),
+    el('div', { className: 'credit' }, pic('Emoticon'), el('div', {}, el('b', {}, 'Emoticon is from LapFox Trax'), el('div', { className: 'dim' }, 'A character by Em Essex (Halley Labs), drawn here as a fan version')))];
 }
 
 /* ---------- settings pages ---------- */

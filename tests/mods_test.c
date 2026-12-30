@@ -64,6 +64,24 @@ static void fails(void)
     OK(g_mod_logn == MOD_LOGS); u = cw_ui_call("state"); OK(!strstr(u, "\\ufffd")); free(u); u = cw_ui_call("modunlog"); free(u); OK(!g_mod_logn);
     put("Bad one", NULL); put("Good one", NULL); frame();
 }
+/* more pictures than fit into memory: the ones nobody draws make room and come back; all at once, they come in smaller */
+static void crowd(void)
+{
+    static unsigned char z[1 << 21]; size_t un, an; char *png = slurp("mods/ufo/textures/ufo.png", &un), home[256];
+    static const char CODE[] = "h={} for i=1,6 do h[i]=cw.image('t/'..i..'.png',{columns=4}) end which=0 cw.every(0.01,function() end)"
+        "cw.menu('crowd',function(q) q:act{seconds=60,draw=function(g,t) if t<15 then local i=1+t*2//1%6 if t*2%1<0.9 then g.image(h[i],0,60,40,{frame=t*9//1}) end else for i=1,6 do g.image(h[i],0,20*i,40) end end end} end)";
+    const char *name[7] = { "main.lua", "t/1.png", "t/2.png", "t/3.png", "t/4.png", "t/5.png", "t/6.png" }; const unsigned char *d[7]; size_t len[7]; d[0] = TXT(CODE); len[0] = sizeof CODE - 1; for (int i = 1; i < 7; i++) { d[i] = (unsigned char *)png; len[i] = un; }
+    int w, h; const char *why; uint32_t *px = png_read((unsigned char *)png, un, &w, &h, &why); free(px); size_t one = (size_t)w * h * 6, was = g_img_most; g_img_most = one * 5 / 2;
+    ready(WHO_TREY); free(give("crowd.zip", z, zip_of(z, 7, name, d, len))); Mod *m = get("crowd"); OK(m && m->L && !m->err[0] && m->nimg == 6); if (!m || !m->L) { g_img_most = was; return; }
+    int on, cmd, back = 0, small = 0, seen[6] = { 0 }; size_t most = 0; run(2.5); ready(WHO_TREY); for (int i = 0; i < mod_menus(); i++) if (!wcscmp(mod_menu_line(i, &cmd, &on), L"crowd")) break; handle_cmd(&g_pets[WHO_TREY], cmd);
+    for (int f = 0; f < 20 / FRAME_DT; f++) {
+        int had[6]; for (int i = 0; i < 6; i++) had[i] = m->img[i]->n && !m->img[i]->lo; frame(); size_t sum = 0;
+        for (int i = 0; i < 6; i++) { ModImg *q = m->img[i]; if (q->n) sum += img_mem(q, q->lo); if (!had[i] && q->n && !q->lo) back++; if (q->n && q->lo) small++; seen[i] |= q->n > 0; OK(!q->n || q->px[q->lo]); if (bad > 5) return; }
+        OK(sum == m->imgmem); if (sum > most) most = sum; if (bad > 5) return;
+    }
+    OK(!m->err[0]); if (m->err[0]) printf("%s\n", m->err); for (int i = 0; i < 6; i++) OK(seen[i]); OK(back >= 2 && small > 0 && most <= g_img_most + one);
+    printf("crowd: %d came back, at most %.1f pictures in memory\n", back, (double)most / one); g_img_most = was; free(png); free(cw_ui_call("moddel\ncrowd")); run(0.2); OK(!get("crowd")->L);
+}
 static void packs(int seed)
 {
     static unsigned char z[1 << 21]; size_t un, an, n; char *png = slurp("mods/ufo/textures/ufo.png", &un), *ant = slurp("mods/ufo/textures/antennas.png", &an), *u; OK(un > 1000 && an > 300); (void)seed;
@@ -144,7 +162,7 @@ int main(int c, char **v)
       put("t1", "local s=cw.store assert(s.a[3].b=='x\\ny\"' and s.timer and s.film and s.spawned=='Mina' and s.left=='Mina' and s.click=='Kai')"); if (get("t1")->err[0]) printf("t1: %s\n", get("t1")->err); OK(!get("t1")->err[0]); }
     put("t1", "local i=0 cw.on('say',function(p,t) i=i+1 if t=='abc' then return 'changed' end if t=='quiet' then return false end end) cw.after(0.1,function() assert(i>=2) end)");
     { wchar_t b[300]; OK(!wcscmp(mod_say(&g_pets[0], L"abc", b, 300), L"changed")); OK(!mod_say(&g_pets[0], L"quiet", b, 300)); OK(!wcscmp(mod_say(&g_pets[0], L"other", b, 300), L"other")); } run(0.5); OK(!get("t1")->err[0]); put("t1", NULL);
-    packs(seed); fails();
+    packs(seed); crowd(); fails();
     /* mods that misbehave */
     hostile("while true do end", "took too long");
     hostile("while true do pcall(function() while true do end end) end", "took too long");

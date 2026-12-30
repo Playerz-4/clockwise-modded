@@ -395,7 +395,9 @@ jobs:
           - Others: [Windows on ARM](URL/Clockwise-windows-arm64.zip), Windows installer [x64](URL/Clockwise-windows-installer-x64.zip) or [ARM](URL/Clockwise-windows-installer-arm64.zip), [Haiku](URL/Clockwise-Haiku.zip), [web](URL/Clockwise-web-wasm.zip)
 
           **New in this version**
+          - New friend: **Emoticon**, the raver cat from LapFox Trax (by Em Essex, Halley Labs). His own action is a rave: decks, glow sticks, lights, and whoever stands nearby has to dance. With Pet AI he types twice as fast as anybody else
           - The P-80 planes and laser duels are built in now. Switch them on in Settings, Mods (off by default). If you added that mod yourself before, delete one of the two
+          - Bigger mods: a mod zip may be 32 MB (it was 7), and it no longer matters how many pictures it has: the ones not in use make room
           - Android: the Updates page no longer eats your taps or jumps while you scroll, and pressing Install too early no longer breaks the update
           - Android: with "Gravity follows this device", a small tilt is enough to make everybody slide, also while you hold the phone almost flat
 

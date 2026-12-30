@@ -512,6 +512,36 @@ static char *mod_res(Mod *m, const char *rel, size_t most, size_t *n)      /* a 
 static int mod_pushtext(lua_State *L, char *s, size_t n) { if (!s) return 0; if (g_mod_cur->mem + n * 2 + 4096 < MOD_MEM) lua_pushlstring(L, s, n); else lua_pushnil(L); free(s); return 1; }
 static int mc_saved(lua_State *L) { char p[640]; size_t n = 0; char *s = mod_data(g_mod_cur, p, sizeof p) ? mod_read(p, &n) : NULL; return mod_pushtext(L, s, n); }
 static int mc_file(lua_State *L) { size_t n = 0; char *s = mod_res(g_mod_cur, luaL_checkstring(L, 1), MOD_FILE, &n); return mod_pushtext(L, s, n); }
+/* a mod may have many more pictures than fit into memory: those nobody has drawn for two seconds make room, and come back when they are needed.
+ * If everything is needed at once, the next one comes in half its size, or a quarter */
+static size_t img_mem(const ModImg *g, int lo) { return ((size_t)(g->w >> lo) * (size_t)(g->h >> lo)) * 6; }
+static size_t g_img_most = MOD_IMG_MEM;
+static int img_room(Mod *m, size_t need)
+{
+    while (m->imgmem + need > g_img_most) {
+        ModImg *o = NULL; for (int i = 0; i < m->nimg; i++) { ModImg *q = m->img[i]; if (q->n && g_tick - q->used > 2u * TPS && (!o || g_tick - q->used > g_tick - o->used)) o = q; }
+        if (!o) return 0;
+        m->imgmem -= img_mem(o, o->lo); img_free(o);
+    }
+    return 1;
+}
+static void img_put(Mod *m, ModImg *g, uint32_t *px)
+{
+    int lo = 0; g->px[0] = px; g->n = 1; img_halves(g);
+    while (!img_room(m, img_mem(g, lo)) && lo < 2 && lo + 1 < g->n) lo++;
+    for (int i = 0; i < lo; i++) { free(g->px[i]); g->px[i] = NULL; }
+    g->lo = lo; g->used = g->tried = g_tick; m->imgmem += img_mem(g, lo);
+}
+static const ModImg *img_need(Mod *m, ModImg *g)
+{
+    g->used = g_tick;
+    if (g->n && g->lo && !g->bad && g_tick - g->tried > TPS) { g->tried = g_tick; if (img_room(m, img_mem(g, 0))) { m->imgmem -= img_mem(g, g->lo); img_free(g); } }      /* a small one: is there room for the big one by now? */
+    if (g->n || g->bad) return g;
+    size_t n; int w = 0, h = 0; const char *why; char *d = mod_res(m, g->name, 8u << 20, &n); uint32_t *px = d ? png_read((unsigned char *)d, n, &w, &h, &why) : NULL; free(d);
+    if (px && (w != g->w || h != g->h)) { free(px); px = NULL; }
+    if (px) img_put(m, g, px); else g->bad = 1;                  /* (somebody changed the folder meanwhile) */
+    return g;
+}
 static int mc_image(lua_State *L)                                   /* a picture: its number, width and height */
 {
     const char *f = luaL_checkstring(L, 1), *why = NULL; Mod *m = g_mod_cur; int i, w, h;
@@ -521,8 +551,8 @@ static int mc_image(lua_State *L)                                   /* a picture
         if (i == MOD_IMGS) return luaL_error(L, "too many pictures (%d at most)", MOD_IMGS);
         size_t n; char *d = mod_res(m, f, 8u << 20, &n); if (!d) return luaL_error(L, "there is no \"%s\" in this mod", f);
         uint32_t *px = png_read((unsigned char *)d, n, &w, &h, &why); free(d); if (!px) return luaL_error(L, "%s %s", f, why);
-        size_t mem = (size_t)w * h * 6; ModImg *g = m->imgmem + mem > MOD_IMG_MEM ? NULL : (ModImg *)calloc(1, sizeof *g); if (!g) { free(px); return luaL_error(L, "the pictures of this mod are too big together"); }
-        cw_lua_fuel -= w * h / 20000; m->imgmem += mem; g->w = w; g->h = h; g->px[0] = px; g->n = 1; snprintf(g->name, sizeof g->name, "%s", f); img_halves(g); m->img[m->nimg++] = g;
+        ModImg *g = (ModImg *)calloc(1, sizeof *g); if (!g) { free(px); return luaL_error(L, "out of memory"); }
+        cw_lua_fuel -= w * h / 20000; g->w = w; g->h = h; snprintf(g->name, sizeof g->name, "%s", f); img_put(m, g, px); m->img[m->nimg++] = g;
     }
     lua_pushinteger(L, i + 1); lua_pushinteger(L, m->img[i]->w); lua_pushinteger(L, m->img[i]->h); return 3;
 }
@@ -560,7 +590,7 @@ static int mod_cells(lua_State *L, int i, int *img, int *cols, int *rows, int *c
 static int mc_picture(lua_State *L)                                 /* (picture, columns, rows, cell, x, y, w, h, angle, flip, alpha) */
 {
     int g, c, r, k; mod_cells(L, 1, &g, &c, &r, &k); double w = mod_num(L, 7, 0, 600), h = mod_num(L, 8, 0, 600);
-    mod_paint(L, (w + 4) * (h + 4)); pic_image(g_mod_pic, g_mod_cur->img[g], c, r, k, mod_num(L, 5, -500, 500), mod_num(L, 6, -500, 500), w, h, mod_num(L, 9, -1e6, 1e6), lua_toboolean(L, 10), mod_num(L, 11, 0, 1)); return 0;
+    mod_paint(L, (w + 4) * (h + 4)); pic_image(g_mod_pic, img_need(g_mod_cur, g_mod_cur->img[g]), c, r, k, mod_num(L, 5, -500, 500), mod_num(L, 6, -500, 500), w, h, mod_num(L, 9, -1e6, 1e6), lua_toboolean(L, 10), mod_num(L, 11, 0, 1)); return 0;
 }
 static int mc_attach(lua_State *L)                                  /* (pet, place or 0 for a free one, then as above, where) -> place; (pet, place) takes it off */
 {
@@ -577,7 +607,7 @@ static int mod_wears(Pet *p) { for (int k = 0; k < 6; k++) if (g_mworn[p->who][k
 static void mod_worn(Pet *p, Pic *c, int fr)
 {
     for (int k = 0; k < 6; k++) { Mod *m = g_mworn[p->who][k].m; if (!m) continue; int at = g_mworn[p->who][k].at; double x = at == 1 ? uq_headx(p, fr) : at == 2 ? uq_hx(p, fr) : 0, y = at == 1 ? uq_heady(p, fr) : at == 2 ? uq_hy(p, fr) : 0;
-        pic_image(c, m->img[g_mworn[p->who][k].img], g_mworn[p->who][k].cols, g_mworn[p->who][k].rows, g_mworn[p->who][k].cell, x + g_mworn[p->who][k].x, y + g_mworn[p->who][k].y, g_mworn[p->who][k].w, g_mworn[p->who][k].h, g_mworn[p->who][k].deg, g_mworn[p->who][k].flip, g_mworn[p->who][k].alpha); }
+        pic_image(c, img_need(m, m->img[g_mworn[p->who][k].img]), g_mworn[p->who][k].cols, g_mworn[p->who][k].rows, g_mworn[p->who][k].cell, x + g_mworn[p->who][k].x, y + g_mworn[p->who][k].y, g_mworn[p->who][k].w, g_mworn[p->who][k].h, g_mworn[p->who][k].deg, g_mworn[p->who][k].flip, g_mworn[p->who][k].alpha); }
 }
 static void mod_worn_on(Pet *p, uint32_t *buf, int fr) { Pic c = { buf, p->fw + p->pad[0] + p->pad[2], p->fh + p->pad[1] + p->pad[3], p->s, p->fw * 0.5 + p->pad[0], CV_GROUND * p->s + p->pad[1], p->facing }; mod_worn(p, &c, fr); }
 /* ---- things of their own in the air: a mod moves them (mods.lua), this only shows them */
@@ -989,7 +1019,7 @@ static const char *mods_request(const char *req, const char *body)
         if (!e) return "The file is empty.";
         for (int i = 0; i < g_nmod; i++) if (g_mod[i].stamp && !strcmp(g_mod[i].id, id) && g_mod[i].dir != (zip ? 2 : 0)) return "There is another mod with that name already. Delete that one first.";
         unsigned char *d = ui_unb64(e + 1, &len); int ok = 0;
-        if (zip) { char home[256]; if (len >= MOD_ZIP || !len || !zip_home(d, len, home)) { free(d); return "That zip is not a mod: there is no main.lua in it."; } }
+        if (zip) { char home[256]; if (len >= MOD_ZIP || !len || !zip_home(d, len, home)) { free(d); return len >= MOD_ZIP ? "That zip is too big (32 MB at most)." : "That zip is not a mod: there is no main.lua in it."; } }
         else if (len >= MOD_FILE || !len || memchr(d, 0, len)) { free(d); return "That is not a mod (a .zip with a main.lua in it, or a .lua file)."; }
         mods_files(); snprintf(n, sizeof n, "%s.%s", id, zip ? "zip" : "lua"); if (mod_root(p, sizeof p, n)) ok = mod_write(p, (const char *)d, len);
         free(d); if (!ok) return "The mod could not be saved.";

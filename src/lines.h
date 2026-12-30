@@ -1259,7 +1259,7 @@ static const wchar_t *SG_PATCH[] = { L"thanks", L"ok better", L"patched", L"good
 
 /* ============================================================ conversations
  * a starts, b answers; `who` says who speaks each line ('a' or 'b'). Any pair can also be started by b (roles swap). */
-enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_JASON, WHO_SETH, WHO_MACE, WHO_AFFECTION, WHO_ELENA, WHO_PINK, WHO_PLUM, WHO_SEBITA, WHO_BAD, WHO_COCO, WHO_AIDEN, WHO_CRYOGEN, WHO_OCTAGON, WHO_NORMAL, WHO_GURT, WHO_SKULL, WHO_BREAD, WHO_SBUTTON, WHO_WEBSIM, WHO_SARAH, WHO_VERITY, WHO_AKA, WHO_JUMPLINE, WHO_RFM, WHO_TAPHINE, WHO_CUSTOM0,
+enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_JASON, WHO_SETH, WHO_MACE, WHO_AFFECTION, WHO_ELENA, WHO_PINK, WHO_PLUM, WHO_SEBITA, WHO_BAD, WHO_COCO, WHO_AIDEN, WHO_CRYOGEN, WHO_OCTAGON, WHO_NORMAL, WHO_GURT, WHO_SKULL, WHO_BREAD, WHO_SBUTTON, WHO_WEBSIM, WHO_SARAH, WHO_VERITY, WHO_AKA, WHO_JUMPLINE, WHO_RFM, WHO_TAPHINE, WHO_EMOTICON, WHO_CUSTOM0,
        WHO_COUNT = WHO_CUSTOM0 + CW_CUSTOM };      /* the last ones are the user's own characters (custom.h) */
 typedef struct { int a, b; const char *who; const wchar_t *l[6]; } Convo;
 
@@ -1623,6 +1623,16 @@ static const Convo CONVOS[] = {
     { WHO_TAPHINE, WHO_AADEN, "abab", { L"whats in the slime", L"MIKU", L"ok but I don't really care BOZO", L"she can hear you" } },
     { WHO_TAPHINE, WHO_JUMPLINE, "abab", { L"what do you mean by wishlist", L"you press the button", L"ok. i pressed it", L"BEST DAY EVER" } },
     { WHO_TAPHINE, WHO_SARAH, "aba", { L"nice red eyes", L"Nice red eyes yourself.", L"homer simpson" } },
+    { WHO_EMOTICON, WHO_RFM, "abab", { L"helo i made a song", L"what the fuck dude its 170 bpm", L"I KNOW", L"...the piano part is ok" } },
+    { WHO_EMOTICON, WHO_VERITY, "abab", { L"helo ur my necklace", L"Hello! I'm Verity! I am not your necklace.", L"ur SO ROUND", L"Your heart is at 170. Mine isn't." } },
+    { WHO_EMOTICON, WHO_CLOCKWISE, "abab", { L"tick tock tick tock", L"that's a clock.", L"THATS A KICK DRUM", L"...go on" } },
+    { WHO_EMOTICON, WHO_CCW, "aba", { L"helo ur like a song but backwards", L"that is a compliment. right?", L"THE BEST PART OF THE SONG" } },
+    { WHO_EMOTICON, WHO_TREY, "abab", { L"helo can my song b in ur game", L"how fast is it", L"YES", L"ok ship it" } },
+    { WHO_EMOTICON, WHO_TAPHINE, "abab", { L"why r u sad", L"IT ALL SUCKS", L"do u want a bracelet", L"...yeah" } },
+    { WHO_SARAH, WHO_EMOTICON, "abab", { L"I am your god.", L"helo god do u take requests", L"...No.", L"thats ok here have a bracelet" } },
+    { WHO_JUMPLINE, WHO_EMOTICON, "abab", { L"i jump", L"I JUMP TOO", L"best day ever", L"BEST DAY EVER" } },
+    { WHO_CIRCUIT, WHO_EMOTICON, "ab", { L"yo whos on the decks", L"ME!!! ITS ME!!!" } },
+    { WHO_AADEN, WHO_EMOTICON, "abab", { L"do you know miku", L"does she like happy hardcore", L"she likes EVERYTHING", L"ok tell her helo" } },
     { WHO_JUMPLINE, WHO_AADEN, "abab", { L"aaden did you wishlist me", L"i MADE you", L"so is that a yes", L"...yes" } },
     { WHO_JUMPLINE, WHO_AADEN, "aba", { L"make my next level", L"after this miku song", L"ok but its a short song right" } },
     { WHO_AADEN, WHO_JUMPLINE, "abab", { L"jumpline!", L"thats me", L"JUMPLINE!", L"jumping on my line" } },
@@ -2535,6 +2545,37 @@ static const wchar_t *TP_SCARED[] = { L"nope nope nope", L"put it away bozo" };
 static const wchar_t *TP_MOURN[] = { L"no. get up. that sucks so much", L"i did care actually" };
 static const wchar_t *TP_REVIVE[] = { L"i saw homer simpson", L"being dead sucks. 1 out of 10" };
 static const wchar_t *TP_PATCH[] = { L"thanks. bozo", L"ok that helped" };
+/* ============================================================ Emoticon: the raver cat. Happy hardcore, 170 bpm, never once acted his age */
+static const wchar_t *EM_IDLE[] = { L"Helo guys how r yall doing", L"what r yall doing rn", L"helo", L"helo helo helo", L"NANANANANANA", L"170 bpm is my resting heart rate lol", L"everything is better in color fr", L"do u want a bracelet i made like 400", L"HANDS UP both of them ok ty", L"i made a song today its fast", L"i made anothr song its faster", L"did u kno u can have nuggets at ANY time", L"my son is Rotteen n he is SO COOL", L"this smiley is nevr sad i checked", L"i prefer the sky have u SEEN it", L"sry i type fast my paws r at 170 bpm", L"boots n cats n boots n- wait im a cat", L"somebody said act ur age so i jumped", L"UNTZ UNTZ UNTZ UNTZ", L"brb nuggets", L"ok im back", L"r yall ready for the piano part", L"i live in dorm A03 bring snacks" };
+static const wchar_t *EM_CLICK[] = { L"helo!!", L"u clicked me!! do it on the beat", L"good click do 170 of those" };
+static const wchar_t *EM_DRAG[] = { L"WHEEEE im up", L"where r we going", L"careful my bracelets" };
+static const wchar_t *EM_THROWN[] = { L"I CAN SEE EVERYTHIIIING", L"WHEEEEEEEEE" };
+static const wchar_t *EM_LAND[] = { L"AGAIN AGAIN AGAIN", L"boing. ow. boing" };
+static const wchar_t *EM_GETUP[] = { L"im ok!! the smiley is ok!!", L"ta daaa" };
+static const wchar_t *EM_WAKE[] = { L"helo did i miss the drop", L"gm guys how r yall" };
+static const wchar_t *EM_PET[] = { L"purrrr at 170 bpm", L"hehe the ears yes", L"u get a bracelet" };
+static const wchar_t *EM_WAVE[] = { L"helo!!", L"helo how r u" };
+static const wchar_t *EM_HI[] = { L"Helo guys how r yall doing", L"helo im here what r yall doing rn" };
+static const wchar_t *EM_BYE[] = { L"ok gtg bye!! keep the bracelet", L"bye guys ily", L"brb 4ever jk" };
+static const wchar_t *EM_ZZZ[] = { L"zzz... untz... untz...", L"zzz... nuggets..." };
+static const wchar_t *EM_WINDOW[] = { L"this is my stage now ok", L"helo from up here" };
+static const wchar_t *EM_RIDE[] = { L"THE DANCE FLOOR IS MOVING", L"fastr fastr fastr" };
+static const wchar_t *EM_STARE[] = { L"r u smiling rn", L"helo. helo. helo" };
+static const wchar_t *EM_HOP[] = { L"BOING", L"jump jump jump" };
+static const wchar_t *EM_MORNING[] = { L"gm ravers how r yall", L"breakfast nuggets!!" };
+static const wchar_t *EM_NIGHT[] = { L"lights look best at nite", L"1 more song ok 1 more ok 1 more" };
+static const wchar_t *EM_COMFORT[] = { L"r u ok here take a bracelet", L"dont b sad hold my smiley it works" };
+static const wchar_t *EM_TAG[] = { L"TAG run at 170 bpm!!", L"ur it hehehe" };
+static const wchar_t *EM_CATCH[] = { L"got u got u got u", L"tag ur it nananana" };
+static const wchar_t *EM_TAGEND[] = { L"that was the BEST", L"again?? ok water 1st" };
+static const wchar_t *EM_KNOCK[] = { L"woah ok mosh pit", L"oof wrong genre" };
+static const wchar_t *EM_HUG[] = { L"HUG RAVE", L"helo come here!!" };
+static const wchar_t *EM_HUGBACK[] = { L"ur my best friend all of u", L"warm!! happy!! warm!!" };
+static const wchar_t *EM_SHOT[] = { L"not very PLUR of u", L"oh no minor chord" };
+static const wchar_t *EM_SCARED[] = { L"can we do music insted", L"i dont like this song guys" };
+static const wchar_t *EM_MOURN[] = { L"hey the drop is coming get up", L"guys why r they not dancing" };
+static const wchar_t *EM_REVIVE[] = { L"helo guys im back", L"HEAVEN HAS A REALLY GOOD SOUND SYSTEM" };
+static const wchar_t *EM_PATCH[] = { L"ty ty ty ty", L"is that a bandage or a bracelet. BOTH" };
 
 /* ============================================================ S Button: a button with an S on it, an inventor, and no idea what it does */
 static const wchar_t *SQ_IDLE[] = { L"Yes, i am a button. But I don't know what i do.", L"Is that the last cheese?", L"Well i do say, i am an inventor.", L"He did what now?", L"somebody pressed me once. nothing happened. i think", L"i invented a thing. it is behind the other thing", L"the S is for something. i will get back to you", L"do not press me. or do. for science", L"the pink was my idea", L"my next invention needs cheese", L"what if i am the off button", L"i am in a box. or i am the box", L"i do say, this is a fine desk" };
@@ -2659,5 +2700,6 @@ static const wchar_t *const LONELY[WHO_COUNT][24] = {
     /* 99aka69 */ { L"wow nobody to be mean to", L"i even miss aaden. dont tell him", L"who do i ask for stuff now", L"hello?? gimme a friend", L"its just me and my thing with the eyes", L"ok this is boring. bring aaden", L"anyone got robux. anyone at all", L"fine ill work on slime killer myself" },
     /* jumpline */ { L"nobody left to wishlist", L"just me and my line", L"no heads to jump on", L"is this the bonus level", L"jumping alone still counts", L"hello? did you wishlist", L"solo run", L"i could jump off the wall. the wall never leaves" },
     /* rfm */ { L"finally some quiet", L"ok its too quiet", L"dude. anyone. even bad music", L"just me and the pot", L"clang. clang. ...clang", L"nobody to review", L"i miss complaining about somebody", L"fine ill play something. ...what the fuck this sounds horrible" },
-    /* taphine */ { L"nobody here. sucks", L"homer simpson. ...nobody laughed", L"fine ill eat my snack alone", L"who am i calling bozo now", L"sergeant mexico? is that you?", L"IT ALL SUCKS. ...it echoes", L"talking to my zipper", L"i do care a little" }
+    /* taphine */ { L"nobody here. sucks", L"homer simpson. ...nobody laughed", L"fine ill eat my snack alone", L"who am i calling bozo now", L"sergeant mexico? is that you?", L"IT ALL SUCKS. ...it echoes", L"talking to my zipper", L"i do care a little" },
+    /* emoticon */ { L"helo?", L"helo guys where r yall", L"party of 1 is still a party", L"ok ill b the crowd too WOOO ty", L"more dance floor 4 me", L"i shud call Rotteen he says im loud", L"who wants a bracelet ...me. ty me", L"nobody can say its 2 fast now" }
 };

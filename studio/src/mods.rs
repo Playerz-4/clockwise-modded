@@ -24,12 +24,13 @@ pub fn broken(state: &Value) -> bool {
 
 pub fn import(app: &mut App, path: &std::path::Path) {
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let most = if name.to_ascii_lowercase().ends_with(".zip") { 32 } else { 1 };
     match std::fs::read(path) {
-        Ok(d) if d.len() < if name.to_ascii_lowercase().ends_with(".zip") { 7_000_000 } else { 1_000_000 } => {
+        Ok(d) if d.len() < most * 1_000_000 => {
             app.link.send(format!("modadd\n{name}\n{}", crate::art::b64(&d)));
             app.tab = crate::Tab::Mods;
         }
-        Ok(_) => app.toast("That file is too big to be a mod."),
+        Ok(d) => app.toast(format!("That file is {:.1} MB. A mod may have {most} MB at most.", d.len() as f64 / 1e6)),
         Err(_) => app.toast("Could not read that file."),
     }
 }

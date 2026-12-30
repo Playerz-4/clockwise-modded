@@ -1,9 +1,13 @@
 /* What a mod may consist of besides its code: a folder or a .zip of it, with a manifest.json and pictures (PNG). Included by mods.h.
  * A zip is never unpacked to the disk: its files are looked up in memory, so there are no paths in it that could lead anywhere. */
-#define MOD_ZIP (16u << 20)             /* the biggest zip */
+#define MOD_ZIP (32u << 20)             /* the biggest zip */
 #define MOD_IMGS 64
-#define MOD_IMG_MEM (48u << 20)         /* all the pictures of one mod */
-typedef struct { char name[120]; int w, h, n; uint32_t *px[12]; } ModImg;    /* px[1] is half as big, px[2] a quarter...; premultiplied */
+#ifdef __ANDROID__
+#define MOD_IMG_MEM (48u << 20)         /* the pictures of one mod that are in memory at the same time */
+#else
+#define MOD_IMG_MEM (96u << 20)
+#endif
+typedef struct { char name[120]; int w, h, n, lo, bad; unsigned used, tried; uint32_t *px[12]; } ModImg;    /* n = 0: not in memory just now; lo: the first px there is; px[1] is half as big, px[2] a quarter...; premultiplied */
 static unsigned zu16(const unsigned char *p) { return p[0] | (unsigned)p[1] << 8; }
 static unsigned zu32(const unsigned char *p) { return zu16(p) | zu16(p + 2) << 16; }
 static unsigned be32(const unsigned char *p) { return (unsigned)p[0] << 24 | (unsigned)p[1] << 16 | (unsigned)p[2] << 8 | p[3]; }
@@ -111,7 +115,7 @@ static uint32_t *png_read(const unsigned char *d, size_t n, int *ow, int *oh, co
 bad: free(px); px = NULL;
 out: free(z); free(raw); return px;
 }
-static void img_free(ModImg *m) { for (int i = 0; i < m->n; i++) free(m->px[i]); memset(m, 0, sizeof *m); }
+static void img_free(ModImg *m) { for (int i = 0; i < m->n; i++) { free(m->px[i]); m->px[i] = NULL; } m->n = m->lo = 0; }
 static void img_halves(ModImg *m)       /* the smaller ones, so that a big picture does not flicker when it is drawn small */
 {
     for (int w = m->w, h = m->h; m->n < 12 && w > 1 && h > 1; w /= 2, h /= 2) {
@@ -124,8 +128,8 @@ static uint32_t px_mix(uint32_t a, uint32_t b, unsigned t) { uint32_t o = 0; for
 /* cell (cx, cy) of a picture with cols x rows of them; its middle at (x, y), H high and W wide in the pet's units, turned by deg against the clock */
 static void pic_image(Pic *c, const ModImg *m, int cols, int rows, int cell, double x, double y, double W, double H, double deg, int flip, double alpha)
 {
-    double cw = (double)m->w / cols, chh = (double)m->h / rows, dw = W * c->s, dh = H * c->s; if (dw < 0.5 || dh < 0.5 || alpha <= 0) return;
-    int lv = 0, near_ = dh >= chh * 1.5; while (lv + 1 < m->n && chh / (1 << (lv + 1)) >= dh && cw / (1 << (lv + 1)) >= dw) lv++;
+    double cw = (double)m->w / cols, chh = (double)m->h / rows, dw = W * c->s, dh = H * c->s; if (!m->n || dw < 0.5 || dh < 0.5 || alpha <= 0) return;
+    int lv = m->lo, near_ = dh >= chh * 1.5; while (lv + 1 < m->n && chh / (1 << (lv + 1)) >= dh && cw / (1 << (lv + 1)) >= dw) lv++;
     int lw = m->w >> lv, lh = m->h >> lv; const uint32_t *px = m->px[lv]; double fx = (double)lw / cols, fy = (double)lh / rows, ux = cell % cols * fx, uy = cell / cols * fy;
     int x0 = (int)ux, y0 = (int)uy, x1 = (int)(ux + fx) - 1, y1 = (int)(uy + fy) - 1; if (x1 < x0) x1 = x0; if (y1 < y0) y1 = y0; if (x1 >= lw) x1 = lw - 1; if (y1 >= lh) y1 = lh - 1; if (x0 > x1) x0 = x1; if (y0 > y1) y0 = y1;
     int back = flip ? -c->dir : c->dir; double mx = c->ox + c->dir * x * c->s, my = c->oy - y * c->s, a = -deg * M_PI / 180 * c->dir, co = cos(a), si = sin(a), ex = (fabs(dw * co) + fabs(dh * si)) / 2, ey = (fabs(dw * si) + fabs(dh * co)) / 2;

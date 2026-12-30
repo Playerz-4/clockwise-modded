@@ -29,7 +29,7 @@ static void frame(void)
 static void put(int who, double x)
 {
     Pet *p = P(who); if (!p->alive) spawn(who, NULL);
-    if (p->uq) uq_end(p); end_inter(p); p->uq = 0; p->rb_on = 0; p->limbs = 0; p->px = x; p->plat = 0; p->angle = 0; p->vx = p->vy = p->hop = 0; p->think = 0; p->jumping = p->popping = 0;
+    if (p->uq) uq_end(p); end_inter(p); p->uq = 0; p->pup = PUP_NONE; p->rb_on = 0; p->limbs = 0; p->px = x; p->plat = 0; p->angle = 0; p->vx = p->vy = p->hop = 0; p->think = 0; p->jumping = p->popping = 0;
     p->dead = 0; p->hp = HP_MAX; p->nwounds = p->bleed_left = p->fright = p->stag_t = 0; set_state(p, ST_STAND, 60); p->py = ground_y(p) - frame_low(p, F_STAND);
 }
 static int stuck(void) { for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive && g_pets[i].st == ST_BRIDGE && g_pets[i].pup == PUP_MONSTER) return 1; return 0; }
@@ -64,7 +64,7 @@ int main(int c, char **v)
         int ok = 0; double ox_ = 0, far_ = 0, up = 0, gx = ground_y(p); g_wish_say = what == 4;
         if (what == 0) { uq_begin(p, UQ_JUMPS); ok = 1; }
         else if (what == 1) ok = start_wall(p);
-        else if (what == 2) { put(ow, 620); put(WHO_MINA, 760); ok = start_headhop(p); }
+        else if (what == 2) { put(WHO_JUMPLINE, 500); put(ow, 620); put(WHO_MINA, 760); for (int k = 0; k < 600 && !(ok = start_headhop(p)); k++) frame(); }
         else if (what < 5) { put(ow, 700); for (int k = 0; k < 600 && !(ok = jp_wish(p)); k++) frame(); ox_ = o->px; }
         else { put(ow, 700); for (int k = 0; k < 900 && !(ok = what == 5 ? jp_wish(p) : start_wall(p)); k++) frame(); }       /* 5, 6: taken away in the middle of it */
         double ox = ox_ ? ox_ : o->px; int f = 0;

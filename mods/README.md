@@ -58,8 +58,7 @@ mymod/
 
 It works like that already, and starts again whenever you save one of its files. To give it to somebody, **zip the folder**: the zip goes
 into the mods folder as it is (nobody has to unpack it), or drop it on the settings window, or press **Add a mod**. It doesn't matter
-whether the zip holds the folder or the files themselves. Names of files may have letters, digits, spaces and `- _ . ( )`. At most 16 MB,
-and 7 MB through the settings window.
+whether the zip holds the folder or the files themselves. Names of files may have letters, digits, spaces and `- _ . ( )`. At most 32 MB.
 
 `examples/ufo.zip` is a finished one. How to use the pictures is under [Pictures](#pictures).
 
@@ -226,6 +225,7 @@ worn:remove()
 `frame` counts from 0 and starts over at the end. An `image` has `.width`, `.height` and `.frames`. For `pet:carry` there is `at`
 (`"body"`: between the feet, `"head"` or `"hand"`) with `x` and `y` from there, and everything `g.image` knows. A pet can carry 6
 pictures; `pet:carry` returns nil if there are more. They are not shown while the pet tumbles about. 64 pictures per mod.
+They needn't all fit into memory: the ones nobody has drawn for a while are put away and come back by themselves.
 
 ## Things that fly around by themselves
 

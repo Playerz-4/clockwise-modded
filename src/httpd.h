@@ -20,7 +20,7 @@ typedef int cw_sock;
 #define cw_sockclose close
 #endif
 #define CW_HTTP_CONNS 8
-#define CW_HTTP_MAX (10 * 1024 * 1024)
+#define CW_HTTP_MAX (48 * 1024 * 1024)      /* a mod of 32 MB, as text */
 static cw_sock g_http = INVALID_SOCKET;
 static int g_http_port;
 static time_t g_http_last;                          /* when the window last asked for something */

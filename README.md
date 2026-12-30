@@ -10,6 +10,8 @@ Desktop pets for Windows, macOS, Linux, Android and the web. Download the latest
 
 **Clockwise is by Cici. This mod is by Trey6383, with more by [PrinceSingus](https://github.com/PrinceSingus/clockwise-modded).**
 
+Emoticon is a character from LapFox Trax by Em Essex (Halley Labs), drawn here as a fan version.
+
 ## Pet AI
 
 Settings > Pet AI takes any OpenAI-style API address, a key and a model. "Need a free API?" shows how to get a key. Then right-click a friend (press and hold on Android) and pick "Talk to": a text box opens above their head, Enter sends it, and they answer in their speech bubble. Everyone has their own personality (`src/persona.h`).
