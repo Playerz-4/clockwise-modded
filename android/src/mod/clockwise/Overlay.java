@@ -97,6 +97,7 @@ final class Overlay {
     private static native void aiKeys(byte[] lines);
     private static native void aiTalk(int who, byte[] text);
     private static native void aiConfirm(boolean yes);
+    private static native void updateAt(int state, long got, long size);
 
     private static PetService service;
     private static Context ctx;
@@ -979,6 +980,11 @@ final class Overlay {
         try { service.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(str(url))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
         catch (Exception e) { Log.w("Clockwise", "no browser"); }
     }
+
+    /** An empty address: the one that is here already is offered again. */
+    static void update(byte[] url) { if (url.length > 0) Updater.get(service, str(url)); else Updater.install(service); }
+    /** 0 so much of it is here, 1 all of it, -1 it did not work. */
+    static void updating(int state, long got, long size) { ui.post(() -> { if (running()) updateAt(state, got, size); }); }
 
     static void notice(byte[] title, byte[] text) {
         NotificationManager nm = service.getSystemService(NotificationManager.class);

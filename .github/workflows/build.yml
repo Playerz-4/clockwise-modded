@@ -258,7 +258,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build the APK
+        env:
+          ANDROID_KEY: ${{ secrets.ANDROID_KEY }}
         run: |
+          case "$GITHUB_REF" in refs/heads/main|refs/tags/*) [ -n "$ANDROID_KEY" ] || { echo "a release needs the secret ANDROID_KEY, or nobody could update to it"; exit 1; };; esac
           export ANDROID_NDK_HOME=${ANDROID_NDK_HOME:-$ANDROID_NDK_LATEST_HOME}
           V=$(sh tools/version.sh)
           VERSION=$V CODE=$GITHUB_RUN_NUMBER sh android/build-apk.sh
@@ -388,9 +391,10 @@ jobs:
           **New in this version**
           - New friend: RFM, with a pot for a hat and very good ears. They listen to a song, tell you it sounds horrible and kick the speaker away
           - Fixed: Elite Octagon and other big friends got in the way of their own pen while drawing
+          - Android: updates download and install inside the app, with a progress bar. Android asks once and your pets come back by themselves
 
           **First run**
-          - Android: allow installing from that source, open the app and press Allow in the red Permissions tab. To update, uninstall the old one first.
+          - Android: allow installing from that source, open the app and press Allow in the red Permissions tab. Coming from 3.5 or older, uninstall that one first, one last time: from now on it updates itself.
           - Linux: `chmod +x` the AppImage, then run it.
           - Mac: open the `.dmg` and drag Clockwise into Applications. Then right-click it there and choose Open (it isn't notarized).
           NOTES

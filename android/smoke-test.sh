@@ -141,6 +141,17 @@ grep -q "wobble() failed" notes.txt && grep -q "See more" notes.txt || { echo "n
 adb shell am start -W -n mod.clockwise/.MainActivity --es mod hats; sleep 6; shot 7-mod-log         # (what the button does)
 log | grep "studio modsee" || { echo "the log of the mod did not open"; exit 1; }
 adb shell rm /data/data/mod.clockwise/files/mods/hats.lua
+# an update from inside the app: it downloads, Android asks, and with the new version they are back. (The same build once more stands in for a newer one)
+adb shell input keyevent HOME; sleep 2
+mkdir -p serve; cp Clockwise-android.apk serve/; python3 -m http.server 8124 -d serve >/dev/null 2>&1 &
+adb reverse tcp:8124 tcp:8124; adb shell appops set mod.clockwise REQUEST_INSTALL_PACKAGES allow
+old=$(adb shell pidof mod.clockwise | tr -d '\r'); starts=$(log | grep -c "started ")
+adb shell am broadcast -n mod.clockwise/.Updater -a get --es url http://127.0.0.1:8124/Clockwise-android.apk
+for i in $(seq 40); do sleep 2; log | grep -q "install answer -1" && break; done
+sleep 4; shot 8-update-asks; python3 android/tap.py "Update" || python3 android/tap.py "Install"
+for i in $(seq 40); do sleep 2; log | grep -q "updated, they were out: true" && [ "$(log | grep -c 'started ')" -gt "$starts" ] && break; done
+sleep 8; shot 8-updated; log | grep -E "update|install"; new=$(adb shell pidof mod.clockwise | tr -d '\r')
+[ -n "$new" ] && [ "$new" != "$old" ] && [ "$(log | grep -c 'started ')" -gt "$starts" ] || { echo "the update did not work ($old, $new)"; exit 1; }
 # how fast is it with everyone out?
 app; sleep 4
 python3 android/tap.py "Friends"; sleep 1          # (it was left on General)
