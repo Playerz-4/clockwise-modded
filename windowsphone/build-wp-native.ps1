@@ -173,7 +173,10 @@ $arch = $Platform.ToLower()
 $manifest = Get-Content "Clockwise.WP\Package.appxmanifest" -Raw
 $manifest = $manifest.Replace('$targetnametoken$.exe', 'ClockwiseWP.exe')
 $manifest = $manifest.Replace('Version="3.3.0.0" />', "Version=`"$Version`" ProcessorArchitecture=`"$arch`" />")
-Set-Content (Join-Path $stage "AppxManifest.xml") $manifest -Encoding UTF8
+# Write UTF-8 without a BOM: Windows 10 Mobile installers that parse the manifest
+# with Android's XML parser reject a BOM as an unexpected text token at 1:2.
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+[System.IO.File]::WriteAllText((Join-Path $stage "AppxManifest.xml"), $manifest, $utf8NoBom)
 
 $pris = Join-Path $native "priconfig.xml"
 & $makepri createconfig /cf $pris /dq en-US /o | Out-Null
