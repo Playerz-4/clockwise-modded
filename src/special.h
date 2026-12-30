@@ -100,6 +100,7 @@ static void sp_step(void)
         else if (g_sp.t > 8 * sec) sp_stop();
         return;
     }
+    if (p->st == ST_BRIDGE || p->rb_on) { g_sp.t--; return; }       /* somebody has got hold of him, or he lies there: that does not count */
     if (g_sp.t > 15 * sec) { if (g_sp.n) sp_next(0); else sp_stop(); return; }        /* it can't be done now */
 #ifdef CW_CURSOR_GRAB
     if (g_sp.n && p->st == ST_CARRY && g_aim[p->who].on == 2) sp_beside(p, &g_pets[g_sp.m[g_sp.i]]);

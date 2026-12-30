@@ -63,7 +63,7 @@ int main(int c, char **v)
         for (int f = 0; f < 20; f++) frame();
         int ok = 0; double ox_ = 0, far_ = 0, up = 0, gx = ground_y(p); g_wish_say = what == 4;
         if (what == 0) { uq_begin(p, UQ_JUMPS); ok = 1; }
-        else if (what == 1) ok = start_wall(p);
+        else if (what == 1) for (int k = 0; k < 600 && !(ok = start_wall(p)); k++) frame();        /* (she may be busy at first) */
         else if (what == 2) { put(WHO_JUMPLINE, 500); put(ow, 620); put(WHO_MINA, 760); for (int k = 0; k < 600 && !(ok = start_headhop(p)); k++) frame(); }
         else if (what < 5) { put(ow, 700); for (int k = 0; k < 600 && !(ok = jp_wish(p)); k++) frame(); ox_ = o->px; }
         else { put(ow, 700); for (int k = 0; k < 900 && !(ok = what == 5 ? jp_wish(p) : start_wall(p)); k++) frame(); }       /* 5, 6: taken away in the middle of it */

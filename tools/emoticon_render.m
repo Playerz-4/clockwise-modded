@@ -208,9 +208,8 @@ static void draw_head(const Pose *P, const Skel *s)
     if (e == 1) { oval(-1.6, 8.4, 2, 2.2, C_MOUTH, 0.8); }
     else if (e == 2 || e == 3) strand(-4.6, 8.8, -1.6, 6, 1.6, 8.6, 1, C_OUT);
     else if (e == 4) { strand(-4.4, 6.2, -3, 8, -1.7, 6, 0.9, C_OUT); strand(-1.7, 6, -0.4, 8, 1.2, 6.2, 0.9, C_OUT); }
-    else {                                                                         /* a grin with a fang at each end */
-        static const double m[][2] = { { -5.6, 5.8 }, { -1.6, 6.8 }, { 3.4, 5.4 }, { 2.4, 9 }, { -1, 10.6 }, { -4.4, 9 } }; blob(m, 6, C_MOUTH, 0.85); oval(-1, 9.2, 1.8, 0.9, 0xff9a94, 0);
-        static const V a[] = { { -4.9, 6.2 }, { -3.1, 6.6 }, { -3.9, 8.5 } }, b[] = { { 0.9, 6.5 }, { 2.7, 6 }, { 2.1, 8.4 } }; path_poly(a, 3); fillc(0xffffff); CGContextFillPath(C); path_poly(b, 3); CGContextFillPath(C);
+    else {                                                                         /* a smile with the mouth closed */
+        strand(-6, 5.8, -1.4, 11.2, 3.8, 5.4, 1.05, C_OUT); strand(-6.7, 6.3, -6.2, 5.7, -5.3, 5.3, 0.85, C_OUT); strand(3.1, 4.9, 4, 5.3, 4.5, 5.9, 0.85, C_OUT);
     }
     line((V){ -10.4, 5.6 }, (V){ -19.4, 4 }, 0.55, C_OUT); line((V){ -10.2, 7 }, (V){ -18.8, 8.4 }, 0.55, C_OUT); line((V){ 9.6, 6 }, (V){ 19.6, 5 }, 0.55, C_OUT); line((V){ 9.4, 7.4 }, (V){ 19, 9.6 }, 0.55, C_OUT);
     /* goggles pushed up, and the hair that falls over them: blue, with green tips */
