@@ -401,6 +401,7 @@ jobs:
           - Throw a pet at somebody who hangs from the ceiling, a window or a chain of friends, and they fall
           - Fixed on Android: pets that draw grabbed themselves with their own finger, fell over and drew nothing
           - Pet AI: with no internet they tell you so within seconds instead of thinking for minutes
+          - Discord status: a Download button under it that opens the releases page
 
           **First run**
           - Android: allow installing from that source, open the app and press Allow in the red Permissions tab. Coming from 3.5 or older, uninstall that one first, one last time: from now on it updates itself.
