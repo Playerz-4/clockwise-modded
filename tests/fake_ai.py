@@ -19,8 +19,9 @@ class H(BaseHTTPRequestHandler):
         q = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         said = q["messages"][-1]["content"]
         if isinstance(said, list):
-            pic = base64.b64decode(said[1]["image_url"]["url"].split("base64,")[1]); said = said[0]["text"]
-            open(eyes, "wb").write(pic); print("PICTURE", len(pic), "bytes", flush=True)
+            pics = [p["image_url"]["url"] for p in said if p["type"] == "image_url"]          # the last ones it saw, then the one of now
+            pic = base64.b64decode(pics[-1].split("base64,")[1]); said = "\n".join(p["text"] for p in said if p["type"] == "text")
+            open(eyes, "wb").write(pic); print("PICTURE", len(pic), "bytes, of", len(pics), flush=True)
         print(said, flush=True)
         here = {m[2].strip(): m for m in re.findall(r"^(\d+) ([a-z ]+): (.*?)(?: @(-?\d+),(-?\d+))?$", said, re.M)}
         find = lambda want: next((m for w in want.split("|") for n, m in here.items() if n.startswith(w)), None)      # the first name comes first
