@@ -342,16 +342,16 @@ const pageOff = () => [head('Clockwise'), el('div', { className: 'card' }, el('b
 /* ---------- Pet AI. The page is built once and then only its changing parts are filled in, so nobody types into a box that vanishes ---------- */
 const AI_SW = [
   [1, 'You can talk to pets', (window.cwAndroid ? 'Press and hold one' : 'Right-click one') + ' and pick Talk to. Write in the box above them and press ' + (window.cwAndroid ? 'send' : 'Enter') + '. They answer in their bubble.'],
-  [512, 'Pets talk to each other', 'Now and then two of them get into a conversation of their own, and others join in when you talk to one.'],
+  [512, 'Pets talk to each other', 'Every few minutes two of them start a conversation the AI writes for them, and others join in when you talk to one.'],
   [32, 'Pets comment on their own', 'Every few minutes somebody has something to say.'],
   [2, 'Pets can see window names', 'The titles of your open windows are sent along with what you say.'],
   [4, 'Pets can view window content', 'Buttons and text in the window in front are sent too. Never password boxes.'],
-  [8, 'Pets can do things for you', 'Tell them what to do and they press buttons and type. Needs the two above.'],
-  [2048, 'Pets can look at the screen', 'They can take a picture of your whole screen when you ask about it, or to find a button in a game. Everything on it goes to the API address, so close what is private first. Pictures are not saved.'],
+  [8, 'Pets can do things for you', 'Tell them what to do and they press buttons, type, copy and paste, and save screenshots in your pictures. Needs the two above.'],
+  [2048, 'Pets can look at the screen', 'They can take a picture of your whole screen when you ask about it, or to find a button in a game. Everything on it goes to the API address, so close what is private first. These pictures are not saved.'],
   [16, 'No approval mode', 'They click and type right away, without showing you the list first. They can get things wrong, so watch them. Stop is in their menu.'],
   [1024, 'Show off', 'Backflips, grapples, wall kicks, cannonballs... a different way to every button. Off: they just jump there.'],
   [128, 'Stack up for high buttons', 'If a button is too high, friends climb on each other.'],
-  [256, 'Tricks when asked', 'Wave, sit, hug, build a tower and so on.'],
+  [256, 'Tricks when asked', 'Wave, hug, parkour around the screen, their special move, in any order you like.'],
   [64, 'Memory', 'Each of them keeps a notebook of their own and sees the last 200 things you two said. Off: nothing is written down or looked at.'],
   [4096, 'Pets look for things you typed for them', "Now and then a random pet has a look at the text boxes in the window in front. If you typed something for them there, like \"trey open the calculator\", they do it. They always ask once first, because it could be somebody else's words. What you typed there goes to the API address, and a picture of the screen too if \"Pets can look at the screen\" is on. \"Turn everything on\" leaves this one alone."]];
 /* a web page cannot see or press anything outside of it: those switches are only in the app */
@@ -386,6 +386,11 @@ function pageAI() {
     };
     return el('div', { className: 'field' }, el('label', { htmlFor: 'ai-' + id }, label), input, el('button', { onclick: paste, 'aria-label': 'Paste ' + label }, 'Paste'), el('button', { onclick: save }, 'Save'));
   };
+  const aiGroup = ([title, bits]) => [el('h4', {}, title), el('div', { className: 'card list' }, AI_SW.filter(x => bits.includes(x[0])).sort((x, y) => bits.indexOf(x[0]) - bits.indexOf(y[0])).map(([bit, name, text]) => el('div', { className: 'setting' }, el('span', {}, name, el('small', {}, text)),
+      el('button', { className: 'switch', role: 'switch', 'aria-label': name, 'data-bit': bit, onclick: () => send('aisw ' + bit) }))))];
+  const aiMemory = () => el('div', { className: 'card list' }, el('div', { className: 'setting' }, el('span', {}, 'Memory files', el('small', {}, (S.ai.web ? 'What everyone wrote down and what you two said, kept in this browser.' : 'Everyone has two text files that only they see: treymemory.txt is what Trey wrote down, treychat.txt is what you two said.'))),
+      el('div', { className: 'row', style: 'flex:none' }, !window.cwAndroid && !S.ai.web && el('button', { onclick: () => send('aifolder') }, 'Open folder'),
+        el('button', { onclick: async e => { const b = e.currentTarget; if (b.dataset.sure) { delete b.dataset.sure; b.textContent = 'Forget all'; if (await send('aiforget')) toast('They forgot everything.'); } else { b.dataset.sure = 1; b.textContent = 'Really? All of them forget'; setTimeout(() => { delete b.dataset.sure; b.textContent = 'Forget all'; }, 5000); } } }, 'Forget all'))));
   const box = el('div', { id: 'ai' },
     head('Pet AI'),
     el('div', { className: 'card aihead' }, el('i', { id: 'ai-dot' }), el('div', {}, el('b', { id: 'ai-stand' }), el('span', { className: 'dim', id: 'ai-count' })), el('button', { id: 'ai-how', onclick: () => tutorial(1) }, 'How to get a key')),
@@ -397,11 +402,7 @@ function pageAI() {
     window.cwAndroid && el('div', { className: 'card warn', id: 'ai-missing' }),
     el('div', { className: 'aiall' }, el('h3', {}, 'What they may do'), el('button', { id: 'ai-allon', onclick: aiAllOn }, 'Turn everything on'), el('button', { id: 'ai-alloff', onclick: async () => { if (await send('aiall 0')) toast('Everything is off'); } }, 'Turn everything off')),
     el('p', { className: 'dim', id: 'ai-sure', hidden: true, style: 'color:#f0b45a;margin:0 2px' }, 'Everything means they can see your screen, and click and type without asking first. Press again if that is fine.'),
-    aiGroups().map(([title, bits]) => [el('h4', {}, title), el('div', { className: 'card list' }, AI_SW.filter(x => bits.includes(x[0])).sort((x, y) => bits.indexOf(x[0]) - bits.indexOf(y[0])).map(([bit, name, text]) => el('div', { className: 'setting' }, el('span', {}, name, el('small', {}, text)),
-      el('button', { className: 'switch', role: 'switch', 'aria-label': name, 'data-bit': bit, onclick: () => send('aisw ' + bit) }))))]).flat(),
-    el('div', { className: 'card list' }, el('div', { className: 'setting' }, el('span', {}, 'Memory files', el('small', {}, (S.ai.web ? 'What everyone wrote down and what you two said, kept in this browser.' : 'Everyone has two text files that only they see: treymemory.txt is what Trey wrote down, treychat.txt is what you two said.'))),
-      el('div', { className: 'row', style: 'flex:none' }, !window.cwAndroid && !S.ai.web && el('button', { onclick: () => send('aifolder') }, 'Open folder'),
-        el('button', { onclick: async e => { const b = e.currentTarget; if (b.dataset.sure) { delete b.dataset.sure; b.textContent = 'Forget all'; if (await send('aiforget')) toast('They forgot everything.'); } else { b.dataset.sure = 1; b.textContent = 'Really? All of them forget'; setTimeout(() => { delete b.dataset.sure; b.textContent = 'Forget all'; }, 5000); } } }, 'Forget all')))),
+    aiGroups().map(([title, bits]) => title === 'Memory' ? [...aiGroup([title, bits]), aiMemory()] : aiGroup([title, bits])).flat(),
     el('p', { className: 'dim', id: 'ai-caps' }),
     el('p', { className: 'dim' }, S.ai.web ? 'AI services do not answer web pages directly, so what you say and your key go through the proxy proxi.on.websim.com to the API address you put in. The key is kept in this browser, for this website.' : 'What you say, and what the switches above allow, goes to the API address you put in and nowhere else. The key stays on this device.'));
   box.querySelector('.arrow').outerHTML = '<svg viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></svg>';

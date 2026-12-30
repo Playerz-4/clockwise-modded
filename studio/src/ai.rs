@@ -10,20 +10,20 @@ type Switch = (i64, &'static str, &'static str);
 const GROUPS: [(&str, &[Switch]); 5] = [
     ("Talking", &[
         (1, "You can talk to pets", "Right-click one and pick Talk to. Write in the box above them and press Enter. They answer in their bubble."),
-        (512, "Pets talk to each other", "Now and then two of them get into a conversation of their own, and others join in when you talk to one."),
+        (512, "Pets talk to each other", "Every few minutes two of them start a conversation the AI writes for them, and others join in when you talk to one."),
         (32, "Pets comment on their own", "Every few minutes somebody has something to say."),
     ]),
     ("What they can see", &[
         (2, "Pets can see window names", "The titles of your open windows are sent along with what you say."),
         (4, "Pets can view window content", "Buttons and text in the window in front are sent too. Never password boxes."),
-        (2048, "Pets can look at the screen", "They can take a picture of your whole screen when you ask about it, or to find a button in a game. Everything on it goes to the API address, so close what is private first. Pictures are not saved."),
+        (2048, "Pets can look at the screen", "They can take a picture of your whole screen when you ask about it, or to find a button in a game. Everything on it goes to the API address, so close what is private first. These pictures are not saved."),
     ]),
     ("What they can do", &[
-        (8, "Pets can do things for you", "Tell them what to do and they press buttons and type. Needs the two above."),
+        (8, "Pets can do things for you", "Tell them what to do and they press buttons, type, copy and paste, and save screenshots in your pictures. Needs the two above."),
         (16, "No approval mode", "They click and type right away, without showing you the list first. They can get things wrong, so watch them. Stop is in their menu."),
         (1024, "Show off", "Backflips, grapples, wall kicks, cannonballs... a different way to every button. Off: they just jump there."),
         (128, "Stack up for high buttons", "If a button is too high, friends climb on each other."),
-        (256, "Tricks when asked", "Wave, sit, hug, build a tower and so on."),
+        (256, "Tricks when asked", "Wave, hug, parkour around the screen, their special move, in any order you like."),
     ]),
     ("Memory", &[
         (64, "Memory", "Each of them keeps a notebook of their own and sees the last 200 things you two said. Off: nothing is written down or looked at."),
@@ -246,24 +246,26 @@ pub fn page(app: &mut App, ui: &mut Ui) {
                 }
             }
         });
+        if title == "Memory" {
+            list(ui, |ui| {
+                setting(ui, "Memory files", |ui| {
+                    let now = ui.input(|i| i.time);
+                    let sure = now < app.ai.sure;
+                    if ui.button(if sure { "Really? All of them forget" } else { "Forget all" }).clicked() {
+                        if sure {
+                            app.link.send("aiforget");
+                            app.toast("They forgot everything.");
+                        }
+                        app.ai.sure = if sure { 0.0 } else { now + 5.0 };
+                    }
+                    if ui.button("Open folder").clicked() {
+                        app.link.send("aifolder");
+                    }
+                });
+                ui.label(dim("Everyone has two text files that only they see: treymemory.txt is what Trey wrote down, treychat.txt is what you two said."));
+            });
+        }
     }
-    list(ui, |ui| {
-        setting(ui, "Memory files", |ui| {
-            let now = ui.input(|i| i.time);
-            let sure = now < app.ai.sure;
-            if ui.button(if sure { "Really? All of them forget" } else { "Forget all" }).clicked() {
-                if sure {
-                    app.link.send("aiforget");
-                    app.toast("They forgot everything.");
-                }
-                app.ai.sure = if sure { 0.0 } else { now + 5.0 };
-            }
-            if ui.button("Open folder").clicked() {
-                app.link.send("aifolder");
-            }
-        });
-        ui.label(dim("Everyone has two text files that only they see: treymemory.txt is what Trey wrote down, treychat.txt is what you two said."));
-    });
     let caps = num(&a["caps"]);
     if caps & 4 == 0 {
         ui.label(dim(if cfg!(target_os = "macos") {

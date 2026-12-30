@@ -12,6 +12,7 @@
 #include <winsock2.h>
 #include <windows.h>
 #include <shellapi.h>
+#include <shlobj.h>
 #include <dwmapi.h>
 #include <commdlg.h>
 #include <mmsystem.h>
