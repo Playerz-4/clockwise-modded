@@ -1191,7 +1191,9 @@ static const wchar_t *AD_IDLE[] = { L"guys get jumpline on itch.io", L"plunder i
     L"buddy thats fakeline", L"thats been a thing", L"go to quests", L"send your user", L"thats true",
     L"trey work on jumpline", L"why does trey always eat mangoes", L"watch", L"new chop update soon (no)",
     L"guys make fun of trey for not knowing jumpline lore", L"anyone want to test my game", L"i should post this in show and tell",
-    L"miku is so good", L"you should get jumpline on itch.io", L"chop is a game about chomping and building" };
+    L"miku is so good", L"you should get jumpline on itch.io", L"chop is a game about chomping and building",
+    L"miku is literally the best", L"listening to miku while i make jumpline", L"what if i put miku in jumpline", L"bro have you heard this miku song", L"my game is called jumpline btw",
+    L"its called JUMPLINE not leapfrog", L"jumpline is my game, i made it", L"miku would play jumpline", L"new jumpline level soon", L"world is mine is stuck in my head" };
 static const wchar_t *AD_CLICK[] = { L"yo", L"bro?", L"what", L"i was replying to you btw", L"huh", L"yes??", L"hold on", L"watch", L"bro idk" };
 static const wchar_t *AD_DRAG[] = { L"bro put me down", L"yo yo yo", L"where are we going", L"this is not in the teaser", L"bro", L"im too high",
     L"guys help", L"thats not how jumpline works" };
@@ -1199,7 +1201,7 @@ static const wchar_t *AD_THROWN[] = { L"BRO", L"AAAAA", L"yo!!", L"thats fakelin
 static const wchar_t *AD_LAND[] = { L"ow bro", L"that hurt", L"bro...", L"thats been a thing", L"ow my game", L"yo my back", L"fakeline" };
 static const wchar_t *AD_GETUP[] = { L"im good", L"ok im good", L"bro", L"anyway", L"i love miku", L"thats my answer" };
 static const wchar_t *AD_WAKE[] = { L"huh", L"i fell asleep making chop", L"yo what time is it", L"wait what", L"i was working on jumpline i swear" };
-static const wchar_t *AD_PET[] = { L"bro thanks", L"hehe", L"thats nice", L"get jumpline on itch.io", L"ok thats cool", L"thanks bro" };
+static const wchar_t *AD_PET[] = { L"bro thanks", L"hehe", L"thats nice", L"get jumpline on itch.io", L"ok thats cool", L"thanks bro", L"miku would like you" };
 static const wchar_t *AD_WAVE[] = { L"yo", L"hey chat", L"whats up", L"hi" };
 static const wchar_t *AD_HI[] = { L"guys get jumpline on itch.io", L"yo its aaden", L"hey, i love miku", L"plunder is fart" };
 static const wchar_t *AD_BYE[] = { L"bye", L"see yall", L"gtg" };
@@ -1512,6 +1514,9 @@ static const Convo CONVOS[] = {
     { WHO_AADEN, WHO_ROCK, "aba", { L"rock does rockos run jumpline", L"Not yet!", L"bro" } },
     { WHO_DEW, WHO_AADEN, "abab", { L"please go away", L"plunder is fart", L"what the hell", L"i love miku" } },
     { WHO_AADEN, WHO_PIERRE, "aba", { L"pierre do you like miku", L"bonjour... oui", L"yo nice" } },
+    { WHO_AADEN, WHO_YOTTSU, "abab", { L"yottsu do you know miku", L"THE LEEK GIRL!!", L"YES bro", L"I LOVE HER TOO!!" } },
+    { WHO_MINA, WHO_AADEN, "aba", { L"is your game called leapfrog?", L"its JUMPLINE. get it on itch.io", L"sorry! jumpline!" } },
+    { WHO_AADEN, WHO_BRANDON, "abab", { L"brandon play my game jumpline", L"is miku in it", L"...not yet", L"add miku" } },
     { WHO_AADEN, WHO_CCW, "aba", { L"mia want to test voxelta", L"i like yams", L"thats been a thing" } },
     { WHO_AADEN, WHO_CICI, "aba", { L"cici get jumpline on itch.io", L"ok!! :3", L"thanks bro" } },
     { WHO_YOTTSU, WHO_AADEN, "aba", { L"aaden!! play jumpline with me!!", L"get it on itch.io", L"ok!!" } },
@@ -2510,7 +2515,7 @@ static const wchar_t *const LONELY[WHO_COUNT][24] = {
     /* playerz    */ { L"Hey Chat, where is everyone", L"Is anyone here", L"Nobody to ask", L"Hey Chat?", L"Chat, zero viewers", L"Do I talk or do I wait", L"Is it my turn again", L"Hey Chat, it's just you and me" },
     /* dew        */ { L"where is everyone, dumbass", L"nobody here. go figure", L"it's quiet. i hate it", L"fine. come back. i guess", L"finally some peace. ...it sucks", L"more milk for me i guess", L"not like i miss you idiots", L"somebody come back so i can complain" },
     /* maxi       */ { L"Hallå? Where is everyone?", L"Oj, it's so quiet", L"Nobody to talk trains with", L"Hej? Anyone?", L"One passenger on the whole train.", L"Fika for one. So sad.", L"The next departure is... nobody.", L"I will wait on the platform." },
-    /* aaden      */ { L"where are all my friends at", L"bro where is everyone", L"guys? get jumpline on itch.io? guys?", L"nobody here to hear about jumpline", L"guess i'll play jumpline. alone. it's on itch.io btw", L"zero players online", L"trey? bro?", L"telling the wall about jumpline. it's into it" },
+    /* aaden      */ { L"where are all my friends at", L"bro where is everyone", L"guys? get jumpline on itch.io? guys?", L"nobody here to hear about jumpline", L"guess i'll play jumpline. alone. it's on itch.io btw", L"zero players online", L"trey? bro?", L"at least i have miku", L"telling the wall about jumpline. it's into it" },
     /* singus     */ { L"where is everyone", L"the gc is dead", L"ok. just me then", L"anyone have suggestions... no?", L"ping. nobody pongs", L"i could fork myself some friends", L"writing a suggestion to nobody", L"server uptime good. friends uptime bad" },
     /* burrito    */ { L"burrito alone", L"just me and the void", L"hello??", L"nobody to orbit", L"no gravity from anyone", L"floating. that's it. that's the plan", L"a burrito with no plate", L"space is mostly empty. same" },
     /* jason      */ { L"party of one i guess", L"nobody to show the shirt to", L"its quiet. too quiet", L"bring someone, i look too good to be alone", L"i'd ask how i look but. well", L"dressed up, nowhere to go", L"the mirror says hi", L"saving my best line for when someone's here" },
