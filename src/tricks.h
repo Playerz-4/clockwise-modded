@@ -178,9 +178,85 @@ static void cling_tick(Pet *p)
     else if (t > 4 * TPS) { p->angle = 0; pup_drop(p, p->wvx, p->wvy); }
 }
 
-/* ---- two pick a third one up by the ends, swing, and let fly. Wherever they go, the sides of the screen wrap. */
-static struct { int on, a, b, v, t, out, wait, flip; double x, floor, vx, vy; unsigned next; } g_hv;
-static void stand_again(int who) { if (puppet_of(who, PUP_HEAVE)) { Pet *p = &g_pets[who]; p->pup = PUP_NONE; p->angle = 0; set_state(p, ST_STAND, rnd(60, 120)); } }
+/* ---- two pick a third one up by the ends, swing, and let fly. From the first touch on he is a limp body with weight: his hands and feet are tied
+ * to their hands, gravity and their swinging do the rest, and when they let go he simply keeps the speed he has.
+ * (out: somebody a chain has let go of, towers.h: wherever he goes, the sides of the screen wrap) */
+enum { HV_AT = 4 };
+static struct { int on, a, b, v, t, out, wait, flip, n, dir, body[HV_AT], side[HV_AT]; double x, floor, vx, vy, sec, span, ax, bx, lx[HV_AT], ly[HV_AT], sx[HV_AT], sy[HV_AT], px[HV_AT], py[HV_AT]; unsigned next; } g_hv;
+static const double HV_LIFT = 0.6, HV_GO = 2.2, HV_T = 0.3;
+static void heave_let(Pet *o)
+{
+    o->pup = PUP_NONE; o->web = 0; o->plat = 0; o->jumping = o->popping = 0; o->hop = 0; o->flight = FLIGHT_ANY; o->tgt_kind = TGT_NONE; o->tgt_win = 0; o->rest_t = 0; o->was_thrown = 1;
+    memset(o->dec_st, 0, sizeof o->dec_st); rb_sync_pet(o); choose_throw_target(o); set_state(o, ST_RAGDOLL, 0);
+}
+static void stand_again(int who) { if (puppet_of(who, PUP_HEAVE)) { Pet *p = &g_pets[who]; if (p->rb_on) { heave_let(p); return; } p->pup = PUP_NONE; p->angle = 0; set_state(p, ST_STAND, rnd(60, 120)); } }
+/* the end of a body farthest from (x,y), both in its own coordinates */
+static double heave_tip(const RBody *B, double x, double y, double *lx, double *ly)
+{
+    double best = -1; *lx = x; *ly = y;
+    for (int k = 0; k < B->n; k++) { double d = hypot(B->lx[k] - x, B->ly[k] - y); if (d > best) { best = d; *lx = B->lx[k]; *ly = B->ly[k]; } }
+    return best < 0 ? 0 : best * 0.93;
+}
+static void heave_grab(Pet *o)
+{
+    o->limbs = 0; o->hop = 0; rb_begin_body(o, F_STAND, o->px, o->py, 0, 0, 0, 0); limbs_begin(o);
+    g_hv.n = 0; double len[2] = { 0, 0 };
+    if (o->limbs) {
+        static const int l[HV_AT] = { L_ARM_FAR, L_ARM_NEAR, L_LEG_FAR, L_LEG_NEAR };
+        for (int i = 0; i < HV_AT; i++) {
+            int bi = o->bidx[l[i]]; if (bi < 0) continue;
+            const double *j = o->jnt[o->rb_fi][limb_joint(l[i])]; int n = g_hv.n++; RBody *B = &o->rb[bi];
+            double d = heave_tip(B, j[0] - B->com_sx, j[1] - B->com_sy, &g_hv.lx[n], &g_hv.ly[n]);
+            g_hv.lx[n] = (j[0] - B->com_sx) + (g_hv.lx[n] - (j[0] - B->com_sx)) * 0.93; g_hv.ly[n] = (j[1] - B->com_sy) + (g_hv.ly[n] - (j[1] - B->com_sy)) * 0.93;
+            g_hv.body[n] = bi; g_hv.side[n] = i > 1; if (d > len[i > 1]) len[i > 1] = d;
+        }
+        const double (*J)[2] = o->jnt[o->rb_fi]; g_hv.span = len[0] + len[1] + fabs(J[LJ_HIP_NEAR][1] - J[LJ_SH_NEAR][1]);
+    }
+    int up = 0, down = 0; for (int i = 0; i < g_hv.n; i++) { up += !g_hv.side[i]; down += g_hv.side[i]; }
+    if (!up || !down) {                                  /* a ball: by the top and the bottom of it */
+        if (o->limbs) { o->limbs = 0; rb_begin_body(o, F_STAND, o->px, o->py, 0, 0, 0, 0); }
+        RBody *B = &o->rb[0]; int hi = 0, lo = 0; for (int k = 0; k < B->n; k++) { if (B->ly[k] < B->ly[hi]) hi = k; if (B->ly[k] > B->ly[lo]) lo = k; }
+        g_hv.n = B->n ? 2 : 0; for (int i = 0; i < g_hv.n; i++) { int k = i ? lo : hi; g_hv.body[i] = 0; g_hv.side[i] = i; g_hv.lx[i] = B->lx[k] * 0.94; g_hv.ly[i] = B->ly[k] * 0.94; }
+        g_hv.span = B->n ? hypot(g_hv.lx[1] - g_hv.lx[0], g_hv.ly[1] - g_hv.ly[0]) : 0;
+    }
+    for (int i = 0; i < g_hv.n; i++) { rb_local_to_world(&o->rb[g_hv.body[i]], g_hv.lx[i], g_hv.ly[i], &g_hv.sx[i], &g_hv.sy[i]); g_hv.px[i] = g_hv.sx[i]; g_hv.py[i] = g_hv.sy[i]; }
+    g_hv.span *= 0.97; g_hv.ax = g_pets[g_hv.a].px; g_hv.bx = g_pets[g_hv.b].px; g_hv.dir = o->px < o->work_l + 700 * o->s ? 1 : o->px > o->work_r - 700 * o->s ? -1 : rnd(0, 1) ? 1 : -1;      /* (not against the wall next to them) */ g_hv.sec = 0;
+    g_hv.vx = rnd(95, 180) * o->s; g_hv.vy = -rnd(95, 150) * o->s;
+}
+/* where the two and their hands are at that moment */
+static void heave_hands(double t, double h[2][2])
+{
+    Pet *c[2] = { &g_pets[g_hv.a], &g_pets[g_hv.b] }; double s = g_pets[g_hv.v].s, w = 2 * M_PI / 0.8, x = 0, y = 0;
+    if (t > HV_LIFT && t < HV_GO) { double q = (t - HV_LIFT) / (HV_GO - HV_LIFT); x = g_hv.dir * (8 + 30 * q) * s * sin(w * (t - HV_LIFT)); y = -x * x / (110 * s); }
+    else if (t >= HV_GO) { double u = fmin(1, (t - HV_GO) / HV_T); x = g_hv.dir * (38 * s * w * u * HV_T + g_hv.vx * u * u); y = g_hv.vy * u * u; }
+    for (int i = 0; i < 2; i++) {
+        double u = fmin(1, t / HV_LIFT), ox, oy, k = t >= HV_GO ? 0.45 : 0.6; u = u * u * (3 - 2 * u);
+        c[i]->facing = i ? -1 : 1; c[i]->frame = t > HV_GO + HV_T * 0.4 ? XF_ANIM(AN_CHEER, 0) : XF_ANIM(AN_HOLD, 0);
+        hand_off(c[i], XF_ANIM(AN_HOLD, 0), 0, &ox, &oy);
+        double at = g_hv.x + (i ? 0.5 : -0.5) * g_hv.span - ox, from = i ? g_hv.bx : g_hv.ax;
+        c[i]->px = from + (at - from) * u + x * k; h[i][0] = g_hv.x + (i ? 0.5 : -0.5) * g_hv.span + x; h[i][1] = c[i]->py + oy + y;
+    }
+}
+/* one step of him in their hands (every frame) */
+static void heave_frame(Pet *o)
+{
+    if (!g_hv.on || g_hv.v != o->who || g_hv.out || !g_hv.n || !puppet_of(g_hv.a, PUP_HEAVE) || !puppet_of(g_hv.b, PUP_HEAVE)) return;
+    double h[2][2], u, t = g_hv.sec += FRAME_DT; heave_hands(t, h); u = fmin(1, t / HV_LIFT); u = u * u * (3 - 2 * u);
+    RBody bd[RB_MAXB + HV_AT]; RBJoint jt[RB_MAXJ + HV_AT]; int nb = o->nrb, nj = o->limbs ? o->nrj : 0;
+    memcpy(bd, o->rb, nb * sizeof *bd); memcpy(jt, o->rj, nj * sizeof *jt);
+    for (int j = 0; j < nj; j++) jt[j].k = 0;
+    for (int i = 0; i < g_hv.n; i++) {                   /* their hands: things that cannot be moved, on their way */
+        RBody *B = &bd[nb + i]; memset(B, 0, sizeof *B); double x = g_hv.sx[i] + (h[g_hv.side[i]][0] - g_hv.sx[i]) * u, y = g_hv.sy[i] + (h[g_hv.side[i]][1] - g_hv.sy[i]) * u;
+        B->x = g_hv.px[i]; B->y = g_hv.py[i]; B->vx = (x - B->x) / FRAME_DT; B->vy = (y - B->y) / FRAME_DT; B->c = 1; g_hv.px[i] = x; g_hv.py[i] = y;
+        RBJoint *J = &jt[nj + i]; memset(J, 0, sizeof *J); J->a = nb + i; J->b = g_hv.body[i]; J->lbx = g_hv.lx[i]; J->lby = g_hv.ly[i];
+    }
+    RBSurf sf[8]; int ns = world_surfaces(o, sf); RBWorld w = g_world; w.nsub = 8; w.iters = 20; w.air_ang = 1.2; w.air_lin = 0.2; w.mu = 0.1;
+    rb_step(bd, nb + g_hv.n, jt, nj + g_hv.n, sf, ns, &w, NULL, FRAME_DT, NULL);
+    memcpy(o->rb, bd, nb * sizeof *bd); rb_sync_pet(o);
+    if (t + FRAME_DT > HV_GO + HV_T) {                             /* and gone */
+        g_hv.t = -1; heave_let(o); say(&g_pets[g_hv.b], L"THREE!!", 40); say(o, L"AAAAAA", 45);
+    }
+}
 static int start_heave(void)
 {
     if (g_hv.on) return 0;
@@ -207,6 +283,10 @@ static void heave_end(void) { stand_again(g_hv.a); stand_again(g_hv.b); stand_ag
 static void heave_tick(void)
 {
     if (!g_hv.on) return;
+    if (g_hv.t < 0) {                                    /* thrown: they look after him for a moment */
+        for (int i = 0; i < 2; i++) { int w = i ? g_hv.b : g_hv.a; if (puppet_of(w, PUP_HEAVE)) g_pets[w].frame = g_hv.t < -6 ? XF_ANIM(AN_CHEER, (-g_hv.t / 5) % 2) : XF_ANIM(AN_CHEER, 0); }
+        if (--g_hv.t < -(int)(0.8 * TPS)) heave_end(); return;
+    }
     if (!puppet_of(g_hv.v, PUP_HEAVE)) { heave_end(); return; }
     Pet *o = &g_pets[g_hv.v];
     double s = o->s, h = stand_height(o);
@@ -229,23 +309,10 @@ static void heave_tick(void)
         here &= near_walk(b, g_hv.x + h * 0.45, 5 * s);
         here &= near_walk(o, g_hv.x, 5 * s);
         if (!here) { if (++g_hv.wait > 15 * TPS) heave_end(); return; }
-        say(o, L"wait what", 30);
+        say(o, L"wait what", 30); heave_grab(o); if (!g_hv.n) { heave_end(); return; }
     }
-    double sec = ++g_hv.t / (double)TPS, lift = fmin(1.0, sec / 0.6), sw = sec > 0.6 ? sin((sec - 0.6) * 2 * M_PI / 0.6) * 34 * s : 0, ox, oy;
-    a->facing = 1; b->facing = -1;
-    a->frame = b->frame = XF_ANIM(AN_CHEER, 0);
-    a->px = g_hv.x - h * 0.45 + sw * 0.6; b->px = g_hv.x + h * 0.45 + sw * 0.6;
-    hand_off(a, a->frame, 0, &ox, &oy);
-    double top = a->py + oy, ay = g_hv.floor - 25 * s + (top - g_hv.floor + 25 * s) * lift;
-    hang_by_hand(o, XF_ANIM(AN_SWING, 0), g_hv.x - h * 0.42 + sw, ay, 1, 0.04);
-    if (g_hv.t == (int)(0.9 * TPS)) say(a, L"one... two...", 40);
-    if (sec >= 2.55) {
-        g_hv.out = 1; g_hv.t = 1;
-        g_hv.vx = (rnd(0, 1) ? 1 : -1) * rnd(600, 1300) * s; g_hv.vy = -rnd(350, 800) * s;
-        o->px = g_hv.x; o->py = ay + 20 * s; o->angle = 0;
-        say(b, L"THREE!!", 40); say(o, L"AAAAAA", 45);
-        stand_again(g_hv.a); stand_again(g_hv.b);
-    }
+    if (++g_hv.t == (int)(0.9 * TPS)) say(a, L"one... two...", 40);
+    if (g_hv.t > 6 * TPS) heave_end();
 }
 
 static unsigned g_cling_next;

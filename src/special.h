@@ -153,6 +153,16 @@ static void sp_step(void)
         if (!g_sp.i) say(p, kind == SPK_TABLET ? L"ONE GREAT???" : kind == SPK_BOOK ? L"New strategy: throw the book at them." : kind == SPK_GRAB ? L"You asked for help!" : L"hold still lol", 40);
     }
     g_sp.busy = 1;
+    if (kind == SPK_GRAB && g_cheese && (g_sp.toss == 2 || (!g_sp.toss && g_sp.n - g_sp.i > 2))) { ramp_set(p, g_sp.m + g_sp.i, g_sp.n - g_sp.i); g_sp.i = 0; g_sp.n = 1; g_sp.again = 9; g_sp_at = -1; }      /* so many: a rampage */
+}
+/* "Go on a rampage" in his menu (only with the cheese pull switched on) */
+static int can_rampage(Pet *p) { return p && p->alive && g_cheese && sp_kind(p) == SPK_GRAB; }
+static void go_rampage(Pet *p)
+{
+    int m[WHO_COUNT], n = 0; if (!can_rampage(p) || p->dead || p->uq == UQ_MONSTER) return;
+    for (int i = 0; i < WHO_COUNT; i++) if (ramp_wants(p, &g_pets[i])) m[n++] = i;
+    if (!n) { say(p, L"There is nobody here but us!", 60); return; }
+    if (sp_start(p, m, n)) g_sp.toss = 2;
 }
 /* every 30 ms. It is his own move, so the job he is on does not keep him from it (the others still leave him alone) */
 static void sp_tick(void) { int own = g_task_own; g_task_own = 1; sp_step(); g_task_own = own; }

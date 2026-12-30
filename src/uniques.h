@@ -129,7 +129,7 @@ static void uq_end(Pet *p)
 }
 static int uq_busy(void) { int n = 0; for (int i = 0; i < WHO_COUNT; i++) n += g_pets[i].alive && g_pets[i].uq != 0 && g_pets[i].uq <= UQ_PARTNER; return n; }
 static int g_steady[WHO_COUNT + 1], g_wrap[WHO_COUNT + 1];              /* a mod says so, for this performance: nobody knocks him over; he is seen on both sides while he crosses the edge */
-static int steady(const Pet *p) { return p->uq == UQ_MOD && g_steady[p->who]; }
+static int steady(const Pet *p) { return (p->uq == UQ_MOD && g_steady[p->who]) || (p->uq == UQ_MONSTER && p->uq_ph != 5 && p->uq_ph != 6); }      /* (nor the monster) */
 static int soaring(const Pet *p) { return p->uq == UQ_MOD && p->hop < -40 * p->s; }       /* a mod flies him around: what happens on the floor is far away */
 static int uq_free(Pet *p) { return sc_free(p) && !p->uq && (p->st == ST_STAND || p->st == ST_WALK); }
 static void uq_begin(Pet *p, int kind)

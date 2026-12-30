@@ -446,10 +446,11 @@ function pagePerms() {
     A.stuck ? stuckHelp() : !A.access && A.sdk >= 33 && accessHelp()];
 }
 /* Android 13 and newer keep this one switch locked for apps that did not come from a store, until the user unlocks it */
-const accessHelp = () => el('div', { className: 'card', id: 'accesshelp' }, el('b', {}, 'Is the Accessibility switch grey, or does Android say "Restricted setting"?'),
-  el('p', { className: 'dim' }, 'Android locks it for apps that are not from the Play Store. To unlock it:'),
+const accessHelp = () => el('div', { className: 'card', id: 'accesshelp' }, el('b', {}, 'Is the Accessibility switch grey, or did Android block it?'),
+  el('p', { className: 'dim' }, 'It may say "Restricted setting", "Controlled by restricted setting" or "App was denied access". Android locks this switch for apps that are not from the Play Store. To unlock it:'),
   el('ol', { className: 'dim', style: 'margin:6px 0 12px;padding-left:22px;line-height:1.7' },
-    ['Press Allow at "Accessibility: Clockwise" and try to switch Clockwise on once. Android says no. That is needed first.', 'Come back here and press Open App info.', 'Press the three dots at the top right, then Allow restricted settings.', 'Come back, press Allow again and switch Clockwise on.'].map(t => el('li', {}, t))),
+    ['Press Allow at "Accessibility: Clockwise" and try to switch Clockwise on once. Android says no. That is needed first.', 'Come back here and press Open App info.', 'Press the three dots at the top right, then Allow restricted settings. On some devices (Honor, for one) it is a line further down on that page. It only shows up after step 1.', 'Come back, press Allow again and switch Clockwise on.'].map(t => el('li', {}, t))),
+  el('p', { className: 'dim' }, 'Does it say "Restricted by Advanced Protection"? Then your Google account protection forbids it for all apps like this, and it stays off. Your friends work without it: they are only a little see-through and cannot press buttons for you.'),
   el('button', { onclick: () => android('perm info') }, 'Open App info'));
 /* it is switched on, but Android has stopped it ("This service is malfunctioning") and only starts it again after off and on */
 const stuckHelp = () => el('div', { className: 'card warn', id: 'stuckhelp' }, el('b', {}, 'Accessibility is on, but Android has stopped it'),
@@ -711,7 +712,7 @@ function pageGeneral() {
       !embedded && !window.cwAndroid && sw('Open this window when Clockwise starts', S.launch, () => send('launch')),
       S.tilt !== undefined && sw('Gravity follows this device', S.tilt, () => send('tilt')),
       A && sw('Show speed numbers', A.speed, () => android('speed'))),
-    el('p', { className: 'dim' }, 'Verity cheese pull: as a monster he sometimes stretches a friend like cheese until they rip in half, with blood. Revive them under Gun and rope, or in the Gun menu.'),
+    el('p', { className: 'dim' }, 'Verity cheese pull: as a monster he sometimes stretches a friend like cheese until they rip in half, with blood. Now and then he goes on a rampage, chases everybody and rips up to ten apart super fast. You can also start one from his right-click menu, or by asking him with Pet AI. Revive them under Gun and rope, or in the Gun menu.'),
     S.tilt !== undefined && el('p', { className: 'dim' }, 'With gravity following your device: tilt it a little and your friends slide to the low side, tilt it far enough and that side becomes the floor. Shake it and they go flying.'),
     A && el('p', { className: 'dim' }, 'Drag and throw a friend with your finger. Tap to poke. Double tap, or press and hold, for their menu. On Samsung DeX, open this app on the monitor and they appear there.')];
 }

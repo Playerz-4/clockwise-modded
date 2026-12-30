@@ -7,20 +7,37 @@ static void set_look(Pet *p, int set)
     if (on_ground(p)) p->py = ground_y(p) - frame_low(p, F_STAND);
 }
 static int mon_can_have(Pet *p, Pet *o) { return o != p && o->alive && sc_free(o) && !on_task(o) && o->plat == p->plat && o->plat_bot == p->plat_bot && o->st != ST_BYE; }
+/* The rampage: with the cheese pull switched on he sometimes does not stop at one. He goes after everybody, over windows too, and has them in two in
+ * under a second, ten at most. off: who is left out of it, because nobody asked for them or because they can't be got at */
+enum { RAMP_MAX = 10, RAMP_RATE = 4, RAMP_LEAP = 9 };
+static struct { int on, got, idle, plat_bot; double x0, y0, x1, y1; Window plat; char off[WHO_COUNT]; } g_ramp = { -1, 0, 0, 0, 0, 0, 0, 0, 0, { 0 } };
+static int ramp_wants(Pet *p, Pet *o) { return o != p && !g_ramp.off[o->who] && o->alive && !o->dead && !on_task(o) && o->st != ST_BYE && !o->pressed && !o->dragging && !o->rope; }
+static int ramp_target(Pet *p)
+{
+    int best = -1; double bd = 0;
+    for (int i = 0; i < WHO_COUNT; i++) {
+        Pet *o = &g_pets[i]; if (!ramp_wants(p, o) || !sc_free(o)) continue;
+        double d = fabs(o->px - p->px) + (o->plat != p->plat || o->plat_bot != p->plat_bot ? 500 * p->s : 0); if (best < 0 || d < bd) { best = i; bd = d; }
+    }
+    return best;
+}
 static int sp_pick(Pet *p), sp_more(Pet *p);          /* special.h: whom he was told to get, whoever of them can be had now; and on to the next one */
 static int mon_target(Pet *p)
 {
-    int best = -1; if (g_sp_at >= 0) return sp_pick(p);
+    int best = -1; if (g_ramp.on == p->who) return ramp_target(p);
+    if (g_sp_at >= 0) return sp_pick(p);
     for (int i = 0; i < WHO_COUNT; i++) if (mon_can_have(p, &g_pets[i]) && fabs(g_pets[i].px - p->px) < 1100 * p->s && (best < 0 || fabs(g_pets[i].px - p->px) < fabs(g_pets[best].px - p->px))) best = i;
     return best;
 }
 /* who it holds lies across its two hands, a turned: 0 still upright, 1 flat */
 static void mon_hold(Pet *p, Pet *o, double u, double shake)
 {
+    double lo = p->work_l + 190 * p->s, hi = p->work_r - 190 * p->s, wl, wr; int e0, e1;      /* there has to be room for the two pieces: away from the end of the screen */
+    walk_bounds(p, &wl, &wr, &e0, &e1); if (hi > lo) { double to = clampd(clampd(p->px, lo, hi), wl, wr); p->px += clampd(to - p->px, -9 * p->s, 9 * p->s); }
     double ox, oy, h = stand_height(o) * 0.5, a = (o->facing > 0 ? 1 : -1) * u * M_PI / 2, x, y;
     hand_off(p, p->frame, 0, &ox, &oy); x = p->px + shake; y = p->py + oy;
     o->angle = a; o->frame = XF_ANIM(AN_SHIVER, (g_tick / 3) % 2);
-    double tx = x + h * sin(a), ty = y + h * cos(a) - (1 - u) * h * 0.2;
+    double tx = x + h * sin(a), ty = y + h * cos(a) - (1 - u) * h * 0.2, top = p->work_t + 40 * p->s; if (ty < top) ty = top;
     o->px = o->from_x + (tx - o->from_x) * u; o->py = o->from_y + (ty - o->from_y) * u;
 }
 /* "Verity cheese pull" (off by default): it takes them by both ends and pulls until they are in two. Who has legs of his own comes apart at the
@@ -30,7 +47,7 @@ static void go_down(Pet *p);
 static void sp_up(Pet *o);
 static void sp_free(Pet *p, Pet *o);
 static int g_mon_got;                                   /* it caught somebody this time */
-static struct { int o; double x[RB_MAXB], y[RB_MAXB], phi[RB_MAXB]; int t; } g_cheesed = { -1, { 0 }, { 0 }, { 0 }, 0 };
+static struct { int o; double x[RB_MAXB], y[RB_MAXB], phi[RB_MAXB]; int t, rate; } g_cheesed = { -1, { 0 }, { 0 }, { 0 }, 0, 1 };
 /* what holds the two halves together gives way one after another: when, in seconds of pulling. The last two are the big ones: one hip, and the bone */
 enum { CUT_STRINGS = 7, CUT_HIP = 7, CUT_BONE = 8, CUT_SNAPS = 9 };
 static const double CUT_AT[CUT_SNAPS] = { 1.75, 1.2, 2.1, 1.45, 2.25, 1.6, 1.95, 2.05, 2.4 };
@@ -66,13 +83,13 @@ static int cut_begin(Pet *p, double a)
     if (p->halved) p->cut_x = n ? x0 / n : p->fw * 0.5;
     p->cut_r = clampd(n / (4 * p->s + 1) / 2, 4 * p->s, (p->halved ? 26 : 12) * p->s); p->cut_col = k ? 0xff000000u | (uint32_t)(c[0] / k) << 16 | (uint32_t)(c[1] / k) << 8 | (uint32_t)(c[2] / k) : 0xff303038u;
     for (int i = 0; i < p->nrb; i++) { g_cheesed.x[i] = p->rb[i].x; g_cheesed.y[i] = p->rb[i].y; g_cheesed.phi[i] = p->rb[i].phi; }
-    g_cheesed.o = p->who; g_cheesed.t = 0; p->cut = 1; return 1;
+    g_cheesed.o = p->who; g_cheesed.t = 0; g_cheesed.rate = 1; p->cut = 1; return 1;
 }
 /* the two pieces this far apart (d on each side), feet towards dir */
 static void cut_ends(Pet *p, double top[2], double low[2][2]);
 static void cut_pull(Pet *p, int dir, double d, int t)
 {
-    int hit = -1; g_cheesed.t = t; for (int j = 0; j < CUT_SNAPS; j++) { int a = t - (int)(CUT_AT[j] * TPS); if (a == 0) hit = j; if (a >= 0 && a < 5) d += (5 - a) * 0.7 * p->s; }      /* a jerk every time */
+    int hit = -1; g_cheesed.t = t; for (int j = 0; j < CUT_SNAPS; j++) { int a = t - (int)(CUT_AT[j] * TPS); if (a >= 0 && a < g_cheesed.rate) hit = j; if (a >= 0 && a < 5) d += (5 - a) * 0.7 * p->s; }      /* a jerk every time */
     for (int i = 0; i < p->nrb && i < RB_MAXB; i++) {
         RBody *b = &p->rb[i]; int low = cut_low(p, i), arm = !p->halved && (i == p->bidx[L_ARM_FAR] || i == p->bidx[L_ARM_NEAR]);
         b->x = g_cheesed.x[i] + (low ? dir : -dir) * d + sin(t * 1.9 + i) * 0.9 * p->s; b->y = g_cheesed.y[i] + sin(t * 2.3 + i * 2) * 0.7 * p->s; b->phi = g_cheesed.phi[i] + (arm || low ? 0.16 * sin(t * 0.9 + i * 2.1) : 0); b->vx = b->vy = b->w = 0; rb_update_world(b); rb_sync_prev(b);
@@ -223,26 +240,81 @@ static void mon_scare(Pet *m)
         o->facing = away; o->run_t = 30; if (o->st != ST_WALK) set_state(o, ST_WALK, 50); else o->st_dur = o->st_t + 30;
     }
 }
+static int ramp_crowd(Pet *p) { int n = 0; for (int i = 0; i < WHO_COUNT; i++) n += ramp_wants(p, &g_pets[i]); return n; }
+/* m: only these n (none: everybody) */
+static void ramp_set(Pet *p, const int *m, int n)
+{
+    memset(&g_ramp, 0, sizeof g_ramp); g_ramp.on = p->who; if (!n) return;
+    memset(g_ramp.off, 1, sizeof g_ramp.off); for (int i = 0; i < n; i++) if (m[i] >= 0 && m[i] < WHO_COUNT) g_ramp.off[m[i]] = 0;
+}
+static int ramp_over(Pet *p) { p->uq_ph = 5; p->uq_t = 0; p->hop = 0; p->angle = 0; if (g_ramp.got >= RAMP_MAX) say(p, L"TEN. THAT IS A LOT OF CHEESE", 60); g_ramp.on = -1; return 1; }
+static int ramp_step(Pet *p, int t, double l, double r)
+{
+    int sec = TPS; double s = p->s; Pet *o = p->uq_with >= 0 ? &g_pets[p->uq_with] : NULL;
+    if (p->uq_ph == RAMP_LEAP) {                        /* through the air to another window. Till he lands he counts as on the floor, held up by hop */
+        double u = fmin(1, t / (0.34 * sec)), gy = ground_y(p) - frame_low(p, F_STAND);
+        p->frame = XF_SPRINT0 + t % 8; p->uq_a = 34; p->px = g_ramp.x0 + (g_ramp.x1 - g_ramp.x0) * u;
+        p->hop = g_ramp.y0 + (g_ramp.y1 - g_ramp.y0) * u - 150 * s * 4 * u * (1 - u) - gy; if (u < 1) return 1;
+        p->hop = 0; attach_plat(p, g_ramp.plat, g_ramp.plat_bot); p->py = ground_y(p) - frame_low(p, F_STAND); p->uq_ph = 2; p->uq_t = 0; return 1;
+    }
+    if (p->uq_ph == 2) {
+        if (g_ramp.got >= RAMP_MAX) return ramp_over(p);
+        if (t % 5 == 0 || !o || !ramp_wants(p, o) || !sc_free(o)) { p->uq_with = ramp_target(p); o = p->uq_with >= 0 ? &g_pets[p->uq_with] : NULL; }
+        if (!o) {                                       /* nobody right now: some may be in the air, or in the middle of a thing */
+            p->frame = t % 8 < 4 ? F_SURPRISED : F_STAND; if (!ramp_crowd(p) || ++g_ramp.idle > 4 * sec) return ramp_over(p);
+            if (g_ramp.idle % 15 == 14) for (int i = 0; i < WHO_COUNT; i++) if (ramp_wants(p, &g_pets[i]) && !sc_free(&g_pets[i])) sp_free(p, &g_pets[i]);
+            return 1;
+        }
+        double d = o->px - p->px; p->facing = d < 0 ? -1 : 1;
+        if (o->plat != p->plat || o->plat_bot != p->plat_bot) {
+            g_ramp.plat = o->plat; g_ramp.plat_bot = o->plat_bot; g_ramp.x0 = p->px; g_ramp.y0 = p->py; g_ramp.x1 = o->px; g_ramp.y1 = o->py + frame_low(o, o->frame) - frame_low(p, F_STAND);
+            attach_plat(p, 0, 0); p->py = ground_y(p) - frame_low(p, F_STAND); p->hop = g_ramp.y0 - p->py; p->uq_ph = RAMP_LEAP; p->uq_t = 0; return 1;
+        }
+        if (fabs(d) > 44 * s) {
+            double to = clampd(p->px + p->facing * fmin((p->uq_a = fmin(62, p->uq_a + 8)) * s * 30 / TPS, fabs(d) - 40 * s), l, r);
+            if (fabs(to - p->px) > 0.01) { p->px = to; p->frame = XF_SPRINT0 + t % 8; if (t > 6 * sec) { g_ramp.off[o->who] = 1; p->uq_t = 0; } return 1; }
+            g_ramp.off[o->who] = 1; p->uq_with = -1; return 1;                  /* cannot get there */
+        }
+        end_inter(o); pup_begin(o, PUP_MONSTER); o->uq_with = p->who; p->uq_ph = 3; p->uq_t = 0; g_ramp.idle = 0; t = 0;
+    }
+    if (p->uq_ph == 3) {
+        if (!o || !puppet_of(o->who, PUP_MONSTER)) { p->uq_ph = 2; p->uq_t = 0; p->uq_with = -1; return 1; }
+        p->frame = XF_ANIM(AN_CHEER, 0); double u = fmin(1, t / (0.16 * sec)); mon_hold(p, o, u * u * (3 - 2 * u), 0);
+        if (t < sec / 5) return 1;
+        if (cut_begin(o, (o->facing > 0 ? 1 : -1) * M_PI / 2)) { g_cheesed.rate = RAMP_RATE; say(o, L"AAAAAAAA", 30); p->uq_ph = 8; p->uq_t = 0; return 1; }
+        g_ramp.off[o->who] = 1; pup_drop(o, p->facing * 900 * o->s, -600 * o->s); p->uq_ph = 4; p->uq_t = 0; return 1;
+    }
+    if (p->uq_ph == 8) {                                /* the same pull, four times as fast */
+        if (!o || !puppet_of(o->who, PUP_MONSTER) || !o->cut || !o->limbs) { if (g_cheesed.o == p->uq_with) g_cheesed.o = -1; p->uq_ph = 2; p->uq_t = 0; p->uq_with = -1; return 1; }
+        int dir = o->facing > 0 ? 1 : -1; double q = t * RAMP_RATE / TPS; p->frame = XF_ANIM(AN_CHEER, 0);
+        cut_pull(o, dir, 46 * s * pow(clampd((q - 0.4) / 2.3, 0, 1), 1.6), t * RAMP_RATE);
+        if (q < 2.7) return 1;
+        static const wchar_t *const HA[] = { L"CHEESE", L"NEXT", L"MORE CHEESE", L"TWO OF YOU", L"HOLD STILL", L"STRETCHY", L"WHO IS HUNGRY", L"DON'T RUN", L"ANOTHER ONE", L"SO MANY FRIENDS" };
+        cut_rip(o, dir); g_ramp.got++; if (g_ramp.got % 2) say(p, HA[rnd(0, 9)], 30); p->uq_v += 1; g_mon_got = 1; p->uq_ph = 4; p->uq_t = 0; return 1;
+    }
+    p->frame = XF_ANIM(AN_POINT, 0); if (t > sec / 7) { p->uq_ph = 2; p->uq_t = 0; p->uq_a = 20; p->uq_with = -1; } return 1;
+}
 static int monster_step(Pet *p, int t, double l, double r)
 {
     int sec = TPS; double s = p->s;
-    static const wchar_t *const MINE[] = { L"YOU WEREN'T LISTENING", L"WHO IS THIS", L"I'M HELPING", L"YOU COULD'VE STOPPED IT", L"IT WAS JUST US TWO" }, *const AFTER[] = { L"I'm sorry! I'm so sorry! I didn't know it was you!", L"...Are you mad at me?", L"Hello! I'm Verity, your personal helper friend!" };
+    static const wchar_t *const MINE[] = { L"YOU WEREN'T LISTENING", L"WHO IS THIS", L"I'M HELPING", L"YOU COULD'VE STOPPED IT", L"IT WAS JUST US TWO", L"HELLO FRIEND", L"YOU ARE SO LIGHT", L"DO YOU WANT TO FLY", L"I KNOW HOW THIS ENDS", L"DON'T LOOK AWAY", L"SMILE. LIKE ME", L"I LEARNED YOUR NAME" }, *const PULL[] = { L"DO YOU LIKE CHEESE", L"LET ME SEE INSIDE", L"YOU ARE THE CHEESE", L"HOW FAR DO YOU STRETCH", L"THIS IS A CHEESE PULL", L"I AM SHARING YOU", L"MOZZARELLA", L"ONE FOR ME. ONE FOR ME" },
+        *const THROW[] = { L"FLY", L"GO AWAY NOW", L"BYE BYE FRIEND", L"CATCH", L"I PREDICTED THAT", L"TOO SLOW", L"YOU ARE DISMISSED" }, *const RIP[] = { L"CHEESE PULL", L"NOW THERE ARE TWO OF YOU", L"SO STRETCHY", L"HALF AND HALF", L"OOPS", L"I CAN FIX THAT. I WON'T", L"EXTRA CHEESE" }, *const AFTER[] = { L"I'm sorry! I'm so sorry! I didn't know it was you!", L"...Are you mad at me?", L"Hello! I'm Verity, your personal helper friend!", L"Why is the floor red?", L"I think I missed something!", L"Everyone is so quiet today!", L"Did I help?" };
     if (p->uq_ph == 0 ? t > (p->who == WHO_VERITY ? 1.0 : 0.2) * sec : p->uq_ph != 5 && p->uq_ph != 6) mon_scare(p);
     if (g_sp_at >= 0 && g_sp_at != p->who && p->uq_ph <= 2) {       /* told to get this one: they do not wander off while he turns */
         Pet *v = &g_pets[g_sp_at]; if (v->alive && !v->dead) { if (v->st == ST_STAND && !v->uq) v->st_dur = v->st_t + 40; else if (t % 10 == 5 && !mon_can_have(p, v)) { sp_up(v); sp_free(p, v); } }
     }
     if (p->uq_ph == 0) {                                /* the smile stays. The rest does not */
-        if (t == 1) { p->uq_with = -1; p->uq_v = 0; g_mon_got = 0; }
+        if (t == 1) { p->uq_with = -1; p->uq_v = 0; g_mon_got = 0; if (g_ramp.on != p->who && g_cheese && g_sp_at < 0 && rnd(0, 99) < 25 && ramp_crowd(p) >= 3) ramp_set(p, NULL, 0); }
         p->frame = F_STAND; double q = t / TPS; int ball = p->who == WHO_VERITY;
         p->angle = q > 0.45 && q < 0.95 ? 0.05 * (q - 0.2) * sin(t * 2.1) : 0;
         if (t < (ball ? 5 : 2.5) * sec / 2) return 1;
         p->angle = 0; if (ball) set_look(p, SET_VERITYM);
-        p->uq_ph = 1; p->uq_t = 0; say(p, L"SOMETHING IS HERE", 45); return 1;
+        p->uq_ph = 1; p->uq_t = 0; say(p, g_ramp.on == p->who ? L"WHO WANTS CHEESE" : L"SOMETHING IS HERE", 45); return 1;
     }
     if (p->uq_ph == 1) {
         p->frame = t % 6 < 3 ? F_SURPRISED : F_FALL0; if (p->frame == F_FALL0) p->frame = XF_ANIM(AN_CHEER, 0);
         if (t < sec) return 1;
-        p->uq_ph = g_sp_at < 0 && r - l > 500 * s ? 7 : 2; p->uq_t = 0; p->uq_a = 0; p->uq_with = -1; p->uq_len = p->px - l > r - p->px ? -1 : 1; return 1;
+        p->uq_ph = g_sp_at < 0 && g_ramp.on != p->who && r - l > 500 * s ? 7 : 2; p->uq_t = 0; p->uq_a = 0; p->uq_with = -1; p->uq_len = p->px - l > r - p->px ? -1 : 1; return 1;
     }
     Pet *o = p->uq_with >= 0 ? &g_pets[p->uq_with] : NULL;
     if (p->uq_ph == 7) {                                /* first from one end to the other and back, far too fast */
@@ -251,6 +323,8 @@ static int monster_step(Pet *p, int t, double l, double r)
         if (t > 9 * sec) { p->uq_ph = 2; p->uq_t = 0; p->uq_with = mon_target(p); }
         return 1;
     }
+    if (g_ramp.on == p->who && p->uq_ph < 5) return ramp_step(p, t, l, r);
+    if (g_ramp.on == p->who && (p->uq_ph == 8 || p->uq_ph == RAMP_LEAP)) return ramp_step(p, t, l, r);
     if (p->uq_ph == 2) {                                /* after them */
         if (!o || !mon_can_have(p, o)) { p->uq_with = mon_target(p); o = p->uq_with >= 0 ? &g_pets[p->uq_with] : NULL; }
         if (!o || t > 12 * sec) { p->frame = F_STAND; if (t < (g_sp_at >= 0 ? 8 : 2) * sec) return 1; p->uq_ph = 5; p->uq_t = 0; return 1; }
@@ -260,28 +334,28 @@ static int monster_step(Pet *p, int t, double l, double r)
             if (fabs(to - p->px) > 0.01) { p->px = to; p->frame = XF_SPRINT0 + t % 8; return 1; }
             p->uq_ph = 5; p->uq_t = 0; return 1;        /* cannot get there */
         }
-        end_inter(o); pup_begin(o, PUP_MONSTER); o->uq_with = p->who; say(o, rnd(0, 1) ? L"HEY" : L"wait WAIT", 35);
+        end_inter(o); pup_begin(o, PUP_MONSTER); o->uq_with = p->who; { static const wchar_t *const GOT[] = { L"HEY", L"wait WAIT", L"put me DOWN", L"verity its ME", L"NOT AGAIN", L"why is it always me", L"nice monster. good monster" }; say(o, GOT[rnd(0, 6)], 35); }
         p->uq_ph = 3; p->uq_t = 0; t = 0;
     }
     if (p->uq_ph == 3) {                                /* up, held there, shaken, gone */
         if (!o || !puppet_of(o->who, PUP_MONSTER)) { p->uq_ph = 5; p->uq_t = 0; return 1; }      /* somebody took them away */
         p->frame = XF_ANIM(AN_CHEER, 0); double u = fmin(1, t / (0.6 * sec)); u = u * u * (3 - 2 * u);
         mon_hold(p, o, u, t > sec ? 4 * s * sin(t * 1.7) : 0);
-        if (t == sec) say(p, MINE[rnd(0, 4)], 45);
-        if (g_cheese && t == sec * 7 / 4 && g_cheesed.o < 0 && (g_cheese_now || (g_sp_at < 0 && rnd(0, 99) < 60)) && cut_begin(o, (o->facing > 0 ? 1 : -1) * M_PI / 2)) { p->uq_ph = 8; p->uq_t = 0; say(p, L"DO YOU LIKE CHEESE", 45); return 1; }
+        if (t == sec) say(p, MINE[rnd(0, 11)], 45);
+        if (g_cheese && t == sec * 7 / 4 && g_cheesed.o < 0 && (g_cheese_now || (g_sp_at < 0 && rnd(0, 99) < 60)) && cut_begin(o, (o->facing > 0 ? 1 : -1) * M_PI / 2)) { p->uq_ph = 8; p->uq_t = 0; say(p, PULL[rnd(0, 7)], 45); return 1; }
         if (t < 2 * sec + sec / 3) return 1;
         p->facing = p->px - p->work_l > p->work_r - p->px ? -1 : 1; p->frame = XF_ANIM(AN_POINT, 0);       /* to where there is room */
-        pup_drop(o, p->facing * rnd(750, 1250) * o->s, -rnd(450, 800) * o->s); say(o, pick(CHARS[o->who].thrown), 50);
+        pup_drop(o, p->facing * rnd(750, 1250) * o->s, -rnd(450, 800) * o->s); { static const wchar_t *const FLY[] = { L"I CAN SEE MY HOUSE", L"NOT THE FACE", L"WHY DID WE INVITE HIM", L"tell cici i said hiiiii", L"HE THREW ME", L"BAD BALL. BAD BALL" }; say(o, rnd(0, 1) ? FLY[rnd(0, 5)] : pick(CHARS[o->who].thrown), 50); } if (rnd(0, 1)) say(p, THROW[rnd(0, 6)], 40);
         p->uq_v += 1; g_mon_got = 1; p->uq_ph = 4; p->uq_t = 0; return 1;
     }
     if (p->uq_ph == 8) {                                /* the cheese pull */
-        static const wchar_t *const HELP[] = { L"wait wait WAIT", L"i am NOT cheese", L"i dont bend like that", L"STOP PULLING" }; int dir = o && o->facing > 0 ? 1 : -1;
+        static const wchar_t *const HELP[] = { L"wait wait WAIT", L"i am NOT cheese", L"i dont bend like that", L"STOP PULLING", L"my SPINE", L"im lactose intolerant", L"ow ow OW OW", L"i can feel my legs leaving", L"this is not in my contract", L"take the other guy" }, *const AAA[] = { L"AAAAAAAA", L"AAAAA MY LEGS", L"NONONONONO", L"I REGRET EVERYTHING", L"TELL MY WINDOW I LOVED IT" }; int dir = o && o->facing > 0 ? 1 : -1;
         if (!o || !puppet_of(o->who, PUP_MONSTER) || !o->cut || !o->limbs) { if (g_cheesed.o == p->uq_with) g_cheesed.o = -1; p->uq_ph = 5; p->uq_t = 0; return 1; }
         double q = t / TPS, u = q < 0.5 ? 0.12 * mon_ease(q / 0.5) : 0.12 + 0.88 * pow(clampd((q - 0.7) / 2.0, 0, 1), 1.6); p->frame = XF_ANIM(AN_CHEER, 0);
         cut_pull(o, dir, 46 * p->s * u, t);
-        if (t == sec / 3) say(o, HELP[rnd(0, 3)], 40); if (t == sec * 7 / 4) say(o, L"AAAAAAAA", 40);
+        if (t == sec / 3) say(o, HELP[rnd(0, 9)], 40); if (t == sec * 7 / 4) say(o, AAA[rnd(0, 4)], 40);
         if (q < 2.7) return 1;
-        cut_rip(o, dir); say(p, rnd(0, 1) ? L"CHEESE PULL" : L"NOW THERE ARE TWO OF YOU", 55); p->uq_v += 1; g_mon_got = 1; p->uq_ph = 4; p->uq_t = 0; return 1;
+        cut_rip(o, dir); say(p, RIP[rnd(0, 6)], 55); p->uq_v += 1; g_mon_got = 1; p->uq_ph = 4; p->uq_t = 0; return 1;
     }
     if (p->uq_ph == 4) {
         p->frame = t < sec / 2 ? XF_ANIM(AN_POINT, 0) : t % 8 < 4 ? F_SURPRISED : F_STAND;
@@ -291,7 +365,7 @@ static int monster_step(Pet *p, int t, double l, double r)
         p->uq_with = again; p->uq_ph = again >= 0 ? 2 : 5; p->uq_t = 0; return 1;
     }
     if (p->uq_ph == 5 && t < sec * 11 / 20) { p->frame = XF_ANIM(AN_SHIVER, (t / 2) % 2); return 1; }
-    if (p->uq_ph == 5) { p->uq_ph = 6; p->uq_t = 0; if (p->who == WHO_VERITY) { set_look(p, SET_VERITY); say(p, AFTER[rnd(0, 2)], 70); } }
+    if (p->uq_ph == 5) { p->uq_ph = 6; p->uq_t = 0; if (p->who == WHO_VERITY) { set_look(p, SET_VERITY); say(p, AFTER[rnd(0, 6)], 70); } }
     p->frame = t % 20 < 10 ? F_WAVE0 : F_WAVE1;
     return t < 2 * sec;
 }
@@ -333,7 +407,7 @@ static int aaden_did_it(Pet *k) { Pet *a = &g_pets[WHO_AADEN]; return k->who == 
 /* every tick: nobody stays in hands that are gone, and nobody stays a monster after being picked up in the middle of it */
 static void monster_tick(void)
 {
-    static unsigned mad; slime_tick();
+    static unsigned mad; slime_tick(); if (g_ramp.on >= 0 && (!g_pets[g_ramp.on].alive || g_pets[g_ramp.on].uq != UQ_MONSTER)) g_ramp.on = -1;
     if (g_cheesed.o >= 0) { Pet *o = &g_pets[g_cheesed.o]; if (!o->alive || o->cut != 1 || !puppet_of(g_cheesed.o, PUP_MONSTER)) g_cheesed.o = -1; }
     for (int i = 0; i < WHO_COUNT; i++) {
         Pet *p = &g_pets[i]; if (!p->alive) continue;

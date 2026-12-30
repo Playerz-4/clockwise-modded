@@ -576,7 +576,7 @@ static void ai_ask(void)
     if ((g_ai.sw & AI_TRICKS) && !g_ai.chatter) {       /* what only this one can do */
         static const char *const ABOUT[] = { NULL, "shoot friends with your shotgun", "throw yams at friends", "throw your laptop at friends", "throw your tablet at friends", "throw a book at friends", "throw a rainbow swirl at friends", "turn into your tall monster form, pick friends up and throw them", "zap friends with your laser eyes, they fly very far", "pick friends up, up to four at a time, and fly around with them" };
         _Static_assert(sizeof ABOUT / sizeof ABOUT[0] == SPK_FLY + 1, "ABOUT: one for each SPK_");
-        Pet *q = &g_pets[g_ai.who]; int k = sp_kind(q); const char *what = k == SPK_GRAB && g_cheese ? "turn into your tall monster form, pick friends up and pull them in half like cheese (the cheese pull; with \"how\":\"throw\" you only throw them)" : ABOUT[k];
+        Pet *q = &g_pets[g_ai.who]; int k = sp_kind(q); const char *what = k == SPK_GRAB && g_cheese ? "turn into your tall monster form, pick friends up and pull them in half like cheese (the cheese pull; with \"how\":\"throw\" you only throw them, with \"how\":\"rampage\" you go on a rampage and rip up to ten apart one after another, super fast)" : ABOUT[k];
         if (what) ui_add(&s, "Your special move: you %s. It is slapstick, everybody gets up again. {\"do\":\"special\",\"to\":[\"Name\",\"Name\"]} does it to these friends one after another, \"to\":\"everyone\" to all of them, and without \"to\" %s. Once is enough for the whole list. Do it when the user asks for it, in whatever words.\n", what, k == SPK_FLY ? "you fly alone or with whoever is near" : "somebody nearby gets it");
         if (k == SPK_GRAB && !g_cheese) ui_add(&s, "You cannot pull anybody in half right now: for that the user switches on \"Verity cheese pull\" on the General page. Asked for a cheese pull, say so and throw them instead.\n");
         if (!what) {
@@ -1026,7 +1026,9 @@ static void ai_answer(int round, int status, const char *text)
                 if (q < 0 || all) break;
             }
             if (asked && !n) continue;
-            g_ai.spn[g_ai.nsp] = n; { char how[16] = ""; js_str(js_get(a, "how"), how, sizeof how); g_ai.spt[g_ai.nsp] = !strcmp(how, "throw"); } g_ai.act[g_ai.nact].x = g_ai.nsp++;
+            { char how[16] = ""; js_str(js_get(a, "how"), how, sizeof how); g_ai.spt[g_ai.nsp] = !strcmp(how, "throw") ? 1 : !strcmp(how, "rampage") ? 2 : 0; }
+            if (g_ai.spt[g_ai.nsp] == 2 && !n) for (int w = 0; w < WHO_COUNT; w++) if (g_pets[w].alive && w != p->who) m[n++] = w;
+            g_ai.spn[g_ai.nsp] = n; g_ai.act[g_ai.nact].x = g_ai.nsp++;
         }
         if (kind == AA_SAY && !js_str(js_get(a, "text"), g_ai.act[g_ai.nact].t, 200)) continue;
         if (kind == AA_PARKOUR) g_ai.act[g_ai.nact].times = (int)clampd(times < 2 ? 6 : times, 2, 20);

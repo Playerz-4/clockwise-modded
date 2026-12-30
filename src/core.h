@@ -122,7 +122,7 @@ enum { IDM_SAY = 100, IDM_WAVE, IDM_SIT, IDM_FOLLOW, IDM_HEAD, IDM_TINY, IDM_MED
        IDM_BYE_ONE, IDM_BYE_ALL, IDM_JUMP, IDM_HANG, IDM_EDGE, IDM_ACC_CLEAR, IDM_CUSTOM_LOAD, IDM_CUSTOM_DEL,
        IDM_GUN, IDM_GUNSND, IDM_CLEAN, IDM_REVIVE, IDM_PATCH, IDM_REVIVE_ALL, IDM_CGRAB,
        IDM_BRING = 200, IDM_SET = 300, IDM_ACC = 500, IDM_CSLOT = 600, IDM_CSIZE = 610, IDM_WEAPON = 620, IDM_BYE_OTHERS = 701, IDM_MAKE_DEFAULT = 702, IDM_DISCORD = 703, IDM_STUDIO = 704, IDM_QUIT = 705,   /* 704: the front ends open the settings window */
-       IDM_TALKTO = 710, IDM_AISTOP = 711, IDM_VOICE = 712, IDM_TALKALL = 713, IDM_CHEESE = 714, 
+       IDM_TALKTO = 710, IDM_AISTOP = 711, IDM_VOICE = 712, IDM_TALKALL = 713, IDM_CHEESE = 714, IDM_RAMPAGE = 715,
        /* these have one or more for everybody, so they are kept far apart */
        IDM_ACT = 2000 /* + who * 4 + kind */, IDM_WITH = 2500 /* + who */, IDM_WITH_N = 2600 /* + 2,3,4, or 0 for a lot */, IDM_MOD = 2700 /* + a menu line of a mod */ };     /* (700 is the front ends' "bring all") */
 #define IDM_ROPE 2400            /* + who: tie / untie that friend to the cursor */
@@ -1572,7 +1572,7 @@ static void present_limbs(Pet *p)
 
 static void present(Pet *p)
 {
-    if (p->limbs && p->rb_on && (p->st == ST_RAGDOLL || p->st == ST_GETUP || p->st == ST_DRAG || p->st == ST_WHANG || p->st == ST_EDGE || p->cut)) { present_limbs(p); return; }
+    if (p->limbs && p->rb_on && (p->st == ST_RAGDOLL || p->st == ST_GETUP || p->st == ST_DRAG || p->st == ST_WHANG || p->st == ST_EDGE || p->st == ST_BRIDGE || p->cut)) { present_limbs(p); return; }
     int fi = p->facing > 0;
     double ang = wrap_pi(p->angle);
     int aq = (int)lround(ang * 180.0 / M_PI);
@@ -3828,6 +3828,7 @@ static void step(Pet *p)
 }
 
 /* ------------------------------------------------------------------ 60 Hz physics frame */
+static void heave_frame(Pet *p);
 static void phys_frame(Pet *p)
 {
     p->pt += FRAME_DT;
@@ -3854,6 +3855,7 @@ static void phys_frame(Pet *p)
             }
         } else if (p->plat) ride_platform(p);
         break;
+    case ST_BRIDGE: if (p->pup == PUP_HEAVE && p->rb_on) heave_frame(p); break;
     default:
         if (on_ground(p) && p->plat) ride_platform(p);
         break;
@@ -4456,6 +4458,7 @@ static void handle_cmd(Pet *p, int cmd)
 #ifdef CW_MODS
     if (cmd >= IDM_MOD && cmd < IDM_MOD + 100) { mod_menu(p, cmd - IDM_MOD); return; }
 #endif
+    if (cmd == IDM_RAMPAGE) { go_rampage(p); return; }
     if (cmd == IDM_GROUP) { if (!ev_start(p, 0)) say(p, L"need 3 of us together!", 70); return; }
     if (cmd == IDM_TRICK) { if (on_ground(p)) { end_inter(p); if (p->st == ST_SIT) set_state(p, ST_STAND, 40); try_act(p); } return; }
     if (cmd == IDM_BRIDGE) { if (!start_bridge()) say(p, L"need 3+ of us and two windows with a gap", 90); return; }

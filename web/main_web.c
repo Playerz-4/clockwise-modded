@@ -496,6 +496,7 @@ static Menu *build_menu(Pet *p)
         SEP(m);
         if (p->nwounds) { swprintf(buf, 128, L"Patch up %ls", CHARS[p->who].name); ITEM(m, buf, IDM_PATCH, 0); }
         { wchar_t tb[128]; swprintf(tb, 128, L"Talk to %ls...", CHARS[p->who].name); ITEM(m, tb, IDM_TALKTO, 0); ITEM(m, L"Talk to everyone...", IDM_TALKALL, 0); }
+        if (can_rampage(p)) ITEM(m, L"Go on a rampage (cheese pull)", IDM_RAMPAGE, 0);
         if (ai_busy()) ITEM(m, L"Stop what you're doing", IDM_AISTOP, 0);
         ITEM(m, L"Say something", IDM_SAY, 0);
         ITEM(m, L"Wave", IDM_WAVE, 0);
