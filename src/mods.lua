@@ -292,7 +292,7 @@ function cw.explode(x, y, o)
   if power > 0 then
     local s = C.size(); local far = size * 2.2 * s
     for _, id in ipairs(C.list(true)) do local p = objects[id]
-      if p ~= o.except then local px, py = C.get(id, "x"), C.get(id, "y") - 55 * s; local dx, dy = px - x, py - y; local d = (dx * dx + dy * dy) ^ 0.5
+      if p ~= o.except and not (acts[id] and acts[id].a.steady) then local px, py = C.get(id, "x"), C.get(id, "y") - 55 * s; local dx, dy = px - x, py - y; local d = (dx * dx + dy * dy) ^ 0.5
         if d < far then local k = (1 - d / far) * 0.7 + 0.3; local side = dx == 0 and (math.random(2) == 1 and 1 or -1) or dx > 0 and 1 or -1
           if o.damage then p:hurt(o.damage * k) end
           C.act(id, "throw", side * 1500 * power * k, 1700 * power * k) end end

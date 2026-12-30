@@ -250,7 +250,7 @@ cw.thing{
 
 | | |
 |---|---|
-| `cw.explode(x, y, {size = 100, power = 1, damage = 40})` | boom: whoever is close is thrown. `except = pet` spares one, `sound = false` is a quiet one |
+| `cw.explode(x, y, {size = 100, power = 1, damage = 40})` | boom: whoever is close is thrown. `except = pet` spares one, and nobody in a `steady` move is thrown, `sound = false` is a quiet one |
 | `cw.burst(x, y, {count = 20, speed = 200, life = 1, colors = {"red", "gold"}, gravity = 1})` | sparks, smoke, confetti. `angle` and `spread` for one direction |
 | `cw.sound("pistol")` | also `"machine gun"` `"shotgun"` `"knife"` `"laser"`, or a `.wav` file of your mod. Quiet when the user switched the gunshot sound off |
 | `p:hurt(20)` `p:heal(20)` `p:health()` | everybody has 100. A bar shows it for a moment; at 0 they fall over and start again. `cw.on("hurt", ...)` gets the pet and how much, `cw.on("knocked_out", ...)` the pet |
