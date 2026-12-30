@@ -46,9 +46,11 @@ log | grep "started " || { echo "the pets did not start"; exit 1; }
 log | grep -q "studio state" && echo "the page got an answer" || { echo "the page got no answer"; exit 1; }
 adb shell dumpsys window windows | grep -A14 "Window #.*mod.clockwise" | grep -E "Window #|mAttrs|Requested" | head -20
 # the accessibility service: the layer must become a solid one while they are out
-adb shell settings put secure enabled_accessibility_services mod.clockwise/mod.clockwise.SmoothService
-adb shell settings put secure accessibility_enabled 1
-for i in $(seq 20); do sleep 3; log | grep -q "layer=accessibility" && break; done      # (this emulator can be very slow)
+# a fresh install in a slow emulator sometimes loses the setting again (nothing enabled, nothing crashed): then once more
+lost() { d=$(adb shell dumpsys accessibility); echo "$d" | grep -q "Enabled services:{}" && echo "$d" | grep -q "Crashed services:{}"; }
+switch_on() { adb shell settings put secure enabled_accessibility_services mod.clockwise/mod.clockwise.SmoothService; adb shell settings put secure accessibility_enabled 1; }
+switch_on
+for i in $(seq 20); do sleep 3; log | grep -q "layer=accessibility" && break; [ $((i % 5)) != 0 ] || ! lost || { echo "the setting was lost"; switch_on; }; done      # (this emulator can be very slow)
 sleep 3
 adb shell dumpsys accessibility | grep -iE "Bound services|Enabled services|Binding services|Crashed" || true
 log | grep "layer="; log | grep -q "layer=accessibility" || { echo "no solid layer"; exit 1; }

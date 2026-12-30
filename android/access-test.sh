@@ -12,6 +12,9 @@ timeout 300 adb wait-for-device || { cat emu.log; exit 1; }
 timeout 600 sh -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done' || { cat emu.log; exit 1; }
 sleep 15; adb root; sleep 3; adb wait-for-device
 pid() { adb shell pidof mod.clockwise | tr -d '\r'; }
+# a fresh install in a slow emulator sometimes loses the setting again (nothing enabled, nothing crashed): then once more
+lost() { d=$(adb shell dumpsys accessibility); echo "$d" | grep -q "Enabled services:{}" && echo "$d" | grep -q "Crashed services:{}"; }
+switch_on() { adb shell settings put secure enabled_accessibility_services mod.clockwise/mod.clockwise.SmoothService; adb shell settings put secure accessibility_enabled 1; }
 log() { adb logcat -d -s Clockwise; }
 bad() { echo "  WRONG: $1"; ok=0; }
 try() {     # name, apk
@@ -20,8 +23,7 @@ try() {     # name, apk
     adb install "$2"; adb logcat -c
     adb shell appops set mod.clockwise SYSTEM_ALERT_WINDOW allow
     adb shell am start -W -n mod.clockwise/.MainActivity >/dev/null; sleep 12
-    adb shell settings put secure enabled_accessibility_services mod.clockwise/mod.clockwise.SmoothService
-    adb shell settings put secure accessibility_enabled 1; a=$(pid); sleep 10; b=$(pid)
+    switch_on; a=$(pid); sleep 10; for i in 1 2 3; do ! lost || { echo "the setting was lost"; switch_on; sleep 10; }; done; b=$(pid)
     log | grep layer=; [ -n "$a" ] && [ "$a" = "$b" ] || bad "the app died when it was switched on ($a, $b)"
     log | grep -q "layer=accessibility" || bad "no solid layer"
     adb shell input keyevent HOME; sleep 2; adb exec-out screencap -p > "shots/$API-$1-out.png"

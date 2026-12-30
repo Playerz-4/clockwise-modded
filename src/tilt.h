@@ -91,10 +91,11 @@ static void tilt_turn(int q)
         for (int i = 0; i < WHO_COUNT; i++) {
             Pet *p = &g_pets[i];
             if (!p->alive) continue;
-            if ((much || abs(w - ow) > 100) && p->uq) uq_end(p);        /* a game where the screen was wider */
-            if (much && p->st == ST_BRIDGE) tilt_loosen(p, 0, 0);       /* hanging or standing on something that is not there now */
+            p->work_l = p->work_t = 0; p->work_r = w; p->work_b = h;
+            /* in the middle of something that was measured on the old screen: a game, a stack, getting up */
+            if ((much || abs(w - ow) > 100) && (p->uq || p->st == ST_BRIDGE || p->st == ST_GETUP || p->st == ST_WHANG || p->st == ST_EDGE)) tilt_loosen(p, 0, 0);
             if (p->rb_on) { tilt_inside(p, w, h); rb_sync_pet(p); }
-            else if (p->st != ST_BYE) p->px = clampd(p->px, 0, w);
+            else if (p->st != ST_BYE) { p->px = clampd(p->px, 0, w); if (!p->plat && on_ground(p)) p->py += h - oh; }      /* (the floor is somewhere else at once, not at the next step) */
         }
     }
     work_l = work_t = 0; work_r = w; work_b = h; g_tl.limp = 0;
