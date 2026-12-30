@@ -1000,7 +1000,7 @@ static NSMenu *build_menu(Pet *p)
     add_sep(m);
     if (p) add_item(m, [@"Bye " stringByAppendingString:name], IDM_BYE_ONE, 0);
     if (p) add_item(m, @"Starts with app", IDM_MAKE_DEFAULT, is_starter(p->who));
-    if (p) add_item(m, @"Bye friends (everyone but this one)", IDM_BYE_OTHERS, 0);
+    if (p) add_item(m, [NSString stringWithFormat:@"Bye friends (everyone but %@)", name], IDM_BYE_OTHERS, 0);
     add_item(m, @"Settings and character creator...", IDM_STUDIO, 0);
     add_item(m, @"Bye everyone", IDM_BYE_ALL, 0);
     add_item(m, @"Quit Clockwise", IDM_QUIT, 0);

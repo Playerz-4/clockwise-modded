@@ -289,6 +289,7 @@ static void wp_tick(void)
     stunt_tick();
     tricks_tick();
     tower_tick();
+    monster_tick();
     stretch_tick();
     uq_tick();
     if (g_pull.left > 0 && g_tick % 2 == 0) {

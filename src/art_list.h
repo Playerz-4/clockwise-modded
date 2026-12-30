@@ -35,4 +35,8 @@
     X(30, BREAD, "res/art/bread.bin", 1538718, 837968) \
     X(31, SBUTTON, "res/art/sbutton.bin", 859302, 588405) \
     X(32, WEBSIMBOT, "res/art/websimbot.bin", 1308469, 778884) \
-    X(33, SARAH, "res/art/sarah.bin", 1267598, 706362)
+    X(33, SARAH, "res/art/sarah.bin", 1267598, 706362) \
+    X(34, VERITY, "res/art/verity.bin", 279850, 301432) \
+    X(35, VERITYM, "res/art/veritym.bin", 1072483, 705978) \
+    X(36, AKA99, "res/art/aka99.bin", 539393, 417672) \
+    X(37, AKA99RED, "res/art/aka99red.bin", 629434, 451240)

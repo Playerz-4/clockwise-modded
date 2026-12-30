@@ -24,7 +24,7 @@ static void tw_fall(double blast_x)             /* blast_x < 0: they just give o
     }
 }
 static int tw_add(int who, int role) { g_tw.m[g_tw.n] = who; g_tw.role[g_tw.n] = role; return g_tw.n++; }
-static double tw_link(int who) { return stand_height(&g_pets[who]) * 0.86; }
+static double tw_link(int who) { return hang_len(&g_pets[who]); }
 
 static int start_tower(int kind)
 {

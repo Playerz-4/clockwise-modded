@@ -71,7 +71,8 @@ static uint32_t *mac_grab(CGDirectDisplayID d, int *W, int *H)
 /* in the helper: writes the answer to its output and is done */
 static int mac_helper(const char *what, const char *arg)
 {
-    if (!strcmp(what, "--mac-records")) printf("%d\n", mac_records_self());
+    if (!strcmp(what, "--mac-ax")) printf("%d\n", AXIsProcessTrusted() ? 1 : 0);
+    else if (!strcmp(what, "--mac-records")) printf("%d\n", mac_records_self());
     else if (!strcmp(what, "--mac-names")) {
         NSArray *list = CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID));
         NSMutableDictionary *o = [NSMutableDictionary new];
@@ -157,6 +158,20 @@ static int mac_unpack(NSURL *zip)
     [fm removeItemAtURL:tmp error:NULL];
     return ok;
 }
+static void mac_fetch(NSURL *url, int n)       /* n: how often it has failed. A connection that drops is no reason to give up */
+{
+    __block NSTimer *look; NSURLSessionDownloadTask *dl = [mac_web() downloadTaskWithURL:url completionHandler:^(NSURL *file, NSURLResponse *r, NSError *e) {
+        int got = !e && file && [r isKindOfClass:NSHTTPURLResponse.class] && ((NSHTTPURLResponse *)r).statusCode == 200, ok = got && mac_unpack(file);
+        if (!ok) NSLog(@"update: %@ (HTTP %ld), %s", e.localizedDescription ?: @"no error", [r isKindOfClass:NSHTTPURLResponse.class] ? (long)((NSHTTPURLResponse *)r).statusCode : 0L, got ? "could not put it in place" : "not downloaded");
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [look invalidate];
+            if (!got && n < 3) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (n + 1) * 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ g_up.got = 0; mac_fetch(url, n + 1); });
+            else g_up.st = ok ? UP_READY : UP_FAILED;
+        });
+    }];
+    [dl resume];
+    look = [NSTimer scheduledTimerWithTimeInterval:0.25 repeats:YES block:^(NSTimer *t) { g_up.got = dl.countOfBytesReceived; if (dl.state != NSURLSessionTaskStateRunning) [t invalidate]; }];
+}
 static int plat_update(const char *url)
 {
     if (!url) {
@@ -171,14 +186,7 @@ static int plat_update(const char *url)
         if (bad) g_up.st = UP_READY; else [NSApp terminate:nil];
         return 1;
     }
-    NSURLSessionDownloadTask *dl = [mac_web() downloadTaskWithURL:[NSURL URLWithString:@(url)] completionHandler:^(NSURL *file, NSURLResponse *r, NSError *e) {
-        int ok = !e && file && [r isKindOfClass:NSHTTPURLResponse.class] && ((NSHTTPURLResponse *)r).statusCode == 200 && mac_unpack(file);
-        dispatch_async(dispatch_get_main_queue(), ^{ g_up.st = ok ? UP_READY : UP_FAILED; });
-    }];
-    [dl resume];
-    dispatch_async(dispatch_get_main_queue(), ^{
-        [NSTimer scheduledTimerWithTimeInterval:0.25 repeats:YES block:^(NSTimer *t) { g_up.got = dl.countOfBytesReceived; if (dl.state != NSURLSessionTaskStateRunning) [t invalidate]; }];
-    });
+    NSURL *u = [NSURL URLWithString:@(url)]; dispatch_async(dispatch_get_main_queue(), ^{ mac_fetch(u, 0); });
     return 1;
 }
 

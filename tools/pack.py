@@ -21,7 +21,7 @@ for path in sorted(glob.glob('src/*_data.h')):
     open(path, 'w').write(text)
     print('%-8s %8d words -> %7d bytes' % (name, count, len(packed)))
 
-NAMES = ['trey', 'circuit', 'pierre', 'rock', 'kai', 'playerz', 'dew', 'maxi', 'aaden', 'singus', 'burrito', 'jason', 'seth', 'mace', 'affection', 'elena', 'cici', 'gabrielle', 'pink', 'plumgubby', 'sebita', 'badthings', 'coconut', 'aiden', 'brandon', 'cryogen', 'octagon', 'normalguy', 'gurt', 'skulldude', 'bread', 'sbutton', 'websimbot', 'sarah']      # the order set_words() in src/core.h uses
+NAMES = ['trey', 'circuit', 'pierre', 'rock', 'kai', 'playerz', 'dew', 'maxi', 'aaden', 'singus', 'burrito', 'jason', 'seth', 'mace', 'affection', 'elena', 'cici', 'gabrielle', 'pink', 'plumgubby', 'sebita', 'badthings', 'coconut', 'aiden', 'brandon', 'cryogen', 'octagon', 'normalguy', 'gurt', 'skulldude', 'bread', 'sbutton', 'websimbot', 'sarah', 'verity', 'veritym', 'aka99', 'aka99red']      # the order set_words() in src/core.h uses
 def words_of(name):                                                                                              # expected unpacked word count from src/<name>_data.h
     m = re.search(r'#define %s_WORDS (\d+)u' % name.upper(), open('src/%s_data.h' % name).read())
     return int(m.group(1))

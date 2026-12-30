@@ -123,6 +123,14 @@ static void hand_off(Pet *p, int fr, double a, double *dx, double *dy)
     double rx = p->xhand[fi][fr - F_COUNT][0] - as_x(p), ry = p->xhand[fi][fr - F_COUNT][1] - as_y(p);
     *dx = rx * cos(a) + ry * sin(a); *dy = -rx * sin(a) + ry * cos(a);
 }
+/* how far below the hands of a hanging one the next one holds on: at the ankles, or at the bottom of a ball */
+static double hang_len(Pet *p)
+{
+    int fr = XF_ANIM(AN_SWING, 0), fi = p->facing > 0; need_frame(p, fi, fr);
+    const uint32_t *im = p->frm[fi][fr]; const double *h = p->xhand[fi][fr - F_COUNT]; int x = (int)as_x(p), w = (int)(9 * p->s), y = p->fh - 1, on = 0;
+    for (; y > 0 && !on; y--) for (int i = x - w; i <= x + w && !on; i++) on = i >= 0 && i < p->fw && (im[(size_t)y * p->fw + i] >> 24) > 127;     /* the lowest solid spot near the middle: a kicking foot is off to the side */
+    return fmin(y - h[1] - 5 * p->s, stand_height(p));
+}
 /* draw it hanging by that hand from (hx,hy), the body pointing along (ux,uy) away from the hand */
 static void hang_by_hand(Pet *p, int fr, double hx, double hy, double ux, double uy)
 {

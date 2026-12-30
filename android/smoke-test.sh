@@ -87,9 +87,14 @@ grep PICTURE ai.txt || { echo "the pet got no picture of the screen"; exit 1; }
 log | grep "pressed " || { echo "nothing was pressed"; exit 1; }
 adb shell dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity"
 adb shell dumpsys activity activities | grep -E "topResumedActivity" | grep -qviE "launcher|mod.clockwise" || { echo "no app opened"; exit 1; }
+asks() { log | grep -c "asks first" || true; }
+before=$(asks)
 # and he goes on: a form with text boxes comes up, and he types there on the keyboard on the screen, jumping from key to key
 adb shell am start -W -a android.intent.action.INSERT -t vnd.android.cursor.dir/contact || true
-planned() { for q in $(seq 40); do grep -q "ANSWER.*$1" ai.txt && { sleep 3; return 0; }; sleep 2; done; echo "no plan: $1"; tail -40 ai.txt; exit 1; }     # (tap.py makes the pet blind for a moment, so not before he has looked)
+planned() {       # tap.py makes the pet blind for a moment, so not before the question is on the screen
+    for q in $(seq 60); do grep -q "ANSWER.*$1" ai.txt && [ "$(asks)" -gt "$before" ] && { sleep 2; return 0; }; sleep 2; done
+    echo "no question for the plan: $1"; shot failed-plan; tail -40 ai.txt; exit 1
+}
 planned '"typing"'
 for i in 1 2 3; do python3 android/tap.py --awake --once "Do it" || true; for k in 1 2 3 4 5 6 7 8 9 10 11 12; do shot "6-typing-$i-$k"; done; log | grep -q "tapped a key" && break; done
 sleep 4; shot 6-typed; tail -30 ai.txt | grep ANSWER || true
@@ -105,6 +110,7 @@ for i in 1 2 3 4; do adb shell sh /data/local/tmp/hold.sh; sleep 1; python3 andr
 [ -n "$menu" ] || { echo "the menu did not open for the terminal"; exit 1; }
 sleep 3; for w in run%s it; do adb shell input text "$w"; sleep 1; done
 python3 android/tap.py --awake --enter "run it"; sleep 1
+before=$(asks)
 adb shell am start -W -n com.termux/.app.TermuxActivity || true
 planned '"running it"'; shot 6-terminal-plan
 ran=

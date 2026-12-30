@@ -1005,7 +1005,7 @@ static void show_menu(Pet *p)
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
     if (p) { swprintf(buf, 128, L"Bye %ls", CHARS[p->who].name); AppendMenuW(m, MF_STRING, IDM_BYE_ONE, buf); }
     if (p) AppendMenuW(m, MF_STRING | (is_starter(p->who) ? MF_CHECKED : 0), IDM_MAKE_DEFAULT, L"Starts with app");
-    if (p) AppendMenuW(m, MF_STRING, IDM_BYE_OTHERS, L"Bye friends (everyone but this one)");
+    if (p) { swprintf(buf, 128, L"Bye friends (everyone but %ls)", CHARS[p->who].name); AppendMenuW(m, MF_STRING, IDM_BYE_OTHERS, buf); }
     AppendMenuW(m, MF_STRING, IDM_STUDIO, L"Settings and character creator...");
     AppendMenuW(m, MF_STRING, IDM_BYE_ALL, L"Bye everyone");
     AppendMenuW(m, MF_STRING, IDM_QUIT, L"Quit Clockwise");

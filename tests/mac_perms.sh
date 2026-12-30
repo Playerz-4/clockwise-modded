@@ -21,7 +21,11 @@ rc=0; python3 perm.py "$URL" 0 0 || rc=1; screencapture -x perms-before.png || t
 grant() { codesign -d -r- $APP 2>&1 | sed -n 's/^.*designated => //p' > req.txt; csreq -r- -b req.bin < req.txt; X=$(xxd -p req.bin | tr -d '\n')
     sudo sqlite3 "$DB" "INSERT OR REPLACE INTO access(service,client,client_type,auth_value,auth_reason,auth_version,csreq,flags) VALUES('$1','$ID',0,2,4,1,X'$X',0)" || echo "could not grant $1"; }
 grant kTCCServiceScreenCapture; python3 perm.py "$URL" 0 1 || rc=1
-grant kTCCServiceAccessibility; python3 perm.py "$URL" 1 1 || rc=1
+grant kTCCServiceAccessibility; sleep 2; echo "a fresh one sees Accessibility: $("$BIN" --mac-ax)"
+sudo sqlite3 "$DB" "SELECT service,client,auth_value FROM access WHERE client='$ID'"
+# System Settings tells every app when that switch is moved; writing the database does not, so say it here
+swift -e 'import Foundation; DistributedNotificationCenter.default().postNotificationName(NSNotification.Name("com.apple.accessibility.api"), object: nil, userInfo: nil, deliverImmediately: true); RunLoop.main.run(until: Date(timeIntervalSinceNow: 1))'
+python3 perm.py "$URL" 1 1 || rc=1
 [ "$(pgrep -fx "$BIN" | head -1)" = "$P" ] && echo "still running as $P" || { echo "WRONG: it was restarted"; rc=1; }
 "$BIN" --mac-names | head -c 300; echo; echo "picture: $("$BIN" --mac-shot "$(python3 -c 'import ctypes;print(ctypes.CDLL("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics").CGMainDisplayID())')" | wc -c) bytes"
 screencapture -x perms-after.png || true

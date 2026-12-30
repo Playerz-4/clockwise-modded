@@ -932,6 +932,7 @@ final class Overlay {
         d.getWindow().setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY);
         asking = d;
         d.show();
+        Log.i("Clockwise", "asks first");
     }
 
     private static Intent app() { return new Intent(service, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); }

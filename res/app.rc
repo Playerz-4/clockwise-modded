@@ -35,6 +35,10 @@
 132 RCDATA "art/sbutton.bin"
 133 RCDATA "art/websimbot.bin"
 134 RCDATA "art/sarah.bin"
+135 RCDATA "art/verity.bin"
+136 RCDATA "art/veritym.bin"
+137 RCDATA "art/aka99.bin"
+138 RCDATA "art/aka99red.bin"
 1 24 "app.manifest"
 1 VERSIONINFO
 FILEVERSION 1,0,0,0
