@@ -87,8 +87,9 @@ grep PICTURE ai.txt || { echo "the pet got no picture of the screen"; exit 1; }
 log | grep "pressed " || { echo "nothing was pressed"; exit 1; }
 adb shell dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity"
 adb shell dumpsys activity activities | grep -E "topResumedActivity" | grep -qviE "launcher|mod.clockwise" || { echo "no app opened"; exit 1; }
-# and he goes on: into the search of that app, and types there on the keyboard on the screen, jumping from key to key
-for i in 1 2 3; do python3 android/tap.py --awake --once "Do it" || true; for k in 1 2 3 4 5 6 7 8; do shot "6-typing-$i-$k"; done; log | grep -q "tapped a key" && break; done
+# and he goes on: a form with text boxes comes up, and he types there on the keyboard on the screen, jumping from key to key
+adb shell am start -a android.intent.action.INSERT -t vnd.android.cursor.dir/contact; adb shell dumpsys activity activities | grep topResumedActivity
+for i in 1 2 3; do python3 android/tap.py --awake --once "Do it" || true; for k in 1 2 3 4 5 6 7 8 9 10 11 12; do shot "6-typing-$i-$k"; done; log | grep -q "tapped a key" && break; done
 sleep 4; shot 6-typed; tail -30 ai.txt | grep ANSWER || true
 log | grep -E "keyboard |tapped a key" | tail -30
 [ "$(log | grep -c 'tapped a key')" -gt 5 ] || { echo "he did not type on the keyboard"; exit 1; }

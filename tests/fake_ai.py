@@ -34,7 +34,7 @@ class H(BaseHTTPRequestHandler):
             do = [{"do": "click", "target": int(b[0])}, {"do": "type", "text": write}] if b else []
             do.append({"do": "click", "target": int(a[0])})
             answer = {"say": "on it", "actions": do, "done": not then}
-        elif then and typed[0] < 6:                  # waits for the app, opens its search, types
+        elif then and typed[0] < 10:                  # waits for the app, opens its search, types
             typed[0] += 1
             boxes = [m for m in here.values() if m[1] == "text box"]
             search = next((m for m in here.values() if m[2].lower().startswith("search")), None)

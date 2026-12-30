@@ -30,6 +30,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private ValueCallback<Uri[]> picking;
     private boolean asked;
+    static boolean wentHome;       // they were sent home while this screen stayed: opening it again brings them out again
     static MainActivity open;           // while it is in front
 
     @Override protected void onCreate(Bundle state) {
@@ -71,6 +72,7 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         open = this;
+        if (wentHome) { wentHome = false; asked = false; }
         if (!asked && Settings.canDrawOverlays(this)) { asked = true; start(); }     // opening the app brings them out
     }
 

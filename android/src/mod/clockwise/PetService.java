@@ -51,7 +51,7 @@ public class PetService extends Service {
     @Override public void onConfigurationChanged(Configuration c) { if (running) Overlay.measure(); }
 
     @Override public void onDestroy() {
-        if (running) { unregisterReceiver(screen); Overlay.stop(); }
+        if (running) { unregisterReceiver(screen); Overlay.stop(); MainActivity.wentHome = true; }
         super.onDestroy();
         // A fresh process is a fresh start. But the accessibility service lives in this process too: ending it makes Android say
         // "This service is malfunctioning" and leave it off until the user switches it off and on

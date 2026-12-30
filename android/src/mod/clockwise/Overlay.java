@@ -209,28 +209,30 @@ final class Overlay {
     /* With the optional accessibility service the layer is a trusted one and can be solid. Without it, Android 12+ blocks
        every touch underneath a see-through overlay that is more than 80% opaque. */
     private static void addLayer(PetService s, Display d) {
+        // Which of its contexts may add such a window differs: a window context from Android 13 on (on 12 it has no permission to),
+        // its display context on 11 and 12, only the service itself before that. So try them in turn
         SmoothService solid = SmoothService.instance;
-        Context c = ctx;
-        int type = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
-        if (solid != null) {
-            type = WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY;
-            Context dc = Build.VERSION.SDK_INT >= 30 ? solid.createDisplayContext(d) : solid;      // before Android 11 only the service itself may add such a window
-            c = Build.VERSION.SDK_INT >= 31 ? dc.createWindowContext(type, null) : dc;
+        for (int way = 0; solid != null && way < 3; way++) {
+            if (way == 0 && Build.VERSION.SDK_INT < 31 || way == 1 && Build.VERSION.SDK_INT < 30) continue;
+            try {
+                Context c = way == 2 ? solid : solid.createDisplayContext(d);
+                if (way == 0) c = c.createWindowContext(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, null);
+                show(c, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, 1);
+                Log.i("Clockwise", "layer=accessibility (solid, " + way + ")");
+                return;
+            } catch (RuntimeException e) { Log.w("Clockwise", "no solid layer: " + way + " " + e); }
+            // never take the accessibility service down with us: Android then calls it broken until it is switched off and on
         }
-        layerWm = (WindowManager) c.getSystemService(Context.WINDOW_SERVICE);
-        layer = new Layer(c);
+        show(ctx, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, 0.8f);
+        Log.i("Clockwise", "layer=overlay (80%)");
+    }
+    private static void show(Context c, int type, float alpha) {
+        WindowManager m = (WindowManager) c.getSystemService(Context.WINDOW_SERVICE);
+        Layer l = new Layer(c);
         WindowManager.LayoutParams lp = params(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, false);
-        lp.type = type;
-        if (solid == null) lp.alpha = 0.8f;
-        try { layerWm.addView(layer, lp); }
-        catch (RuntimeException e) {             // never take the accessibility service down with us: Android then calls it broken until it is switched off and on
-            if (solid == null) throw e;
-            Log.w("Clockwise", "no solid layer", e);
-            solid = null; lp.type = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY; lp.alpha = 0.8f;
-            layerWm = (WindowManager) ctx.getSystemService(Context.WINDOW_SERVICE);
-            layer = new Layer(ctx); layerWm.addView(layer, lp);
-        }
-        Log.i("Clockwise", solid != null ? "layer=accessibility (solid)" : "layer=overlay (80%)");
+        lp.type = type; lp.alpha = alpha;
+        m.addView(l, lp);
+        layerWm = m; layer = l;
     }
 
     /* ---------- the screen: the part between the status bar and the navigation bar ---------- */

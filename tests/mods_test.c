@@ -4,6 +4,7 @@
 static char g_dir[400];
 #define STRESS_MAIN ai_stress_main
 #include "ai_stress.c"
+static void press_seen(void) { }
 static int bad;
 static void put(const char *name, const char *text) { char p[640], n[80]; snprintf(n, sizeof n, "%s.lua", name); mod_root(p, sizeof p, n); if (text) mod_write(p, text, strlen(text)); else remove(p); mods_scan(); }
 static Mod *get(const char *id) { for (int i = 0; i < g_nmod; i++) if (!strcmp(g_mod[i].id, id)) return &g_mod[i]; return NULL; }
