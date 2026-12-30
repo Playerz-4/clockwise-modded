@@ -41,7 +41,7 @@ int main(int c, char **v)
 {
     g_dir = c > 1 ? v[1] : NULL; int bad = 0, seen = 0, balls = 0, tally[WHO_COUNT] = { 0 }, upper[WHO_COUNT] = { 0 }; double worst = 0;
     work_r = SW; work_b = WORK_B; nwins = 0; core_init(); g_size = SIZE_MEDIUM; bl_init(&g_blood, SW, WORK_B, 1.0f); refresh_plats(); g_cx = g_cy = 5; g_uq_hold_random = 1;
-    static const int BALL[] = { WHO_BURRITO, WHO_OCTAGON, WHO_SBUTTON, WHO_BREAD }, REST[] = { WHO_CLOCKWISE, WHO_KAI, WHO_CICI };
+    static const int BALL[] = { WHO_BURRITO, WHO_OCTAGON, WHO_SBUTTON, WHO_BREAD, WHO_JUMPLINE }, REST[] = { WHO_CLOCKWISE, WHO_KAI, WHO_CICI };
     for (int seed = 0; seed < 16; seed++) {
         srand(seed); if (g_tw.kind) tw_fall(-1);
         for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive) despawn(&g_pets[i]);

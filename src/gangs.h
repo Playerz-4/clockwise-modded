@@ -5,7 +5,7 @@
 enum { GX_HIGHFIVE = 48, GX_CATCH, GX_SEESAW, GX_PILLOW, GX_ARM,                  /* two */
        GX_ROPE, GX_MONKEY, GX_BAND, GX_RPS, GX_FIRE,                              /* three */
        GX_TUG, GX_VOLLEY, GX_BLANKET, GX_CARDS, GX_DRAGON,                        /* four */
-       GX_LAPTOP, GX_YAMS, GX_SHOT, GX_JUMPLINE, GX_END };                         /* aimed: Rock, Counterclockwise, Circuit, Aaden */
+       GX_LAPTOP, GX_YAMS, GX_SHOT, GX_JUMPLINE, GX_WISH, GX_END };                /* aimed: Rock, Counterclockwise, Circuit, Aaden, Jumpline */
 static struct { int kind, n, m[4], t, phase, k, shots; double cx, gap; double bx, by, bvx, bvy, a, av; int flag; unsigned next; } g_ga;
 #define offsetof_ga_t ((size_t)((char *)&g_ga.t - (char *)&g_ga))
 static int g_ga_count(int kind) { return kind < GX_ROPE ? 2 : kind < GX_TUG ? 3 : kind < GX_LAPTOP ? 4 : 1; }
@@ -154,10 +154,78 @@ static int jl_step(int t)
     if (t == (int)(0.9 * TPS)) say(o, g_ga.shots ? (rnd(0, 1) ? L"bye brandon" : L"evil gotham says hi") : L"you work on it", 60);
     return t < (int)(2.4 * TPS);
 }
+/* Jumpline asks Trey, Burrito or 99aka69 whether they wishlisted. Yes: she jumps for joy. No: out comes the white shotgun, once, and away again */
+static int wish_who(int w) { return w == WHO_TREY || w == WHO_BURRITO || w == WHO_AKA; }
+static int wish_target(Pet *p)
+{
+    int c[3], n = 0; static const int W[3] = { WHO_TREY, WHO_BURRITO, WHO_AKA };
+    for (int i = 0; i < 3; i++) { Pet *o = &g_pets[W[i]]; if (o != p && !on_task(o) && uq_free(o) && o->plat == p->plat && o->plat_bot == p->plat_bot && fabs(o->px - p->px) < 700 * p->s) c[n++] = W[i]; }
+    return n ? c[rnd(0, n - 1)] : -1;
+}
+static int jp_bounce(Pet *p, int t, int every, double high);
+static int g_wish_say = -1;                             /* the tests: 1 = they all say yes, 0 = no */
+static int wish_step(int t)
+{
+    static const wchar_t *const ASK[] = { L"did you wishlist jumpline", L"hey. did you wishlist", L"so did you wishlist me yet", L"wishlisted? yes or no" }, *const JOY[] = { L"YAYYY", L"YOU WISHLISTED", L"yay yay yay", L"best day ever" },
+        *const MAD[] = { L"ok.", L"wrong answer", L"oh. ok. hold still" }, *const DONE[] = { L"wishlist jumpline", L"think about it on the way down", L"anyway. jumpline. on itch.io", L"ill ask again later" };
+    static const wchar_t *const YES[3][3] = { { L"yea bro i did", L"yeah its peak", L"obviously boiiii" }, { L"yes. wishlisted", L"burrito wishlisted", L"yep. twice" }, { L"yea. now gimme something for it", L"ok yes i did. happy?", L"i did. dont tell aaden" } },
+        *const NO[3][3] = { { L"nah", L"i forgor", L"uhh no bro" }, { L"no", L"whats a wishlist", L"nope. im a burrito" }, { L"no lmao", L"no. tell him to work on slime killer", L"what do i get for it. no" } };
+    Pet *p = ga_m(0);
+    if (g_ga.phase <= 1) {
+        int to = wish_target(p); if (to < 0) return 0;
+        g_ga.n = 1; g_ga.cx = p->px; g_ga.phase = 2; g_ga.k = to; g_ga.t = 0; g_ga.flag = g_wish_say >= 0 ? g_wish_say : rnd(0, 1); p->facing = g_pets[to].px < p->px ? -1 : 1;
+        return 1;
+    }
+    Pet *o = &g_pets[g_ga.k]; int w = o->who == WHO_TREY ? 0 : o->who == WHO_BURRITO ? 1 : 2, sec = TPS;
+    if (g_ga.phase == 2) {                              /* over to them */
+        if (!o->alive || o->plat != p->plat || !on_ground(o) || o->rb_on) return 0;
+        p->facing = o->px < p->px ? -1 : 1;
+        if (fabs(o->px - p->px) > 125 * p->s) {
+            double was = p->px; ev_walk(p, o->px - p->facing * 115 * p->s, 2.6 * p->s * 30 / TPS);
+            return t < 10 * sec && fabs(p->px - was) > 0.01;
+        }
+        if (!uq_free(o)) return t < 10 * sec;
+        uq_begin(o, g_ga.kind); g_ga.m[1] = g_ga.k; g_ga.n = 2; o->facing = -p->facing;
+        g_ga.cx = (p->px + o->px) / 2; g_ga.phase = 3; g_ga.t = 0;
+        return 1;
+    }
+    if (g_ga.phase == 3) {                              /* the question, and what they say */
+        p->frame = o->frame = F_STAND;
+        if (t == 3) say(p, ASK[rnd(0, 3)], 50);
+        if (t == (int)(1.8 * sec)) say(o, g_ga.flag ? YES[w][rnd(0, 2)] : NO[w][rnd(0, 2)], 50);
+        if (t > 1.2 * sec && t < 1.8 * sec) o->frame = F_IDLE2;
+        if (t >= 3 * sec) { g_ga.phase = g_ga.flag ? 4 : 5; g_ga.t = 0; say(p, g_ga.flag ? JOY[rnd(0, 3)] : MAD[rnd(0, 2)], 55); }
+        return 1;
+    }
+    if (g_ga.phase == 4) {                              /* yes! */
+        jp_bounce(p, t, 13, 34); o->frame = (t / 12) % 2 ? F_STAND : F_IDLE2;
+        if (t == 2 * sec) say(p, L"Jumping on my line", 55);
+        if (t < 13 * 8) return 1;
+        p->hop = 0; p->frame = F_STAND; return 0;
+    }
+    p->hop = 0; p->frame = F_STAND;
+    if (g_ga.phase == 5) {                              /* no. She has no hands, it just hangs there beside her */
+        o->frame = t > sec / 2 ? F_SURPRISED : F_STAND;
+        if (t == (int)(0.9 * sec)) say(o, w == 0 ? L"BRO WAIT" : w == 1 ? L"burrito regrets this" : L"OK OK ILL WISHLIST", 35);
+        if (t < (int)(1.7 * sec)) return 1;
+        plat_shot_sound(1); g_ga.phase = 6; g_ga.t = 0; return 1;
+    }
+    if (g_ga.phase == 6) {                              /* bang */
+        double dir = p->facing;
+        if (t < 3) { p->frame = F_LAND; o->frame = F_SURPRISED; return 1; }
+        if (g_ga.n == 2) ga_knock_target(dir * 1650, -720);
+        if (t < 8) p->frame = F_LAND;
+        if (t < sec) return 1;
+        g_ga.phase = 7; g_ga.t = 0; return 1;
+    }
+    if (t == sec / 2) say(p, DONE[rnd(0, 3)], 60);      /* and puts it away */
+    return t < 1.6 * sec;
+}
 /* Rock, Counterclockwise and Circuit: walk into range, then let fly. Returns 0 when done. */
 static int aimed_step(int t)
 {
     if (g_ga.kind == GX_JUMPLINE) return jl_step(t);
+    if (g_ga.kind == GX_WISH) return wish_step(t);
     Pet *p = ga_m(0);
     double g = uq_grav(p), l, r; int el, er; walk_bounds(p, &l, &r, &el, &er);
     if (g_ga.kind == GX_LAPTOP && g_ga.phase == 0) {                    /* first, the boot */
@@ -207,7 +275,7 @@ static int aimed_step(int t)
     double dir = o->px < p->px ? -1 : 1;
     if (g_ga.kind == GX_SHOT) {
         if (t < 4) return 1;
-        if (g_ga.n == 2) { ga_knock_target(dir * 520, -300); say(p, L"got 'em.", 40); }
+        if (g_ga.n == 2) { int jp = p->who == WHO_JUMPLINE; ga_knock_target(dir * (jp ? 1500 : 520), jp ? -640 : -300); say(p, jp ? L"wishlist jumpline" : L"got 'em.", 40); }
         return t < TPS;
     }
     if (g_ga.n == 2) {
@@ -376,6 +444,19 @@ static int ga_step(int t)
     return 0;
 }
 
+/* Jumpline's shotgun: white with a thick black line, floating at her side. k: 0 put away .. 1 out, kick: 1 just fired */
+static void ga_white_gun(Pic *c, Pet *a, double k, double kick)
+{
+    if (k <= 0.02) return;
+    double d = a->facing, x = ga_x(a) + d * (15 + 29 * k - 9 * kick), y = 40 + 5 * k + 3 * kick, an = (1 - k) * -1.9 + kick * 0.5, z = 1.4 * k, ca = cos(an) * z, sa = sin(an) * z;
+#define GP(u, v) x + d * ((u) * ca - (v) * sa), y + (u) * sa + (v) * ca
+    for (int o = 1; o >= 0; o--) { uint32_t col = o ? INK : 0xffffffffu; double e = o ? 2.6 : 0;
+        pic_blob(c, GP(-13, -9), GP(-2, 0), 3.2 * k + e, col); pic_blob(c, GP(-14, -4), GP(-2, 1), 3.2 * k + e, col); pic_blob(c, GP(-13.4, -8), GP(-13.8, -3), 3 * k + e, col);     /* the butt, a wedge */
+        pic_blob(c, GP(-1, 1), GP(8, 1.6), 4.4 * k + e, col); pic_blob(c, GP(2, -5.6), GP(5, -4.4), 1 * k + e * 0.7, col); pic_blob(c, GP(8, 3), GP(35, 3), 2.8 * k + e, col); }
+    for (int o = 1; o >= 0; o--) pic_blob(c, GP(15, -1.6), GP(24, -1.6), 2.4 * k + (o ? 2.2 : 0), o ? INK : 0xffffffffu);      /* the pump */
+    pic_blob(c, GP(8, 3), GP(36, 3), 0.5, INK);
+#undef GP
+}
 static int pads_all(Pet *p) { return p->uq < GX_HIGHFIVE || !g_ga.n || p->who == g_ga.m[0]; }      /* of a group only the first one gets the bigger canvas */
 static void ga_draw(Pet *p, uint32_t *buf)
 {
@@ -385,6 +466,13 @@ static void ga_draw(Pet *p, uint32_t *buf)
     int t = g_ga.t, sec = TPS, k = g_ga.kind, lead = p->who == g_ga.m[0];
     int set = g_ga.phase;                                                  /* (still walking into place: no props yet) */
     Pet *a = ga_m(0), *b = g_ga.n > 1 ? ga_m(1) : 0;
+    if (k == GX_WISH || (k == GX_SHOT && a->who == WHO_JUMPLINE)) {
+        if (!lead) return;                                  /* (hers only: the other one stands a little higher or lower) */
+        int bang = k == GX_WISH ? 6 : 4; double hd = a->facing, out = k == GX_SHOT ? (set == 3 ? t / (0.5 * sec) : set == 4 ? (t > 0.6 * sec ? (sec - t) / (0.4 * sec) : 1) : 0) : set == 5 ? (t - 0.15 * sec) / (0.45 * sec) : set == 6 ? 1 : set == 7 ? 1 - t / (0.6 * sec) : 0;
+        double kick = set == bang ? clampd(1 - t / (0.35 * sec), 0, 1) : 0; ga_white_gun(&c, a, clampd(out, 0, 1), kick);
+        if (set == bang && t < 6) { double x = ga_x(a) + hd * 104; pic_disc(&c, x, 48, 12, 0xffffb428u); pic_disc(&c, x, 48, 6.5, 0xfffff6c0u); for (int i = -2; i <= 2; i++) pic_blob(&c, x + hd * 8, 48 + i * 2, x + hd * 100, 48 + i * 11, 1.1, 0xfffff6c0u); }
+        return;
+    }
     if (k == GX_JUMPLINE) return;                                         /* (the laser is Evil Gotham's own beams, laser_beams in core.h) */
     if (k >= GX_LAPTOP) {
         double hx = ga_hx(a), hy = ga_hy(a), dir = a->facing;

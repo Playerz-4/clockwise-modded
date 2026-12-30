@@ -7,7 +7,7 @@ set -e
 cd "$(dirname "$0")/.."
 [ $# -gt 0 ] || { sed -n '2,5s/^# *//p' "$0"; exit 1; }
 [ -z "$TRY" ] || [ -n "$SHEETS" ] || { echo "TRY needs SHEETS=<folder>"; exit 1; }
-MORE="verity veritym aka99 aka99red"         # these come out of tools/more_render.m
+MORE="verity veritym aka99 aka99red jumpline"         # these come out of tools/more_render.m
 T=$(mktemp -d); trap 'rm -rf "${T:?}"' EXIT
 [ "$1" = all ] && set -- $(ls tools/*_render.m | sed 's,.*/,,; s/_render.m//' | grep -v '^evil$\|^more$') $MORE
 

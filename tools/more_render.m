@@ -1,17 +1,20 @@
-/* more_render: four pictures out of one file (tools/render.sh picks one with -DLOOK=n):
+/* more_render: five pictures out of one file (tools/render.sh picks one with -DLOOK=n):
      0 verity     Verity, a smiling yellow ball that floats (no limbs, one piece)
      1 veritym    the monster it turns into: starved, dirty yellow, far too long arms, black balls for eyes, human teeth
      2 aka99      99aka69, a stickman with a blue cap, one blue eye and his blue thing in the hand
      3 aka99red   the same one after he turns red: a crooked red cap and a knife
+     4 jumpline   Jumpline: a white circle for a head on a white bell, thick black line, no face, no arms, no legs (one piece)
    Same skeleton, poses and output as the other tools/_render.m files.
-     sh tools/render.sh verity veritym aka99 aka99red   (Linux or Mac) */
+     sh tools/render.sh verity veritym aka99 aka99red jumpline   (Linux or Mac) */
 #ifndef LOOK
 #define LOOK 0
 #endif
 #define BALL (LOOK == 0)
 #define MON (LOOK == 1)
 #define RED (LOOK == 3)
-#define NAME (LOOK == 0 ? "VERITY" : LOOK == 1 ? "VERITYM" : LOOK == 2 ? "AKA99" : "AKA99RED")
+#define JUMP (LOOK == 4)
+#define ONE (BALL || JUMP)               /* all in one piece: only the body is drawn */
+#define NAME (LOOK == 0 ? "VERITY" : LOOK == 1 ? "VERITYM" : LOOK == 2 ? "AKA99" : LOOK == 3 ? "AKA99RED" : "JUMPLINE")
 #import <Cocoa/Cocoa.h>
 
 #define GW 120
@@ -159,6 +162,23 @@ static void draw_ball(const Pose *P)
     }
     CGContextRestoreGState(C);
 }
+/* hip: the bottom of her. th[0]: how far she is stretched (0 = as she is), htilt: the head rolls that way on top of the body */
+enum { J_R = 21, J_H_ = 57 };
+static V jump_head(const Pose *P)
+{
+    double k = P->th[0], h = J_H_ * (1 + k); V top = { P->hip.x - sin(P->lean) * h, P->hip.y - cos(P->lean) * h };
+    double a = P->lean + P->htilt, d = J_R * (1 + k * 0.45) + 1.6; return (V){ top.x - sin(a) * d, top.y - cos(a) * d };
+}
+static void draw_jump(const Pose *P)
+{
+    double k = P->th[0], w = 1 - k * 0.8; V c = jump_head(P);
+    CGContextSaveGState(C); CGContextTranslateCTM(C, P->hip.x, P->hip.y); CGContextRotateCTM(C, -P->lean); CGContextScaleCTM(C, w, 1 + k);
+    static const double p[][2] = { { 0, -57 }, { 8.6, -53.4 }, { 14.2, -43 }, { 17, -28 }, { 18.4, -13 }, { 17.6, -4.6 }, { 12, -0.9 }, { 0, 0 }, { -12, -0.9 }, { -17.6, -4.6 }, { -18.4, -13 }, { -17, -28 }, { -14.2, -43 }, { -8.6, -53.4 } };
+    blob(p, 14, 0xffffff, 2.2);
+    CGContextRestoreGState(C);
+    CGContextSaveGState(C); CGContextTranslateCTM(C, c.x, c.y); CGContextRotateCTM(C, -(P->lean + P->htilt)); CGContextScaleCTM(C, 1 - k * 0.45, 1 + k * 0.45);
+    oval(0, 0, J_R - 1.4, J_R - 1.4, 0xffffff, 3); CGContextRestoreGState(C);
+}
 static void draw_mon_head(const Pose *P, const Skel *s)
 {
     int e = P->expr; double jaw = e == 1 ? 13 : e == 3 ? 8 : e == 2 ? 5 : 0;       /* it can open very far */
@@ -210,13 +230,14 @@ static void draw_aka_head(const Pose *P, const Skel *s)
 }
 static void draw_head(const Pose *P, const Skel *s)
 {
-    if (BALL || (ONLY >= 0 && ONLY != P_HEAD)) return;
+    if (ONE || (ONLY >= 0 && ONLY != P_HEAD)) return;
     if (MON) draw_mon_head(P, s); else draw_aka_head(P, s);
 }
 static void draw_torso(const Pose *P, const Skel *s)
 {
     if (ONLY >= 0 && ONLY != P_TORSO) return;
     if (BALL) { draw_ball(P); return; }
+    if (JUMP) { draw_jump(P); return; }
     if (!MON) { line(P->hip, s->neck, 3.5, C_OUT);
         V a = vadd(s->neck, s->axis, -2), b = vadd(vadd(s->neck, s->axis, -14), s->perp, 0.4), c = vadd(vadd(s->neck, s->axis, -7), s->perp, 12), m = vadd(vadd(s->neck, s->axis, -15), s->perp, 7);
         CGContextBeginPath(C); CGContextMoveToPoint(C, a.x, a.y); CGContextAddLineToPoint(C, c.x, c.y); CGContextAddQuadCurveToPoint(C, m.x, m.y, b.x, b.y); CGContextClosePath(C);      /* the cloth on his shoulder */
@@ -237,7 +258,7 @@ static void thing(V h, double a)         /* what 99aka69 carries: his blue thing
 }
 static void draw_arm(const Pose *P, const Skel *s, int i)
 {
-    if (BALL || (ONLY >= 0 && ONLY != P_ARMF + i)) return;
+    if (ONE || (ONLY >= 0 && ONLY != P_ARMF + i)) return;
     V f = dirv(P->arm[i][1]), q = { f.y, -f.x };
     if (!MON) {
         line(s->sh[i], s->el[i], 3.3, C_OUT); line(s->el[i], s->wr[i], 3.3, C_OUT);
@@ -257,7 +278,7 @@ static void draw_arm(const Pose *P, const Skel *s, int i)
 }
 static void draw_leg(const Pose *P, const Skel *s, int i)
 {
-    if (BALL || (ONLY >= 0 && ONLY != P_LEGF + i)) return;
+    if (ONE || (ONLY >= 0 && ONLY != P_LEGF + i)) return;
     V a = s->hipj[i], k = s->knee[i], n = s->ank[i]; double f = P->foot[i], cf = cos(f), sf = sin(f);
     V toe = { n.x - (MON ? 11 : 7) * cf - 3 * sf, n.y + 3 * cf - (MON ? 11 : 7) * sf }, heel = { n.x - 3 * sf, n.y + 3 * cf };
     if (!MON) { line(a, k, 3.3, C_OUT); line(k, n, 3.3, C_OUT); line(n, heel, 3.3, C_OUT); line(heel, toe, 3.5, C_OUT); return; }
@@ -271,6 +292,7 @@ static void draw_all(const Pose *P)
 {
     Skel s; skel(P, &s);
     draw_arm(P, &s, 0); draw_leg(P, &s, 0); draw_torso(P, &s); draw_leg(P, &s, 1); draw_head(P, &s); draw_arm(P, &s, 1);
+    if (JUMP) s.hc = jump_head(P);
     if (P->heart && ONLY < 0) {
         V h = vadd(s.hc, (V){ 1, 0 }, 24 + 0); h.y = s.hc.y - 30 - 3 * (P->heart - 1);
         fillc(0xff3a6a);
@@ -283,6 +305,7 @@ static void joints(const Pose *P, double J[J_COUNT][2])
     Skel s; skel(P, &s);
     V v[J_COUNT] = { s.hc, s.neck, P->hip, s.el[0], s.wr[0], s.el[1], s.wr[1], s.knee[0], s.ank[0], s.knee[1], s.ank[1] };
     if (BALL) for (int i = 0; i < J_COUNT; i++) v[i] = P->hip;
+    if (JUMP) { V b = { P->hip.x - sin(P->lean) * 28, P->hip.y - cos(P->lean) * 28 }; for (int i = 0; i < J_COUNT; i++) v[i] = b; v[J_H] = jump_head(P); }
     double c = cos(P->rot), sn = sin(P->rot);
     for (int i = 0; i < J_COUNT; i++) {
         double dx = v[i].x - 60, dy = v[i].y - P->pivy;
@@ -367,6 +390,20 @@ static void frame_pose(int f, Pose *p)
         p->htilt = f >= F_WALK0 && f <= F_WALK5 ? D2R(5) : f == F_SLEEP ? D2R(10) : f == F_WAVE0 ? D2R(13) : f == F_WAVE1 ? D2R(-13) : 0;
         return;
     }
+    if (JUMP) {                                         /* every step is a little hop: down, off, up, down */
+        static const double UP[6] = { 0, 4, 9, 10, 5, 0 }, ST[6] = { -0.13, 0.10, 0.05, 0.0, 0.05, -0.10 };
+        int w = f - F_WALK0; memset(p->th, 0, sizeof p->th); p->hdy = 0; p->pivy = 64; p->htilt = 0; p->lean = 0; p->hip = (V){ 60, 143 };
+        if (w >= 0 && w < 6) { p->hip.y -= UP[w]; p->th[0] = ST[w]; p->lean = D2R(4); p->htilt = D2R(w < 3 ? 3 : -5); }
+        if (f == F_IDLE2) p->th[0] = -0.03;
+        if (sits) { p->th[0] = -0.16; if (f == F_SLEEP) { p->th[0] = -0.2; p->htilt = D2R(24); } }
+        if (f == F_LAND) p->th[0] = -0.28;
+        if (f == F_POP || f == F_SURPRISED) p->th[0] = 0.12;
+        if (f == F_FALL0 || f == F_FALL1) { p->th[0] = LAYERS ? 0 : 0.07; p->htilt = LAYERS ? 0 : D2R(f == F_FALL1 ? -7 : 7); }
+        if (f == F_WAVE0 || f == F_WAVE1) { p->lean = D2R(f == F_WAVE0 ? 7 : -7); p->htilt = p->lean; }
+        if (f == F_PET0 || f == F_PET1) { p->htilt = D2R(f == F_PET1 ? 5 : 12); p->th[0] = f == F_PET1 ? -0.05 : -0.02; }
+        if (f >= F_DANGLE0 && f <= F_DANGLE4) p->th[0] = 0.04;
+        return;
+    }
     if (MON) {
         if (!sits) p->hip.y -= 18;
         if (calm && !LAYERS) { p->lean += D2R(sits ? 12 : 9); p->htilt -= D2R(8); }                     /* stoops */
@@ -449,7 +486,7 @@ int main(int argc, char **argv)
         for (int row = 0; row < 3; row++) for (int fi = 0; fi < 2; fi++) {
             Pose P; frame_pose(rowpose[row], &P); fit_pose(rowpose[row], &P); Skel s; skel(&P, &s);
             for (int l = 0; l < P_COUNT; l++) { uint32_t *im = render(&P, l, fi); loff[row * 2 + fi][l] = store(im); free(im); }
-            V pts[5] = { s.neck, s.sh[0], s.sh[1], s.hipj[0], s.hipj[1] }; if (BALL) for (int j = 0; j < 5; j++) pts[j] = P.hip;
+            V pts[5] = { s.neck, s.sh[0], s.sh[1], s.hipj[0], s.hipj[1] }; if (ONE) for (int j = 0; j < 5; j++) pts[j] = (V){ P.hip.x, P.hip.y - (JUMP ? 28 : 0) };
             for (int j = 0; j < 5; j++) { double x = fi ? GW - pts[j].x : pts[j].x; lj[row * 2 + fi][j][0] = S10(x); lj[row * 2 + fi][j][1] = S10(pts[j].y); }
         }
         FILE *o = fopen(argv[1], "w");
@@ -460,13 +497,13 @@ int main(int argc, char **argv)
         for (int fi = 0; fi < 2; fi++) { fprintf(o, "{"); for (int f = 0; f < FCOUNT; f++) fprintf(o, "%d,", off[fi][f]); fprintf(o, "},"); }
         fprintf(o, "},\n  .head = {");
         for (int fi = 0; fi < 2; fi++) { fprintf(o, "{"); for (int f = 0; f < FCOUNT; f++) fprintf(o, "{%d,%d},", head[fi][f][0], head[fi][f][1]); fprintf(o, "},"); }
-        fprintf(o, "},\n  .grab_y10 = %d, .head_r10 = %d, .head_top10 = %d, .half_w = 20,\n  .joint = {", BALL ? 960 : 310, BALL ? 290 : MON ? 130 : 150, BALL ? 660 : 150);
+        fprintf(o, "},\n  .grab_y10 = %d, .head_r10 = %d, .head_top10 = %d, .half_w = 20,\n  .joint = {", BALL ? 960 : JUMP ? 620 : 310, BALL ? 290 : JUMP ? 220 : MON ? 130 : 150, BALL ? 660 : JUMP ? 410 : 150);
         for (int fi = 0; fi < 2; fi++) { fprintf(o, "{"); for (int f = 0; f < FCOUNT; f++) { fprintf(o, "{"); for (int k = 0; k < J_COUNT; k++) fprintf(o, "{%d,%d},", jt[fi][f][k][0], jt[fi][f][k][1]); fprintf(o, "},"); } fprintf(o, "},"); }
         fprintf(o, "},\n  .loff = {");
         for (int r = 0; r < 6; r++) { fprintf(o, "{"); for (int l = 0; l < P_COUNT; l++) fprintf(o, "%d,", loff[r][l]); fprintf(o, "},"); }
         fprintf(o, "},\n  .ljoint = {");
         for (int r = 0; r < 6; r++) { fprintf(o, "{"); for (int j = 0; j < 5; j++) fprintf(o, "{%d,%d},", lj[r][j][0], lj[r][j][1]); fprintf(o, "},"); }
-        fprintf(o, "},\n  .rigid = %d, .acc_r10 = %d, .acc_top10 = %d, .acc_eye10 = 0,\n};\n", BALL, BALL ? 290 : 130, BALL ? 290 : MON ? 150 : 155);
+        fprintf(o, "},\n  .rigid = %d, .acc_r10 = %d, .acc_top10 = %d, .acc_eye10 = 0,\n};\n", ONE, BALL ? 290 : JUMP ? 215 : 130, BALL ? 290 : JUMP ? 215 : MON ? 150 : 155);
         fclose(o);
         fprintf(stderr, "%d words\n", NW);
         if (sheet) {

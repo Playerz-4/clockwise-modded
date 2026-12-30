@@ -43,5 +43,6 @@ static const wchar_t *const MIDDLE[WHO_CUSTOM0][3] = {
 [WHO_SARAH] = { L"I was in the middle of something. Asshole.", L"Oh, you are going to regret interrupting me.", L"Did I say you could do that? I was busy." },
 [WHO_VERITY] = { L"Wait! I was in the middle of helping!", L"I wasn't finished! I knew you would do that!", L"That's okay! I was only busy! For you!" },
 [WHO_AKA] = { L"bro i was busy. gimme something for that", L"rude. i was in the middle of something", L"ur lucky i like u. i was doing stuff" },
+[WHO_JUMPLINE] = { L"i was mid jump", L"that ruined my run", L"hey. i was busy. retry" },
 };
 static const wchar_t *const MIDDLE_ANY[3] = { L"hey, i was in the middle of something!", L"i wasn't done yet!", L"can't you see i'm busy?" };      /* the user's own characters */

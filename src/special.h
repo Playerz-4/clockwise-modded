@@ -8,7 +8,7 @@ static int sp_kind(Pet *p)
     if (p->who == WHO_KAI) return SPK_FLY;
     if (p->who == WHO_TREY) return SPK_LASER;
     if (p->who == WHO_ELENA) return SPK_TABLET;
-    int a = p->who >= WHO_CUSTOM0 ? g_cust[p->who - WHO_CUSTOM0].action : p->who == WHO_CIRCUIT ? UQ_SHOTGUN : p->who == WHO_CCW ? UQ_FAST : p->who == WHO_ROCK ? UQ_REBOOT : p->who == WHO_SETH ? UQ_BOOK : p->who == WHO_WEBSIM ? UQ_SWIRL : p->who == WHO_VERITY ? UQ_MONSTER : 0;
+    int a = p->who >= WHO_CUSTOM0 ? g_cust[p->who - WHO_CUSTOM0].action : p->who == WHO_CIRCUIT || p->who == WHO_JUMPLINE ? UQ_SHOTGUN : p->who == WHO_CCW ? UQ_FAST : p->who == WHO_ROCK ? UQ_REBOOT : p->who == WHO_SETH ? UQ_BOOK : p->who == WHO_WEBSIM ? UQ_SWIRL : p->who == WHO_VERITY ? UQ_MONSTER : 0;
     return a == UQ_SHOTGUN ? SPK_SHOOT : a == UQ_FAST ? SPK_YAMS : a == UQ_REBOOT ? SPK_LAPTOP : a == UQ_PJSK ? SPK_TABLET : a == UQ_BOOK ? SPK_BOOK : a == UQ_SWIRL ? SPK_SWIRL : a == UQ_MONSTER ? SPK_GRAB : SPK_OWN;
 }
 static void sp_stop(void) { g_sp.on = 0; g_sp_at = -1; }
@@ -126,7 +126,7 @@ static void sp_step(void)
     if (kind == SPK_SHOOT || kind == SPK_YAMS || kind == SPK_LAPTOP) {
         if (!start_gang(kind == SPK_SHOOT ? GX_SHOT : kind == SPK_YAMS ? GX_YAMS : GX_LAPTOP, p->who)) { g_sp_at = -1; return; }
         if (kind == SPK_LAPTOP && g_sp.i) g_ga.phase = 1;          /* it did not boot the first time either */
-        else if (!g_sp.i) say(p, kind == SPK_SHOOT ? L"free lunch bro" : kind == SPK_YAMS ? L"YAM TIME!!" : L"booting RockOS...", 45);
+        else if (!g_sp.i) say(p, kind == SPK_SHOOT ? (p->who == WHO_JUMPLINE ? L"you didnt wishlist did you" : L"free lunch bro") : kind == SPK_YAMS ? L"YAM TIME!!" : L"booting RockOS...", 45);
     } else {
         uq_begin(p, kind == SPK_TABLET ? UQ_PJSK : kind == SPK_BOOK ? UQ_BOOK : kind == SPK_GRAB ? UQ_MONSTER : UQ_SWIRL); p->uq_ph = kind == SPK_GRAB ? 0 : 2; p->uq_with = o->who;
         p->facing = o->px < p->px ? -1 : 1;

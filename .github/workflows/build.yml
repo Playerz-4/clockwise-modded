@@ -128,7 +128,7 @@ jobs:
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -DCW_AI -DCW_CURSOR_GRAB -Isrc tests/keyboard_test.c $R -o keys &
           wait
           ./props > props.log || { grep -a "CUT\|could not" props.log; exit 1; }
-          seq 0 11 | xargs -P 4 -I{} sh -c './special "" 1 1 {} > special{}.log' || { grep -ahE '^seed|WRONG|bad|rror' special*.log; exit 1; }
+          seq 0 12 | xargs -P 4 -I{} sh -c './special "" 1 1 {} > special{}.log' || { grep -ahE '^seed|WRONG|bad|rror' special*.log; exit 1; }
           ./rope_small > rope_small.log && ./rope_big > rope_big.log && cmp rope_small.log rope_big.log
           ./tilt 1 > tilt.log || { grep -a FAIL -A6 tilt.log; exit 1; }
           ./chain > chain.log || { grep -a 'times\|links' chain.log; exit 1; }
@@ -386,6 +386,7 @@ jobs:
           **New in this version**
           - Mods: when a mod fails you get a notification with its name and the function that failed. See more opens its log
           - Mods: every mod has a Log button on the Mods page, and Mod logs shows the logs of all of them in one place
+          - New friend: Jumpline. She jumps all the time, off heads and walls too, and asks Trey, Burrito and 99aka69 if they wishlisted. Better say yes
           - Aaden talks more about Miku and his game jumpline, and shouts jumpline instead of leapfrog
 
           **First run**

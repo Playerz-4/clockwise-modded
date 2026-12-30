@@ -74,6 +74,7 @@ enum {
     SET_VERITYM,        /* the monster it turns into */
     SET_AKA99,
     SET_AKA99RED,
+    SET_JUMPLINE,
     SET_PLAYERZ,
     SET_DEW,
     SET_KAI,
