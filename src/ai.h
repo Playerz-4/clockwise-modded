@@ -107,7 +107,7 @@ static void ui_u8str(UiStr *u, const char *s)       /* UTF-8 as a JSON string */
     ui_raw(u, "\"", 1);
 }
 
-enum { HT_CHAT, HT_TEST, HT_UPDATE };
+enum { HT_CHAT, HT_TEST, HT_UPDATE, HT_NET };
 #ifdef CW_AI
 /* ------------------------------------------------------------------ what a front end provides */
 static void plat_http(int tag, const char *url, const char *key, const char *body);   /* body NULL: GET. Answers later, on the pets' thread, with cw_http_done() */
@@ -179,6 +179,7 @@ static struct {
     int down; unsigned down_t;                                                              /* knocked over in the middle of it, since when */
     int help[4], nhelp, hat, doer, team, recent[7], nrec, reps, tstyle, tpos, last_el, lastt; double topx, topy;
     struct { int who; wchar_t t[120]; } talk[8]; int ntalk, talki; unsigned talkt;       /* what the others say to it, one after the other */
+    int net; unsigned net_t;                                                               /* is there any way to the API? 0 not asked, 1 asked, 2 yes, 3 asked because an answer failed */
     char *ask; int asks, open; unsigned tried, prefer_t, asked_t; int prefer;                /* the request without its model; a number for each round; answers still to come; AI_SPARE used (bit), the one that worked last */
     struct { int x, y, w, h; } win_r, canvas;                                            /* the window in front, and the part of it to draw on if the front end knows */
     struct { float x, y; } pt[AI_PTS]; int line[AI_LINES + 1], nline; int pen, pen_line, pen_i, pen_wait, was_x, was_y, at_x, at_y; double pen_v;      /* line[i] .. line[i + 1] are the points of line i */
@@ -250,7 +251,7 @@ static void ai_helpers_go(int but) { for (int i = 0; i < WHO_COUNT; i++) if (i !
 static void ai_let_go(void) { for (int i = 0; i < WHO_COUNT; i++) g_aim[i].on = 0; g_ai.nhelp = 0; }
 static void ai_forget(void) { for (int i = 0; i < g_ai.npast; i++) free(g_ai.past[i]); g_ai.npast = 0; free(g_ai.small); g_ai.small = NULL; free(g_ai.lite); g_ai.lite = NULL; }
 static void ai_end(void) { g_ai.snap = 0; ai_forget(); if (g_sp.on && g_sp.who == g_ai.who && !g_ai.chatter) sp_stop(); if (g_ai.pen) { plat_ai_pen(PEN_UP, g_ai.at_x, g_ai.at_y); g_ai.pen = 0; } g_ai.phase = AP_IDLE; g_ai.down = 0; if (g_ai.who >= 0 && g_ai.who < WHO_COUNT && g_aim[g_ai.who].on == 2) g_pets[g_ai.who].angle = 0; free(g_ai.shot); g_ai.shot = NULL; g_ai.look = g_ai.again = g_ai.same = g_ai.nhit = 0; g_ai.did[0] = 0; g_ai.pa = -1; g_ai.nact = g_ai.at = g_ai.notes = 0; ai_let_go(); }
-static void ai_fail(const char *why) { int quiet = g_ai.chatter || g_ai.notes == 1; ai_end(); if (!quiet) { snprintf(g_ai.note, sizeof g_ai.note, "%s", why); ai_say(ai_pet(), "my brain isn't answering..."); } }
+static void ai_fail(const char *why) { int quiet = g_ai.chatter || g_ai.notes == 1; ai_end(); if (!quiet) { snprintf(g_ai.note, sizeof g_ai.note, "%s", why); ai_say(ai_pet(), strstr(why, "internet") ? "there's no internet... i can't think without it" : "my brain isn't answering..."); } }
 
 /* ------------------------------------------------------------------ asking the model */
 static int ai_sees(void) { int c = plat_ai_caps(); return ((g_ai.sw & AI_NAMES) && (c & AIC_NAMES) ? 1 : 0) | ((g_ai.sw & AI_CONTENT) && (c & AIC_CONTENT) ? 2 : 0) | ((g_ai.sw & AI_ACT) && (c & AIC_ACT) && !g_ai.chatter ? 4 : 0) | ((g_ai.sw & AI_SEE) && (c & AIC_SEE) && !g_ai.chatter ? 8 : 0); }
@@ -292,6 +293,30 @@ static int ai_another(void)                              /* asks the next free m
     if (!g_ai.ask || (strncmp(g_ai.url, "https://www.freeai.com/", 23) && strncmp(g_ai.url, "https://freeai.com/", 19))) return 0;
     for (int i = 0; i < AI_SPARES; i++) if (!(g_ai.tried & 1u << i)) return ai_with(AI_SPARE[i]);
     return 0;
+}
+/* No internet looks just like a model that thinks for long. So when no answer comes, a small question to the same address: whatever it says
+ * to that, there is a way there. A web page cannot ask (the browser may keep the answer from it), but knows by itself when it is offline */
+#define NO_NET "There is no internet, or the API cannot be reached. Check your connection (and the API URL), then ask again."
+static void ai_net(int failed)
+{
+#ifdef CW_NO_UPDATES
+    g_ai.net = 2; (void)failed;
+#else
+    if (g_ai.net) { if (failed) g_ai.net = 3; return; }
+    char url[340]; snprintf(url, sizeof url, "%s", g_ai.url);
+    size_t n = strlen(url); while (n && url[n - 1] == '/') url[--n] = 0;
+    if (n > 17 && !strcmp(url + n - 17, "/chat/completions")) url[n -= 17] = 0;
+    snprintf(url + n, sizeof url - n, "/models");
+    g_ai.net = failed ? 3 : 1; g_ai.net_t = g_tick; plat_http(HT_NET | (g_ai.asks & 0xffff) << 4, url, NULL, NULL);
+#endif
+}
+static void ai_offline(void) { ai_fail(NO_NET); }
+static void ai_net_answer(int round, int status)
+{
+    if (g_ai.phase != AP_WAIT || round != (g_ai.asks & 0xffff) || (g_ai.net != 1 && g_ai.net != 3)) return;
+    if (!status) { ai_offline(); return; }
+    int failed = g_ai.net == 3; g_ai.net = 2;
+    if (failed && !ai_another() && g_ai.open <= 0) ai_fail("The API did not answer. Try again in a moment, or pick another model.");
 }
 static void ai_msg(UiStr *u, const char *role, const char *text) { ui_add(u, "{\"role\":\"%s\",\"content\":", role); ui_u8str(u, text); ui_add(u, "}"); }
 static void ai_send(int tag, const char *body)
@@ -481,7 +506,7 @@ static void ai_ask(void)
     }
     ui_add(&b, "]}"); free(g_ai.shot); g_ai.shot = NULL;
     g_ai.phase = AP_WAIT; g_ai.t0 = g_tick;
-    free(g_ai.ask); g_ai.ask = b.s; g_ai.asks++; g_ai.open = 0; g_ai.tried = 0; free(s.s);
+    free(g_ai.ask); g_ai.ask = b.s; g_ai.asks++; g_ai.open = 0; g_ai.tried = 0; g_ai.net = 0; free(s.s);
     const char *first = g_ai.prefer && g_tick - g_ai.prefer_t < 600 * TPS ? AI_SPARE[g_ai.prefer - 1] : g_ai.model;       /* the chosen one failed a moment ago: start with the one that worked */
     ai_with(first);
 }
@@ -654,6 +679,7 @@ static void ai_answer(int round, int status, const char *text)
     g_ai.open--;
     Pet *p = ai_pet();
     JsV root = js_root(text);
+    if (!status && g_ai.net != 2) { ai_net(1); if (g_ai.net != 2) return; }      /* the internet, or only this model? ai_net_answer goes on */
     if (status != 200) {
         char e[160] = "";
         JsV er = js_get(root, "error"); if (!js_str(js_get(er, "message"), e, sizeof e)) js_str(er, e, sizeof e);
@@ -662,7 +688,11 @@ static void ai_answer(int round, int status, const char *text)
         }
         if (status != 401) { if (ai_another() || g_ai.open > 0) return; }
         char w[200];
-        if (!status) snprintf(w, sizeof w, "Could not reach the API. Check the address and your internet.");
+#ifdef CW_NO_UPDATES
+        if (!status) snprintf(w, sizeof w, NO_NET);
+#else
+        if (!status) snprintf(w, sizeof w, "The API did not answer. Try again in a moment, or pick another model.");
+#endif
         else if (status == 401) snprintf(w, sizeof w, "The API did not accept the key.");
         else snprintf(w, sizeof w, "The API said %d. %.150s", status, e);
         if (status && status != 401 && g_ai.look) snprintf(w, sizeof w, "This model may not be able to see pictures: pick another one, or switch off \"Pets can look at the screen\". (%d %.70s)", status, e);
@@ -1255,8 +1285,10 @@ static void ai_tick(void)
         break;
     case AP_LOOK: if (t > 6 * TPS) { if (!g_ai.shot && g_ai.seen == NULL) g_ai.nel = 0; ai_ask(); } break;                 /* it hangs: go on without */
     case AP_WAIT:
-        if (t > 75 * TPS) ai_fail("The model took too long. Try again or pick a faster one.");
-        else if (!g_ai.chatter && g_ai.open == 1 && g_tick - g_ai.asked_t > 6 * TPS) ai_another();       /* slow: the first answer counts */
+        if (!g_ai.net && t > 3 * TPS) ai_net(0);
+        if ((g_ai.net == 1 || g_ai.net == 3) && g_tick - g_ai.net_t > 9 * TPS) ai_offline();
+        else if (t > 75 * TPS) ai_fail("The model took too long. Try again or pick a faster one.");
+        else if (!g_ai.chatter && g_ai.net == 2 && g_ai.open == 1 && g_tick - g_ai.asked_t > 6 * TPS) ai_another();       /* slow: the first answer counts */
         break;
     case AP_CONFIRM: if (t > 180 * TPS) ai_end(); break;
     case AP_DO: ai_do(); break;
@@ -1266,6 +1298,7 @@ static void cw_http_done(int tag, int status, const char *text)
 {
     if (tag == HT_UPDATE) up_answer(status, text);
     else if ((tag & 15) == HT_CHAT) ai_answer(tag >> 4, status, text);
+    else if ((tag & 15) == HT_NET) ai_net_answer(tag >> 4, status);
     else {
         char m[100]; js_str(js_get(js_root(text), "model"), m, sizeof m);
         if (status == 200) snprintf(g_ai.note, sizeof g_ai.note, "It works! %s answered.", m[0] ? m : "The model");

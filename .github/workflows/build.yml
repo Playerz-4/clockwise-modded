@@ -392,6 +392,7 @@ jobs:
           - New friend: RFM, with a pot for a hat and very good ears. They listen to a song, tell you it sounds horrible and kick the speaker away
           - Fixed: Elite Octagon and other big friends got in the way of their own pen while drawing
           - Android: updates download and install inside the app, with a progress bar. Android asks once and your pets come back by themselves
+          - Pet AI: with no internet they tell you so within seconds instead of thinking for minutes
 
           **First run**
           - Android: allow installing from that source, open the app and press Allow in the red Permissions tab. Coming from 3.5 or older, uninstall that one first, one last time: from now on it updates itself.

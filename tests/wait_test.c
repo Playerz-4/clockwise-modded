@@ -23,6 +23,20 @@ static int job(const char *const *plan, int n, int forever)
     }
     int idle = g_ai.phase == AP_IDLE; ai_request("aistop", ""); return idle ? asks : -1;
 }
+/* no internet: nobody answers at all, everything fails at once, or only the model is slow or down. How many seconds until they stop thinking? */
+static double lost(int how, char *note)
+{
+    ai_request("aisay 0", "hi"); g_net = g_tag = -1; int f = 0;
+    for (; f < 60 * 120 && (g_ai.phase != AP_IDLE || f < 20); f++) {
+        frame();
+        if (g_look) { g_look = 0; ai_seen("W\tYouTube\nR\t0\t0\t900\t600\n"); }
+        if (g_shot) { g_shot = 0; ai_shot(NULL, 0, 0, 0, 0, SW, SH); }
+        if (g_net >= 0 && how) { int t = g_net; g_net = -1; cw_http_done(t, how == 1 ? 0 : 401, ""); }
+        if (g_tag >= 0 && (how == 1 || how == 3)) { int t = g_tag; g_tag = -1; cw_http_done(t, 0, ""); }
+        if (g_tag >= 0 && how == 2 && f > 60 * 20) { int t = g_tag; g_tag = -1; cw_http_done(t, 200, "{\"choices\":[{\"message\":{\"content\":\"{\\\"say\\\":\\\"hi\\\",\\\"done\\\":true}\"}}]}"); }
+    }
+    strcpy(note, g_ai.note); ai_request("aistop", ""); return f / 60.0;
+}
 int main(void)
 {
     int bad = 0; srand(4); work_r = SW; work_b = WORK_B; nwins = 0; core_init(); g_size = SIZE_MEDIUM; bl_init(&g_blood, SW, WORK_B, 1.0f); refresh_plats(); g_cx = 5; g_cy = 5;
@@ -35,5 +49,10 @@ int main(void)
     }
     int n = job(&WAITS[0], 1, 1); printf("never loads: gave up after %d\n", n); bad |= n < 3 || n > 20;
     n = job(&END, 1, 0); printf("just talking: asked %d times\n", n); bad |= n != 1;
+    for (int how = 0; how < 4; how++) {
+        static const char *const W[] = { "nothing comes back", "no internet", "a slow model", "the model is down" }; char note[400]; double s = lost(how, note); int net = strstr(note, "no internet") != NULL;
+        int ok = how == 0 ? net && s < 15 : how == 1 ? net && s < 3 : how == 2 ? !note[0] && s > 19 : !net && note[0] && s < 5;
+        printf("%s: %.1f s, \"%s\"%s\n", W[how], s, note, ok ? "" : "  <- wrong"); bad |= !ok;
+    }
     return bad;
 }

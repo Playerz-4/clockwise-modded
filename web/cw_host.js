@@ -302,6 +302,7 @@ Module.cw = (function () {
       var n = M.lengthBytesUTF8(text) + 1, p = M._malloc(n);
       M.stringToUTF8(text, p, n); M._cw_http_answer(tag, status, p); M._free(p);
     }
+    if (navigator.onLine === false) { setTimeout(function () { answer(0, ''); }, 0); return; }
     var headers = [['Accept', 'application/json']];
     if (key) headers.push(['Authorization', 'Bearer ' + key]);
     var stop = new AbortController(), timer = setTimeout(function () { stop.abort(); }, 70000), call;
