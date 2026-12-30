@@ -114,8 +114,79 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#0078d7;colo
 </div>
 
 <script>
+/* EdgeHTML 15 (Windows 10 Mobile 1709) lacks Shadow DOM v1, iframe srcdoc, Node.isConnected,
+   the ImageData(data,w,h) constructor, createImageBitmap and AbortController. Provide small
+   fallbacks so the shared web engine (web/cw_host.js) starts and its buttons work. */
+(function () {
+  if (window.Element && !Element.prototype.attachShadow) {
+    Element.prototype.attachShadow = function () {
+      var host = this;
+      var root = document.createElement('div');
+      root.setAttribute('data-shadow-root', '');
+      host.appendChild(root);
+      root.elementFromPoint = function (x, y) {
+        if (!document.elementFromPoint) return null;
+        var el = document.elementFromPoint(x, y);
+        return (el && (el === root || root.contains(el))) ? el : null;
+      };
+      return root;
+    };
+  }
+  if (window.Node && !('isConnected' in Node.prototype)) {
+    Object.defineProperty(Node.prototype, 'isConnected', {
+      get: function () { return document.documentElement.contains(this); }
+    });
+  }
+  try { new ImageData(new Uint8ClampedArray(4), 1, 1); }
+  catch (e) {
+    var NativeImageData = window.ImageData;
+    window.ImageData = function (data, w, h) {
+      var c = document.createElement('canvas'); c.width = 1; c.height = 1;
+      var img = c.getContext('2d').createImageData(w, h);
+      img.data.set(data);
+      return img;
+    };
+    if (NativeImageData) window.ImageData.prototype = NativeImageData.prototype;
+  }
+  if (!window.createImageBitmap) {
+    window.createImageBitmap = function (blob) {
+      return new Promise(function (resolve, reject) {
+        var url = URL.createObjectURL(blob), img = new Image();
+        img.onload = function () { URL.revokeObjectURL(url); resolve(img); };
+        img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('image')); };
+        img.src = url;
+      });
+    };
+  }
+  if (!window.AbortController) {
+    window.AbortController = function () {
+      this.signal = {};
+      this.abort = function () {};
+    };
+  }
+  if (window.HTMLIFrameElement && !('srcdoc' in HTMLIFrameElement.prototype)) {
+    Object.defineProperty(HTMLIFrameElement.prototype, 'srcdoc', {
+      get: function () { return this._cwSrcdoc || ''; },
+      set: function (v) {
+        this._cwSrcdoc = String(v);
+        this.src = URL.createObjectURL(new Blob([this._cwSrcdoc], { type: 'text/html' }));
+      }
+    });
+  }
+})();
 function openSettings() { if (window.cwOpenMenu) window.cwOpenMenu(); }
-function closeMenus() { if (window.cwCloseMenu) window.cwCloseMenu(); window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); }
+function closeMenus() {
+  if (window.cwCloseMenu) window.cwCloseMenu();
+  try { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); }
+  catch (err) {
+    try {
+      var ev = document.createEvent('Event');
+      ev.initEvent('keydown', true, true);
+      ev.key = 'Escape';
+      window.dispatchEvent(ev);
+    } catch (err2) {}
+  }
+}
 (function () {
   var boot = document.getElementById('boot');
   var started = Date.now(), failed = false;

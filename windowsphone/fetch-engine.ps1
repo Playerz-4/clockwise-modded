@@ -1,6 +1,6 @@
-# Fetches the prebuilt Clockwise 3.3 web engine (clockwise.js + clockwise.wasm) from the
+# Fetches the prebuilt Clockwise 3.4 web engine (clockwise.js + clockwise.wasm) from the
 # upstream release into windowsphone\www\engine\.  The engine files are not kept in git.
-param([string]$Version = "v3.3", [string]$Repo = "gigachadtrey/clockwise-modded")
+param([string]$Version = "v3.4", [string]$Repo = "gigachadtrey/clockwise-modded")
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 New-Item -ItemType Directory -Force -Path "www\engine" | Out-Null

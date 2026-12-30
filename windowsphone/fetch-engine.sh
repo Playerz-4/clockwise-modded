@@ -1,9 +1,9 @@
 #!/bin/sh
-# Fetches the prebuilt Clockwise 3.3 web engine (clockwise.js + clockwise.wasm) from the
+# Fetches the prebuilt Clockwise 3.4 web engine (clockwise.js + clockwise.wasm) from the
 # upstream release into windowsphone/www/engine/.  The engine files are not kept in git.
 set -e
 cd "$(dirname "$0")"
-VERSION="${VERSION:-v3.3}"
+VERSION="${VERSION:-v3.4}"
 REPO="${REPO:-gigachadtrey/clockwise-modded}"
 mkdir -p www/engine
 tmp=$(mktemp -d)
