@@ -21,8 +21,14 @@ $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.e
 $install = $null
 $msbuild = $null
 if (Test-Path $vswhere) {
-    $install = & $vswhere -latest -products * -requires Microsoft.Component.MSBuild -property installationPath | Select-Object -First 1
-    $msbuild = & $vswhere -latest -products * -requires Microsoft.Component.MSBuild -find "MSBuild\**\Bin\MSBuild.exe" | Select-Object -First 1
+    $install = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Workload.Universal -property installationPath | Select-Object -First 1
+    if ($install) {
+        $msbuild = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Workload.Universal -find "MSBuild\**\Bin\MSBuild.exe" | Select-Object -First 1
+    }
+    if (-not $install) {
+        $install = & $vswhere -latest -products * -requires Microsoft.Component.MSBuild -property installationPath | Select-Object -First 1
+        $msbuild = & $vswhere -latest -products * -requires Microsoft.Component.MSBuild -find "MSBuild\**\Bin\MSBuild.exe" | Select-Object -First 1
+    }
 }
 if (-not $msbuild) {
     $cmd = Get-Command msbuild.exe -ErrorAction SilentlyContinue
