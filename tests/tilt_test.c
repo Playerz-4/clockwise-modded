@@ -24,7 +24,9 @@ static void run(double sec, double ax, double ay, double shake)
 }
 static int count(int st) { int n = 0; for (int i = 0; i < WHO_COUNT; i++) n += g_pets[i].alive && (st < 0 || (st == 99 ? on_ground(&g_pets[i]) : (int)g_pets[i].st == st)); return n; }
 static int up(void) { return count(-1) - count(ST_RAGDOLL); }       /* (some begin a pyramid as soon as they stand) */
-static int out(void) { int n = 0; for (int i = 0; i < WHO_COUNT; i++) { Pet *p = &g_pets[i]; if (p->alive && (!(p->px > -80 && p->px < g_ww + 80) || !(p->py > -120 && p->py < g_wh + 90))) { printf("   %d out at %.0f,%.0f in %dx%d\n", i, p->px, p->py, g_ww, g_wh); n++; } } return n; }
+static int out1(void) { int n = 0; for (int i = 0; i < WHO_COUNT; i++) { Pet *p = &g_pets[i]; if (p->alive && (!(p->px > -80 && p->px < g_ww + 80) || !(p->py > -120 && p->py < g_wh + 90))) { printf("   %d out at %.0f,%.0f in %dx%d\n", i, p->px, p->py, g_ww, g_wh); n++; } } return n; }
+/* somebody whirled round in a stunt may swing over the edge for a moment: once it is over they have to be back */
+static int out(void) { for (int k = 0; k < 12 && count(ST_BRIDGE) && out1(); k++) run(0.5, g_ax, g_ay, 0); return out1(); }
 static void why(void) { for (int i = 0; i < 6; i++) { Pet *p = &g_pets[i]; printf("   %d st=%s limbs=%d pt=%.1f rest=%.2f speed=%.0f at %.0f,%.0f uq=%d g=%.2f,%.2f limp=%d thrown=%d\n", i, st_names[p->st], p->limbs, p->pt, p->rest_t, limb_speed(p), p->px, p->py, p->uq, g_tl.wx, g_tl.wy, g_tl.limp, p->was_thrown); } }
 static int up3(void) { for (int k = 0; k < 6 && up() < 3; k++) run(2, g_ax, g_ay, 0); return up() >= 3; }        /* (they knock each other over as well) */
 static void check(const char *what, int ok) { printf("%s  %-62s side %d, %d limp, %d on their feet\n", ok ? "ok  " : "FAIL", what, g_side, count(ST_RAGDOLL), count(99)); g_bad += !ok; if (!ok) why(); }
