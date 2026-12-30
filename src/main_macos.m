@@ -1305,6 +1305,7 @@ static void status_init(CWApp *app)
 int main(int argc, char **argv)
 {
     @autoreleasepool {
+        if (argc > 1 && mac_helper(argv[1], argc > 2 ? argv[2] : NULL)) return 0;
         g_debug = getenv("CLOCKWISE_DEBUG") != NULL;
         double size_arg = 0;
         for (int i = 1; i < argc; i++) {

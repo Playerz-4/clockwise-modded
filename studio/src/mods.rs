@@ -227,7 +227,7 @@ pub fn permissions(app: &mut App, ui: &mut Ui) {
     boxed(ui, |ui| {
         for t in [
             "1.  Press Open settings and switch Clockwise on in the list.",
-            "2.  After Screen Recording, quit Clockwise and open it again: macOS only tells it then.",
+            "2.  Come back here: it says Allowed after a few seconds. If macOS offers to quit and open Clockwise again, you can press Later.",
             "3.  It is on but still not allowed here? Take Clockwise out of the list with the minus button and press Open settings again.",
             "4.  Clockwise is not in the list? Press the plus button there and pick it in Applications.",
         ] {

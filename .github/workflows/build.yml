@@ -382,6 +382,7 @@ jobs:
           - Android: friends type on your on-screen keyboard now, jumping from key to key
           - Android 13 and newer: friends can also type where there is no text box, like in Termux, and press Enter to run it
           - Android: Accessibility no longer turns into "This service is malfunctioning" on older phones or after sending everyone home. If Android stopped it, Permissions says how to start it again
+          - Mac: permissions count right after you switch them on, without starting Clockwise again
           - Mac: Restart now after an update opens Clockwise again. Before, it sometimes only closed
 
           **First run**

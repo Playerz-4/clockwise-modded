@@ -297,7 +297,7 @@ function pageMac() {
       row('rec', 'Screen Recording', 'Called Screen and System Audio Recording on newer Macs. For the names of your windows and for "Pets can look at the screen" in Pet AI. Nothing is recorded or saved.', m.rec),
       row('note', 'Notifications', 'To hear about new versions.', m.note === 1, m.note === 2 ? 'Open settings' : 'Allow')),
     el('div', { className: 'card' }, el('b', {}, 'How'), el('ol', { className: 'dim', style: 'margin:8px 0 0;padding-left:22px;line-height:1.7' },
-      ['Press Open settings and switch Clockwise on in the list.', 'After Screen Recording, quit Clockwise and open it again: macOS only tells it then.', 'It is on but still not allowed here? Take Clockwise out of the list with the minus button and press Open settings again.', 'Clockwise is not in the list? Press the plus button there and pick it in Applications.'].map(t => el('li', {}, t))))];
+      ['Press Open settings and switch Clockwise on in the list.', 'Come back here: it says Allowed after a few seconds. If macOS offers to quit and open Clockwise again, you can press Later.', 'It is on but still not allowed here? Take Clockwise out of the list with the minus button and press Open settings again.', 'Clockwise is not in the list? Press the plus button there and pick it in Applications.'].map(t => el('li', {}, t))))];
 }
 function pagePerms() {
   if (S && S.mac && !window.cwAndroid) return pageMac();

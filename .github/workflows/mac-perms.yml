@@ -1,0 +1,18 @@
+name: Permissions without a restart (Mac)
+on:
+  workflow_dispatch:
+  push:
+    paths: [src/ai_mac.h, tests/mac_perms.sh, .github/workflows/mac-perms.yml]
+jobs:
+  test:
+    runs-on: macos-15-intel
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: CLOCKWISE_ARCH=$(uname -m) VERSION=3.4 sh build-macos.sh
+      - run: bash tests/mac_perms.sh "$PWD/Clockwise.app"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-shots-mac-perms
+          path: perms-*.png

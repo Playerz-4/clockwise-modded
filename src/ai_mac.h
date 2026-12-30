@@ -46,7 +46,69 @@ static void mac_note_look(void)
         dispatch_async(dispatch_get_main_queue(), ^{ g_mac_note = v; });
     }];
 }
-static int mac_records(void) { if (@available(macOS 11.0, *)) return CGPreflightScreenCaptureAccess(); return 1; }
+/* Accessibility counts at once. Screen recording a program is only told about when it starts, so a second copy of us that runs for a moment
+ * (mac_helper, before anything else in main) asks again, and also reads the window names and takes the pictures until the next real start. */
+static int g_rec_late;                    /* allowed since we started: only a helper may do it */
+static CFTimeInterval g_rec_asked = -1e9;
+static int mac_records_self(void) { if (@available(macOS 11.0, *)) return CGPreflightScreenCaptureAccess(); return 1; }
+static uint32_t *mac_grab(CGDirectDisplayID d, int *W, int *H)
+{
+    CGImageRef (*shoot)(CGDirectDisplayID) = (CGImageRef (*)(CGDirectDisplayID))dlsym(RTLD_DEFAULT, "CGDisplayCreateImage"), im = NULL;
+    if (shoot) im = shoot(d);
+    CGRect r = CGDisplayBounds(d); int w = *W = (int)r.size.width, h = *H = (int)r.size.height;
+    uint32_t *px = im && w > 0 && h > 0 ? calloc((size_t)w * h, 4) : NULL;
+    if (px) {
+        CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
+        CGContextRef c = CGBitmapContextCreate(px, (size_t)w, (size_t)h, 8, (size_t)w * 4, cs, (CGBitmapInfo)kCGImageAlphaNoneSkipFirst | kCGBitmapByteOrder32Little);
+        if (c) { CGContextSetInterpolationQuality(c, kCGInterpolationHigh); CGContextDrawImage(c, CGRectMake(0, 0, w, h), im); CGContextRelease(c); }
+        else { free(px); px = NULL; }
+        CGColorSpaceRelease(cs);
+    }
+    if (im) CGImageRelease(im);
+    return px;
+}
+/* in the helper: writes the answer to its output and is done */
+static int mac_helper(const char *what, const char *arg)
+{
+    if (!strcmp(what, "--mac-records")) printf("%d\n", mac_records_self());
+    else if (!strcmp(what, "--mac-names")) {
+        NSArray *list = CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID));
+        NSMutableDictionary *o = [NSMutableDictionary new];
+        for (NSDictionary *w in list) if ([w[(id)kCGWindowName] length]) o[[w[(id)kCGWindowNumber] stringValue]] = w[(id)kCGWindowName];
+        NSData *d = [NSJSONSerialization dataWithJSONObject:o options:0 error:NULL]; fwrite(d.bytes, 1, d.length, stdout);
+    } else if (!strcmp(what, "--mac-shot")) {
+        int s[2]; uint32_t *px = mac_records_self() ? mac_grab((CGDirectDisplayID)strtoul(arg ? arg : "0", NULL, 10), &s[0], &s[1]) : NULL;
+        if (px) { fwrite(s, sizeof s, 1, stdout); fwrite(px, 4, (size_t)s[0] * s[1], stdout); }
+    } else return 0;
+    fflush(stdout); return 1;
+}
+static void mac_ask_helper(NSArray *args, void (^done)(NSData *))      /* done: on the main thread, nil if it did not work */
+{
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSTask *t = [NSTask new]; NSPipe *p = [NSPipe new]; NSData *d = nil;
+        t.executableURL = NSBundle.mainBundle.executableURL; t.arguments = args; t.standardOutput = p; t.standardError = NSFileHandle.fileHandleWithNullDevice; t.standardInput = NSFileHandle.fileHandleWithNullDevice;
+        if ([t launchAndReturnError:NULL]) {
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 8 * NSEC_PER_SEC), dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{ if (t.running) [t terminate]; });
+            d = [p.fileHandleForReading readDataToEndOfFile]; [t waitUntilExit]; if (t.terminationStatus) d = nil;
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{ done(d); });
+    });
+}
+static void mac_rec_look(void (^then)(void))
+{
+    static int busy;
+    if (mac_records_self()) { g_rec_late = 0; if (then) then(); return; }
+    if (busy && !then) return;
+    busy++;
+    mac_ask_helper(@[ @"--mac-records" ], ^(NSData *d) { busy--; if (d.length) g_rec_late = *(const char *)d.bytes == '1'; if (then) then(); });
+}
+static int mac_records(void)               /* for the pages, which ask all the time: often right after the user was sent to the switch, now and then otherwise */
+{
+    static CFTimeInterval last = -1e9; CFTimeInterval now = CACurrentMediaTime();
+    if (mac_records_self()) return 1;
+    if (now - last > (g_rec_late ? 30 : now - g_rec_asked < 600 ? 2 : 10)) { last = now; mac_rec_look(nil); }
+    return g_rec_late;
+}
 static void mac_perms(UiStr *u) { mac_note_look(); ui_add(u, "\"mac\":{\"ax\":%d,\"rec\":%d,\"note\":%d},", AXIsProcessTrusted() ? 1 : 0, mac_records(), g_mac_note); }
 static void mac_perm(const char *what)     /* macOS puts us in its list when we ask; then its page is opened, the switch is the user's */
 {
@@ -54,6 +116,7 @@ static void mac_perm(const char *what)     /* macOS puts us in its list when we 
         AXIsProcessTrustedWithOptions((__bridge CFDictionaryRef)@{ (__bridge id)kAXTrustedCheckOptionPrompt : @NO });
         plat_open_url("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility");
     } else if (!strncmp(what, "rec", 3)) {
+        g_rec_asked = CACurrentMediaTime();
         if (@available(macOS 11.0, *)) CGRequestScreenCaptureAccess();
         plat_open_url("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture");
     } else if (!strncmp(what, "note", 4) && NSBundle.mainBundle.bundleIdentifier) {
@@ -164,7 +227,7 @@ static void mac_walk(AXUIElementRef e, NSMutableString *o, MacLook *l, int depth
     for (id k in v[8]) if (CFGetTypeID((__bridge CFTypeRef)k) == AXUIElementGetTypeID()) mac_walk((__bridge AXUIElementRef)k, o, l, depth + 1);
 }
 static pid_t g_wins[AI_WINS]; static NSString *g_wint[AI_WINS]; static int g_nwins;       /* the W and M lines: the program, and the title if it is known */
-static void plat_ai_look(int content)
+static void mac_look(int content, NSDictionary *names)
 {
     NSMutableString *o = [NSMutableString new]; pid_t egui = g_egui.running ? g_egui.processIdentifier : -1; g_target = 0; g_nwins = 0;
     NSArray *list = CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID));
@@ -172,7 +235,7 @@ static void plat_ai_look(int content)
     for (NSDictionary *w in list) {                                    /* front to back */
         pid_t pid = [w[(id)kCGWindowOwnerPID] intValue];
         if ([w[(id)kCGWindowLayer] intValue] || pid == getpid() || pid == egui) continue;
-        NSString *own = w[(id)kCGWindowOwnerName], *t = w[(id)kCGWindowName];          /* (the title is only there with the screen recording permission) */
+        NSString *own = w[(id)kCGWindowOwnerName], *t = [w[(id)kCGWindowName] length] ? w[(id)kCGWindowName] : names[[w[(id)kCGWindowNumber] stringValue]];          /* (the title is only there with the screen recording permission) */
         if (!g_target) g_target = pid;
         NSString *line = t.length ? [NSString stringWithFormat:@"%@ - %@", t, own] : own;
         if (!line.length || [seen containsObject:line] || g_nwins >= AI_WINS) continue;
@@ -204,32 +267,39 @@ static void plat_ai_look(int content)
     });
 }
 
+static void plat_ai_look(int content)
+{
+    if (!g_rec_late || mac_records_self()) { mac_look(content, nil); return; }
+    mac_ask_helper(@[ @"--mac-names" ], ^(NSData *d) {
+        id names = d.length ? [NSJSONSerialization JSONObjectWithData:d options:0 error:NULL] : nil;
+        if (g_ai.phase == AP_LOOK) mac_look(content, [names isKindOfClass:NSDictionary.class] ? names : nil);
+    });
+}
+
 /* the system asks the user once whether we may; without that a picture would only show the wallpaper */
 static void plat_ai_shot(void)
 {
-    Pet *p = ai_pet(); CGImageRef im = NULL; CGRect r = CGRectZero;
-    if (@available(macOS 11.0, *)) if (!CGPreflightScreenCaptureAccess()) {
-        CGRequestScreenCaptureAccess();
-        ai_shot(NULL, 0, 0, 0, 0, 0, 0);
-        snprintf(g_ai.note, sizeof g_ai.note, "To look at the screen: System Settings, Privacy and Security, Screen Recording, switch Clockwise on, then start it again.");
+    Pet *p = ai_pet(); CGDirectDisplayID d = CGMainDisplayID(); uint32_t n = 0;
+    if (p) CGGetDisplaysWithPoint(CGPointMake((p->mon_l + p->mon_r) / 2.0, (p->mon_t + p->mon_b) / 2.0), 1, &d, &n);
+    CGRect r = CGDisplayBounds(d);
+    if (mac_records_self()) {
+        int w, h; uint32_t *px = mac_grab(d, &w, &h);
+        ai_shot(px, w, h, (int)r.origin.x, (int)r.origin.y, w, h); free(px);
         return;
     }
-    CGImageRef (*shoot)(CGDirectDisplayID) = (CGImageRef (*)(CGDirectDisplayID))dlsym(RTLD_DEFAULT, "CGDisplayCreateImage");
-    CGDirectDisplayID d = CGMainDisplayID(); uint32_t n = 0;
-    if (p) CGGetDisplaysWithPoint(CGPointMake((p->mon_l + p->mon_r) / 2.0, (p->mon_t + p->mon_b) / 2.0), 1, &d, &n);
-    if (shoot) im = shoot(d);
-    r = CGDisplayBounds(d);
-    int w = (int)r.size.width, h = (int)r.size.height; uint32_t *px = im && w > 0 && h > 0 ? calloc((size_t)w * h, 4) : NULL;
-    if (px) {
-        CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
-        CGContextRef c = CGBitmapContextCreate(px, (size_t)w, (size_t)h, 8, (size_t)w * 4, cs, (CGBitmapInfo)kCGImageAlphaNoneSkipFirst | kCGBitmapByteOrder32Little);
-        if (c) { CGContextSetInterpolationQuality(c, kCGInterpolationHigh); CGContextDrawImage(c, CGRectMake(0, 0, w, h), im); CGContextRelease(c); }
-        else { free(px); px = NULL; }
-        CGColorSpaceRelease(cs);
-    }
-    if (im) CGImageRelease(im);
-    ai_shot(px, w, h, (int)r.origin.x, (int)r.origin.y, w, h);
-    free(px);
+    mac_ask_helper(@[ @"--mac-shot", [NSString stringWithFormat:@"%u", d] ], ^(NSData *got) {
+        int s[2] = { 0, 0 }; if (got.length > sizeof s) memcpy(s, got.bytes, sizeof s);
+        if (s[0] > 0 && s[1] > 0 && got.length == sizeof s + (size_t)s[0] * s[1] * 4) {
+            g_rec_late = 1;
+            uint32_t *px = malloc(got.length - sizeof s); memcpy(px, (const char *)got.bytes + sizeof s, got.length - sizeof s);
+            ai_shot(px, s[0], s[1], (int)r.origin.x, (int)r.origin.y, s[0], s[1]); free(px);
+            return;
+        }
+        g_rec_late = 0; g_rec_asked = CACurrentMediaTime();
+        if (@available(macOS 11.0, *)) CGRequestScreenCaptureAccess();
+        ai_shot(NULL, 0, 0, 0, 0, 0, 0);
+        snprintf(g_ai.note, sizeof g_ai.note, "To look at the screen: System Settings, Privacy and Security, Screen Recording, switch Clockwise on.");
+    });
 }
 
 /* ------------------------------------------------------------------ doing */
