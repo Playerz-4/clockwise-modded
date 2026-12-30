@@ -226,7 +226,7 @@ static int try_pounce_at(Pet *p, Pet *o, int kind)
     p->hop_soft = 1; p->self_hop = 1;
     set_state(p, ST_CROUCH, 8);
     p->pounce = kind; p->pounce_who = o->who;
-    static const wchar_t *yell[3][3] = { { L"INCOMING!", L"tackle!!", L"heads up!" }, { L"leapfrog!", L"over you!", L"stay still!" }, { L"HUG ATTACK", L"catch me!", L"hiii!!" } };
+    const wchar_t *yell[3][3] = { { L"INCOMING!", L"tackle!!", L"heads up!" }, { p->who == WHO_AADEN ? L"jumpline!" : L"leapfrog!", L"over you!", L"stay still!" }, { L"HUG ATTACK", L"catch me!", L"hiii!!" } };
     say(p, yell[kind - 1][rnd(0, 2)], 40);
     return 1;
 }
@@ -263,7 +263,7 @@ static int ev_start(Pet *near_pet, int kind)
         int c[WHO_COUNT], n = 0;
         for (int i = 0; i < WHO_COUNT; i++) {
             Pet *p = &g_pets[i];
-            if (p->alive && !p->dead && !p->rb_on && !p->rope && !p->pressed && on_ground(p) && p->st != ST_PET && p->plat == q->plat && p->plat_bot == q->plat_bot && p->work_l == q->work_l) c[n++] = i;
+            if (p->alive && !on_task(p) && !p->dead && !p->rb_on && !p->rope && !p->pressed && on_ground(p) && p->st != ST_PET && p->plat == q->plat && p->plat_bot == q->plat_bot && p->work_l == q->work_l) c[n++] = i;
         }
         if (n > nb) { nb = n; memcpy(best, c, sizeof(int) * n); }
         if (near_pet) break;
@@ -292,9 +292,10 @@ static int ev_start(Pet *near_pet, int kind)
         p->act_x = kind == EV_RACE ? x0 + i * half_w(f) * 0.35 : x0 + i * gap;
     }
     if (kind == EV_CONGA && cdir > 0) for (int i = 0; i < nb / 2; i++) { int t = g_ev.m[i]; g_ev.m[i] = g_ev.m[nb - 1 - i]; g_ev.m[nb - 1 - i] = t; }   /* m[0] = the one in front */
-    say(&g_pets[best[rnd(0, nb - 1)]], kind == EV_CHAT ? ANY_OF(EV_OPEN) : kind == EV_DANCE ? L"dance party!!" : kind == EV_CONGA ? L"conga line!!" :
+    int teller = best[rnd(0, nb - 1)];
+    say(&g_pets[teller], kind == EV_CHAT ? ANY_OF(EV_OPEN) : kind == EV_DANCE ? L"dance party!!" : kind == EV_CONGA ? L"conga line!!" :
         kind == EV_RACE ? L"race you all!" : kind == EV_HUG ? L"GROUP HUG" : kind == EV_NAP ? L"nap time..." :
-        kind == EV_LEAPFROG ? L"leapfrog!!" : kind == EV_PYRAMID ? L"pyramid!!" : L"do the wave!", 60);
+        kind == EV_LEAPFROG ? teller == WHO_AADEN ? L"jumpline!!" : L"leapfrog!!" : kind == EV_PYRAMID ? L"pyramid!!" : L"do the wave!", 60);
     return 1;
 }
 /* once per behaviour tick */

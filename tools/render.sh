@@ -7,16 +7,18 @@ set -e
 cd "$(dirname "$0")/.."
 [ $# -gt 0 ] || { sed -n '2,5s/^# *//p' "$0"; exit 1; }
 [ -z "$TRY" ] || [ -n "$SHEETS" ] || { echo "TRY needs SHEETS=<folder>"; exit 1; }
+MORE="verity veritym aka99 aka99red jumpline"         # these come out of tools/more_render.m
 T=$(mktemp -d); trap 'rm -rf "${T:?}"' EXIT
-[ "$1" = all ] && set -- $(ls tools/*_render.m | sed 's,.*/,,; s/_render.m//' | grep -v '^evil$')
+[ "$1" = all ] && set -- $(ls tools/*_render.m | sed 's,.*/,,; s/_render.m//' | grep -v '^evil$\|^more$') $MORE
 
 draw() {
-    src=tools/$1_render.m; [ -f "$src" ] || { echo "there is no $src"; return 1; }
+    src=tools/$1_render.m; look=; n=0; for m in $MORE; do [ "$1" = "$m" ] && { src=tools/more_render.m; look=-DLOOK=$n; }; n=$((n + 1)); done
+    [ -f "$src" ] || { echo "there is no $src"; return 1; }
     if [ "$(uname)" = Darwin ]; then
-        clang -O2 -fobjc-arc -framework Cocoa "$src" -o "$T/$1"
+        clang -O2 $look -fobjc-arc -framework Cocoa "$src" -o "$T/$1"
     else    # the three lines of Objective-C in them (saving the picture) become plain C
         sed -e 's/@autoreleasepool//; s/^#import/#include/; /NSBitmapImageRep \*rep/d; s/\[\[rep representationUsingType.*/cg_write_png(out, argv[2]);/' "$src" > "$T/$1.c"
-        gcc -O2 -w -std=gnu11 -Itools/draw -Itools $(pkg-config --cflags cairo) "$T/$1.c" -o "$T/$1" $(pkg-config --libs cairo) -lm
+        gcc -O2 -w $look -std=gnu11 -Itools/draw -Itools $(pkg-config --cflags cairo) "$T/$1.c" -o "$T/$1" $(pkg-config --libs cairo) -lm
     fi
     out=src/$1_data.h; [ -z "$TRY" ] || out=$SHEETS/$1_data.h
     if [ "$1" = evil ]; then "$T/$1" "$out"; else "$T/$1" "$T/$1.h" ${SHEETS:+"$SHEETS/$1.png"} && mv "$T/$1.h" "$out"; fi && echo "drew $1"

@@ -91,7 +91,7 @@ static int ws_standers(Window w, int bot, int *out)
 static int start_shake(Pet *near_pet)
 {
     int c[WHO_COUNT], n = 0;
-    for (int i = 0; i < WHO_COUNT; i++) { Pet *p = &g_pets[i]; if (p->alive && !p->dead && p->plat && on_ground(p) && p->st != ST_SIT && !p->rope) c[n++] = i; }
+    for (int i = 0; i < WHO_COUNT; i++) { Pet *p = &g_pets[i]; if (p->alive && !on_task(p) && !p->dead && p->plat && on_ground(p) && p->st != ST_SIT && !p->rope) c[n++] = i; }
     if (near_pet && near_pet->plat && on_ground(near_pet)) { act_begin(near_pet, ACT_STOMP, 400); say(near_pet, ANY_OF(STOMP_L), 55); return 1; }
     if (!n) return 0;
     Pet *p = &g_pets[c[rand() % n]]; act_begin(p, ACT_STOMP, 400); say(p, ANY_OF(STOMP_L), 55);
@@ -179,7 +179,7 @@ static int start_bridge(void)
 {
     if (g_br.on) return 0;
     int c[WHO_COUNT], n = 0;
-    for (int i = 0; i < WHO_COUNT; i++) { Pet *p = &g_pets[i]; if (p->alive && !p->dead && !p->rope && !p->pressed && !p->rb_on && on_ground(p) && p->st != ST_PET) c[n++] = i; }
+    for (int i = 0; i < WHO_COUNT; i++) { Pet *p = &g_pets[i]; if (p->alive && !on_task(p) && !p->dead && !p->rope && !p->pressed && !p->rb_on && on_ground(p) && p->st != ST_PET) c[n++] = i; }
     if (n < 3) return 0;
     Pet *f = &g_pets[c[0]];
     double len = stand_height(f);
@@ -289,6 +289,8 @@ static void wp_tick(void)
     stunt_tick();
     tricks_tick();
     tower_tick();
+    monster_tick();
+    jumpline_tick();
     stretch_tick();
     uq_tick();
     if (g_pull.left > 0 && g_tick % 2 == 0) {

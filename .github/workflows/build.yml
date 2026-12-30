@@ -115,16 +115,30 @@ jobs:
           cc -O2 -w -Isrc tests/props_test.c $R -o props &
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -Isrc tests/special_test.c $R -o special &
           cc -O2 -w -Isrc tests/tilt_test.c $R -o tilt &
+          cc -O2 -w -Isrc tests/chain_test.c $R -o chain &
+          cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -Isrc tests/looks_test.c $R -o looks &
           cc -O2 -w -DCW_CURSOR_GRAB -Isrc tests/rope_test.c $R -o rope_small &
           cc -O2 -w -DCW_CURSOR_GRAB -DCW_BIG_CANVAS -Isrc tests/rope_test.c $R -o rope_big &
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -DCW_AI -DCW_MODS -DCW_CURSOR_GRAB -Isrc tests/mods_test.c src/lua_all.c $R -o mtest &
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -Isrc tests/clockchar_test.c $R -o cchar &
+          cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -DCW_AI -DCW_CURSOR_GRAB -Isrc tests/wait_test.c $R -o waits &
+          cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -DCW_AI -DCW_CURSOR_GRAB -Isrc tests/task_test.c $R -o tasks &
+          cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -DCW_AI -DCW_CURSOR_GRAB -Isrc tests/tasks2_test.c $R -o tasks2 &
+          cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -DCW_AI -DCW_CURSOR_GRAB -Isrc tests/notes_test.c $R -o notes &
+          cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -DCW_AI -DCW_CURSOR_GRAB -Isrc tests/keyboard_test.c $R -o keys &
           wait
           ./props > props.log || { grep -a "CUT\|could not" props.log; exit 1; }
-          seq 0 10 | xargs -P 4 -I{} sh -c './special "" 1 1 {} > special{}.log' || { grep -ahE '^seed|WRONG|bad|rror' special*.log; exit 1; }
+          seq 0 12 | xargs -P 4 -I{} sh -c './special "" 1 1 {} > special{}.log' || { grep -ahE '^seed|WRONG|bad|rror' special*.log; exit 1; }
           ./rope_small > rope_small.log && ./rope_big > rope_big.log && cmp rope_small.log rope_big.log
           ./tilt 1 > tilt.log || { grep -a FAIL -A6 tilt.log; exit 1; }
+          ./chain > chain.log || { grep -a 'times\|links' chain.log; exit 1; }
+          seq 1 4 | ASAN_OPTIONS=detect_leaks=0 xargs -P 4 -I{} sh -c './looks {} 1 > looks{}.log' || { grep -ah 'seed\|held\|rror' looks*.log; exit 1; }
           ./cchar 30
+          ASAN_OPTIONS=detect_leaks=0 ./waits > waits.log || { grep -a 'asked\|gave' waits.log; exit 1; }
+          export ASAN_OPTIONS=detect_leaks=0; ./tasks 1 > tasks.log & T=$!; ./keys 1 > keys.log || { grep -a '^job\|texts,' keys.log; exit 1; }
+          wait $T || { grep -a '^job\|jobs:' tasks.log; exit 1; }
+          ./notes > notes.log & T=$!; seq 1 3 | xargs -P 3 -I{} sh -c './tasks2 {} > tasks2{}.log' || { grep -ah 'FAIL\|said\|step takes\|rror' tasks2*.log; exit 1; }
+          wait $T || { grep -a 'FAIL\|bad\|rror' notes.log; exit 1; }
           mkdir modtmp && ASAN_OPTIONS=detect_leaks=0 ./mtest modtmp 1 10 > mods.log || { grep -a -v '^\[' mods.log; exit 1; }
           rm -r modtmp
       - name: Build
@@ -254,7 +268,7 @@ jobs:
   android-emulator:
     needs: android
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -269,6 +283,31 @@ jobs:
         if: always()
         with:
           name: test-shots-android
+          path: shots
+
+  android-older:                              # the accessibility service on older Androids, next to the released app
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [29, 30, 31]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Clockwise-Android
+      - name: Switch it on, send them home, bring them back
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          curl -fsSL -o released.apk https://github.com/${{ github.repository }}/releases/download/v3.3/Clockwise-android.apk
+          sh android/access-test.sh ${{ matrix.api }} Clockwise-android.apk released.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-shots-android-${{ matrix.api }}
           path: shots
 
   windows-try:                                # the exe on a real Windows: a pet fills in and presses a button in another program
@@ -314,7 +353,7 @@ jobs:
   release:                                    # a version number on main that has no release yet is published, and so is a pushed v* tag
     if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
     concurrency: release
-    needs: [windows, windows-try, windows-msi, linux, macos, web, android, android-emulator, haiku]
+    needs: [windows, windows-try, windows-msi, linux, macos, web, android, android-emulator, android-older, haiku]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -333,26 +372,29 @@ jobs:
           if [ "$GITHUB_REF" = refs/heads/main ] && git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
             echo "$TAG is out already: nothing to publish"; exit 0
           fi
-          git archive --format=zip --prefix=clockwise/ -o Clockwise-source.zip HEAD
           cat > notes.md <<'NOTES'
           **Desktop pets for Windows, Mac, Linux, Android, Haiku and the web.**
           Clockwise is by Cici. This is a mod by Trey6383, with more by PrinceSingus.
 
-          **New in this version**
-          - The web version has Pet AI: right-click a friend (or hold a finger on them) and pick Talk to. Put your key in under Pet AI. Requests go through the proxy proxi.on.websim.com, because AI services do not answer web pages directly
+          ### Download (press yours)
+          - **Windows**: [Clockwise-windows-x64.zip](URL/Clockwise-windows-x64.zip). Unzip it and run `Clockwise.exe`
+          - **Android and DeX**: [Clockwise-android.apk](URL/Clockwise-android.apk)
+          - **Mac**: [Clockwise-macos-universal-intel-arm.dmg](URL/Clockwise-macos-universal-intel-arm.dmg)
+          - **Linux**: [Clockwise-linux-x64-debian-arch.AppImage](URL/Clockwise-linux-x64-debian-arch.AppImage)
+          - Others: [Windows on ARM](URL/Clockwise-windows-arm64.zip), Windows installer [x64](URL/Clockwise-windows-installer-x64.zip) or [ARM](URL/Clockwise-windows-installer-arm64.zip), [Haiku](URL/Clockwise-Haiku.zip), [web](URL/Clockwise-web-wasm.zip)
 
-          **Downloads** (under Assets below)
-          - Windows: `windows-x64.zip`
-          - Mac: `macos-universal-intel-arm.dmg`
-          - Linux: `linux-x64-debian-arch.AppImage`
-          - Android and DeX: `android.apk`
-          - Also: Windows on ARM, MSI installers, Haiku, web, source
+          **New in this version**
+          - Mods: when a mod fails you get a notification with its name and the function that failed. See more opens its log
+          - Mods: every mod has a Log button on the Mods page, and Mod logs shows the logs of all of them in one place
+          - New friend: Jumpline. She jumps all the time, off heads and walls too, and asks Trey, Burrito and 99aka69 if they wishlisted. Better say yes
+          - Aaden talks more about Miku and his game jumpline, and shouts jumpline instead of leapfrog
 
           **First run**
           - Android: allow installing from that source, open the app and press Allow in the red Permissions tab. To update, uninstall the old one first.
           - Linux: `chmod +x` the AppImage, then run it.
           - Mac: open the `.dmg` and drag Clockwise into Applications. Then right-click it there and choose Open (it isn't notarized).
           NOTES
+          sed -i "s|(URL/|(https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/|g" notes.md
           # Idempotent retries: drop any leftover release for this tag from an earlier attempt.
           gh release delete "$TAG" --yes 2>/dev/null || true
           # Create as a draft, upload one asset at a time with retries (uploads.github.com
@@ -369,8 +411,7 @@ jobs:
             art/Clockwise-linux-*.AppImage \
             art/Clockwise-android.apk \
             art/Clockwise-Haiku.zip \
-            art/Clockwise-web-wasm.zip \
-            Clockwise-source.zip; do
+            art/Clockwise-web-wasm.zip; do
             ok=0
             for try in 1 2 3 4 5; do
               if gh release upload "$TAG" "$f" --clobber; then ok=1; break; fi

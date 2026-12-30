@@ -7,26 +7,29 @@ use std::collections::HashMap;
 
 /// the switches in groups: the bit in the engine, the name, what it does
 type Switch = (i64, &'static str, &'static str);
-const GROUPS: [(&str, &[Switch]); 4] = [
+const GROUPS: [(&str, &[Switch]); 5] = [
     ("Talking", &[
         (1, "You can talk to pets", "Right-click one and pick Talk to. Write in the box above them and press Enter. They answer in their bubble."),
-        (512, "Pets talk to each other", "Now and then two of them get into a conversation of their own, and others join in when you talk to one."),
+        (512, "Pets talk to each other", "Every few minutes two of them start a conversation the AI writes for them, and others join in when you talk to one."),
         (32, "Pets comment on their own", "Every few minutes somebody has something to say."),
     ]),
     ("What they can see", &[
         (2, "Pets can see window names", "The titles of your open windows are sent along with what you say."),
         (4, "Pets can view window content", "Buttons and text in the window in front are sent too. Never password boxes."),
-        (2048, "Pets can look at the screen", "They can take a picture of your whole screen when you ask about it, or to find a button in a game. Everything on it goes to the API address, so close what is private first. Pictures are not saved."),
+        (2048, "Pets can look at the screen", "They can take a picture of your whole screen when you ask about it, or to find a button in a game. Everything on it goes to the API address, so close what is private first. These pictures are not saved."),
     ]),
     ("What they can do", &[
-        (8, "Pets can do things for you", "Tell them what to do and they press buttons and type. Needs the two above."),
+        (8, "Pets can do things for you", "Tell them what to do and they press buttons, type, copy and paste, and save screenshots in your pictures. Needs the two above."),
         (16, "No approval mode", "They click and type right away, without showing you the list first. They can get things wrong, so watch them. Stop is in their menu."),
         (1024, "Show off", "Backflips, grapples, wall kicks, cannonballs... a different way to every button. Off: they just jump there."),
         (128, "Stack up for high buttons", "If a button is too high, friends climb on each other."),
-        (256, "Tricks when asked", "Wave, sit, hug, build a tower and so on."),
+        (256, "Tricks when asked", "Wave, hug, parkour around the screen, their special move, in any order you like."),
     ]),
     ("Memory", &[
         (64, "Memory", "Each of them keeps a notebook of their own and sees the last 200 things you two said. Off: nothing is written down or looked at."),
+    ]),
+    ("On their own", &[
+        (4096, "Pets look for things you typed for them", "Now and then a random pet has a look at the text boxes in the window in front. If you typed something for them there, like \"trey open the calculator\", they do it. They always ask once first, because it could be somebody else's words. What you typed there goes to the API address, and a picture of the screen too if \"Pets can look at the screen\" is on. \"Turn everything on\" leaves this one alone."),
     ]),
 ];
 
@@ -151,7 +154,7 @@ pub fn page(app: &mut App, ui: &mut Ui) {
                     ui.add_space(3.0);
                     ui.spacing_mut().item_spacing.y = 1.0;
                     ui.label(RichText::new(if has_key { "Your pets can think" } else { "One thing is missing: a key" }).size(16.0).strong());
-                    let line = if has_key { format!("{} of 12 switches are on. Right-click a pet and pick Talk to.", on) } else { "It is free. The guide below shows where to get one.".into() };
+                    let line = if has_key { format!("{} of 13 switches are on. Right-click a pet and pick Talk to.", on) } else { "It is free. The guide below shows where to get one.".into() };
                     ui.label(dim(line));
                 });
             });
@@ -221,7 +224,7 @@ pub fn page(app: &mut App, ui: &mut Ui) {
             }
             let now = ui.input(|i| i.time);
             let sure = now < app.ai.sure_on;
-            if ui.add_enabled(on < 12, egui::Button::new(if sure { "Yes, everything" } else { "Turn everything on" })).clicked() {
+            if ui.add_enabled(on - ((sw & 4096 != 0) as usize) < 12, egui::Button::new(if sure { "Yes, everything" } else { "Turn everything on" })).clicked() {
                 if sure {
                     app.link.send("aiall 1");
                     app.toast("Everything is on");
@@ -243,24 +246,26 @@ pub fn page(app: &mut App, ui: &mut Ui) {
                 }
             }
         });
+        if title == "Memory" {
+            list(ui, |ui| {
+                setting(ui, "Memory files", |ui| {
+                    let now = ui.input(|i| i.time);
+                    let sure = now < app.ai.sure;
+                    if ui.button(if sure { "Really? All of them forget" } else { "Forget all" }).clicked() {
+                        if sure {
+                            app.link.send("aiforget");
+                            app.toast("They forgot everything.");
+                        }
+                        app.ai.sure = if sure { 0.0 } else { now + 5.0 };
+                    }
+                    if ui.button("Open folder").clicked() {
+                        app.link.send("aifolder");
+                    }
+                });
+                ui.label(dim("Everyone has two text files that only they see: treymemory.txt is what Trey wrote down, treychat.txt is what you two said."));
+            });
+        }
     }
-    list(ui, |ui| {
-        setting(ui, "Memory files", |ui| {
-            let now = ui.input(|i| i.time);
-            let sure = now < app.ai.sure;
-            if ui.button(if sure { "Really? All of them forget" } else { "Forget all" }).clicked() {
-                if sure {
-                    app.link.send("aiforget");
-                    app.toast("They forgot everything.");
-                }
-                app.ai.sure = if sure { 0.0 } else { now + 5.0 };
-            }
-            if ui.button("Open folder").clicked() {
-                app.link.send("aifolder");
-            }
-        });
-        ui.label(dim("Everyone has two text files that only they see: treymemory.txt is what Trey wrote down, treychat.txt is what you two said."));
-    });
     let caps = num(&a["caps"]);
     if caps & 4 == 0 {
         ui.label(dim(if cfg!(target_os = "macos") {
@@ -361,6 +366,7 @@ pub fn updates(app: &mut App, ui: &mut Ui) {
         2 => "You have the newest version".into(),
         3 => format!("Version {latest} is out!"),
         4 => "Could not reach GitHub".into(),
+        5 if num(&u["pct"]) >= 100 => format!("Putting {latest} in place..."),
         5 => format!("Downloading {latest}..."),
         6 => "Ready. Restart to finish.".into(),
         7 => "The download did not work".into(),
@@ -372,6 +378,17 @@ pub fn updates(app: &mut App, ui: &mut Ui) {
         let newest = if latest.is_empty() { String::new() } else { format!(", the newest release is {latest}") };
         let when = if ago < 0 { "not checked yet".into() } else if ago < 90 { "checked just now".into() } else { format!("checked {} minutes ago", (ago + 30) / 60) };
         ui.label(dim(format!("You have {have}{newest}, {when}.")));
+        let pct = u["pct"].as_i64().unwrap_or(-1);
+        if st == 5 && pct >= 0 {
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                let (r, _) = ui.allocate_exact_size(vec2((ui.available_width() - 60.0).max(60.0), 10.0), Sense::hover());
+                ui.painter().rect_filled(r, 5.0, theme::RAISED);
+                let done = egui::Rect::from_min_size(r.min, vec2(r.width() * pct.min(100) as f32 / 100.0, r.height()));
+                ui.painter().rect_filled(done, 5.0, theme::LIVE);
+                ui.label(RichText::new(format!("{pct}%")).strong().color(theme::INK));
+            });
+        }
         ui.add_space(4.0);
         ui.horizontal(|ui| {
             if (st == 3 || st == 7) && primary(ui, &format!("Update to {latest}")).clicked() {
@@ -380,11 +397,25 @@ pub fn updates(app: &mut App, ui: &mut Ui) {
             if st == 6 && primary(ui, "Restart now").clicked() {
                 app.link.send("uprestart");
             }
-            if ui.button("What is new").clicked() {
+            if ui.button("Open on GitHub").clicked() {
                 app.link.send("uppage");
             }
         });
     });
+    let news: Vec<&str> = u["news"].as_array().map(|a| a.iter().map(text).collect()).unwrap_or_default();
+    if !news.is_empty() {
+        section(ui, &format!("{}{latest}", if st == 2 && !ver.is_empty() { "New in the version you have, " } else { "New in " }));
+        list(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 7.0;
+            for line in news {
+                ui.horizontal_top(|ui| {
+                    let (dot, _) = ui.allocate_exact_size(vec2(10.0, 17.0), Sense::hover());
+                    ui.painter().circle_filled(dot.center(), 2.5, theme::LIVE);
+                    ui.add(egui::Label::new(line).wrap());
+                });
+            }
+        });
+    }
     list(ui, |ui| {
         setting(ui, "Tell me when a new version is out", |ui| {
             if switch(ui, num(&u["notify"]) == 1).clicked() {

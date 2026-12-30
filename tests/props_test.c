@@ -26,7 +26,7 @@ int main(int argc, char **argv)
     srand(7); work_r = SW; work_b = WORK_B; nwins = 0; core_init(); g_size = SIZE_MEDIUM;
     bl_init(&g_blood, SW, WORK_B, 1.0f); refresh_plats(); g_cx = 5; g_cy = 5;
     for (int kind = UQ_REWIND; kind < GX_END; kind++) {
-        if (kind == UQ_PARTNER || kind == UQ_WINGS || (kind > UQ_WINGS && kind < GX_HIGHFIVE) || kind == GX_JUMPLINE) continue;
+        if (kind == UQ_PARTNER || kind == UQ_WINGS || (kind > UQ_WINGS && kind < GX_HIGHFIVE) || kind == GX_JUMPLINE || kind == GX_WISH) continue;
         int tries = 0;
     again:
         for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive) { if (g_pets[i].uq) uq_end(&g_pets[i]); despawn(&g_pets[i]); }

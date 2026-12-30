@@ -1000,7 +1000,7 @@ static NSMenu *build_menu(Pet *p)
     add_sep(m);
     if (p) add_item(m, [@"Bye " stringByAppendingString:name], IDM_BYE_ONE, 0);
     if (p) add_item(m, @"Starts with app", IDM_MAKE_DEFAULT, is_starter(p->who));
-    if (p) add_item(m, @"Bye friends (everyone but this one)", IDM_BYE_OTHERS, 0);
+    if (p) add_item(m, [NSString stringWithFormat:@"Bye friends (everyone but %@)", name], IDM_BYE_OTHERS, 0);
     add_item(m, @"Settings and character creator...", IDM_STUDIO, 0);
     add_item(m, @"Bye everyone", IDM_BYE_ALL, 0);
     add_item(m, @"Quit Clockwise", IDM_QUIT, 0);
@@ -1305,6 +1305,7 @@ static void status_init(CWApp *app)
 int main(int argc, char **argv)
 {
     @autoreleasepool {
+        if (argc > 1 && mac_helper(argv[1], argc > 2 ? argv[2] : NULL)) return 0;
         g_debug = getenv("CLOCKWISE_DEBUG") != NULL;
         double size_arg = 0;
         for (int i = 1; i < argc; i++) {

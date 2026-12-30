@@ -131,6 +131,10 @@ impl App {
                     ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
                 }
                 self.front = front;
+                if let Some(id) = v["goto"].as_str().and_then(|g| g.strip_prefix("modlog:")) {
+                    self.tab = Tab::Mods;
+                    self.mods.log = Some(id.to_owned());
+                }
                 if let Some(t) = ai::tab_named(v["goto"].as_str().unwrap_or("")) {
                     self.tab = t;
                     self.ai.tut = None;
@@ -389,7 +393,7 @@ impl eframe::App for App {
         }
         self.was_focused = focused;
         let dropped = ctx.input(|i| i.raw.dropped_files.first().map(|f| f.path().to_path_buf()));
-        if let Some(path) = dropped.clone().filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("lua"))) {
+        if let Some(path) = dropped.clone().filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("lua") || e.eq_ignore_ascii_case("zip"))) {
             mods::import(self, &path);
         }
         if let Some(path) = dropped.filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("clockchar"))) {

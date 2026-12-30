@@ -23,6 +23,7 @@ typedef unsigned long Window;
 #define CW_ROPE 1
 #define CW_AI 1
 #define CW_MODS 1
+#define CW_KEYBOARD 1                    /* they type on the one on the screen: keyboard.h */
 #define CW_ASSET "Clockwise-android.apk"
 static int g_draw = 1;
 #define CW_DRAW_NOW g_draw
@@ -33,7 +34,7 @@ static int g_draw = 1;
 static JNIEnv *g_env; static jclass g_cls;
 static jmethodID m_present, m_move, m_gone, m_bubble, m_bubbleAt, m_bubbleHide, m_rope, m_blood, m_bloodClear,
                  m_store, m_load, m_soundLoad, m_soundPlay, m_menu, m_quit, m_side, m_tilt,
-                 m_http, m_caps, m_look, m_shot, m_click, m_pen, m_type, m_key, m_front, m_talk, m_confirm, m_hideBox, m_settings, m_open, m_notice;
+                 m_http, m_caps, m_look, m_shot, m_save, m_click, m_pen, m_type, m_keys, m_flash, m_key, m_front, m_talk, m_confirm, m_hideBox, m_settings, m_open, m_notice, m_modNotice;
 #define CALL(m, ...) (*g_env)->CallStaticVoidMethod(g_env, g_cls, m, ##__VA_ARGS__)
 
 static jintArray to_jints(const uint32_t *bits, int stride, int w, int h)   /* 0xAARRGGBB -> the byte order an Android bitmap wants, still premultiplied */
@@ -499,7 +500,7 @@ static Menu *build_menu(Pet *p)
     SEP(m);
     if (p) { swprintf(buf, 128, L"Bye %ls", CHARS[p->who].name); ITEM(m, buf, IDM_BYE_ONE, 0); }
     if (p) ITEM(m, L"Starts with app", IDM_MAKE_DEFAULT, is_starter(p->who));
-    if (p) ITEM(m, L"Bye friends (everyone but this one)", IDM_BYE_OTHERS, 0);
+    if (p) { swprintf(buf, 128, L"Bye friends (everyone but %ls)", CHARS[p->who].name); ITEM(m, buf, IDM_BYE_OTHERS, 0); }
     ITEM(m, L"Settings and character creator...", IDM_STUDIO, 0);
     ITEM(m, L"Bye everyone", IDM_BYE_ALL, 0);
     ITEM(m, L"Quit Clockwise", IDM_QUIT, 0);
@@ -573,15 +574,24 @@ static void plat_http(int tag, const char *url, const char *key, const char *bod
     CALL(m_http, tag, u, k, b); DROP(u); DROP(k); DROP(b);
 }
 static int plat_ai_caps(void) { return (*g_env)->CallStaticIntMethod(g_env, g_cls, m_caps); }
-static void plat_ai_look(int content) { CALL(m_look, (jboolean)(content != 0), (jboolean)((g_ai.sw & AI_ACT) && !g_ai.chatter)); }
+static void plat_ai_look(int content) { CALL(m_look, (jboolean)(content != 0), (jboolean)((g_ai.sw & AI_ACT) && !g_ai.chatter && g_ai.notes != 1)); }
 static void plat_ai_shot(void) { CALL(m_shot); }
+static int plat_ai_save(const unsigned char *png, size_t n, const char *name, char *where, size_t cap)
+{
+    jbyteArray d = (*g_env)->NewByteArray(g_env, (jsize)n); if (!d) { (*g_env)->ExceptionClear(g_env); return 0; }
+    (*g_env)->SetByteArrayRegion(g_env, d, 0, (jsize)n, (const jbyte *)png);
+    jbyteArray a = jbytes(name); int ok = (*g_env)->CallStaticBooleanMethod(g_env, g_cls, m_save, d, a); DROP(a); DROP(d);
+    snprintf(where, cap, "Pictures/Clockwise"); return ok;
+}
 static void plat_ai_click(int i, int x, int y) { CALL(m_click, i, x, y); }
 static int plat_ai_pen(int how, int x, int y) { return (*g_env)->CallStaticBooleanMethod(g_env, g_cls, m_pen, how, x, y); }
 static void plat_ai_type(const char *t)
 {
     jbyteArray a = jbytes(t); jboolean ok = (*g_env)->CallStaticBooleanMethod(g_env, g_cls, m_type, a); DROP(a);
-    if (!ok) { snprintf(g_ai.note, sizeof g_ai.note, "Stopped typing: there was no text box to write in."); ai_end(); }
+    if (!ok) { snprintf(g_ai.note, sizeof g_ai.note, "Stopped typing: there was nowhere to type."); Pet *p = ai_pet(); ai_end(); if (p) ai_say(p, "i can't type in this one, sorry"); }
 }
+static void plat_ai_keys(void) { CALL(m_keys); }
+static void plat_key_flash(int x, int y, int w, int h) { CALL(m_flash, x, y, w, h); }
 static void plat_ai_front(int i, const char *name) { jbyteArray a = jbytes(name); CALL(m_front, i, a); DROP(a); }
 static void plat_ai_key(const char *k) { jbyteArray a = jbytes(k); CALL(m_key, a); DROP(a); }
 static void plat_ai_talk(Pet *p) { char n[80]; wc2u8(CHARS[p->who].name, n, sizeof n); jbyteArray a = jbytes(n); CALL(m_talk, p->who, a); DROP(a); }
@@ -595,6 +605,8 @@ static void plat_ai_confirm(const char *plan)
 static void plat_ai_settings(void) { CALL(m_settings); }
 static void plat_open_url(const char *url) { jbyteArray a = jbytes(url); CALL(m_open, a); DROP(a); }
 static void plat_notify(const char *t, const char *x) { jbyteArray a = jbytes(t), b = jbytes(x); CALL(m_notice, a, b); DROP(a); DROP(b); g_ui_goto = "updates"; }
+static void plat_mod_notice(const char *t, const char *x, const char *id) { jbyteArray a = jbytes(t), b = jbytes(x), c = jbytes(id); CALL(m_modNotice, a, b, c); DROP(a); DROP(b); DROP(c); }
+static void plat_mod_page(void) { }                                /* (the notification opens the app itself) */
 static int plat_update(const char *url) { (void)url; return 0; }          /* the browser downloads it, Android installs it */
 
 /* ------------------------------------------------------------------ input and timing */
@@ -680,8 +692,8 @@ JNI(void, boot)(JNIEnv *env, jclass cls, jint w, jint h, jfloat scale, jint slop
     M(m_bubble, "bubble", "(ILjava/lang/String;)I"); M(m_bubbleAt, "bubbleAt", "(IIII)V"); M(m_bubbleHide, "bubbleHide", "(I)V");
     M(m_rope, "rope", "(I[I)V"); M(m_blood, "blood", "([IIIII)V"); M(m_bloodClear, "bloodClear", "()V");
     M(m_store, "store", "([B)V"); M(m_load, "load", "()[B"); M(m_soundLoad, "soundLoad", "(I[B)V"); M(m_soundPlay, "soundPlay", "(I)V");
-    M(m_http, "http", "(I[B[B[B)V"); M(m_caps, "caps", "()I"); M(m_look, "look", "(ZZ)V"); M(m_shot, "shot", "()V"); M(m_click, "click", "(III)V"); M(m_pen, "pen", "(III)Z"); M(m_type, "type", "([B)Z"); M(m_key, "key", "([B)V"); M(m_front, "front", "(I[B)V");
-    M(m_talk, "talk", "(I[B)V"); M(m_confirm, "confirm", "([B[B)V"); M(m_hideBox, "hideBox", "()V"); M(m_settings, "settings", "()V"); M(m_open, "open", "([B)V"); M(m_notice, "notice", "([B[B)V");
+    M(m_http, "http", "(I[B[B[B)V"); M(m_caps, "caps", "()I"); M(m_look, "look", "(ZZ)V"); M(m_shot, "shot", "()V"); M(m_save, "savePicture", "([B[B)Z"); M(m_click, "click", "(III)V"); M(m_pen, "pen", "(III)Z"); M(m_type, "type", "([B)Z"); M(m_keys, "keys", "()V"); M(m_flash, "flash", "(IIII)V"); M(m_key, "key", "([B)V"); M(m_front, "front", "(I[B)V");
+    M(m_talk, "talk", "(I[B)V"); M(m_confirm, "confirm", "([B[B)V"); M(m_hideBox, "hideBox", "()V"); M(m_settings, "settings", "()V"); M(m_open, "open", "([B)V"); M(m_notice, "notice", "([B[B)V"); M(m_modNotice, "modNotice", "([B[B[B)V");
     M(m_menu, "menu", "([BI)V"); M(m_quit, "quit", "()V"); M(m_side, "side", "(I)V"); M(m_tilt, "tilt", "(Z)V");
     g_vw = w; g_vh = h; g_dpr = scale; g_slop = slop; g_quit = 0; g_bq_n = 0;
     g_px = g_py = -100000; g_pdown = 0; g_ex = g_ey = -100000;
@@ -717,6 +729,18 @@ JNI(jbyteArray, ui)(JNIEnv *env, jclass cls, jbyteArray req)  /* the settings sc
     (*env)->SetByteArrayRegion(env, a, 0, (jsize)strlen(out), (const jbyte *)out);
     free(out);
     return a;
+}
+/* sent home while the accessibility service keeps the process alive, and out again */
+JNI(void, home)(JNIEnv *env, jclass cls)
+{
+    (void)cls; g_env = env; g_quit = 1; g_pdown = 0;
+    ai_end();
+    for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive) despawn(&g_pets[i]);
+}
+JNI(void, again)(JNIEnv *env, jclass cls, jint w, jint h, jint rot, jdouble now)
+{
+    (void)cls; g_env = env; g_quit = 0; g_px = g_py = -100000; g_ex = g_ey = -100000;
+    tilt_screen(w, h, rot); refresh_plats(); spawn_starters(); g_next = now;
 }
 JNI(void, frame)(JNIEnv *env, jclass cls, jdouble now) { (void)cls; g_env = env; frame(now); }
 JNI(void, resize)(JNIEnv *env, jclass cls, jint w, jint h, jint rot) { (void)cls; g_env = env; tilt_screen(w, h, rot); }
@@ -757,6 +781,7 @@ JNI(void, menu)(JNIEnv *env, jclass cls, jint who)     /* long press */
     if (p->st != ST_BYE) show_menu(p, 0, 0);
 }
 JNI(void, httpDone)(JNIEnv *env, jclass cls, jint tag, jint status, jbyteArray text) { (void)cls; g_env = env; char *t = cbytes(env, text); cw_http_done(tag, status, t); free(t); }
+JNI(void, aiKeys)(JNIEnv *env, jclass cls, jbyteArray lines) { (void)cls; g_env = env; char *t = cbytes(env, lines); ai_keys(t); free(t); }
 JNI(void, aiSeen)(JNIEnv *env, jclass cls, jbyteArray lines) { (void)cls; g_env = env; char *t = cbytes(env, lines); ai_seen(t); free(t); }
 JNI(void, aiShot)(JNIEnv *env, jclass cls, jintArray px, jint w, jint h, jint x, jint y, jint sw, jint sh)
 {

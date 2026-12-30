@@ -15,6 +15,11 @@ timeout 600 sh -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")
 sleep 20
 shot() { adb exec-out screencap -p > "shots/$1.png"; }
 log() { adb logcat -d -s Clockwise; }
+asks() { log | grep -c "asks first" || true; }
+yes_() {       # "Do it", where the app says it is: looking for it with uiautomator would switch our accessibility service off
+    at=$(log | grep -o "yes=[0-9]*,[0-9]*" | tail -1 | cut -c5- | tr , ' '); [ -n "$at" ] || { echo "no question to answer"; exit 1; }
+    echo "Do it at $at"; adb shell input tap $at
+}
 app() { adb shell am start -W -n mod.clockwise/.MainActivity; }
 adb root; sleep 3; adb wait-for-device
 adb install Clockwise-android.apk
@@ -27,8 +32,9 @@ adb shell am force-stop mod.clockwise
 # with it: opening the app brings them out. The AI is a stand-in on this computer
 adb shell appops set mod.clockwise SYSTEM_ALERT_WINDOW allow
 adb shell pm grant mod.clockwise android.permission.POST_NOTIFICATIONS
-EYES=shots/4-seen-by-the-pet.jpg python3 tests/fake_ai.py 8123 "Phone|Messages|Chrome|Gmail|Photos|YouTube" > ai.txt 2>&1 &
+THEN="mangoes are great" EYES=shots/4-seen-by-the-pet.jpg python3 tests/fake_ai.py 8123 "Phone|Messages|Chrome|Gmail|Photos|YouTube" > ai.txt 2>&1 &
 adb reverse tcp:8123 tcp:8123
+adb shell settings put secure show_ime_with_hard_keyboard 1
 U=$(adb shell stat -c %u:%g /data/data/mod.clockwise | tr -d '\r')
 printf 'AI.url=http://127.0.0.1:8123/v1\nAI.key=test-key-1234\nAI.switches=3551\n' > settings.txt      # everything a pet needs to press buttons, and to ask first
 adb shell mkdir -p /data/data/mod.clockwise/files
@@ -77,8 +83,7 @@ log | grep -q "touched " || { echo "no touch reached a pet"; exit 1; }
 sleep 3; for w in open%s the%s phone; do adb shell input text "$w"; sleep 1; done;        # in one go a slow emulator loses the end of it
  shot 3-talk
 python3 android/tap.py --awake --enter "open the phone"   # what was typed is in the box above the pet; Enter sends it
-sleep 12; shot 4-asks
-python3 android/tap.py --awake "Do it"
+sleep 12; shot 4-asks; yes_
 done=
 for i in 1 2 3 4 5 6 7 8 9 10 11 12; do shot 5-doing-$i; sleep 1; if log | grep -q "pressed "; then done=1; break; fi; done
 sleep 3; shot 6-after; cat ai.txt | tail -60
@@ -86,6 +91,39 @@ grep PICTURE ai.txt || { echo "the pet got no picture of the screen"; exit 1; }
 log | grep "pressed " || { echo "nothing was pressed"; exit 1; }
 adb shell dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity"
 adb shell dumpsys activity activities | grep -E "topResumedActivity" | grep -qviE "launcher|mod.clockwise" || { echo "no app opened"; exit 1; }
+before=$(asks)
+# and he goes on: a form with text boxes comes up, and he types there on the keyboard on the screen, jumping from key to key
+adb shell am start -W -a android.intent.action.INSERT -t vnd.android.cursor.dir/contact || true
+planned() {       # tap.py makes the pet blind for a moment, so not before the question is on the screen
+    for q in $(seq 60); do grep -q "ANSWER.*$1" ai.txt && [ "$(asks)" -gt "$before" ] && { sleep 2; return 0; }; sleep 2; done
+    echo "no question for the plan: $1"; shot failed-plan; tail -40 ai.txt; exit 1
+}
+planned '"typing"'
+shot 6-asks; yes_
+for i in 1 2; do for k in 1 2 3 4 5 6 7 8 9 10 11 12; do shot "6-typing-$i-$k"; done; log | grep -q "tapped a key" && break; done
+sleep 4; shot 6-typed; tail -30 ai.txt | grep ANSWER || true
+log | grep -E "keyboard |tapped a key" | tail -30
+[ "$(log | grep -c 'tapped a key')" -gt 5 ] || { echo "he did not type on the keyboard"; exit 1; }
+# a terminal has no text box: he types there like a keyboard does, and presses Enter
+curl -fsSL -o termux.apk https://github.com/termux/termux-app/releases/download/v0.118.3/termux-app_v0.118.3+github-debug_x86_64.apk
+adb install termux.apk; adb shell am start -W -n com.termux/.app.TermuxActivity || true; sleep 25; shot 6-termux
+adb shell input keyevent HOME; sleep 2
+adb shell ls /data/data/com.termux/files/home || true
+menu=
+for i in 1 2 3 4; do adb shell sh /data/local/tmp/hold.sh; sleep 1; python3 android/tap.py --once "Talk to*" && { menu=1; break; }; adb shell input keyevent BACK; done
+[ -n "$menu" ] || { echo "the menu did not open for the terminal"; exit 1; }
+sleep 3; for w in run%s it; do adb shell input text "$w"; sleep 1; done
+python3 android/tap.py --awake --enter "run it"; sleep 1
+before=$(asks)
+adb shell am start -W -n com.termux/.app.TermuxActivity || true
+planned '"running it"'; shot 6-terminal-plan
+ran=; yes_
+for i in 1 2 3 4 5; do
+    for k in 1 2 3 4 5 6 7 8; do shot "6-terminal-$i-$k"; done
+    adb shell ls /data/data/com.termux/files/home | grep cw_ok && { ran=1; break; }
+done
+grep -E "typing area|ANSWER" ai.txt | tail -12; log | grep "keyboard " | tail -2
+[ -n "$ran" ] || { echo "he could not type in the terminal"; exit 1; }
 # gravity follows the device: on its left side, then upright again
 app; sleep 3; python3 android/tap.py "General"; sleep 1; python3 android/tap.py --switch "Gravity follows this device"; sleep 1; shot 7-tilt-switch
 adb shell input keyevent HOME; sleep 2
@@ -93,6 +131,16 @@ adb emu sensor set acceleration 6.5:7.3:0; sleep 2; shot 7-tilt-slide
 adb emu sensor set acceleration 9.8:0:0; sleep 1; shot 7-tilt-turned; sleep 6; shot 7-tilt-standing
 adb emu sensor set acceleration 0:9.8:0; sleep 5; shot 7-tilt-back
 log | grep "floor side" || { echo "tilting did nothing"; exit 1; }
+# a mod that fails: a notification with a button, which opens its log
+printf "cw.mod{name='Bad hats'}\nlocal function wobble() error('no hat here') end\ncw.after(1, function() wobble() end)\n" > hats.lua
+adb shell mkdir -p /data/data/mod.clockwise/files/mods; adb push hats.lua /data/data/mod.clockwise/files/mods/hats.lua >/dev/null
+adb shell chown -R "$U" /data/data/mod.clockwise/files; adb shell restorecon -R /data/data/mod.clockwise/files
+for i in $(seq 20); do sleep 1; adb shell dumpsys notification --noredact > notes.txt; grep -q "wobble() failed" notes.txt && break; done
+grep -E "wobble|See more|Bad hats" notes.txt | head -5
+grep -q "wobble() failed" notes.txt && grep -q "See more" notes.txt || { echo "no notification about the mod"; exit 1; }
+adb shell am start -W -n mod.clockwise/.MainActivity --es mod hats; sleep 6; shot 7-mod-log         # (what the button does)
+log | grep "studio modsee" || { echo "the log of the mod did not open"; exit 1; }
+adb shell rm /data/data/mod.clockwise/files/mods/hats.lua
 # how fast is it with everyone out?
 app; sleep 4
 python3 android/tap.py "Friends"; sleep 1          # (it was left on General)

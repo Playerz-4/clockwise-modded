@@ -4,6 +4,7 @@
 #import <ApplicationServices/ApplicationServices.h>
 #import <UserNotifications/UserNotifications.h>
 #import <Carbon/Carbon.h>          /* IsSecureEventInputEnabled */
+#include <dlfcn.h>
 
 /* ------------------------------------------------------------------ the web, notifications */
 static NSURLSession *mac_web(void)
@@ -32,8 +33,9 @@ static void plat_open_url(const char *url) { NSURL *u = [NSURL URLWithString:@(u
 @implementation CWNote
 - (void)userNotificationCenter:(UNUserNotificationCenter *)c didReceiveNotificationResponse:(UNNotificationResponse *)r withCompletionHandler:(void (^)(void))done
 {
-    (void)c; (void)r;
-    dispatch_async(dispatch_get_main_queue(), ^{ g_ui_goto = "updates"; open_studio(); }); done();
+    (void)c; NSString *mod = r.notification.request.content.userInfo[@"mod"]; BOOL gone = [r.actionIdentifier isEqualToString:UNNotificationDismissActionIdentifier];
+    if (!gone) dispatch_async(dispatch_get_main_queue(), ^{ if (mod) mods_see(mod.UTF8String); else { g_ui_goto = "updates"; open_studio(); } });
+    done();
 }
 @end
 /* the Permissions page: everything macOS wants to be asked for */
@@ -46,7 +48,70 @@ static void mac_note_look(void)
         dispatch_async(dispatch_get_main_queue(), ^{ g_mac_note = v; });
     }];
 }
-static int mac_records(void) { if (@available(macOS 11.0, *)) return CGPreflightScreenCaptureAccess(); return 1; }
+/* Accessibility counts at once. Screen recording a program is only told about when it starts, so a second copy of us that runs for a moment
+ * (mac_helper, before anything else in main) asks again, and also reads the window names and takes the pictures until the next real start. */
+static int g_rec_late;                    /* allowed since we started: only a helper may do it */
+static CFTimeInterval g_rec_asked = -1e9;
+static int mac_records_self(void) { if (@available(macOS 11.0, *)) return CGPreflightScreenCaptureAccess(); return 1; }
+static uint32_t *mac_grab(CGDirectDisplayID d, int *W, int *H)
+{
+    CGImageRef (*shoot)(CGDirectDisplayID) = (CGImageRef (*)(CGDirectDisplayID))dlsym(RTLD_DEFAULT, "CGDisplayCreateImage"), im = NULL;
+    if (shoot) im = shoot(d);
+    CGRect r = CGDisplayBounds(d); int w = *W = (int)r.size.width, h = *H = (int)r.size.height;
+    uint32_t *px = im && w > 0 && h > 0 ? calloc((size_t)w * h, 4) : NULL;
+    if (px) {
+        CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
+        CGContextRef c = CGBitmapContextCreate(px, (size_t)w, (size_t)h, 8, (size_t)w * 4, cs, (CGBitmapInfo)kCGImageAlphaNoneSkipFirst | kCGBitmapByteOrder32Little);
+        if (c) { CGContextSetInterpolationQuality(c, kCGInterpolationHigh); CGContextDrawImage(c, CGRectMake(0, 0, w, h), im); CGContextRelease(c); }
+        else { free(px); px = NULL; }
+        CGColorSpaceRelease(cs);
+    }
+    if (im) CGImageRelease(im);
+    return px;
+}
+/* in the helper: writes the answer to its output and is done */
+static int mac_helper(const char *what, const char *arg)
+{
+    if (!strcmp(what, "--mac-ax")) printf("%d\n", AXIsProcessTrusted() ? 1 : 0);
+    else if (!strcmp(what, "--mac-records")) printf("%d\n", mac_records_self());
+    else if (!strcmp(what, "--mac-names")) {
+        NSArray *list = CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID));
+        NSMutableDictionary *o = [NSMutableDictionary new];
+        for (NSDictionary *w in list) if ([w[(id)kCGWindowName] length]) o[[w[(id)kCGWindowNumber] stringValue]] = w[(id)kCGWindowName];
+        NSData *d = [NSJSONSerialization dataWithJSONObject:o options:0 error:NULL]; fwrite(d.bytes, 1, d.length, stdout);
+    } else if (!strcmp(what, "--mac-shot")) {
+        int s[2]; uint32_t *px = mac_records_self() ? mac_grab((CGDirectDisplayID)strtoul(arg ? arg : "0", NULL, 10), &s[0], &s[1]) : NULL;
+        if (px) { fwrite(s, sizeof s, 1, stdout); fwrite(px, 4, (size_t)s[0] * s[1], stdout); }
+    } else return 0;
+    fflush(stdout); return 1;
+}
+static void mac_ask_helper(NSArray *args, void (^done)(NSData *))      /* done: on the main thread, nil if it did not work */
+{
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSTask *t = [NSTask new]; NSPipe *p = [NSPipe new]; NSData *d = nil;
+        t.executableURL = NSBundle.mainBundle.executableURL; t.arguments = args; t.standardOutput = p; t.standardError = NSFileHandle.fileHandleWithNullDevice; t.standardInput = NSFileHandle.fileHandleWithNullDevice;
+        if ([t launchAndReturnError:NULL]) {
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 8 * NSEC_PER_SEC), dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{ if (t.running) [t terminate]; });
+            d = [p.fileHandleForReading readDataToEndOfFile]; [t waitUntilExit]; if (t.terminationStatus) d = nil;
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{ done(d); });
+    });
+}
+static void mac_rec_look(void (^then)(void))
+{
+    static int busy;
+    if (mac_records_self()) { g_rec_late = 0; if (then) then(); return; }
+    if (busy && !then) return;
+    busy++;
+    mac_ask_helper(@[ @"--mac-records" ], ^(NSData *d) { busy--; if (d.length) g_rec_late = *(const char *)d.bytes == '1'; if (then) then(); });
+}
+static int mac_records(void)               /* for the pages, which ask all the time: often right after the user was sent to the switch, now and then otherwise */
+{
+    static CFTimeInterval last = -1e9; CFTimeInterval now = CACurrentMediaTime();
+    if (mac_records_self()) return 1;
+    if (now - last > (g_rec_late ? 30 : now - g_rec_asked < 600 ? 2 : 10)) { last = now; mac_rec_look(nil); }
+    return g_rec_late;
+}
 static void mac_perms(UiStr *u) { mac_note_look(); ui_add(u, "\"mac\":{\"ax\":%d,\"rec\":%d,\"note\":%d},", AXIsProcessTrusted() ? 1 : 0, mac_records(), g_mac_note); }
 static void mac_perm(const char *what)     /* macOS puts us in its list when we ask; then its page is opened, the switch is the user's */
 {
@@ -54,6 +119,7 @@ static void mac_perm(const char *what)     /* macOS puts us in its list when we 
         AXIsProcessTrustedWithOptions((__bridge CFDictionaryRef)@{ (__bridge id)kAXTrustedCheckOptionPrompt : @NO });
         plat_open_url("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility");
     } else if (!strncmp(what, "rec", 3)) {
+        g_rec_asked = CACurrentMediaTime();
         if (@available(macOS 11.0, *)) CGRequestScreenCaptureAccess();
         plat_open_url("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture");
     } else if (!strncmp(what, "note", 4) && NSBundle.mainBundle.bundleIdentifier) {
@@ -61,19 +127,25 @@ static void mac_perm(const char *what)     /* macOS puts us in its list when we 
         else [UNUserNotificationCenter.currentNotificationCenter requestAuthorizationWithOptions:UNAuthorizationOptionAlert completionHandler:^(BOOL ok, NSError *e) { (void)ok; (void)e; mac_note_look(); }];
     }
 }
-static void plat_notify(const char *title, const char *text)
+static void mac_notify(const char *title, const char *text, const char *mod)
 {
     if (!NSBundle.mainBundle.bundleIdentifier) return;                 /* the bare program: there is nobody to notify as */
     static CWNote *del; if (!del) del = [CWNote new];
-    NSString *t = @(title), *b = @(text); UNUserNotificationCenter *c = UNUserNotificationCenter.currentNotificationCenter;
+    NSString *t = @(title), *b = @(text), *mid = mod ? @(mod) : nil; UNUserNotificationCenter *c = UNUserNotificationCenter.currentNotificationCenter;
     c.delegate = del;
+    [c setNotificationCategories:[NSSet setWithObject:[UNNotificationCategory categoryWithIdentifier:@"mod" actions:@[ [UNNotificationAction actionWithIdentifier:@"more" title:@"See more" options:UNNotificationActionOptionForeground] ] intentIdentifiers:@[] options:0]]];
     [c requestAuthorizationWithOptions:UNAuthorizationOptionAlert completionHandler:^(BOOL ok, NSError *e) {
         (void)e; if (!ok) return;
         UNMutableNotificationContent *n = [UNMutableNotificationContent new]; n.title = t; n.body = b;
-        [c addNotificationRequest:[UNNotificationRequest requestWithIdentifier:@"update" content:n trigger:nil] withCompletionHandler:nil];
+        if (mid) { n.userInfo = @{ @"mod": mid }; n.categoryIdentifier = @"mod"; }
+        [c addNotificationRequest:[UNNotificationRequest requestWithIdentifier:mid ? [@"mod-" stringByAppendingString:mid] : @"update" content:n trigger:nil] withCompletionHandler:nil];
     }];
 }
+static void plat_notify(const char *title, const char *text) { mac_notify(title, text, NULL); }
+static void plat_mod_notice(const char *title, const char *text, const char *id) { mac_notify(title, text, id); }
+static void plat_mod_page(void) { g_ui_front++; open_studio(); }
 
+#include <spawn.h>
 /* ------------------------------------------------------------------ updates: the new app takes the place of this one */
 static int mac_unpack(NSURL *zip)
 {
@@ -88,22 +160,39 @@ static int mac_unpack(NSURL *zip)
     for (NSURL *u in [fm enumeratorAtURL:tmp includingPropertiesForKeys:nil options:NSDirectoryEnumerationSkipsPackageDescendants errorHandler:nil]) if ([u.lastPathComponent isEqualToString:@"Clockwise.app"]) { app = u; break; }
     int ok = !t.terminationStatus && app && [[NSBundle bundleWithURL:app].bundleIdentifier isEqualToString:NSBundle.mainBundle.bundleIdentifier] &&
              [fm isExecutableFileAtPath:[app.path stringByAppendingPathComponent:@"Contents/MacOS/Clockwise"]] &&
-             [fm replaceItemAtURL:NSBundle.mainBundle.bundleURL withItemAtURL:app backupItemName:nil options:0 resultingItemURL:NULL error:NULL];
+             [fm replaceItemAtURL:NSBundle.mainBundle.bundleURL withItemAtURL:app backupItemName:nil options:NSFileManagerItemReplacementUsingNewMetadataOnly resultingItemURL:NULL error:NULL];
     [fm removeItemAtURL:tmp error:NULL];
     return ok;
+}
+static void mac_fetch(NSURL *url, int n)       /* n: how often it has failed. A connection that drops is no reason to give up */
+{
+    __block NSTimer *look; NSURLSessionDownloadTask *dl = [mac_web() downloadTaskWithURL:url completionHandler:^(NSURL *file, NSURLResponse *r, NSError *e) {
+        int got = !e && file && [r isKindOfClass:NSHTTPURLResponse.class] && ((NSHTTPURLResponse *)r).statusCode == 200, ok = got && mac_unpack(file);
+        if (!ok) NSLog(@"update: %@ (HTTP %ld), %s", e.localizedDescription ?: @"no error", [r isKindOfClass:NSHTTPURLResponse.class] ? (long)((NSHTTPURLResponse *)r).statusCode : 0L, got ? "could not put it in place" : "not downloaded");
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [look invalidate];
+            if (!got && n < 3) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (n + 1) * 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ g_up.got = 0; mac_fetch(url, n + 1); });
+            else g_up.st = ok ? UP_READY : UP_FAILED;
+        });
+    }];
+    [dl resume];
+    look = [NSTimer scheduledTimerWithTimeInterval:0.25 repeats:YES block:^(NSTimer *t) { g_up.got = dl.countOfBytesReceived; if (dl.state != NSURLSessionTaskStateRunning) [t invalidate]; }];
 }
 static int plat_update(const char *url)
 {
     if (!url) {
-        NSTask *t = [NSTask new]; t.executableURL = [NSURL fileURLWithPath:@"/bin/sh"];
-        t.arguments = @[ @"-c", @"while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; open \"$0\"", NSBundle.mainBundle.bundlePath, [NSString stringWithFormat:@"%d", getpid()] ];
-        if ([t launchAndReturnError:NULL]) [NSApp terminate:nil];
+        /* In a session of its own: what belongs to an app can go down together with it. macOS may still count the old one as
+         * running for a moment and then "open" only wakes that, so ask for a new one (-n) and look whether it is there. */
+        static const char *const SH = "i=0; while kill -0 \"$1\" 2>/dev/null && [ $i -lt 50 ]; do sleep 0.2; i=$((i+1)); done; kill -9 \"$1\" 2>/dev/null; sleep 0.5; "
+            "for n in 1 2 3 4 5; do /usr/bin/open -n \"$0\"; sleep 2; /usr/bin/pgrep -f \"$0/Contents/MacOS/Clockwise\\$\" >/dev/null && exit; done";
+        char pid[16]; snprintf(pid, sizeof pid, "%d", getpid());
+        char *av[] = { (char *)"/bin/sh", (char *)"-c", (char *)SH, (char *)NSBundle.mainBundle.bundlePath.fileSystemRepresentation, pid, NULL };
+        extern char **environ; posix_spawnattr_t a; pid_t child; posix_spawnattr_init(&a); posix_spawnattr_setflags(&a, POSIX_SPAWN_SETSID | POSIX_SPAWN_CLOEXEC_DEFAULT);
+        int bad = posix_spawn(&child, av[0], NULL, &a, av, environ); posix_spawnattr_destroy(&a);
+        if (bad) g_up.st = UP_READY; else [NSApp terminate:nil];
         return 1;
     }
-    [[mac_web() downloadTaskWithURL:[NSURL URLWithString:@(url)] completionHandler:^(NSURL *file, NSURLResponse *r, NSError *e) {
-        int ok = !e && file && [r isKindOfClass:NSHTTPURLResponse.class] && ((NSHTTPURLResponse *)r).statusCode == 200 && mac_unpack(file);
-        dispatch_async(dispatch_get_main_queue(), ^{ g_up.st = ok ? UP_READY : UP_FAILED; });
-    }] resume];
+    NSURL *u = [NSURL URLWithString:@(url)]; dispatch_async(dispatch_get_main_queue(), ^{ mac_fetch(u, 0); });
     return 1;
 }
 
@@ -123,7 +212,7 @@ static const char *mac_role(NSString *r)
         @"AXPopUpButton" : @"combo box", @"AXMenuButton" : @"button", @"AXLink" : @"link", @"AXMenuItem" : @"menu item", @"AXStaticText" : @"text", @"AXHeading" : @"text", @"AXSlider" : @"slider", @"AXDisclosureTriangle" : @"button" }; });
     return [d[r] UTF8String];
 }
-typedef struct { int nodes, out; CFAbsoluteTime until; CGRect win; } MacLook;
+typedef struct { int nodes, out; CFAbsoluteTime until; CGRect win; int typed; } MacLook;
 static void mac_walk(AXUIElementRef e, NSMutableString *o, MacLook *l, int depth)
 {
     if (depth > 45 || l->nodes++ > 5000 || l->out >= AI_ELS || CFAbsoluteTimeGetCurrent() > l->until) return;
@@ -147,13 +236,17 @@ static void mac_walk(AXUIElementRef e, NSMutableString *o, MacLook *l, int depth
             [o appendFormat:@"E\t%s\t", role]; mac_clean(o, n, 90);
             if (box) { if (str(4).length) { [o appendString:@" (contains: "]; mac_clean(o, str(4), 80); [o appendString:@")"]; } else [o appendString:@" (empty)"]; }
             [o appendFormat:@"\t%d\t%d\t%d\t%d\n", (int)r.origin.x, (int)r.origin.y, (int)r.size.width, (int)r.size.height]; l->out++;
+            if (box && str(4).length && l->typed++ < 5) {        /* the end of it: what was typed last */
+                NSString *t = str(4); if (t.length > 600) t = [t substringFromIndex:[t rangeOfComposedCharacterSequenceAtIndex:t.length - 600].location];
+                [o appendString:@"T\t"]; mac_clean(o, t, 700); [o appendString:@"\n"];
+            }
         }
     }
     if (secret || ![v[8] isKindOfClass:NSArray.class]) return;
     for (id k in v[8]) if (CFGetTypeID((__bridge CFTypeRef)k) == AXUIElementGetTypeID()) mac_walk((__bridge AXUIElementRef)k, o, l, depth + 1);
 }
 static pid_t g_wins[AI_WINS]; static NSString *g_wint[AI_WINS]; static int g_nwins;       /* the W and M lines: the program, and the title if it is known */
-static void plat_ai_look(int content)
+static void mac_look(int content, NSDictionary *names)
 {
     NSMutableString *o = [NSMutableString new]; pid_t egui = g_egui.running ? g_egui.processIdentifier : -1; g_target = 0; g_nwins = 0;
     NSArray *list = CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID));
@@ -161,7 +254,7 @@ static void plat_ai_look(int content)
     for (NSDictionary *w in list) {                                    /* front to back */
         pid_t pid = [w[(id)kCGWindowOwnerPID] intValue];
         if ([w[(id)kCGWindowLayer] intValue] || pid == getpid() || pid == egui) continue;
-        NSString *own = w[(id)kCGWindowOwnerName], *t = w[(id)kCGWindowName];          /* (the title is only there with the screen recording permission) */
+        NSString *own = w[(id)kCGWindowOwnerName], *t = [w[(id)kCGWindowName] length] ? w[(id)kCGWindowName] : names[[w[(id)kCGWindowNumber] stringValue]];          /* (the title is only there with the screen recording permission) */
         if (!g_target) g_target = pid;
         NSString *line = t.length ? [NSString stringWithFormat:@"%@ - %@", t, own] : own;
         if (!line.length || [seen containsObject:line] || g_nwins >= AI_WINS) continue;
@@ -175,7 +268,7 @@ static void plat_ai_look(int content)
     }
     if (!content || !g_target || !AXIsProcessTrusted()) { ai_seen(o.UTF8String); return; }
     pid_t pid = g_target; unsigned n = ++g_look_n;
-    if ((g_ai.sw & AI_ACT) && !g_ai.chatter) [[NSRunningApplication runningApplicationWithProcessIdentifier:pid] activateWithOptions:0];
+    if ((g_ai.sw & AI_ACT) && !g_ai.chatter && g_ai.notes != 1) [[NSRunningApplication runningApplicationWithProcessIdentifier:pid] activateWithOptions:0];
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         AXUIElementRef app = AXUIElementCreateApplication(pid); CFTypeRef win = NULL;
         AXUIElementSetMessagingTimeout(app, 1.0f);
@@ -193,32 +286,47 @@ static void plat_ai_look(int content)
     });
 }
 
+static void plat_ai_look(int content)
+{
+    if (!g_rec_late || mac_records_self()) { mac_look(content, nil); return; }
+    mac_ask_helper(@[ @"--mac-names" ], ^(NSData *d) {
+        id names = d.length ? [NSJSONSerialization JSONObjectWithData:d options:0 error:NULL] : nil;
+        if (g_ai.phase == AP_LOOK) mac_look(content, [names isKindOfClass:NSDictionary.class] ? names : nil);
+    });
+}
+
 /* the system asks the user once whether we may; without that a picture would only show the wallpaper */
+static int plat_ai_save(const unsigned char *png, size_t n, const char *name, char *where, size_t cap)
+{
+    NSString *d = [NSSearchPathForDirectoriesInDomains(NSPicturesDirectory, NSUserDomainMask, YES).firstObject stringByAppendingPathComponent:@"Clockwise"];
+    if (!d) return 0;
+    [NSFileManager.defaultManager createDirectoryAtPath:d withIntermediateDirectories:YES attributes:nil error:nil];
+    snprintf(where, cap, "%s", d.stringByAbbreviatingWithTildeInPath.UTF8String);
+    return png_put([d stringByAppendingPathComponent:@(name)].fileSystemRepresentation, png, n);
+}
 static void plat_ai_shot(void)
 {
-    Pet *p = ai_pet(); CGImageRef im = NULL; CGRect r = CGRectZero;
-    if (@available(macOS 11.0, *)) if (!CGPreflightScreenCaptureAccess()) {
-        CGRequestScreenCaptureAccess();
-        ai_shot(NULL, 0, 0, 0, 0, 0, 0);
-        snprintf(g_ai.note, sizeof g_ai.note, "To look at the screen: System Settings, Privacy and Security, Screen Recording, switch Clockwise on, then start it again.");
+    Pet *p = ai_pet(); CGDirectDisplayID d = CGMainDisplayID(); uint32_t n = 0;
+    if (p) CGGetDisplaysWithPoint(CGPointMake((p->mon_l + p->mon_r) / 2.0, (p->mon_t + p->mon_b) / 2.0), 1, &d, &n);
+    CGRect r = CGDisplayBounds(d);
+    if (mac_records_self()) {
+        int w, h; uint32_t *px = mac_grab(d, &w, &h);
+        ai_shot(px, w, h, (int)r.origin.x, (int)r.origin.y, w, h); free(px);
         return;
     }
-    CGImageRef (*shoot)(CGDirectDisplayID) = (CGImageRef (*)(CGDirectDisplayID))dlsym(RTLD_DEFAULT, "CGDisplayCreateImage");
-    CGDirectDisplayID d = CGMainDisplayID(); uint32_t n = 0;
-    if (p) CGGetDisplaysWithPoint(CGPointMake((p->mon_l + p->mon_r) / 2.0, (p->mon_t + p->mon_b) / 2.0), 1, &d, &n);
-    if (shoot) im = shoot(d);
-    r = CGDisplayBounds(d);
-    int w = (int)r.size.width, h = (int)r.size.height; uint32_t *px = im && w > 0 && h > 0 ? calloc((size_t)w * h, 4) : NULL;
-    if (px) {
-        CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
-        CGContextRef c = CGBitmapContextCreate(px, (size_t)w, (size_t)h, 8, (size_t)w * 4, cs, (CGBitmapInfo)kCGImageAlphaNoneSkipFirst | kCGBitmapByteOrder32Little);
-        if (c) { CGContextSetInterpolationQuality(c, kCGInterpolationHigh); CGContextDrawImage(c, CGRectMake(0, 0, w, h), im); CGContextRelease(c); }
-        else { free(px); px = NULL; }
-        CGColorSpaceRelease(cs);
-    }
-    if (im) CGImageRelease(im);
-    ai_shot(px, w, h, (int)r.origin.x, (int)r.origin.y, w, h);
-    free(px);
+    mac_ask_helper(@[ @"--mac-shot", [NSString stringWithFormat:@"%u", d] ], ^(NSData *got) {
+        int s[2] = { 0, 0 }; if (got.length > sizeof s) memcpy(s, got.bytes, sizeof s);
+        if (s[0] > 0 && s[1] > 0 && got.length == sizeof s + (size_t)s[0] * s[1] * 4) {
+            g_rec_late = 1;
+            uint32_t *px = malloc(got.length - sizeof s); memcpy(px, (const char *)got.bytes + sizeof s, got.length - sizeof s);
+            ai_shot(px, s[0], s[1], (int)r.origin.x, (int)r.origin.y, s[0], s[1]); free(px);
+            return;
+        }
+        g_rec_late = 0; g_rec_asked = CACurrentMediaTime();
+        if (@available(macOS 11.0, *)) CGRequestScreenCaptureAccess();
+        ai_shot(NULL, 0, 0, 0, 0, 0, 0);
+        snprintf(g_ai.note, sizeof g_ai.note, "To look at the screen: System Settings, Privacy and Security, Screen Recording, switch Clockwise on.");
+    });
 }
 
 /* ------------------------------------------------------------------ doing */
@@ -268,16 +376,19 @@ static void plat_ai_front(int i, const char *name)
     });
 }
 static int typing_ok(void) { return g_target && NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier == g_target; }     /* only into the program they were looking at */
-static void mac_key(CGKeyCode k, const UniChar *u, int n)
+static void mac_key_with(CGKeyCode k, const UniChar *u, int n, CGEventFlags fl)
 {
     for (int down = 1; down >= 0; down--) {
         CGEventRef e = CGEventCreateKeyboardEvent(NULL, k, down); if (!e) return;
-        CGEventSetFlags(e, 0); if (n) CGEventKeyboardSetUnicodeString(e, (UniCharCount)n, u);
+        CGEventSetFlags(e, fl); if (n) CGEventKeyboardSetUnicodeString(e, (UniCharCount)n, u);
         CGEventPostToPid(g_target, e); CFRelease(e);
     }
 }
+static void mac_key(CGKeyCode k, const UniChar *u, int n) { mac_key_with(k, u, n, 0); }
 static void plat_ai_key(const char *k)
 {
+    static const struct { const char *k; CGKeyCode c; UniChar u; } ED[] = { { "copy", 8, 'c' }, { "cut", 7, 'x' }, { "paste", 9, 'v' }, { "selectall", 0, 'a' } };
+    for (int i = 0; i < 4; i++) if (!strcmp(ED[i].k, k)) { if (typing_ok() && !IsSecureEventInputEnabled()) mac_key_with(ED[i].c, &ED[i].u, 1, kCGEventFlagMaskCommand); return; }
     static const CGKeyCode V[] = { 36, 48, 53, 51, 49, 126, 125, 123, 124, 116, 121 };        /* in the order of AI_KEYS */
     if (!typing_ok()) return;
     for (size_t i = 0; i < sizeof V / sizeof *V; i++) if (!strcmp(AI_KEYS[i], k)) mac_key(V[i], NULL, 0);

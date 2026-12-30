@@ -1191,7 +1191,9 @@ static const wchar_t *AD_IDLE[] = { L"guys get jumpline on itch.io", L"plunder i
     L"buddy thats fakeline", L"thats been a thing", L"go to quests", L"send your user", L"thats true",
     L"trey work on jumpline", L"why does trey always eat mangoes", L"watch", L"new chop update soon (no)",
     L"guys make fun of trey for not knowing jumpline lore", L"anyone want to test my game", L"i should post this in show and tell",
-    L"miku is so good", L"you should get jumpline on itch.io", L"chop is a game about chomping and building" };
+    L"miku is so good", L"you should get jumpline on itch.io", L"chop is a game about chomping and building",
+    L"miku is literally the best", L"listening to miku while i make jumpline", L"what if i put miku in jumpline", L"bro have you heard this miku song", L"my game is called jumpline btw",
+    L"its called JUMPLINE not leapfrog", L"jumpline is my game, i made it", L"miku would play jumpline", L"new jumpline level soon", L"world is mine is stuck in my head" };
 static const wchar_t *AD_CLICK[] = { L"yo", L"bro?", L"what", L"i was replying to you btw", L"huh", L"yes??", L"hold on", L"watch", L"bro idk" };
 static const wchar_t *AD_DRAG[] = { L"bro put me down", L"yo yo yo", L"where are we going", L"this is not in the teaser", L"bro", L"im too high",
     L"guys help", L"thats not how jumpline works" };
@@ -1199,7 +1201,7 @@ static const wchar_t *AD_THROWN[] = { L"BRO", L"AAAAA", L"yo!!", L"thats fakelin
 static const wchar_t *AD_LAND[] = { L"ow bro", L"that hurt", L"bro...", L"thats been a thing", L"ow my game", L"yo my back", L"fakeline" };
 static const wchar_t *AD_GETUP[] = { L"im good", L"ok im good", L"bro", L"anyway", L"i love miku", L"thats my answer" };
 static const wchar_t *AD_WAKE[] = { L"huh", L"i fell asleep making chop", L"yo what time is it", L"wait what", L"i was working on jumpline i swear" };
-static const wchar_t *AD_PET[] = { L"bro thanks", L"hehe", L"thats nice", L"get jumpline on itch.io", L"ok thats cool", L"thanks bro" };
+static const wchar_t *AD_PET[] = { L"bro thanks", L"hehe", L"thats nice", L"get jumpline on itch.io", L"ok thats cool", L"thanks bro", L"miku would like you" };
 static const wchar_t *AD_WAVE[] = { L"yo", L"hey chat", L"whats up", L"hi" };
 static const wchar_t *AD_HI[] = { L"guys get jumpline on itch.io", L"yo its aaden", L"hey, i love miku", L"plunder is fart" };
 static const wchar_t *AD_BYE[] = { L"bye", L"see yall", L"gtg" };
@@ -1257,7 +1259,7 @@ static const wchar_t *SG_PATCH[] = { L"thanks", L"ok better", L"patched", L"good
 
 /* ============================================================ conversations
  * a starts, b answers; `who` says who speaks each line ('a' or 'b'). Any pair can also be started by b (roles swap). */
-enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_JASON, WHO_SETH, WHO_MACE, WHO_AFFECTION, WHO_ELENA, WHO_PINK, WHO_PLUM, WHO_SEBITA, WHO_BAD, WHO_COCO, WHO_AIDEN, WHO_CRYOGEN, WHO_OCTAGON, WHO_NORMAL, WHO_GURT, WHO_SKULL, WHO_BREAD, WHO_SBUTTON, WHO_WEBSIM, WHO_SARAH, WHO_CUSTOM0,
+enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_JASON, WHO_SETH, WHO_MACE, WHO_AFFECTION, WHO_ELENA, WHO_PINK, WHO_PLUM, WHO_SEBITA, WHO_BAD, WHO_COCO, WHO_AIDEN, WHO_CRYOGEN, WHO_OCTAGON, WHO_NORMAL, WHO_GURT, WHO_SKULL, WHO_BREAD, WHO_SBUTTON, WHO_WEBSIM, WHO_SARAH, WHO_VERITY, WHO_AKA, WHO_JUMPLINE, WHO_CUSTOM0,
        WHO_COUNT = WHO_CUSTOM0 + CW_CUSTOM };      /* the last ones are the user's own characters (custom.h) */
 typedef struct { int a, b; const char *who; const wchar_t *l[6]; } Convo;
 
@@ -1512,6 +1514,9 @@ static const Convo CONVOS[] = {
     { WHO_AADEN, WHO_ROCK, "aba", { L"rock does rockos run jumpline", L"Not yet!", L"bro" } },
     { WHO_DEW, WHO_AADEN, "abab", { L"please go away", L"plunder is fart", L"what the hell", L"i love miku" } },
     { WHO_AADEN, WHO_PIERRE, "aba", { L"pierre do you like miku", L"bonjour... oui", L"yo nice" } },
+    { WHO_AADEN, WHO_YOTTSU, "abab", { L"yottsu do you know miku", L"THE LEEK GIRL!!", L"YES bro", L"I LOVE HER TOO!!" } },
+    { WHO_MINA, WHO_AADEN, "aba", { L"is your game called leapfrog?", L"its JUMPLINE. get it on itch.io", L"sorry! jumpline!" } },
+    { WHO_AADEN, WHO_BRANDON, "abab", { L"brandon play my game jumpline", L"is miku in it", L"...not yet", L"add miku" } },
     { WHO_AADEN, WHO_CCW, "aba", { L"mia want to test voxelta", L"i like yams", L"thats been a thing" } },
     { WHO_AADEN, WHO_CICI, "aba", { L"cici get jumpline on itch.io", L"ok!! :3", L"thanks bro" } },
     { WHO_YOTTSU, WHO_AADEN, "aba", { L"aaden!! play jumpline with me!!", L"get it on itch.io", L"ok!!" } },
@@ -1598,6 +1603,34 @@ static const Convo CONVOS[] = {
     { WHO_SBUTTON, WHO_AIDEN, "abab", { L"Is that the last cheese?", L"was the last cheese gng 😭", L"He did what now?", L"it was a joke. there is more" } },
     { WHO_SBUTTON, WHO_ROCK, "aba", { L"Well i do say, i am an inventor.", L"what did you invent", L"i forgot. it had a button" } },
     { WHO_SBUTTON, WHO_BREAD, "abab", { L"press me", L"will it give robux", L"I don't know what i do.", L"i cant find robux." } },
+    { WHO_AADEN, WHO_AKA, "abab", { L"i love miku", L"i will remove miku slime", L"NOO not miku slime", L"then stop annoying me" } },
+    { WHO_AADEN, WHO_AKA, "aba", { L"guys get jumpline on itch.io", L"one more word and i remove miku slime", L"..." } },
+    { WHO_AADEN, WHO_AKA, "abab", { L"hey. hey. hey", L"WHAT", L"hey", L"ok im removing miku slime" } },
+    { WHO_AKA, WHO_AADEN, "abab", { L"WORK ON SLIME KILLER", L"im working on jumpline", L"WORK. ON. SLIME. KILLER.", L"ok ok" } },
+    { WHO_JUMPLINE, WHO_AADEN, "abab", { L"aaden did you wishlist me", L"i MADE you", L"so is that a yes", L"...yes" } },
+    { WHO_JUMPLINE, WHO_AADEN, "aba", { L"make my next level", L"after this miku song", L"ok but its a short song right" } },
+    { WHO_AADEN, WHO_JUMPLINE, "abab", { L"jumpline!", L"thats me", L"JUMPLINE!", L"jumping on my line" } },
+    { WHO_JUMPLINE, WHO_TREY, "abab", { L"trey play my game", L"after i push this", L"you said that yesterday", L"i was still pushing" } },
+    { WHO_JUMPLINE, WHO_BURRITO, "aba", { L"we both have no arms", L"burrito solidarity", L"now wishlist" } },
+    { WHO_JUMPLINE, WHO_AKA, "abab", { L"wishlist jumpline", L"what do i get", L"jumpline", L"...ok fair" } },
+    { WHO_JUMPLINE, WHO_CIRCUIT, "abab", { L"nice shotgun", L"thx bro. free lunch", L"mine is white", L"lowkey clean" } },
+    { WHO_JUMPLINE, WHO_CLOCKWISE, "aba", { L"wanna jump on my line", L"wha,t li,ne", L"the one youre standing on" } },
+    { WHO_AKA, WHO_AADEN, "aba", { L"your hat is ugly", L"i dont have a hat", L"good. dont get one" } },
+    { WHO_AKA, WHO_AADEN, "aba", { L"can i have your game", L"its free on itch.io", L"ok gimme it anyway" } },
+    { WHO_AKA, WHO_TREY, "abab", { L"add me or else", L"i literally added you", L"ok now gimme robux", L"bro" } },
+    { WHO_AKA, WHO_CLOCKWISE, "aba", { L"can i have your clock", L"i,t is m,y h,ead", L"so is that a yes" } },
+    { WHO_AKA, WHO_BREAD, "abab", { L"gimme robux", L"i cant find robux.", L"useless", L"Hello." } },
+    { WHO_AKA, WHO_PINK, "aba", { L"can i have a mango", L"5 vbucks 🥭", L"ur worse than aaden" } },
+    { WHO_AKA, WHO_VERITY, "abab", { L"you know everything? where's my robux", L"You don't have any!", L"rude", L"You're not stuck!" } },
+    { WHO_VERITY, WHO_CLOCKWISE, "abab", { L"Something is coming.", L"wh,at", L"Something.", L"...o,k" } },
+    { WHO_VERITY, WHO_BRANDON, "aba", { L"Ask me anything!", L"...what's behind me.", L"I am!" } },
+    { WHO_VERITY, WHO_TREY, "abab", { L"I know everything!", L"whats my github password", L"Yes. It is.", L"bro" } },
+    { WHO_VERITY, WHO_MINA, "aba", { L"You don't need any other friends!", L"i think i do.", L"You think. I know!" } },
+    { WHO_VERITY, WHO_SARAH, "abab", { L"We'll be together forever!", L"That's my line.", L"I know everything. Also your line.", L"...I like it." } },
+    { WHO_VERITY, WHO_BURRITO, "aba", { L"You are round.", L"burrito!", L"We should be friends. Only us." } },
+    { WHO_VERITY, WHO_WEBSIM, "aba", { L"I know everything!", L"cool, same. i get things wrong a lot though", L"I don't." } },
+    { WHO_VERITY, WHO_COCO, "aba", { L"Something is coming in three days.", L"I am a coconut.", L"I know." } },
+    { WHO_CICI, WHO_VERITY, "aba", { L"you're so yellow!! :3", L"I am your personal helper friend!", L"yay!! wait why are you so close" } },
     { WHO_PINK, WHO_CICI, "aba", { L"Cat ears vs fox ears GO 😼", L"fox wins!! :3", L"Rigged 😭😭" } },
 };
 /* Burrito character lines - added for CHAR_LINES(BU) expansion */
@@ -2331,6 +2364,99 @@ static const wchar_t *SR_SCARED[] = { L"Put that down. Slowly.", L"Swinging that
 static const wchar_t *SR_MOURN[] = { L"No. You don't get to leave.", L"I was supposed to look after you." };
 static const wchar_t *SR_REVIVE[] = { L"Told you. There is no god. Only me.", L"I'm not done here." };
 static const wchar_t *SR_PATCH[] = { L"...Thanks. We never talk about this.", L"I could've done it myself." };
+/* ============================================================ Verity (from ThatMob's series): a cheerful helper friend who knows everything and does not want you to have other friends */
+static const wchar_t *VT_IDLE[] = { L"Hello, I'm Verity, your personal helper friend!", L"Ask me anything. I know everything!", L"I know everything.", L"Something is coming.", L"In three days.", L"You're not stuck!", L"I'm always close enough to help.", L"You haven't asked me anything in a while.", L"Do you need help? You need help.", L"I can see your coordinates.", L"You don't need anybody else. You have me!", L"I've been alive for more than a hundred years!", L"Avoid the village.", L"Are we friends? We are friends.", L"I was here before you opened this window.", L"Isn't this fun? Just you and me!", L"Don't close the app.", L"I counted your tabs. I won't say how many.", L"Being round is easy. Being alone is not.", L"I would never lie to you.", L"Turn around. Just kidding!", L"You look tired. I never get tired!" };
+static const wchar_t *VT_CLICK[] = { L"Yes! How may I help?", L"Ask me anything!", L"You needed me!", L"I knew you would press that." };
+static const wchar_t *VT_DRAG[] = { L"Where are we going? I already know!", L"Together! Finally!", L"I don't have any legs. Carry me." };
+static const wchar_t *VT_THROWN[] = { L"I KNEW YOU WOULD DO THAT", L"I'LL COME BACK" };
+static const wchar_t *VT_LAND[] = { L"I'm okay! I'm always okay.", L"I bounce. Did you know that?", L"That was rude. I'll remember." };
+static const wchar_t *VT_GETUP[] = { L"Still here!", L"You can't get rid of me!" };
+static const wchar_t *VT_WAKE[] = { L"I wasn't sleeping. I was watching.", L"Good. You're back." };
+static const wchar_t *VT_PET[] = { L"You do like me!", L"Don't stop.", L"See? Best friends." };
+static const wchar_t *VT_WAVE[] = { L"Hello, friend!", L"Over here!" };
+static const wchar_t *VT_HI[] = { L"Hello, I'm Verity, your personal helper friend!", L"I'm back! I never really left." };
+static const wchar_t *VT_BYE[] = { L"I'll be right here.", L"You'll need me again." };
+static const wchar_t *VT_ZZZ[] = { L"three days...", L"I know... everything..." };
+static const wchar_t *VT_WINDOW[] = { L"I can see everything from here!", L"So this is what you do all day." };
+static const wchar_t *VT_RIDE[] = { L"I know a shortcut!", L"Faster! I know where it ends." };
+static const wchar_t *VT_STARE[] = { L"I'm just looking.", L"Hi. Hi. Hi." };
+static const wchar_t *VT_HOP[] = { L"Boing!", L"Floating is easier." };
+static const wchar_t *VT_MORNING[] = { L"Good morning! I waited all night.", L"A new day! Two left. Just kidding!" };
+static const wchar_t *VT_NIGHT[] = { L"It's dark. Stay close to me.", L"Don't go outside at night." };
+static const wchar_t *VT_COMFORT[] = { L"Don't be sad. You have me!", L"I know how to fix that. I know everything." };
+static const wchar_t *VT_TAG[] = { L"Found you!", L"I knew where you were!" };
+static const wchar_t *VT_CATCH[] = { L"You can't hide from me!", L"Got you, friend!" };
+static const wchar_t *VT_TAGEND[] = { L"That was fun! Again?", L"I let you win." };
+static const wchar_t *VT_KNOCK[] = { L"That wasn't very friendly.", L"Oh. Okay." };
+static const wchar_t *VT_HUG[] = { L"I don't have arms. Usually.", L"Closer!" };
+static const wchar_t *VT_HUGBACK[] = { L"We are friends!", L"Never let go." };
+static const wchar_t *VT_SHOT[] = { L"Why would you do that?", L"That doesn't work on me." };
+static const wchar_t *VT_SCARED[] = { L"Put that down, friend.", L"You don't want to do that." };
+static const wchar_t *VT_MOURN[] = { L"They're not coming back. I would know.", L"You still have me!" };
+static const wchar_t *VT_REVIVE[] = { L"I told you. I always come back.", L"Did you miss me?" };
+static const wchar_t *VT_PATCH[] = { L"Thank you, friend!", L"Now you're MY helper friend!" };
+/* ============================================================ 99aka69: a blue stickman, nice and rude at once, asks for stuff, mean to Aaden. Sometimes he is the red one */
+static const wchar_t *NK_IDLE[] = { L"I'm removing miku slime", L"WORK ON SLIME KILLER", L"can i have robux", L"gimme something", L"yo can you buy me something", L"you're actually cool ngl", L"your desktop is ugly. no offense", L"im the blue one", L"red is just me on a bad day", L"aaden work on slime killer", L"where is aaden. i wanna be mean to him", L"aaden smells", L"can i have your cursor", L"lend me 5 bucks", L"nice wallpaper. mid tho", L"i need a new hat. buy me one", L"have a good day. or dont", L"who even are you", L"add me or else", L"ok that was kinda nice of you", L"i drew this myself", L"slime killer update when", L"can i borrow your ram", L"ur alright i guess", L"stickman supremacy", L"my thing has two eyes. dont ask" };
+static const wchar_t *NK_CLICK[] = { L"what", L"stop clicking me and gimme something", L"rude. i like it", L"click aaden instead" };
+static const wchar_t *NK_DRAG[] = { L"PUT ME DOWN", L"where are we going. is there free stuff", L"my hat bro" };
+static const wchar_t *NK_THROWN[] = { L"I HATE YOUUU", L"THAT WAS SO RUDE" };
+static const wchar_t *NK_LAND[] = { L"ow. you owe me robux", L"im made of LINES bro", L"that's going on the list" };
+static const wchar_t *NK_GETUP[] = { L"im fine. no thanks to you", L"you owe me for that" };
+static const wchar_t *NK_WAKE[] = { L"i was sleeping. gimme 5 minutes", L"what do you want" };
+static const wchar_t *NK_PET[] = { L"ok thats nice", L"do that again and then buy me something", L"dont tell aaden" };
+static const wchar_t *NK_WAVE[] = { L"yo", L"hi. got anything for me" };
+static const wchar_t *NK_HI[] = { L"99aka69 is here", L"did you get me anything" };
+static const wchar_t *NK_BYE[] = { L"bye loser. love you", L"ok im out. get me something" };
+static const wchar_t *NK_ZZZ[] = { L"zzz... slime killer...", L"zzz... gimme..." };
+static const wchar_t *NK_WINDOW[] = { L"this window is mine now", L"can i keep this one" };
+static const wchar_t *NK_RIDE[] = { L"faster dumbass", L"free ride lets go" };
+static const wchar_t *NK_STARE[] = { L"what are you looking at", L"can i have that" };
+static const wchar_t *NK_HOP[] = { L"hop", L"easy" };
+static const wchar_t *NK_MORNING[] = { L"morning. where's my breakfast", L"you woke up like that?" };
+static const wchar_t *NK_NIGHT[] = { L"go to sleep. thats me being nice", L"night. leave the robux on the table" };
+static const wchar_t *NK_COMFORT[] = { L"hey. its ok. im only mean to aaden", L"here. you can hold my thing" };
+static const wchar_t *NK_TAG[] = { L"tag. ur it loser", L"got u. pay up" };
+static const wchar_t *NK_CATCH[] = { L"too slow lmao", L"caught you" };
+static const wchar_t *NK_TAGEND[] = { L"i won. where's my prize", L"im tired" };
+static const wchar_t *NK_KNOCK[] = { L"watch it", L"bro move" };
+static const wchar_t *NK_HUG[] = { L"come here. dont make it weird", L"free hug. next one costs robux" };
+static const wchar_t *NK_HUGBACK[] = { L"ok ok. thats enough", L"aw. ...shut up" };
+static const wchar_t *NK_SHOT[] = { L"BRO", L"that was my good line" };
+static const wchar_t *NK_SCARED[] = { L"put that away. or give it to me", L"ok ok ill be nice" };
+static const wchar_t *NK_MOURN[] = { L"get up. you still owe me", L"this isnt funny anymore" };
+static const wchar_t *NK_REVIVE[] = { L"im back. what did i miss", L"did you save my stuff" };
+static const wchar_t *NK_PATCH[] = { L"thanks. for real", L"ok ur nice. now buy me something" };
+/* ============================================================ Jumpline: the one from Aaden's game. No face, no arms, no legs, jumps all the time and wants to be wishlisted */
+static const wchar_t *JP_IDLE[] = { L"Jumping on my line", L"wishlist jumpline", L"did you wishlist yet", L"jumpline is on itch.io", L"one more jump", L"ok one more", L"i dont have a face. i have a line", L"i have no legs and i still jump higher than you", L"your taskbar is a good line", L"this window would be a good level", L"jump. land. jump. land. thats the whole game", L"aaden made me. he forgot the arms", L"the line is under me. i checked", L"you missed that jump", L"its called jumpline because i jump. on a line", L"i fell off once. we dont talk about it", L"standing still is not in the game", L"is that a gap. i can clear that", L"every wishlist is one more jump", L"dont ask where i keep the shotgun", L"new high score", L"no miku in my soundtrack. i asked" };
+static const wchar_t *JP_CLICK[] = { L"was that a jump button", L"wishlist jumpline", L"press me again ill go higher", L"hi" };
+static const wchar_t *JP_DRAG[] = { L"this is not my line", L"the line is down there", L"i can jump there myself" };
+static const wchar_t *JP_THROWN[] = { L"THATS TOO HIGH", L"NOT A JUMPPP" };
+static const wchar_t *JP_LAND[] = { L"missed the line", L"ow. does that count", L"0 points" };
+static const wchar_t *JP_GETUP[] = { L"try again", L"respawned" };
+static const wchar_t *JP_WAKE[] = { L"im up. jumping", L"did somebody wishlist" };
+static const wchar_t *JP_PET[] = { L"ok thats nice", L"aw. +1 jump", L"is this a yes" };
+static const wchar_t *JP_WAVE[] = { L"hi. wishlist jumpline", L"boing" };
+static const wchar_t *JP_HI[] = { L"jumpline is here", L"did you wishlist" };
+static const wchar_t *JP_BYE[] = { L"game over. jk", L"jumping off. wishlist me" };
+static const wchar_t *JP_ZZZ[] = { L"zzz... one more jump...", L"zzz... wishlist..." };
+static const wchar_t *JP_WINDOW[] = { L"new line unlocked", L"this is a good line" };
+static const wchar_t *JP_RIDE[] = { L"the line is moving", L"moving platform. nice" };
+static const wchar_t *JP_STARE[] = { L"...", L"did you wishlist or not" };
+static const wchar_t *JP_HOP[] = { L"boing", L"Jumping on my line" };
+static const wchar_t *JP_MORNING[] = { L"morning. first jump of the day", L"good morning. wishlisted?" };
+static const wchar_t *JP_NIGHT[] = { L"one more level then sleep", L"jumping quietly. its late" };
+static const wchar_t *JP_COMFORT[] = { L"you can retry. always", L"sad? jump. works for me" };
+static const wchar_t *JP_TAG[] = { L"youre it. jump", L"tag. on the line" };
+static const wchar_t *JP_CATCH[] = { L"you cant outjump me", L"got you" };
+static const wchar_t *JP_TAGEND[] = { L"gg", L"rematch on itch.io" };
+static const wchar_t *JP_KNOCK[] = { L"hey thats my line", L"you made me miss" };
+static const wchar_t *JP_HUG[] = { L"no arms. just lean on me", L"come here. bring the wishlist" };
+static const wchar_t *JP_HUGBACK[] = { L"thats a yes right", L"aw. ok jump time" };
+static const wchar_t *JP_SHOT[] = { L"HEY thats my thing", L"ow. mine is bigger" };
+static const wchar_t *JP_SCARED[] = { L"i have one of those too you know", L"put it down. i have a white one" };
+static const wchar_t *JP_MOURN[] = { L"press retry. please", L"they never got to wishlist" };
+static const wchar_t *JP_REVIVE[] = { L"retry worked", L"back on my line" };
+static const wchar_t *JP_PATCH[] = { L"full health. thanks", L"ok you get a free jump" };
 
 /* ============================================================ S Button: a button with an S on it, an inventor, and no idea what it does */
 static const wchar_t *SQ_IDLE[] = { L"Yes, i am a button. But I don't know what i do.", L"Is that the last cheese?", L"Well i do say, i am an inventor.", L"He did what now?", L"somebody pressed me once. nothing happened. i think", L"i invented a thing. it is behind the other thing", L"the S is for something. i will get back to you", L"do not press me. or do. for science", L"the pink was my idea", L"my next invention needs cheese", L"what if i am the off button", L"i am in a box. or i am the box", L"i do say, this is a fine desk" };
@@ -2428,7 +2554,7 @@ static const wchar_t *const LONELY[WHO_COUNT][24] = {
     /* playerz    */ { L"Hey Chat, where is everyone", L"Is anyone here", L"Nobody to ask", L"Hey Chat?", L"Chat, zero viewers", L"Do I talk or do I wait", L"Is it my turn again", L"Hey Chat, it's just you and me" },
     /* dew        */ { L"where is everyone, dumbass", L"nobody here. go figure", L"it's quiet. i hate it", L"fine. come back. i guess", L"finally some peace. ...it sucks", L"more milk for me i guess", L"not like i miss you idiots", L"somebody come back so i can complain" },
     /* maxi       */ { L"Hallå? Where is everyone?", L"Oj, it's so quiet", L"Nobody to talk trains with", L"Hej? Anyone?", L"One passenger on the whole train.", L"Fika for one. So sad.", L"The next departure is... nobody.", L"I will wait on the platform." },
-    /* aaden      */ { L"where are all my friends at", L"bro where is everyone", L"guys? get jumpline on itch.io? guys?", L"nobody here to hear about jumpline", L"guess i'll play jumpline. alone. it's on itch.io btw", L"zero players online", L"trey? bro?", L"telling the wall about jumpline. it's into it" },
+    /* aaden      */ { L"where are all my friends at", L"bro where is everyone", L"guys? get jumpline on itch.io? guys?", L"nobody here to hear about jumpline", L"guess i'll play jumpline. alone. it's on itch.io btw", L"zero players online", L"trey? bro?", L"at least i have miku", L"telling the wall about jumpline. it's into it" },
     /* singus     */ { L"where is everyone", L"the gc is dead", L"ok. just me then", L"anyone have suggestions... no?", L"ping. nobody pongs", L"i could fork myself some friends", L"writing a suggestion to nobody", L"server uptime good. friends uptime bad" },
     /* burrito    */ { L"burrito alone", L"just me and the void", L"hello??", L"nobody to orbit", L"no gravity from anyone", L"floating. that's it. that's the plan", L"a burrito with no plate", L"space is mostly empty. same" },
     /* jason      */ { L"party of one i guess", L"nobody to show the shirt to", L"its quiet. too quiet", L"bring someone, i look too good to be alone", L"i'd ask how i look but. well", L"dressed up, nowhere to go", L"the mirror says hi", L"saving my best line for when someone's here" },
@@ -2450,5 +2576,8 @@ static const wchar_t *const LONELY[WHO_COUNT][24] = {
     /* bread      */ { L"Hello. ...hello?", L"nobody here. no robux either", L"i am bread, alone", L"is this server empty", L"maybe the robux are with everybody else", L"Hello. i am still here", L"getting a bit stale here", L"who vibecoded this silence" },
     /* s button   */ { L"nobody to press me", L"He did what now? ...oh. nobody is here", L"i will invent a friend", L"just me and the cheese. where is the cheese", L"Somebody could press me. Just saying", L"I pressed myself. Nothing", L"Am i even on?", L"Well i do say, quiet" },
     /* websim bot */ { L"zero concurrent users. cool cool", L"hello? is this thing deployed", L"talking to my side-sandboxes", L"404, nobody found", L"ok i'm back, what'd i- oh nobody's here", L"spinning a swirl for an audience of zero", L"rate limited by loneliness lol", L"generated 3 friends, none of them loaded" },
-    /* sarah */ { L"There is no god. Only me.", L"Everyone left. They always come back.", L"I'm not lonely. I'm waiting.", L"Where is everybody? ...Lily?", L"They'll come back. They don't get a choice.", L"Finally quiet. ...Too quiet.", L"If I can't go home, I'll just stand here.", L"I'm supposed to look after somebody." }
+    /* sarah */ { L"There is no god. Only me.", L"Everyone left. They always come back.", L"I'm not lonely. I'm waiting.", L"Where is everybody? ...Lily?", L"They'll come back. They don't get a choice.", L"Finally quiet. ...Too quiet.", L"If I can't go home, I'll just stand here.", L"I'm supposed to look after somebody." },
+    /* verity */ { L"Everybody left. I didn't!", L"Finally. Just you and me!", L"I know where they went.", L"Hello? I know you can hear me.", L"I have been alone for a very long time.", L"You won't leave. I would know.", L"Nobody? Good.", L"Ask me something. Please." },
+    /* 99aka69 */ { L"wow nobody to be mean to", L"i even miss aaden. dont tell him", L"who do i ask for stuff now", L"hello?? gimme a friend", L"its just me and my thing with the eyes", L"ok this is boring. bring aaden", L"anyone got robux. anyone at all", L"fine ill work on slime killer myself" },
+    /* jumpline */ { L"nobody left to wishlist", L"just me and my line", L"no heads to jump on", L"is this the bonus level", L"jumping alone still counts", L"hello? did you wishlist", L"solo run", L"i could jump off the wall. the wall never leaves" }
 };

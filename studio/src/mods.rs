@@ -13,6 +13,8 @@ pub struct Mods {
     edit: HashMap<String, String>,
     slide: HashMap<String, f64>,
     armed: Option<(String, Instant)>,
+    /// whose log is open ("" = everybody's)
+    pub log: Option<String>,
 }
 
 /// a mod is broken: the menu shows a dot
@@ -23,7 +25,7 @@ pub fn broken(state: &Value) -> bool {
 pub fn import(app: &mut App, path: &std::path::Path) {
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     match std::fs::read(path) {
-        Ok(d) if d.len() < 1_000_000 => {
+        Ok(d) if d.len() < if name.to_ascii_lowercase().ends_with(".zip") { 7_000_000 } else { 1_000_000 } => {
             app.link.send(format!("modadd\n{name}\n{}", crate::art::b64(&d)));
             app.tab = crate::Tab::Mods;
         }
@@ -103,27 +105,131 @@ fn option(app: &mut App, ui: &mut Ui, id: &str, o: &Value) {
     });
 }
 
+fn mod_name(state: &Value, id: &str) -> String {
+    state["mods"].as_array().into_iter().flatten().find(|m| text(&m["id"]) == id).map_or(id, |m| text(&m["name"])).to_owned()
+}
+
+/// the log as text, the oldest first, for the clipboard
+fn plain(lines: &[Value]) -> String {
+    let mut o = String::new();
+    for l in lines {
+        o += &format!("{} {}: ", text(&l["at"]), text(&l["m"]));
+        if !text(&l["fn"]).is_empty() {
+            o += &format!("{} failed: ", text(&l["fn"]));
+        }
+        o += text(&l["t"]);
+        if num(&l["n"]) > 1 {
+            o += &format!(" ({} times)", num(&l["n"]));
+        }
+        if !text(&l["trace"]).is_empty() {
+            o += "\n";
+            o += text(&l["trace"]);
+        }
+        o += "\n";
+    }
+    o
+}
+
+fn log_page(app: &mut App, ui: &mut Ui, who: String) {
+    let red = Color32::from_rgb(0xff, 0x8a, 0x8a);
+    let all = app.state["modlog"].as_array().cloned().unwrap_or_default();
+    let mut ids: Vec<String> = app.state["mods"].as_array().into_iter().flatten().map(|m| text(&m["id"]).to_owned()).collect();
+    for l in &all {
+        if !ids.iter().any(|i| i == text(&l["m"])) {
+            ids.push(text(&l["m"]).to_owned());
+        }
+    }
+    let lines: Vec<Value> = all.into_iter().filter(|l| who.is_empty() || text(&l["m"]) == who).collect();
+    let title = if who.is_empty() { "Mod logs".to_owned() } else { format!("Log of {}", mod_name(&app.state, &who)) };
+    heading(ui, &title, |ui| {
+        if primary(ui, "Back").clicked() {
+            app.mods.log = None;
+        }
+    });
+    ui.add(egui::Label::new(dim("What the mods print and everything that went wrong, the newest first. It starts empty each time Clockwise starts.")).wrap());
+    ui.add_space(4.0);
+    ui.horizontal(|ui| {
+        let mut now = who.clone();
+        let shown = if who.is_empty() { "All mods".to_owned() } else { mod_name(&app.state, &who) };
+        egui::ComboBox::from_id_salt("whose log").selected_text(shown).show_ui(ui, |ui| {
+            ui.selectable_value(&mut now, String::new(), "All mods");
+            for i in &ids {
+                ui.selectable_value(&mut now, i.clone(), mod_name(&app.state, i));
+            }
+        });
+        if now != who {
+            app.mods.log = Some(now);
+        }
+        if !lines.is_empty() {
+            if ui.button("Copy").clicked() {
+                ui.ctx().copy_text(plain(&lines));
+                app.toast("Copied the log.");
+            }
+            if ui.button("Clear").clicked() {
+                app.link.send(format!("modunlog\n{who}"));
+            }
+        }
+    });
+    ui.add_space(6.0);
+    boxed(ui, |ui| {
+        if lines.is_empty() {
+            ui.label(dim("Nothing here yet."));
+        }
+        for (i, l) in lines.iter().rev().enumerate() {
+            if i > 0 {
+                ui.separator();
+            }
+            let mut top = text(&l["at"]).to_owned();
+            if who.is_empty() {
+                top += &format!("  {}", mod_name(&app.state, text(&l["m"])));
+            }
+            if num(&l["n"]) > 1 {
+                top += &format!("  {} times", num(&l["n"]));
+            }
+            ui.label(RichText::new(top).size(11.5).color(theme::DIM));
+            if !text(&l["fn"]).is_empty() {
+                ui.add(egui::Label::new(RichText::new(format!("{} failed", text(&l["fn"]))).strong().color(red)).wrap());
+            }
+            let t = RichText::new(text(&l["t"])).monospace().size(12.5);
+            ui.add(egui::Label::new(if num(&l["e"]) == 1 { t.color(red) } else { t }).wrap());
+            if !text(&l["trace"]).is_empty() {
+                ui.add(egui::Label::new(RichText::new(text(&l["trace"])).monospace().size(11.0).color(theme::DIM)).wrap());
+            }
+        }
+    });
+}
+
 pub fn page(app: &mut App, ui: &mut Ui) {
+    if let Some(who) = app.mods.log.clone() {
+        return log_page(app, ui, who);
+    }
     heading(ui, "Mods", |ui| {
         if ui.button("How to make one").clicked() {
             app.link.send("modhelp");
+        }
+        if ui.button("Mod logs").on_hover_text("What all mods print, and what went wrong").clicked() {
+            app.mods.log = Some(String::new());
+        }
+        if ui.button("Copy AI prompt").on_hover_text("A text for ChatGPT, Claude or another AI, so that it can make a mod for you").clicked() {
+            ui.ctx().copy_text(text(&app.state["modprompt"]).to_owned());
+            app.toast("Copied. Paste it into your AI and write what mod you want at the end.");
         }
         if ui.button("Open folder").clicked() {
             app.link.send("modfolder");
         }
         if primary(ui, "Add a mod").clicked() {
-            if let Some(path) = rfd::FileDialog::new().add_filter("Clockwise mods", &["lua"]).pick_file() {
+            if let Some(path) = rfd::FileDialog::new().add_filter("Clockwise mods", &["zip", "lua"]).pick_file() {
                 import(app, &path);
             }
         }
     });
-    ui.add(egui::Label::new(dim("A mod is a small .lua file that teaches your friends something new. Mods can do anything with the pets and nothing with your computer: no files, no internet, no clicking or typing.")).wrap());
+    ui.add(egui::Label::new(dim("A mod is a .zip, a folder or a small .lua file that teaches your friends something new. Copy AI prompt gives you a text for ChatGPT, Claude or another AI, so that it can make one for you. Mods can do anything with the pets and nothing with your computer: no files, no internet, no clicking or typing.")).wrap());
     ui.add_space(6.0);
     let mods = app.state["mods"].as_array().cloned().unwrap_or_default();
     if mods.is_empty() {
         boxed(ui, |ui| {
             ui.label(RichText::new("No mods yet").strong());
-            ui.add(egui::Label::new(dim("Try one of the examples below, drop a .lua file on this window, or put it in the mods folder. It starts right away.")).wrap());
+            ui.add(egui::Label::new(dim("Try one of the examples below, drop a .zip or .lua file on this window, or put it in the mods folder. It starts right away.")).wrap());
         });
     }
     if app.mods.armed.as_ref().is_some_and(|(_, at)| at.elapsed() > Duration::from_secs(4)) {
@@ -148,8 +254,8 @@ pub fn page(app: &mut App, ui: &mut Ui) {
                     option(app, ui, &id, o);
                 }
             }
-            if num(&m["dir"]) == 0 {
-                ui.horizontal(|ui| ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            ui.horizontal(|ui| ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if num(&m["dir"]) != 1 {
                     let armed = app.mods.armed.as_ref().is_some_and(|(a, _)| *a == id);
                     if ui.button(if armed { "Sure?" } else { "Delete" }).clicked() {
                         if armed {
@@ -157,11 +263,14 @@ pub fn page(app: &mut App, ui: &mut Ui) {
                             app.link.send(format!("moddel\n{id}"));
                         } else {
                             app.mods.armed = Some((id.clone(), Instant::now()));
-                            app.toast(format!("Press again to delete the file {id}.lua for good."));
+                            app.toast(format!("Press again to delete the file {} for good.", text(&m["file"])));
                         }
                     }
-                }));
-            }
+                }
+                if ui.button("Log").clicked() {
+                    app.mods.log = Some(id.clone());
+                }
+            }));
         }));
         ui.add_space(8.0);
     }
@@ -175,15 +284,6 @@ pub fn page(app: &mut App, ui: &mut Ui) {
                         app.link.send(format!("modex {i}"));
                     }
                 });
-            }
-        });
-    }
-    let log = app.state["modlog"].as_array().cloned().unwrap_or_default();
-    if !log.is_empty() {
-        section(ui, "What they said");
-        boxed(ui, |ui| {
-            for l in log.iter().rev() {
-                ui.add(egui::Label::new(RichText::new(text(l)).monospace().size(11.5).color(theme::DIM)).wrap());
             }
         });
     }
@@ -210,7 +310,7 @@ pub fn permissions(app: &mut App, ui: &mut Ui) {
         for (id, name, about, ok, need, button) in [
             ("ax", "Accessibility", "So they can push, pull and climb your windows, and read, press and type if you switch that on in Pet AI.", num(&m["ax"]) == 1, ax, "Open settings"),
             ("rec", "Screen Recording", "Called Screen and System Audio Recording on newer Macs. For the names of your windows and for \"Pets can look at the screen\" in Pet AI. Nothing is recorded or saved.", num(&m["rec"]) == 1, rec, "Open settings"),
-            ("note", "Notifications", "To hear about new versions.", note == 1, false, if note == 2 { "Open settings" } else { "Allow" }),
+            ("note", "Notifications", "To hear about new versions, and when a mod fails.", note == 1, false, if note == 2 { "Open settings" } else { "Allow" }),
         ] {
             let title = if need { format!("{name}  -  needed") } else { name.to_owned() };
             row(ui, &title, about, |ui| {
@@ -227,7 +327,7 @@ pub fn permissions(app: &mut App, ui: &mut Ui) {
     boxed(ui, |ui| {
         for t in [
             "1.  Press Open settings and switch Clockwise on in the list.",
-            "2.  After Screen Recording, quit Clockwise and open it again: macOS only tells it then.",
+            "2.  Come back here: it says Allowed after a few seconds. If macOS offers to quit and open Clockwise again, you can press Later.",
             "3.  It is on but still not allowed here? Take Clockwise out of the list with the minus button and press Open settings again.",
             "4.  Clockwise is not in the list? Press the plus button there and pick it in Applications.",
         ] {

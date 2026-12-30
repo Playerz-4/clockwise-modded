@@ -58,6 +58,41 @@ static void plat_notify(const char *title, const char *text)
     Shell_NotifyIconW(NIM_MODIFY, &n);
 }
 
+#ifdef CW_MODS
+/* a balloon has no buttons, so this one is a small window of our own above the tray. It takes nobody's keyboard and goes away by itself */
+static HWND g_mn; static char g_mn_id[64];
+static void mn_done(int see) { HWND h = g_mn; char id[64]; if (!h) return; g_mn = NULL; strcpy(id, g_mn_id); DestroyWindow(h); if (see) mods_see(id); }
+static LRESULT CALLBACK mn_proc(HWND h, UINT m, WPARAM wp, LPARAM lp)
+{
+    if (m == WM_COMMAND && HIWORD(wp) == BN_CLICKED && (LOWORD(wp) == 1 || LOWORD(wp) == 2)) { if (h == g_mn) mn_done(LOWORD(wp) == 1); return 0; }
+    if (m == WM_TIMER || m == WM_CLOSE) { if (h == g_mn) mn_done(0); return 0; }
+    if (m == WM_MOUSEACTIVATE) return MA_NOACTIVATE;
+    if (m == WM_CTLCOLORSTATIC) { SetBkMode((HDC)wp, TRANSPARENT); return (LRESULT)GetSysColorBrush(COLOR_WINDOW); }
+    return DefWindowProcW(h, m, wp, lp);
+}
+static void plat_mod_notice(const char *title, const char *text, const char *id)
+{
+    static ATOM cls; static HFONT font, bold;
+    if (!cls) { WNDCLASSW c; memset(&c, 0, sizeof c); c.lpfnWndProc = mn_proc; c.hInstance = g_inst; c.hCursor = LoadCursor(NULL, IDC_ARROW); c.hbrBackground = GetSysColorBrush(COLOR_WINDOW); c.lpszClassName = L"ClockwiseNote"; cls = RegisterClassW(&c); }
+    if (g_mn) mn_done(0);                                           /* the newest one counts; the log has them all */
+    HDC dc = GetDC(NULL); int dpi = GetDeviceCaps(dc, LOGPIXELSX); ReleaseDC(NULL, dc);
+#define DX(v) MulDiv(v, dpi, 96)
+    if (!font) { font = CreateFontW(-DX(14), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Segoe UI"); bold = CreateFontW(-DX(15), 0, 0, 0, FW_BOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Segoe UI"); }
+    RECT a; SystemParametersInfoW(SPI_GETWORKAREA, 0, &a, 0); int W = DX(370), H = DX(150); wchar_t w[340];
+    HWND h = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, L"ClockwiseNote", L"Clockwise", WS_POPUP | WS_BORDER, a.right - W - DX(12), a.bottom - H - DX(12), W, H, NULL, NULL, g_inst, NULL); if (!h) return;
+    HWND k[4]; MultiByteToWideChar(CP_UTF8, 0, title, -1, w, 340); w[339] = 0;
+    k[0] = CreateWindowExW(0, L"STATIC", w, WS_CHILD | WS_VISIBLE | SS_NOPREFIX | SS_ENDELLIPSIS, DX(14), DX(10), W - DX(28), DX(22), h, NULL, g_inst, NULL);
+    MultiByteToWideChar(CP_UTF8, 0, text, -1, w, 340); w[339] = 0;
+    k[1] = CreateWindowExW(0, L"STATIC", w, WS_CHILD | WS_VISIBLE | SS_NOPREFIX | SS_EDITCONTROL, DX(14), DX(34), W - DX(28), DX(66), h, NULL, g_inst, NULL);
+    k[2] = CreateWindowExW(0, L"BUTTON", L"Close", WS_CHILD | WS_VISIBLE, W - DX(206), H - DX(40), DX(90), DX(28), h, (HMENU)2, g_inst, NULL);
+    k[3] = CreateWindowExW(0, L"BUTTON", L"See more", WS_CHILD | WS_VISIBLE, W - DX(108), H - DX(40), DX(94), DX(28), h, (HMENU)1, g_inst, NULL);
+#undef DX
+    for (int i = 0; i < 4; i++) SendMessageW(k[i], WM_SETFONT, (WPARAM)(i ? font : bold), TRUE);
+    snprintf(g_mn_id, sizeof g_mn_id, "%s", id); g_mn = h; SetTimer(h, 1, 15000, NULL); ShowWindow(h, SW_SHOWNOACTIVATE);
+}
+static void plat_mod_page(void) { g_ui_front++; open_studio(); }
+#endif
+
 /* ------------------------------------------------------------------ updates: the zip replaces this program where it stands; if it was installed, the new installer runs */
 static int aw_installed(void)
 {
@@ -98,7 +133,7 @@ static DWORD WINAPI update_thread(LPVOID a)
     DWORD st = 0, n = sizeof st, total = 0, w; HANDLE f = INVALID_HANDLE_VALUE;
     if (q && HttpQueryInfoW(q, HTTP_QUERY_STATUS_CODE | HTTP_QUERY_FLAG_NUMBER, &st, &n, NULL) && st == 200 && (f = CreateFileW(zip, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL)) != INVALID_HANDLE_VALUE) {
         static char b[65536]; ok = 1;
-        for (;;) { if (!InternetReadFile(q, b, sizeof b, &n)) { ok = 0; break; } if (!n) break; if (!WriteFile(f, b, n, &w, NULL) || w != n) { ok = 0; break; } total += n; }
+        for (;;) { if (!InternetReadFile(q, b, sizeof b, &n)) { ok = 0; break; } if (!n) break; if (!WriteFile(f, b, n, &w, NULL) || w != n) { ok = 0; break; } total += n; g_up.got = total; }
         CloseHandle(f);
     }
     if (q) InternetCloseHandle(q);
@@ -202,7 +237,7 @@ static DWORD WINAPI look_thread(LPVOID a)
         static const PROPERTYID P[] = { UIA_NamePropertyId, UIA_ControlTypePropertyId, UIA_BoundingRectanglePropertyId, UIA_IsPasswordPropertyId, UIA_IsOffscreenPropertyId, UIA_IsEnabledPropertyId, UIA_ValueValuePropertyId };
         for (size_t i = 0; i < sizeof P / sizeof *P; i++) IUIAutomationCacheRequest_AddProperty(cr, P[i]);
         IUIAutomationCacheRequest_put_AutomationElementMode(cr, AutomationElementMode_None);
-        int n = 0, out = 0;
+        int n = 0, out = 0, typed = 0;
         if (SUCCEEDED(IUIAutomationElement_FindAllBuildCache(root, TreeScope_Descendants, cv, cr, &all)) && all) IUIAutomationElementArray_get_Length(all, &n);
         wchar_t last[160] = L"";
         for (int i = 0; i < n && out < AI_ELS; i++) {
@@ -220,6 +255,11 @@ static DWORD WINAPI look_thread(LPVOID a)
                     VARIANT v; memset(&v, 0, sizeof v); IUIAutomationElement_GetCachedPropertyValue(e, UIA_ValueValuePropertyId, &v);
                     if (!t[0]) wcscpy(t, L"text box");
                     t[50] = 0; if (v.vt == VT_BSTR && v.bstrVal && v.bstrVal[0]) { wcscat(t, L" (contains: "); wcsncat(t, v.bstrVal, 80); wcscat(t, L")"); } else wcscat(t, L" (empty)");
+                    if (v.vt == VT_BSTR && v.bstrVal && v.bstrVal[0] && typed++ < 5) {         /* the end of it: what was typed last */
+                        size_t l = wcslen(v.bstrVal); wchar_t b[602]; const wchar_t *s = v.bstrVal + (l > 600 ? l - 600 : 0); if (*s >= 0xDC00 && *s < 0xE000) s++;
+                        wcsncpy(b, s, 601); b[601] = 0; for (wchar_t *c = b; *c; c++) if (*c < 32) *c = ' ';
+                        ui_add(&u, "T\t"); ai_w8(&u, b); ui_add(&u, "\n");
+                    }
                     if (v.vt == VT_BSTR) sfree(v.bstrVal);
                 }
                 for (wchar_t *c = t; *c; c++) if (*c < 32) *c = ' ';
@@ -255,7 +295,7 @@ static void plat_ai_look(int content)
     }
     free(g_look_w); g_look_w = u.s;
     if (!content || !g_target) { ai_seen(g_look_w); return; }
-    if ((g_ai.sw & AI_ACT) && !g_ai.chatter) aw_front(g_target);
+    if ((g_ai.sw & AI_ACT) && !g_ai.chatter && g_ai.notes != 1) aw_front(g_target);
     LookReq *q = (LookReq *)malloc(sizeof *q); q->h = g_target; q->n = ++g_look_n;
     aw_thread(look_thread, q);
 }
@@ -273,6 +313,15 @@ static void plat_ai_shot(void)
     if (b) DeleteObject(b);
     DeleteDC(m); ReleaseDC(NULL, s);
 }
+static int plat_ai_save(const unsigned char *png, size_t n, const char *name, char *where, size_t cap)
+{
+    wchar_t w[MAX_PATH + 16]; char d[900], p[1000];
+    if (FAILED(SHGetFolderPathW(NULL, 0x27 /* CSIDL_MYPICTURES */ | 0x8000 /* made if missing */, NULL, 0, w))) return 0;
+    wcscat(w, L"\\Clockwise"); CreateDirectoryW(w, NULL);
+    if (!WideCharToMultiByte(CP_UTF8, 0, w, -1, d, sizeof d, NULL, NULL)) return 0;
+    snprintf(p, sizeof p, "%s\\%s", d, name); snprintf(where, cap, "%s", d);
+    return png_put(p, png, n);
+}
 static void ai_message(AiMsg *m)
 {
     if (m->kind == AW_HTTP) cw_http_done(m->tag, m->status, m->text);
@@ -289,11 +338,21 @@ static int aw_shuts(int x, int y)                        /* is the X or the mini
     DWORD_PTR r = 0;
     return h && SendMessageTimeoutW(h, WM_NCHITTEST, 0, MAKELPARAM(x, y), SMTO_ABORTIFHUNG, 150, &r) && (r == HTCLOSE || r == HTMINBUTTON);
 }
+/* Clicks go through the pets. A program that is slow, or that looks which window is under the pointer when it gets round to the
+ * click (Windows Forms), must still find them out of the way, so they stay like that for a moment: win_click_tick ends it */
+static ULONGLONG g_glass_until;
+static void pets_glass(int on)
+{
+    for (int k = 0; k < WHO_COUNT; k++) if (g_pets[k].alive && g_pets[k].pdat) {
+        HWND h = PW(&g_pets[k])->wnd; LONG_PTR ex = GetWindowLongPtrW(h, GWL_EXSTYLE); SetWindowLongPtrW(h, GWL_EXSTYLE, on ? ex | WS_EX_TRANSPARENT : ex & ~(LONG_PTR)WS_EX_TRANSPARENT);
+    }
+}
+static void win_click_tick(void) { if (g_glass_until && GetTickCount64() > g_glass_until) { g_glass_until = 0; pets_glass(0); } }
 static void plat_ai_click(int i, int x, int y)
 {
     (void)i;
     if ((GetAsyncKeyState(VK_LBUTTON) | GetAsyncKeyState(VK_RBUTTON)) & 0x8000) return;      /* never while the user is holding a button */
-    for (int k = 0; k < WHO_COUNT; k++) if (g_pets[k].alive && g_pets[k].pdat) { HWND h = PW(&g_pets[k])->wnd; SetWindowLongPtrW(h, GWL_EXSTYLE, GetWindowLongPtrW(h, GWL_EXSTYLE) | WS_EX_TRANSPARENT); }     /* the pet is right on it: let the click through */
+    pets_glass(1);                                       /* the pet is right on it: let the click through */
     POINT was; GetCursorPos(&was);
     if (!ai_wants_shut() && aw_shuts(x, y)) snprintf(g_ai.note, sizeof g_ai.note, "Did not click a window's close button, because you did not ask for that.");
     else {
@@ -303,7 +362,7 @@ static void plat_ai_click(int i, int x, int y)
     SendInput(1, in, sizeof *in); Sleep(25); SendInput(1, in + 1, sizeof *in); Sleep(25);
     SetCursorPos(was.x, was.y);
     }
-    for (int k = 0; k < WHO_COUNT; k++) if (g_pets[k].alive && g_pets[k].pdat) { HWND h = PW(&g_pets[k])->wnd; SetWindowLongPtrW(h, GWL_EXSTYLE, GetWindowLongPtrW(h, GWL_EXSTYLE) & ~(LONG_PTR)WS_EX_TRANSPARENT); }
+    g_glass_until = GetTickCount64() + 500;
 }
 static int typing_ok(void);
 static int plat_ai_pen(int how, int x, int y)
@@ -347,6 +406,17 @@ static void plat_ai_key(const char *k)
 {
     static const WORD V[] = { VK_RETURN, VK_TAB, VK_ESCAPE, VK_BACK, VK_SPACE, VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_PRIOR, VK_NEXT };
     if (!typing_ok()) return;
+    static const struct { const char *k; WORD v; } ED[] = { { "copy", 'C' }, { "cut", 'X' }, { "paste", 'V' }, { "selectall", 'A' } };
+    for (int i = 0; i < 4; i++) if (!strcmp(ED[i].k, k)) {
+        wchar_t c[64] = L""; GetClassNameW(GetForegroundWindow(), c, 64);
+        int con = !wcscmp(c, L"ConsoleWindowClass") || !wcscmp(c, L"CASCADIA_HOSTING_WINDOW_CLASS");       /* there Ctrl+C would stop the program */
+        WORD mod = con && i == 2 ? VK_SHIFT : VK_CONTROL, v = con && i < 3 ? VK_INSERT : ED[i].v;
+        INPUT in; memset(&in, 0, sizeof in); in.type = INPUT_KEYBOARD; in.ki.wVk = mod; in.ki.wScan = (WORD)MapVirtualKeyW(mod, MAPVK_VK_TO_VSC); SendInput(1, &in, sizeof in);
+        if (v == VK_INSERT) { INPUT q[2]; memset(q, 0, sizeof q); q[0].type = q[1].type = INPUT_KEYBOARD; q[0].ki.wVk = q[1].ki.wVk = v; q[0].ki.dwFlags = KEYEVENTF_EXTENDEDKEY; q[1].ki.dwFlags = KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP; SendInput(2, q, sizeof *q); }
+        else aw_key(v, 0);
+        in.ki.dwFlags = KEYEVENTF_KEYUP; SendInput(1, &in, sizeof in);
+        return;
+    }
     for (size_t i = 0; i < sizeof V / sizeof *V; i++) if (!strcmp(AI_KEYS[i], k)) aw_key(V[i], 0);
 }
 

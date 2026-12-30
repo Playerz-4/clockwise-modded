@@ -49,10 +49,11 @@ static int start_headhop(Pet *p)
     int to = hop_next(p, -1, 600);
     if (to < 0) return 0;
     pup_begin(p, PUP_HOP); p->uq_with = to; p->uq_ph = 0; p->uq_v = -1;
-    say(p, L"parkour bro", 35);
+    say(p, p->who == WHO_JUMPLINE ? L"stand still pls" : L"parkour bro", 35);
     return 1;
 }
 static void hop_fall(Pet *p, const wchar_t *what) { say(p, what, 45); p->angle = 0; pup_drop(p, p->facing * 220 * p->s, -180 * p->s); }
+static int jp_off(Pet *p, Pet *o);                      /* jumpline.h */
 static void hop_tick(Pet *p)
 {
     Pet *o = &g_pets[p->uq_with];
@@ -70,7 +71,8 @@ static void hop_tick(Pet *p)
     } else {
         p->px = o->px; p->py = head; p->frame = t < 27 ? F_LAND : XF_ANIM(AN_BALANCE, (t / 4) % 2);
         if (t < 30) return;
-        if (rnd(0, 99) < 8 * p->uq_ph) { hop_fall(p, L"nah nah NAH"); return; }       /* the longer it goes, the likelier */
+        if (p->who == WHO_JUMPLINE && (p->uq_ph >= 4 || rnd(0, 99) < 35 || hop_next(p, p->uq_with, 210) < 0) && jp_off(p, o)) return;        /* she means to, and lands on her feet */
+        if (p->who != WHO_JUMPLINE && rnd(0, 99) < 8 * p->uq_ph) { hop_fall(p, L"nah nah NAH"); return; }       /* the longer it goes, the likelier */
         int prev = (int)p->uq_v, to = hop_next(p, prev >= 0 && alive_count() > 2 ? prev : p->uq_with, 210);
         if (to < 0) { hop_fall(p, L"no more heads?"); return; }
         p->uq_v = p->uq_with; p->uq_with = to; p->pup_t = 0; p->from_x = p->px; p->from_y = p->py;

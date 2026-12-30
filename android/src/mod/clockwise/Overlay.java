@@ -81,6 +81,8 @@ final class Overlay {
     static { System.loadLibrary("clockwise"); }
 
     private static native void boot(int w, int h, float scale, int slop, int rot, double now);
+    private static native void home();
+    private static native void again(int w, int h, int rot, double now);
     private static native void frame(double now);
     private static native void dir(byte[] path);
     private static native byte[] ui(byte[] request);
@@ -92,6 +94,7 @@ final class Overlay {
     private static native void command(int who, int cmd);
     private static native void httpDone(int tag, int status, byte[] text);
     private static native void aiSeen(byte[] lines);
+    private static native void aiKeys(byte[] lines);
     private static native void aiTalk(int who, byte[] text);
     private static native void aiConfirm(boolean yes);
 
@@ -104,6 +107,8 @@ final class Overlay {
     private static boolean paused, stopped;
     private static Display display;
     private static MenuBox menuBox;
+    private static String[] question;    // what the open question says: name, plan
+    private static boolean layerSolid;
     private static Dialog asking;  // the box you write in, or the one that asks
     private static final Handler ui = new Handler(Looper.getMainLooper());
     private static final SparseArray<Item> pets = new SparseArray<>(), bubbles = new SparseArray<>();
@@ -119,7 +124,7 @@ final class Overlay {
     private static final SparseIntArray sounds = new SparseIntArray();
 
     static void start(PetService s, int displayId) {
-        service = s;
+        service = s; stopped = paused = false;
         DisplayManager dm = s.getSystemService(DisplayManager.class);
         Display d = dm.getDisplay(displayId);
         if (d == null) d = dm.getDisplay(Display.DEFAULT_DISPLAY);
@@ -129,14 +134,16 @@ final class Overlay {
         density = ctx.getResources().getDisplayMetrics().density;
         slop = ViewConfiguration.get(ctx).getScaledTouchSlop();
         res = Math.max(1f, Math.min(2f, density));
-        pool = new SoundPool.Builder().setMaxStreams(6)
+        if (!booted) pool = new SoundPool.Builder().setMaxStreams(6)
                 .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).build()).build();
         size();
         display = d;
         addLayer(s, d);
         showSpeed = s.getSharedPreferences("app", 0).getBoolean("speed", false);
-        dir(service.getFilesDir().getPath().getBytes(StandardCharsets.UTF_8));
-        boot((int) (vw / res), (int) (vh / res), density * 0.8f / res, (int) (slop / res), rotation(), System.nanoTime() / 1e9);
+        if (booted) { again((int) (vw / res), (int) (vh / res), rotation(), System.nanoTime() / 1e9); listen(); }
+        else dir(service.getFilesDir().getPath().getBytes(StandardCharsets.UTF_8));
+        if (!booted) boot((int) (vw / res), (int) (vh / res), density * 0.8f / res, (int) (slop / res), rotation(), System.nanoTime() / 1e9);
+        booted = true;
         Log.i("Clockwise", "started " + vw + "x" + vh + " pets=" + pets.size());
         Choreographer.getInstance().postFrameCallback(tick);
     }
@@ -174,12 +181,17 @@ final class Overlay {
         if (!p) Choreographer.getInstance().postFrameCallback(tick);
     }
 
+    private static boolean booted;     // the engine is loaded already: it was sent home and comes back in the same process
+
     static void stop() {
+        home();
         stopped = true;
+        Choreographer.getInstance().removeFrameCallback(tick);
         listen();
-        if (menuBox != null) menuBox.box.dismiss();
+        if (menuBox != null) { menuBox.box.dismiss(); menuBox = null; }
         hideBox();
         for (int i = 0; i < touches.size(); i++) touches.valueAt(i).remove();
+        touches.clear(); pets.clear(); bubbles.clear(); flashes.clear();
         if (layer != null) { layerWm.removeViewImmediate(layer); layer = null; }
     }
 
@@ -193,27 +205,37 @@ final class Overlay {
             layer.blood = old.blood;
             for (int i = 0; i < old.ropes.size(); i++) layer.ropes.put(old.ropes.keyAt(i), old.ropes.valueAt(i));
             try { oldWm.removeViewImmediate(old); } catch (RuntimeException e) { Log.w("Clockwise", e); }       // went away with its service
+            if (asking instanceof AlertDialog && question != null) { hideBox(); ask("asks again"); }          // so did the question, or it can move there now
         });
     }
 
     /* With the optional accessibility service the layer is a trusted one and can be solid. Without it, Android 12+ blocks
        every touch underneath a see-through overlay that is more than 80% opaque. */
     private static void addLayer(PetService s, Display d) {
+        // Which of its contexts may add such a window differs: a window context from Android 13 on (on 12 it has no permission to),
+        // its display context on 11 and 12, only the service itself before that. So try them in turn
         SmoothService solid = SmoothService.instance;
-        Context c = ctx;
-        int type = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
-        if (solid != null) {
-            type = WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY;
-            Context dc = solid.createDisplayContext(d);
-            c = Build.VERSION.SDK_INT >= 31 ? dc.createWindowContext(type, null) : dc;
+        for (int way = 0; solid != null && way < 3; way++) {
+            if (way == 0 && Build.VERSION.SDK_INT < 31 || way == 1 && Build.VERSION.SDK_INT < 30) continue;
+            try {
+                Context c = way == 2 ? solid : solid.createDisplayContext(d);
+                if (way == 0) c = c.createWindowContext(WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, null);
+                show(c, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, 1);
+                Log.i("Clockwise", "layer=accessibility (solid, " + way + ")");
+                return;
+            } catch (RuntimeException e) { Log.w("Clockwise", "no solid layer: " + way + " " + e); }
+            // never take the accessibility service down with us: Android then calls it broken until it is switched off and on
         }
-        layerWm = (WindowManager) c.getSystemService(Context.WINDOW_SERVICE);
-        layer = new Layer(c);
+        show(ctx, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, 0.8f);
+        Log.i("Clockwise", "layer=overlay (80%)");
+    }
+    private static void show(Context c, int type, float alpha) {
+        WindowManager m = (WindowManager) c.getSystemService(Context.WINDOW_SERVICE);
+        Layer l = new Layer(c);
         WindowManager.LayoutParams lp = params(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, false);
-        lp.type = type;
-        if (solid == null) lp.alpha = 0.8f;
-        layerWm.addView(layer, lp);
-        Log.i("Clockwise", solid != null ? "layer=accessibility (solid)" : "layer=overlay (80%)");
+        lp.type = type; lp.alpha = alpha;
+        m.addView(l, lp);
+        layerWm = m; layer = l; layerSolid = type == WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY;
     }
 
     /* ---------- the screen: the part between the status bar and the navigation bar ---------- */
@@ -322,6 +344,7 @@ final class Overlay {
                     for (int k = 0; k + 3 < q.length; k += 2) c.drawLine(q[k], q[k + 1], q[k + 2], q[k + 3], p);
                 }
             }
+            if (!flashes.isEmpty()) drawFlashes(c, p);
             for (int i = 0; i < pets.size(); i++) {
                 Item s = pets.valueAt(i);
                 if (!s.shown) continue;
@@ -722,6 +745,25 @@ final class Overlay {
         SmoothService s = SmoothService.instance;
         if (s != null && Build.VERSION.SDK_INT >= 30) s.shot(); else shotDone(null, 0, 0);
     }
+    /** A screenshot the user asked for: into the gallery (needs no permission since Android 10, and pictures of the screen need 11). */
+    static boolean savePicture(byte[] png, byte[] name) {
+        if (Build.VERSION.SDK_INT < 29 || ctx == null) return false;
+        android.content.ContentResolver r = ctx.getContentResolver(); android.net.Uri u = null;
+        try {
+            android.content.ContentValues v = new android.content.ContentValues();
+            v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, str(name));
+            v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "image/png");
+            v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "Pictures/Clockwise");
+            u = r.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+            if (u == null) return false;
+            try (java.io.OutputStream o = r.openOutputStream(u)) { o.write(png); }
+            return true;
+        } catch (java.io.IOException | RuntimeException e) {
+            android.util.Log.w("Clockwise", "save", e);
+            if (u != null) try { r.delete(u, null, null); } catch (RuntimeException x) { /* nothing more to do */ }
+            return false;
+        }
+    }
     static void shotDone(int[] px, int w, int h) {
         ui.post(() -> { if (!running()) return; int[] b = toEngine(new Rect(0, 0, full[0], full[1])); aiShot(px, w, h, b[0], b[1], b[2], b[3]); });
     }
@@ -779,10 +821,34 @@ final class Overlay {
         return true;
     }
     static boolean type(byte[] text) { return SmoothService.instance != null && SmoothService.instance.write(str(text), 0); }
+    static void keys() { if (SmoothService.instance != null) SmoothService.instance.keys(); }
+    static void keysFound(String lines) { ui.post(() -> { if (running()) aiKeys(bytes(lines)); }); }
+    /** A key a pet has jumped on lights up for a moment. Engine pixels. */
+    private static final java.util.ArrayDeque<float[]> flashes = new java.util.ArrayDeque<>();       // x, y, w, h, when
+    private static final long FLASH = 260;
+    static void flash(int x, int y, int w, int h) {
+        if (flashes.isEmpty()) flashFrom = SystemClock.uptimeMillis();
+        flashes.add(new float[] { x, y, w, h, SystemClock.uptimeMillis() - flashFrom });
+        Log.i("Clockwise", "tapped a key at " + x + "," + y);
+        changed();
+    }
+    private static long flashFrom;
+    private static void drawFlashes(Canvas c, Paint p) {
+        float now = SystemClock.uptimeMillis() - flashFrom;
+        while (!flashes.isEmpty() && now - flashes.peek()[4] > FLASH) flashes.poll();
+        for (float[] f : flashes) {
+            float u = Math.max(0, Math.min(1, (now - f[4]) / FLASH)), m = Math.min(f[2], f[3]) * 0.06f, g = m * 3 * u, r = f[3] * 0.18f;
+            p.setStyle(Paint.Style.FILL); p.setColor(((int) (170 * (1 - u)) << 24) | 0x7ed491);
+            c.drawRoundRect(f[0] + m, f[1] + m, f[0] + f[2] - m, f[1] + f[3] - m, r, r, p);
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(m); p.setColor(((int) (230 * (1 - u)) << 24) | 0xffffff);
+            c.drawRoundRect(f[0] - g, f[1] - g, f[0] + f[2] + g, f[1] + f[3] + g, r + g, r + g, p);
+        }
+        if (!flashes.isEmpty()) changed();
+    }
     static void front(int i, byte[] name) { if (SmoothService.instance != null) SmoothService.instance.front(str(name)); }
     static void key(byte[] k) { if (SmoothService.instance != null) SmoothService.instance.key(str(k)); }
 
-    static void hideBox() { if (asking != null) { Dialog d = asking; asking = null; d.dismiss(); } }
+    static void hideBox() { if (asking != null) { Dialog d = asking; asking = null; try { d.dismiss(); } catch (RuntimeException e) { Log.w("Clockwise", e); } } }
 
     /** What is on the clipboard, if it is text. */
     static String clipText(Context c) {
@@ -791,6 +857,11 @@ final class Overlay {
             CharSequence t = clip == null || clip.getItemCount() == 0 ? null : clip.getItemAt(0).getText();
             return t == null ? "" : t.toString();
         } catch (Exception e) { return ""; }
+    }
+
+    static String copyText(Context c, String t) {
+        try { c.getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("Clockwise", t)); return "{\"ok\":1}"; }
+        catch (RuntimeException e) { return "{}"; }
     }
 
     /** A text box above a pet, looking like the speech bubble it answers in. The keyboard's send key (or Enter) sends, a tap next to it
@@ -877,17 +948,28 @@ final class Overlay {
         Log.i("Clockwise", "talk box");
     }
 
-    static void confirm(byte[] name, byte[] plan) {
-        hideBox();
+    static void confirm(byte[] name, byte[] plan) { hideBox(); question = new String[] { str(name), str(plan) }; ask("asks first"); }
+    /** Some apps (forms, permission questions) hide what ordinary apps show on top of them. The layer of the accessibility service stays,
+        so the question goes there when there is one: otherwise he would wait for an answer to a question nobody can see. */
+    private static void ask(String log) {
+        SmoothService s = SmoothService.instance;
+        Context solid = s != null && layer != null && layerSolid ? layer.getContext() : null;
+        if (solid != null) try { ask(solid, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, log); return; }
+            catch (RuntimeException e) { Log.w("Clockwise", "asks on the ordinary layer: " + e); }
+        ask(ctx, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, log);
+    }
+    private static void ask(Context c, int type, String log) {
         boolean[] said = new boolean[1];
-        AlertDialog d = new AlertDialog.Builder(new ContextThemeWrapper(ctx, android.R.style.Theme_DeviceDefault_Dialog_Alert))
-                .setTitle(str(name) + " wants to do this for you").setMessage(str(plan))
+        AlertDialog d = new AlertDialog.Builder(new ContextThemeWrapper(c, android.R.style.Theme_DeviceDefault_Dialog_Alert))
+                .setTitle(question[0] + " wants to do this for you").setMessage(question[1])
                 .setPositiveButton("Do it", (q, w) -> { said[0] = true; asking = null; ui.postDelayed(() -> { if (running()) aiConfirm(true); }, 350); })
                 .setNegativeButton("No", null).create();
         d.setOnDismissListener(q -> { if (!said[0] && asking == d) { asking = null; if (running()) aiConfirm(false); } });
-        d.getWindow().setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY);
-        asking = d;
+        d.getWindow().setType(type);
         d.show();
+        asking = d;
+        android.view.View yes = d.getButton(AlertDialog.BUTTON_POSITIVE);
+        yes.postDelayed(() -> { int[] at = new int[2]; yes.getLocationOnScreen(at); Log.i("Clockwise", log + " yes=" + (at[0] + yes.getWidth() / 2) + "," + (at[1] + yes.getHeight() / 2)); }, 600);
     }
 
     private static Intent app() { return new Intent(service, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); }
@@ -903,5 +985,16 @@ final class Overlay {
         nm.createNotificationChannel(new NotificationChannel("updates", "New versions", NotificationManager.IMPORTANCE_DEFAULT));
         nm.notify(2, new Notification.Builder(service, "updates").setSmallIcon(R.drawable.icon).setContentTitle(str(title)).setContentText(str(text))
                 .setAutoCancel(true).setContentIntent(PendingIntent.getActivity(service, 2, app(), PendingIntent.FLAG_IMMUTABLE)).build());
+    }
+
+    /** A mod went wrong: its name, what failed, and a button that opens its log. */
+    static void modNotice(byte[] title, byte[] text, byte[] mod) {
+        NotificationManager nm = service.getSystemService(NotificationManager.class);
+        nm.createNotificationChannel(new NotificationChannel("mods", "Mods that fail", NotificationManager.IMPORTANCE_DEFAULT));
+        String id = str(mod);
+        PendingIntent see = PendingIntent.getActivity(service, 100 + (id.hashCode() & 0xffff), app().putExtra("mod", id), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        nm.notify("mod " + id, 3, new Notification.Builder(service, "mods").setSmallIcon(R.drawable.icon).setContentTitle(str(title)).setContentText(str(text))
+                .setStyle(new Notification.BigTextStyle().bigText(str(text))).setAutoCancel(true).setContentIntent(see)
+                .addAction(new Notification.Action.Builder(null, "See more", see).build()).build());
     }
 }

@@ -4,5 +4,5 @@
     android:canPerformGestures="true"
     android:canTakeScreenshot="true"
     android:accessibilityFeedbackType="feedbackGeneric"
-    android:accessibilityFlags="flagRetrieveInteractiveWindows"
+    android:accessibilityFlags="flagRetrieveInteractiveWindows|flagInputMethodEditor"
     android:description="@string/smooth" />

@@ -10,13 +10,14 @@ static int open_egui(const char *url);
 static double now_s(void);
 
 /* ------------------------------------------------------------------ programs that run beside us and answer on a pipe */
-enum { JB_HTTP, JB_LOOK, JB_UPDATE };
-typedef struct { int fd, kind, tag; char *buf; size_t n, cap; } Job;
-static Job g_job[6];
+enum { JB_HTTP, JB_LOOK, JB_UPDATE, JB_NOTE };
+#define JOBS 10
+typedef struct { int fd, kind, tag; char mod[64]; char *buf; size_t n, cap; } Job;
+static Job g_job[JOBS];
 static char g_new_app[1100], g_relaunch[1100];
 static Job *job_new(int kind, int tag, int fd)
 {
-    for (int i = 0; i < 6; i++) if (!g_job[i].buf) {
+    for (int i = 0; i < JOBS; i++) if (!g_job[i].buf) {
         Job *j = &g_job[i]; j->kind = kind; j->tag = tag; j->fd = fd; j->n = 0; j->cap = 8192; j->buf = (char *)malloc(j->cap);
         fcntl(fd, F_SETFL, O_NONBLOCK);
         return j;
@@ -27,7 +28,7 @@ static Job *job_new(int kind, int tag, int fd)
 static int job_run(int kind, int tag, char *const *av, const char *in)
 {
     int p[2], m = -1;
-    for (int i = 0; ; i++) { if (i == 6) return 0; if (!g_job[i].buf) break; }
+    for (int i = 0; ; i++) { if (i == JOBS) return 0; if (!g_job[i].buf) break; }
     if (pipe2(p, O_CLOEXEC)) return 0;
     if (in) { m = memfd_create("clockwise", MFD_CLOEXEC); size_t n = strlen(in); if (m < 0 || write(m, in, n) != (ssize_t)n) { close(p[0]); close(p[1]); if (m >= 0) close(m); return 0; } lseek(m, 0, SEEK_SET); }
     pid_t c = fork();
@@ -73,6 +74,19 @@ static void run_quiet(char *const *av)
 static void plat_open_url(const char *url) { char *av[] = { (char *)"xdg-open", (char *)url, NULL }; run_quiet(av); }
 static void plat_notify(const char *title, const char *text) { char *av[] = { (char *)"notify-send", (char *)"-a", (char *)"Clockwise", (char *)title, (char *)text, NULL }; run_quiet(av); }
 
+#ifdef CW_MODS
+/* with a button, where notify-send knows how (libnotify 0.8); it waits for the answer, for two minutes. Otherwise without */
+static void plat_mod_notice(const char *title, const char *text, const char *id)
+{
+    int n = 0; for (int i = 0; i < JOBS; i++) n += g_job[i].buf && g_job[i].kind == JB_NOTE;
+    if (n >= 4) { plat_notify(title, text); return; }                /* the other places are for requests */
+    char *av[] = { (char *)"sh", (char *)"-c", (char *)"timeout 120 notify-send -a Clockwise -A default='See more' -A more='See more' -- \"$1\" \"$2\" | sed s/default/more/; [ -n \"$(notify-send --help 2>/dev/null | grep -e --action)\" ] || notify-send -a Clockwise -- \"$1\" \"$2\"", (char *)"sh", (char *)title, (char *)text, NULL };
+    int was[JOBS]; for (int i = 0; i < JOBS; i++) was[i] = g_job[i].buf != NULL;
+    if (job_run(JB_NOTE, 0, av, NULL)) for (int i = 0; i < JOBS; i++) if (!was[i] && g_job[i].buf) snprintf(g_job[i].mod, sizeof g_job[i].mod, "%s", id);
+}
+static void plat_mod_page(void) { g_ui_front++; open_studio(); }
+#endif
+
 /* the AppImage replaces itself; anything else opens the download */
 static int plat_update(const char *url)
 {
@@ -82,6 +96,7 @@ static int plat_update(const char *url)
     char dir[1100], out[1110]; snprintf(dir, sizeof dir, "%s", me); char *sl = strrchr(dir, '/'); if (!sl) return 0;
     *sl = 0; if (access(dir[0] ? dir : "/", W_OK)) return 0;
     snprintf(g_new_app, sizeof g_new_app, "%s", me); snprintf(out, sizeof out, "%s.new", me);
+    unlink(out);                                         /* what a broken-off download left would count as progress */
     char *av[] = { (char *)"curl", (char *)"-q", (char *)"-sfL", (char *)"--proto", (char *)"=https", (char *)"--max-time", (char *)"900", (char *)"-w", (char *)"%{http_code}", (char *)"-o", out, (char *)url, NULL };
     return job_run(JB_UPDATE, 0, av, NULL);
 }
@@ -98,9 +113,10 @@ static void update_landed(int ok)
 }
 static void jobs_poll(void)
 {
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < JOBS; i++) {
         Job *j = &g_job[i];
         if (!j->buf) continue;
+        if (j->kind == JB_UPDATE) { char f[1110]; struct stat st; snprintf(f, sizeof f, "%s.new", g_new_app); if (!stat(f, &st)) g_up.got = st.st_size; }
         ssize_t k;
         while (j->n < 4000000) {
             if (j->n + 4097 > j->cap) { j->cap *= 2; j->buf = (char *)realloc(j->buf, j->cap); }
@@ -120,6 +136,10 @@ static void jobs_poll(void)
             extern char *g_look_w; UiStr u = { NULL, 0, 0 };
             ui_raw(&u, g_look_w ? g_look_w : "", g_look_w ? strlen(g_look_w) : 0); ui_raw(&u, d.buf, d.n);
             ai_seen(u.s); free(u.s);
+        } else if (d.kind == JB_NOTE) {
+#ifdef CW_MODS
+            if (strstr(d.buf, "more")) mods_see(d.mod);
+#endif
         } else update_landed(!strcmp(d.buf, "200"));
         free(d.buf);
     }
@@ -154,6 +174,22 @@ static void activate(Window w)
 }
 static Window g_wins[AI_WINS]; static int g_nwins;       /* the W and M lines */
 static void plat_ai_front(int i, const char *name) { (void)name; if (i >= 0 && i < g_nwins) { XMapWindow(dpy, g_wins[i]); activate(g_target = g_wins[i]); } }
+/* the pictures folder, whatever it is called in the user's language */
+static int plat_ai_save(const unsigned char *png, size_t n, const char *name, char *where, size_t cap)
+{
+    const char *home = getenv("HOME"), *cfg = getenv("XDG_CONFIG_HOME"); char f[600], l[600], d[700] = "", p[900]; if (!home) return 0;
+    if (cfg && *cfg) snprintf(f, sizeof f, "%s/user-dirs.dirs", cfg); else snprintf(f, sizeof f, "%s/.config/user-dirs.dirs", home);
+    FILE *in = fopen(f, "r");
+    while (in && fgets(l, sizeof l, in)) if (!strncmp(l, "XDG_PICTURES_DIR=\"", 18)) {
+        char *v = l + 18, *e = strchr(v, '"'); if (e) *e = 0;
+        if (!strncmp(v, "$HOME", 5)) snprintf(d, sizeof d, "%s%s", home, v + 5); else if (*v == '/') snprintf(d, sizeof d, "%s", v);
+    }
+    if (in) fclose(in);
+    if (!d[0]) snprintf(d, sizeof d, "%s/Pictures", home);
+    mkdir(d, 0755); snprintf(p, sizeof p, "%s/Clockwise", d); mkdir(p, 0755); snprintf(where, cap, "%s", p);
+    size_t k = strlen(p); snprintf(p + k, sizeof p - k, "/%s", name);
+    return png_put(p, png, n);
+}
 static void plat_ai_shot(void)
 {
     Pet *p = ai_pet(); XWindowAttributes ra; uint32_t *px = NULL;
@@ -192,7 +228,7 @@ static void plat_ai_look(int content)
     if (there) ui_add(&u, "R\t%d\t%d\t%d\t%d\n", x0, y0, x1 - x0, y1 - y0);
     free(g_look_w); g_look_w = u.s;
     if (!content || !there) { ai_seen(u.s); return; }
-    if ((g_ai.sw & AI_ACT) && !g_ai.chatter && (Window)win_card(root_win, "_NET_ACTIVE_WINDOW", XA_WINDOW) != g_target) activate(g_target);
+    if ((g_ai.sw & AI_ACT) && !g_ai.chatter && g_ai.notes != 1 && (Window)win_card(root_win, "_NET_ACTIVE_WINDOW", XA_WINDOW) != g_target) activate(g_target);
     char a[6][24], t[300]; win_title(g_target, t, sizeof t);
     snprintf(a[0], 24, "%ld", win_card(g_target, "_NET_WM_PID", XA_CARDINAL));
     snprintf(a[1], 24, "%d", x0); snprintf(a[2], 24, "%d", y0); snprintf(a[3], 24, "%d", x1 - x0); snprintf(a[4], 24, "%d", y1 - y0);
@@ -229,7 +265,9 @@ static void rd_walk(void *o, int depth, const char *above)
             if (!nm[0] && !tx[0]) { char *d = A.desc(o, NULL); if (d) { snprintf(nm, sizeof nm, "%s", d); A.gfree(d); } }
             if (box) snprintf(line, sizeof line, tx[0] ? "%.60s (contains: %.120s)" : "%.60s (empty)", nm[0] ? nm : "text box", tx); else snprintf(line, sizeof line, "%.150s", nm[0] ? nm : tx);
             rd_clean(line); int blank = 1; for (char *q = line; *q; q++) if (*q != ' ' && (unsigned char)*q != 0xEF && (unsigned char)*q != 0xBF && (unsigned char)*q != 0xBC) blank = 0;
-            if (!blank && rr - l > 3 && b - t > 3 && strcmp(line, above)) { printf("E\t%s\t%s\t%d\t%d\t%d\t%d\n", box ? "text box" : !strcmp(role, "push button") ? "button" : !strcmp(role, "section") || !strcmp(role, "paragraph") ? "text" : role, line, l, t, rr - l, b - t); rd_out++; snprintf(nm, sizeof nm, "%s", line); }
+            if (!blank && rr - l > 3 && b - t > 3 && strcmp(line, above)) { printf("E\t%s\t%s\t%d\t%d\t%d\t%d\n", box ? "text box" : !strcmp(role, "push button") ? "button" : !strcmp(role, "section") || !strcmp(role, "paragraph") ? "text" : role, line, l, t, rr - l, b - t); rd_out++; snprintf(nm, sizeof nm, "%s", line);
+                static int typed; void *q = box && tx[0] && strcmp(role, "terminal") && typed++ < 5 ? A.text(o) : NULL;       /* the end of it: what was typed last */
+                if (q) { int n = A.len(q, NULL); char *g = n > 0 ? A.get(q, n > 600 ? n - 600 : 0, n, NULL) : NULL; if (g) { rd_clean(g); printf("T\t%.2400s\n", g); A.gfree(g); } A.unref(q); } }
         }
         if (r) A.gfree(r);
         if (c) A.unref(c);
@@ -358,6 +396,22 @@ static void plat_ai_key(const char *k)
 {
     static const KeySym S[] = { XK_Return, XK_Tab, XK_Escape, XK_BackSpace, XK_space, XK_Up, XK_Down, XK_Left, XK_Right, XK_Prior, XK_Next };
     if (!typing_ok()) return;
+    static const struct { const char *k; KeySym s; } ED[] = { { "copy", XK_c }, { "cut", XK_x }, { "paste", XK_v }, { "selectall", XK_a } };
+    for (int i = 0; i < 4; i++) if (!strcmp(ED[i].k, k)) {
+        static const char *const TERM[] = { "term", "konsole", "kitty", "tilix", "ptyxis", "console", "ghostty", "warp" };        /* there Ctrl+C would stop the program: they want Shift as well */
+        XClassHint h = { NULL, NULL }; int shift = 0;
+        if (XGetClassHint(dpy, (Window)win_card(root_win, "_NET_ACTIVE_WINDOW", XA_WINDOW), &h)) {
+            for (size_t q = 0; q < sizeof TERM / sizeof *TERM; q++) if ((h.res_class && strcasestr(h.res_class, TERM[q])) || (h.res_name && strcasestr(h.res_name, TERM[q]))) shift = 1;
+            if (h.res_name) XFree(h.res_name);
+            if (h.res_class) XFree(h.res_class);
+        }
+        KeyCode c = XKeysymToKeycode(dpy, XK_Control_L), sh = XKeysymToKeycode(dpy, XK_Shift_L); if (!c) return;
+        x_key(dpy, c, 1, 0); if (shift) x_key(dpy, sh, 1, 0);
+        key_sym(ED[i].s);
+        if (shift) x_key(dpy, sh, 0, 0);
+        x_key(dpy, c, 0, 0); XSync(dpy, False);
+        return;
+    }
     for (size_t i = 0; i < sizeof S / sizeof *S; i++) if (!strcmp(AI_KEYS[i], k)) key_sym(S[i]);
 }
 

@@ -1,6 +1,6 @@
 # How to make a mod
 
-A mod is a small text file that teaches the pets something new: new moves, new things to say, new props they draw in the air, games
+A mod is a small text file (or a folder or zip, if it has its own pictures) that teaches the pets something new: new moves, new things to say, new props they draw in the air, games
 that run by themselves, lines in the right-click menu, new skills for the Pet AI. It is written in [Lua](https://www.lua.org/manual/5.4/),
 which is an easy language to start with.
 
@@ -19,19 +19,51 @@ end)
 3. Save it. That's all: it is running already. Click a pet.
 
 Change the file and save it again, and the mod starts again with the new version. If something is wrong with it, the Mods page shows
-what and in which line. `cw.log("anything", 123)` writes to the bottom of that page.
+what and in which line, and a notification says which function failed. Its **See more** button opens the log of your mod, which also shows
+how the program got there. `cw.log("anything", 123)` writes to that log. On the Mods page, **Log** opens the one of a mod and **Mod logs** the one of all mods.
 
-The folder `examples` holds four finished mods to look at. Copy one next to this file (or press Add on the Mods page) to run it.
+The folder `examples` holds five finished mods to look at. Copy one next to this file (or press Add on the Mods page) to run it.
 
 | Where the folder is | |
 |---|---|
 | Windows, Mac, Linux | Settings, Mods, **Open folder** |
-| Android | there is no folder to open: press **Add a mod** and pick the `.lua` file |
+| Android | there is no folder to open: press **Add a mod** and pick the `.zip` or `.lua` file |
 | In the browser, Haiku | no mods there |
 
-A mod can also be a whole folder: `mods/mymod/main.lua`, with more files next to it that `require "name"` loads.
 Send your `.lua` file to a friend and they can drop it on the settings window. This README and nothing else in the folder is written anew
 when Clockwise starts, so don't keep notes in it.
+
+## A mod with textures: a folder or a zip
+
+Give the mod a folder of its own in the mods folder and put everything it needs in there:
+
+```
+mymod/
+  manifest.json      what it is called
+  main.lua           the code. It starts here
+  moves.lua          more code, if you like: require "moves" loads it
+  textures/hat.png   your pictures
+```
+
+`manifest.json` is what people see on the Mods page. Only `name` is a must:
+
+```json
+{
+  "name": "My mod",
+  "description": "What it does, in a sentence or two",
+  "author": "you",
+  "version": "1.0"
+}
+```
+
+It works like that already, and starts again whenever you save one of its files. To give it to somebody, **zip the folder**: the zip goes
+into the mods folder as it is (nobody has to unpack it), or drop it on the settings window, or press **Add a mod**. It doesn't matter
+whether the zip holds the folder or the files themselves. Names of files may have letters, digits, spaces and `- _ . ( )`. At most 16 MB,
+and 7 MB through the settings window.
+
+`examples/ufo.zip` is a finished one. How to use the pictures is under [Pictures](#pictures).
+
+**Let an AI write it:** the Mods page has a button **Copy AI prompt**. Paste that into the AI you like and say what mod you want.
 
 ## What a mod can't do
 
@@ -156,6 +188,7 @@ sneeze shiver pull swing hold sip broom bop think conga.
 | `g.ink(...)` `g.dot(...)` `g.fill(...)` | the same three without it |
 | `g.text(x, y, "TEXT", size, color)` | small capital letters and digits |
 | `g.sprite(picture, x, y, size)` | pixel art |
+| `g.image(image, x, y, height)` | one of your [pictures](#pictures), with its middle at x, y |
 
 Colours: `"red"` and other plain names, `"#ff8800"` or `0xff8800`.
 
@@ -166,6 +199,28 @@ local fish = cw.sprite([[
   ..bbb..b
 ]], { b = "blue", w = "white" })      -- any other letter or a dot is see-through
 ```
+
+### Pictures
+
+PNG files, up to 2048 x 2048 and see-through where you like. They need a mod that is a folder or a zip.
+
+```
+local hat = cw.image("textures/hat.png")
+local ufo = cw.image("textures/ufo.png", { columns = 4 })     -- a sheet: 4 pictures next to each other. rows = 2 if there are more below
+
+pet:act{ draw = function(g, t)
+  g.image(hat, g.head_x, g.head_y + 20, 30)                   -- 30 high
+  g.image(ufo, 0, 180, { width = 110, frame = math.floor(t * 8), angle = 10, flip = true, alpha = 0.8 })
+end }
+
+local worn = pet:carry(hat, { at = "head", y = 22, height = 30 })     -- keeps it on, whatever the pet does
+worn:change{ angle = 20 }
+worn:remove()
+```
+
+`frame` counts from 0 and starts over at the end. An `image` has `.width`, `.height` and `.frames`. For `pet:carry` there is `at`
+(`"body"`: between the feet, `"head"` or `"hand"`) with `x` and `y` from there, and everything `g.image` knows. A pet can carry 6
+pictures; `pet:carry` returns nil if there are more. They are not shown while the pet tumbles about. 64 pictures per mod.
 
 ## Menu, settings, remembering
 
@@ -205,8 +260,8 @@ Now "can you juggle?" works. **Pets can do things** has to be on in Pet AI. Up t
 | `local x, y = cw.mouse()` | |
 | `cw.gravity(1)` `cw.bounce(1)` `cw.speed(1)` | gravity 0 to 5, bounce 0 to 2.4, speed 0.05 to 1. Without a number: what it is. `cw.gravity(false)` gives it back to the user |
 | `cw.notify("title", "text")` | a notification, one a minute at most (not on Android) |
-| `cw.log(...)` or `print(...)` | |
-| `cw.version` `cw.api` | of Clockwise; `cw.api` is 1 |
+| `cw.log(...)` or `print(...)` | a line in the mod's log |
+| `cw.version` `cw.api` | of Clockwise; `cw.api` is 2 (pictures came with 2) |
 
 From Lua itself there are `string`, `table`, `math`, `utf8`, `coroutine`, `pcall`, `load` for text, and so on, but no `io` or `os`.
 

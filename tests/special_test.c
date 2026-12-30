@@ -31,10 +31,10 @@ static void put(int who, double x)
 }
 int main(int c, char **v)
 {
-    g_dir = c > 1 ? v[1] : NULL; int s0 = c > 2 ? atoi(v[2]) : 1, sn = c > 3 ? atoi(v[3]) : 2, only = c > 4 ? atoi(v[4]) : -1, bad = 0;        /* fourth: 0-9 one of the moves, 10 the hits */
-    static const int WHO[] = { WHO_CIRCUIT, WHO_CCW, WHO_ROCK, WHO_ELENA, WHO_SETH, WHO_WEBSIM, WHO_TREY, WHO_KAI, WHO_SARAH, WHO_TREY }, T[] = { WHO_MINA, WHO_PINK, WHO_CLOCKWISE, WHO_BRANDON, WHO_DEW };
+    g_dir = c > 1 ? v[1] : NULL; int s0 = c > 2 ? atoi(v[2]) : 1, sn = c > 3 ? atoi(v[3]) : 2, only = c > 4 ? atoi(v[4]) : -1, bad = 0;        /* fourth: 0-11 one of the moves, 12 the hits */
+    static const int WHO[] = { WHO_CIRCUIT, WHO_CCW, WHO_ROCK, WHO_ELENA, WHO_SETH, WHO_WEBSIM, WHO_TREY, WHO_KAI, WHO_SARAH, WHO_TREY, WHO_VERITY, WHO_JUMPLINE }, T[] = { WHO_MINA, WHO_PINK, WHO_CLOCKWISE, WHO_BRANDON, WHO_DEW };
     work_r = SW; work_b = WORK_B; nwins = 0; core_init(); g_size = SIZE_MEDIUM; bl_init(&g_blood, SW, WORK_B, 1.0f); refresh_plats(); g_cx = g_cy = 5;
-    for (int seed = s0; seed < s0 + sn; seed++) for (int k = 0; k < 10; k++) {
+    for (int seed = s0; seed < s0 + sn; seed++) for (int k = 0; k < 12; k++) {
         if (only >= 0 && only != k) continue;
         srand(seed * 100 + k); sp_stop();
         for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive) despawn(&g_pets[i]);
@@ -49,11 +49,11 @@ int main(int c, char **v)
         }
         for (int i = 0; i < 5; i++) n += hit[i];
         printf("seed %d %-16ls %d of 5 in %d s%s\n", seed, CHARS[WHO[k]].name, n, f / 60, g_sp.on ? "  STILL GOING" : "");
-        if (g_sp.on || (k < 8 && n < 4)) bad++;
+        if (g_sp.on || ((k < 8 || k >= 10) && n < 4)) bad++;
     }
     /* shots and stabs: leg, arm, body, head with everything */
     for (int seed = s0; seed < s0 + sn; seed++) for (int w = 0; w < GUN_COUNT; w++) for (int part = 0; part < 4; part++) {
-        if (only >= 0 && only != 10) continue;
+        if (only >= 0 && only != 12) continue;
         static const int J[] = { 9, 5, 2, 0 }; srand(seed * 77 + w * 10 + part);
         for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive) despawn(&g_pets[i]);
         put(WHO_PINK, 640); put(WHO_MINA, 900); Pet *p = P(WHO_PINK); for (int f = 0; f < 20; f++) frame();

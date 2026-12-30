@@ -3,8 +3,8 @@
  * way down, beating on the way up, now and then a loop), and lands with his wings spread against the air. Up to four friends can
  * hang on; then he stays upright and beats harder. Included by tricks.h. */
 #pragma once
-#define UQ_MOD 45              /* what a mod makes him do (mods.h) */
-#define UQ_WINGS 41            /* (one past UQ_PARTNER in uniques.h) */
+#define UQ_MOD 46              /* what a mod makes him do (mods.h) */
+#define UQ_WINGS 44            /* (one past UQ_PARTNER in uniques.h) */
 static struct { double phi, beat, open, lift; } g_wing;       /* phase of the beat, how big it is (0 gliding), 0 folded .. 1 spread, tilt of the glide */
 static struct { int on, kai, t, n, m[4], phase, loop; double x, y, th, sp, ang, gx, gy, vx, vy, mx[4], my[4], mvx[4], mvy[4]; } g_fly;
 
@@ -195,7 +195,7 @@ static void fly_tick(void)
         int up = k - 2;                                                             /* the third and fourth hang from the first two */
         if (up >= 0 && puppet_of(g_fly.m[up], PUP_CARRIED)) {
             Pet *u = &g_pets[g_fly.m[up]]; double ux = g_fly.mx[up] - u->sx[0], uy = g_fly.my[up] - u->sy[0], d = hypot(ux, uy); if (d < 1) d = 1;
-            ax = u->sx[0] + ux / d * stand_height(u) * 0.86; ay = u->sy[0] + uy / d * stand_height(u) * 0.86; avx = g_fly.mvx[up]; avy = g_fly.mvy[up];
+            ax = u->sx[0] + ux / d * hang_len(u); ay = u->sy[0] + uy / d * hang_len(u); avx = g_fly.mvx[up]; avy = g_fly.mvy[up];
         } else { ax = p->px + (k % 2 ? 22 : -22) * s; ay = p->py - h * 0.04; }
         if (t <= TPS * 3 / 4) {                                                     /* leaps up to grab hold */
             double u = t / (TPS * 0.75), ox, oy; hand_off(o, XF_ANIM(AN_SWING, 0), 0, &ox, &oy);

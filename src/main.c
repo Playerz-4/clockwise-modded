@@ -12,6 +12,7 @@
 #include <winsock2.h>
 #include <windows.h>
 #include <shellapi.h>
+#include <shlobj.h>
 #include <dwmapi.h>
 #include <commdlg.h>
 #include <mmsystem.h>
@@ -1005,7 +1006,7 @@ static void show_menu(Pet *p)
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
     if (p) { swprintf(buf, 128, L"Bye %ls", CHARS[p->who].name); AppendMenuW(m, MF_STRING, IDM_BYE_ONE, buf); }
     if (p) AppendMenuW(m, MF_STRING | (is_starter(p->who) ? MF_CHECKED : 0), IDM_MAKE_DEFAULT, L"Starts with app");
-    if (p) AppendMenuW(m, MF_STRING, IDM_BYE_OTHERS, L"Bye friends (everyone but this one)");
+    if (p) { swprintf(buf, 128, L"Bye friends (everyone but %ls)", CHARS[p->who].name); AppendMenuW(m, MF_STRING, IDM_BYE_OTHERS, buf); }
     AppendMenuW(m, MF_STRING, IDM_STUDIO, L"Settings and character creator...");
     AppendMenuW(m, MF_STRING, IDM_BYE_ALL, L"Bye everyone");
     AppendMenuW(m, MF_STRING, IDM_QUIT, L"Quit Clockwise");
@@ -1064,7 +1065,7 @@ static void run_frames(void)
         int legacy = 0, refreshed = 0;
         if (g_acc_tick >= TICK_MS) { g_acc_tick -= TICK_MS; legacy = 1; }
         if (legacy) { refreshed = (++g_tick % 2) == 0; if (refreshed) refresh_plats(); }
-        core_frame(legacy, refreshed);
+        core_frame(legacy, refreshed); win_click_tick();
         if (legacy) {
             gore_tick(refreshed);
             if (g_firing) {
