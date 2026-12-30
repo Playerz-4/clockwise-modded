@@ -131,7 +131,7 @@ enum { IDM_SAY = 100, IDM_WAVE, IDM_SIT, IDM_FOLLOW, IDM_HEAD, IDM_TINY, IDM_MED
        IDM_BYE_ONE, IDM_BYE_ALL, IDM_JUMP, IDM_HANG, IDM_EDGE, IDM_ACC_CLEAR, IDM_CUSTOM_LOAD, IDM_CUSTOM_DEL,
        IDM_GUN, IDM_GUNSND, IDM_CLEAN, IDM_REVIVE, IDM_PATCH, IDM_REVIVE_ALL, IDM_CGRAB,
        IDM_BRING = 200, IDM_SET = 300, IDM_ACC = 500, IDM_CSLOT = 600, IDM_CSIZE = 610, IDM_WEAPON = 620, IDM_BYE_OTHERS = 701, IDM_MAKE_DEFAULT = 702, IDM_DISCORD = 703, IDM_STUDIO = 704, IDM_QUIT = 705,   /* 704: the front ends open the settings window */
-       IDM_TALKTO = 710, IDM_AISTOP = 711, IDM_VOICE = 712, IDM_TALKALL = 713, IDM_CHEESE = 714, IDM_RAMPAGE = 715, IDM_ROLL = 716, IDM_BOUNCE = 717, IDM_ZAP = 718, IDM_ZAPNOW = 719, IDM_KILL = 720, IDM_KILLNOW = 721, IDM_THRU = 722, IDM_THRUTHROW = 723, IDM_ZANDRO = 724,
+       IDM_TALKTO = 710, IDM_AISTOP = 711, IDM_VOICE = 712, IDM_TALKALL = 713, IDM_CHEESE = 714, IDM_RAMPAGE = 715, IDM_ROLL = 716, IDM_BOUNCE = 717, IDM_ZAP = 718, IDM_ZAPNOW = 719, IDM_KILL = 720, IDM_KILLNOW = 721, IDM_THRU = 722, IDM_THRUTHROW = 723, IDM_ZANDRO = 724, IDM_RKO = 725,
        /* these have one or more for everybody, so they are kept far apart */
        IDM_ACT = 2000 /* + who * 4 + kind */, IDM_WITH = 2500 /* + who */, IDM_WITH_N = 2600 /* + 2,3,4, or 0 for a lot */, IDM_MOD = 2700 /* + a menu line of a mod */ };     /* (700 is the front ends' "bring all") */
 #define IDM_ROPE 2400            /* + who: tie / untie that friend to the cursor */
@@ -492,7 +492,7 @@ static double wrap_pi(double a) { while (a > M_PI) a -= 2 * M_PI; while (a < -M_
 static int  win_rect(Window w, int *x0, int *yt, int *x1, int *yb);    /* visible frame of a window; 0 = gone/hidden */
 static int hang_rect(Window w, int *x0, int *yt, int *x1, int *yb);    /* the same, plus CEIL_WIN */
 static void pointer_pos(int *x, int *y);
-enum { PUP_NONE, PUP_STACK, PUP_WARP, PUP_SPIDER, PUP_SWING, PUP_BOUNCE, PUP_FLY, PUP_CARRIED, PUP_HOP, PUP_CLING, PUP_TOWER, PUP_HELI, PUP_HEAVE, PUP_MONSTER, PUP_WALL, PUP_ZAP };   /* what a puppet (ST_BRIDGE) is doing: stunts.h */
+enum { PUP_NONE, PUP_STACK, PUP_WARP, PUP_SPIDER, PUP_SWING, PUP_BOUNCE, PUP_FLY, PUP_CARRIED, PUP_HOP, PUP_CLING, PUP_TOWER, PUP_HELI, PUP_HEAVE, PUP_MONSTER, PUP_WALL, PUP_ZAP, PUP_RKO };   /* what a puppet (ST_BRIDGE) is doing: stunts.h */
 #ifdef CW_CURSOR_GRAB
 static void cursor_warp(int x, int y);                                  /* move the real mouse pointer */
 static int  mouse_buttons(void);                                        /* nonzero while a mouse button is held */
@@ -4680,6 +4680,7 @@ static void handle_cmd(Pet *p, int cmd)
 #endif
     if (cmd == IDM_RAMPAGE) { go_rampage(p); return; }
     if (cmd == IDM_ROLL || cmd == IDM_BOUNCE) { if (p) { sp_up(p); roll_begin(p, cmd == IDM_ROLL ? UQ_ROLL : UQ_BOUNCE); } return; }
+    if (cmd == IDM_RKO) { if (p) { sp_up(p); if (!rko_begin(p, -1) && uq_free(p)) say(p, L"nobody to RKO", 50); } return; }
     if (cmd == IDM_ZAPNOW) { if (p && g_zap) { sp_up(p); if (!zap_begin(p, -1) && uq_free(p)) say(p, L"nobody to toast", 50); } return; }
     if (cmd == IDM_ZANDRO) { if (p) { sp_up(p); zandro_begin(p); } return; }
     if (cmd == IDM_KILLNOW) { if (g_kill) { sp_up(p); if (!kill_begin(p, -1) && uq_free(p)) say(p, L"n,obody h,ere to k,ill", 50); } return; }

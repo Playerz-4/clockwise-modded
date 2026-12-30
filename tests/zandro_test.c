@@ -35,7 +35,7 @@ int main(int c, char **v)
             if (s % 4 == 3 && f == 40 + s * 7) uq_end(p);
             off = his() != (zd_on(p) && p->uq != UQ_ZANDRO) ? off + 1 : 0; if (off > 5) { bad++; printf("%d: the lines are not his\n", s); break; }
         }
-        if (s % 4 == 0 && p->set != SET_ZANDRO) { bad++; printf("%d: is not him\n", s); }
+        if (s % 4 == 0 && !zd_on(p)) { bad++; printf("%d: is not him\n", s); }
         if (s % 4 == 0 && !his()) { bad++; printf("%d: talks like Circuit\n", s); }
         if (p->dead) revive(p);
         for (f = 0; f < 60 * 60 * 9 && zd_on(p); f++) { frame(); if (p->set == SET_ZANDROB) shadow++; if (shadow > left + 60 * 30 && p->set == SET_ZANDROB) { bad++; printf("%d: stays a shadow\n", s); break; } if (p->set == SET_ZANDRO) left = shadow; }

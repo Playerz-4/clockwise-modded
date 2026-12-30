@@ -711,6 +711,7 @@ static void ga_tick(void)
     int first = !g_ga.next;
     g_ga.next = g_tick + (unsigned)(rnd(14, 30) * TPS);
     if (first || g_gun || g_ev.kind || g_sc.kind || g_br.on) return;
+    if (rnd(0, 6) == 0 && rko_random()) return;
 #ifdef CW_CURSOR_GRAB
     if (rnd(0, 3) == 0) {                                /* a double jump: two who stand near each other on the floor */
         for (int tries = 0; tries < 30; tries++) { Pet *u = &g_pets[rnd(0, WHO_COUNT - 1)], *b = &g_pets[rnd(0, WHO_COUNT - 1)];

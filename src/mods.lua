@@ -42,7 +42,7 @@ local meta = {
 for i = 0, C.count() - 1 do objects[i] = setmetatable({ id = i }, meta) end
 
 local function simple(name) return M(function(p) return C.act(idof(p), name) end) end
-for _, n in ipairs { "wave", "follow", "jump", "sit", "hang", "edge", "climb_up", "climb_down", "boost", "ceiling", "underside", "shake", "pull", "stretch",
+for _, n in ipairs { "free", "wave", "follow", "jump", "sit", "hang", "edge", "climb_up", "climb_down", "boost", "ceiling", "underside", "shake", "pull", "stretch",
                      "group", "trick", "unique", "dance", "ragdoll", "shoot", "revive", "patch", "undress", "sleep", "wake", "stand", "bye", "chatter", "evil", "poke" } do Pet[n] = simple(n) end
 function Pet.say(p, text, seconds) idof(p); if C.busy() then local t = tostring(text); later[#later + 1] = function() C.say(p.id, t, seconds or 3) end return true end return C.say(p.id, tostring(text), seconds or 3) end
 Pet.walk_to = M(function(p, to, run) if type(to) == "table" then return C.act(idof(p), "visit", idof(to)) end return C.act(idof(p), run and "run_to" or "walk_to", need(to, "number", "where to walk")) end)

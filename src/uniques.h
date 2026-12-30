@@ -4,7 +4,7 @@
  * x forwards and y up. Anything that falls, bounces, swings or hops is integrated with gravity. Included by winplay.h. */
 enum { UQ_NONE, UQ_REWIND, UQ_FAST, UQ_SWEEP, UQ_YOYO, UQ_CAN, UQ_MIRROR, UQ_BOX, UQ_TEA, UQ_DIRT,      /* order = CHARS */
        UQ_LAPTOP, UQ_SHOTGUN, UQ_SANDWICH, UQ_REBOOT, UQ_VISOR, UQ_CAT, UQ_CASTLE, UQ_TRAIN, UQ_RAM, UQ_FISH, UQ_MINES, UQ_PJSK, UQ_MILK, UQ_IPOD, UQ_BOOK, UQ_BOOM, UQ_GOLD, UQ_SAW, UQ_COCO, UQ_CHEESE, UQ_ICE, UQ_VOLLEY, UQ_BOGO, UQ_TV, UQ_BOP, UQ_SOULS, UQ_ROBUX, UQ_PRESS, UQ_SWIRL, UQ_MANGOS, UQ_MONSTER, UQ_RED, UQ_JUMPS, UQ_LISTEN,
-       UQ_ORACLE, UQ_DOODLE, UQ_SHRED, UQ_STORM, UQ_SITE, UQ_TOAST, UQ_GADGET, UQ_CANDLES, UQ_SAUCE, UQ_TANTRUM, UQ_RAVE, UQ_SONG, UQ_KAO, UQ_SUNDAE, UQ_SQUIRT, UQ_ROLL, UQ_BOUNCE, UQ_ZAP, UQ_KILL, UQ_ZANDRO, UQ_PARTNER };
+       UQ_ORACLE, UQ_DOODLE, UQ_SHRED, UQ_STORM, UQ_SITE, UQ_TOAST, UQ_GADGET, UQ_CANDLES, UQ_SAUCE, UQ_TANTRUM, UQ_RAVE, UQ_SONG, UQ_KAO, UQ_SUNDAE, UQ_SQUIRT, UQ_ROLL, UQ_BOUNCE, UQ_ZAP, UQ_KILL, UQ_RKO, UQ_ZANDRO, UQ_PARTNER };
 #ifndef __cplusplus
 _Static_assert(UQ_WINGS == UQ_PARTNER + 1, "UQ_WINGS");
 #endif
@@ -113,7 +113,7 @@ static void mod_drawn(Pet *p, Pic *c);
 static void uq_end(Pet *p)
 {
     int was = p->uq;
-    if (was == UQ_BOP && !p->rb_on) p->angle = 0;
+    if ((was == UQ_BOP || was == UQ_RKO) && !p->rb_on) p->angle = 0;
     p->uq = 0; p->gen++; p->hop = 0; p->shown_frame = -1; if (was == UQ_MOD && !p->rb_on) p->angle = 0; if (p->st != ST_BYE) p->alpha = 255;
     memset(p->bit, 0, sizeof p->bit);
     if (!has_extras(p)) { free(p->dress); p->dress = NULL; }
@@ -141,6 +141,7 @@ static void uq_begin(Pet *p, int kind)
 static void set_look(Pet *p, int set);
 static struct { int on, who, n, m[WHO_COUNT], i, t, tries, busy, got, total, toss, again; } g_sp;      /* special.h */
 static int g_sp_at = -1;                                /* special.h: who it has to be (-1: anybody) */
+static int rko_random(void);
 #include "gangs.h"
 #include "swirl_data.h"
 static int g_kill;                                      /* "Clockwise can actually kill" (Settings, off by default) */
@@ -301,6 +302,7 @@ static int uq_throw(Pet *p, int t, double l, double r, const wchar_t *cry, const
 #include "jumpline.h"
 #include "sofa.h"
 #include "rolling.h"
+#include "rko.h"
 /* one behaviour tick of the action. Returns 0 when it is over. */
 static int uq_step(Pet *p)
 {
@@ -315,6 +317,7 @@ static int uq_step(Pet *p)
     case UQ_ZAP: return zap_step(p, t, l, r);
     case UQ_ZANDRO: return zandro_step(p, t);
     case UQ_KILL: return kill_step(p, t, l, r);
+    case UQ_RKO: return rko_step(p, t, l, r);
 #ifdef CW_MODS
     case UQ_MOD: return mod_step(p);
 #endif

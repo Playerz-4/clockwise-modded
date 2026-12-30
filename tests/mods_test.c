@@ -46,6 +46,25 @@ static void blames(const char *code, const char *fn, const char *what)
 }
 /* hands, weapons, blood and dying */
 static int drops(void) { int n = 0; for (int i = 0; i < BL_MAXD; i++) n += g_blood.d[i].alive; for (int i = 0; i < BL_MAXS; i++) n += g_blood.sp[i].used; return n; }
+/* the built-in gunfight: on their feet until they are dead, nobody flies about, and the dead stay down */
+static void gunfight(void)
+{
+    static const int W[] = { WHO_TREY, WHO_KAI, WHO_BREAD, WHO_WEBSIM, WHO_CICI, WHO_CLOCKWISE }; for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive) despawn(&g_pets[i]);
+    for (int i = 0; i < 6; i++) spawn(W[i], NULL); for (int i = 0; i < g_nmod; i++) if (g_mod[i].on && strcmp(g_mod[i].id, "guns-for-everyone")) { char q[100]; snprintf(q, sizeof q, "modtog\n%s", g_mod[i].id); free(cw_ui_call(q)); }
+    run(8); int limp = 0, died = 0, up = 0, was[WHO_COUNT] = { 0 }; double high = 0; if (!get("guns-for-everyone")->L) free(cw_ui_call("modtog\nguns-for-everyone"));
+    for (int i = 0; i < 6; i++) { Pet *p = &g_pets[W[i]]; for (int k = 0; k < 60 && !(sc_free(p) && p->st == ST_STAND); k++) run(0.2); }
+    mod_tool(WHO_TREY, "spawn_guns", "");
+    for (int f = 0; f < 60 * 5; f++) {
+        run(0.2);
+#ifdef FIGHTPIC
+        FIGHTPIC
+#endif
+        for (int i = 0; i < 6; i++) { Pet *p = &g_pets[W[i]]; if (!p->alive) continue; if (getenv("V") && !p->dead && (p->st == ST_RAGDOLL || p->hop < -40)) printf("  %.1f %ls st %d hop %.0f hp %.0f\n", f * 0.2, CHARS[W[i]].name, p->st, p->hop, p->hp); if (p->dead && !was[W[i]]) died++; if (!p->dead && was[W[i]]) up++; was[W[i]] = p->dead;
+            if (!p->dead && p->hp < HP_MAX && p->st == ST_RAGDOLL) limp++; double h = ground_y(p) - frame_low(p, F_STAND) - p->py; if (!p->plat && p->hp < HP_MAX && h > high) high = h; }
+    }
+    printf("gunfight: %d died, %d got up again, limp %d, %.0f px high\n", died, up, limp, high);
+    if (!getenv("ONLYFIGHT")) { OK(died >= 3); OK(up == 0); OK(limp < 15); }
+}
 static void arms(void)
 {
 #define T3 "local function must(n,v) if not v then error('check '..n) end end local t,k,b=cw.pet('trey'),cw.pet('kai'),cw.pet('bread') cw.store.n=0 "
@@ -162,14 +181,15 @@ int main(int c, char **v)
     spawn(WHO_TREY, NULL); spawn(WHO_KAI, NULL); spawn(WHO_BREAD, NULL); run(6);
     OK(g_mod_ready);
     /* the built-in one is there from the start and switched off. Deleted, it stays away until it is asked for; an old one of ours is replaced, a changed one is not */
-    { Mod *b = get("p80"); char q[400]; size_t k; OK(g_nmod == 1 && b && !b->on && !b->L && strstr(b->name, "P-80")); mod_root(q, sizeof q, "p80.zip"); OK(mod_stamp(q));
-      free(cw_ui_call("moddel\np80")); mods_builtin(); mods_scan(); OK(!mod_stamp(q)); int x = -1, n = 0; for (int i = 0; i < MOD_EXAMPLES; i++) if (MOD_EXAMPLE[i].built) { x = i; n++; } OK(n == 1);
+    { Mod *b = get("p80"); char q[400]; size_t k; OK(g_nmod == 2 && b && !b->on && !b->L && strstr(b->name, "P-80")); mod_root(q, sizeof q, "p80.zip"); OK(mod_stamp(q));
+      free(cw_ui_call("moddel\np80")); mods_builtin(); mods_scan(); OK(!mod_stamp(q)); int x = -1, n = 0; for (int i = 0; i < MOD_EXAMPLES; i++) if (MOD_EXAMPLE[i].built) { x = i; n++; } OK(n == 2);
       ini_put(L"Mods", L"builtin_p80", mod_crc((const unsigned char *)"old", 3)); mod_write(q, "old", 3); mods_builtin(); char *f = mod_readn(q, MOD_ZIP, &k); OK(f && k == MOD_EXAMPLE[x].n && !memcmp(f, MOD_EXAMPLE[x].d, k) && mod_crc((unsigned char *)f, k) == MOD_EXAMPLE[x].built); free(f);
       ini_put(L"Mods", L"builtin_p80", 77); mod_write(q, "mine", 4); mods_builtin(); f = mod_readn(q, MOD_ZIP, &k); OK(f && k == 4); free(f); OK(ini_get(L"Mods", L"builtin_p80", 0) == MOD_EXAMPLE[x].built);
       remove(q); mods_scan(); }
     /* the settings window's side */
     for (int i = 0; i < MOD_EXAMPLES; i++) { char q[20]; snprintf(q, sizeof q, "modex %d", i); u = cw_ui_call(q); OK(js_get(js_root(u), "mods") != NULL); free(u); }
-    OK(!get("p80")->on); int planes = -mod_menus(); free(cw_ui_call("modtog\np80")); planes += mod_menus(); OK(planes > 0);
+    OK(!get("p80")->on); OK(get("guns-for-everyone") && !get("guns-for-everyone")->on); int planes = -mod_menus(); free(cw_ui_call("modtog\np80")); free(cw_ui_call("modtog\nguns-for-everyone")); planes += mod_menus(); OK(planes > 0);
+    if (getenv("ONLYFIGHT")) { gunfight(); return 0; }
     run(1); for (int i = 0; i < g_nmod; i++) { if (g_mod[i].err[0]) printf("%s: %s\n", g_mod[i].id, g_mod[i].err); OK(g_mod[i].L && !g_mod[i].err[0]); }
     OK(g_nmod == MOD_EXAMPLES && mod_menus() == 6 + planes);
     u = cw_ui_call("modset\njuggler\nballs\n6"); OK(strstr(u, "\"value\":6")); free(u);
@@ -178,7 +198,7 @@ int main(int c, char **v)
     free(cw_ui_call("modreload")); u = NULL; OK(mod_talk(WHO_TREY, "who am i")); 
     { int on, cmd; for (int i = 0; i < mod_menus(); i++) { mod_menu_line(i, &cmd, &on); handle_cmd(&g_pets[WHO_KAI], cmd); run(2); } } run(8);
     for (int i = 0; i < g_nmod; i++) { if (g_mod[i].err[0]) printf("%s: %s\n", g_mod[i].id, g_mod[i].err); OK(!g_mod[i].err[0]); }
-    free(cw_ui_call("moddel\nguns")); handle_cmd(NULL, IDM_REVIVE_ALL); run(6);
+    free(cw_ui_call("moddel\nguns")); free(cw_ui_call("moddel\nguns-for-everyone")); handle_cmd(NULL, IDM_REVIVE_ALL); run(6);
     free(cw_ui_call("modtog\np80")); OK(!get("p80")->L); /* (nobody in a plane for this) */
     for (int i = 0; i < 6 && g_pets[WHO_BREAD].uq != UQ_MOD; i++) { ready(WHO_BREAD); mod_tool(WHO_BREAD, "juggle", ""); run(0.2); } OK(g_pets[WHO_BREAD].uq == UQ_MOD); free(cw_ui_call("moddel\njuggler")); OK(g_pets[WHO_BREAD].uq != UQ_MOD); run(1); free(cw_ui_call("modtog\np80")); OK(get("p80")->L);
     /* what the README promises (Trey has nothing else to do: a pet in the middle of something is left alone, without an error) */

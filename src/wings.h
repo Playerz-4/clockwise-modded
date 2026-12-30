@@ -4,7 +4,7 @@
  * hang on; then he stays upright and beats harder. Included by tricks.h. */
 #pragma once
 #define UQ_MOD 68              /* what a mod makes him do (mods.h) */
-#define UQ_WINGS 65            /* (one past UQ_PARTNER in uniques.h) */
+#define UQ_WINGS 66            /* (one past UQ_PARTNER in uniques.h) */
 static struct { double phi, beat, open, lift; } g_wing;       /* phase of the beat, how big it is (0 gliding), 0 folded .. 1 spread, tilt of the glide */
 static struct { int on, kai, t, n, m[4], phase, loop; double x, y, th, sp, ang, gx, gy, vx, vy, mx[4], my[4], mvx[4], mvy[4]; } g_fly;
 

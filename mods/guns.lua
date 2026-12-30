@@ -1,5 +1,5 @@
 -- Everybody gets a gun, keeps it in their hand and now and then uses it. Real wounds, real blood, and who dies stays down until revived.
-cw.mod{ name = "Guns for everyone", about = "Pets hold a gun and shoot at each other. Right-click somebody to start.", author = "Clockwise", version = "1.0" }
+cw.mod{ name = "Simple guns", about = "Pets hold a gun and shoot at each other. Right-click somebody to start.", author = "Clockwise", version = "1.0" }
 
 local kind   = cw.option{ id = "kind", name = "Weapon", choices = { "surprise", "pistol", "shotgun", "machine gun", "knife" }, default = "surprise" }
 local damage = cw.option{ id = "damage", name = "Damage", default = 25, min = 5, max = 100, step = 5, about = "Of 100. Once it is used up they are dead" }
@@ -25,7 +25,7 @@ local function attack(p)
 end
 
 local line
-line = cw.menu("Guns for everyone", function()
+line = cw.menu("Simple guns", function()
   on = not on; line:check(on)
   for _, p in ipairs(cw.pets()) do if on then arm(p) elseif p:holding() then p:holding():drop() end end
 end)
@@ -35,6 +35,6 @@ cw.on("spawn", function(p) if on then arm(p) end end)
 cw.on("revive", function(p) if on then arm(p) end end)
 cw.on("die", function(p, by) -- by: whoever did it, if this mod knows
   if by then cw.after(1, function() by:say("sorry " .. p.name) end) end
-  if doctor() > 0 then cw.after(doctor(), function() if p.dead then p:revive() end end) end
+  if on and doctor() > 0 then cw.after(doctor(), function() if p.dead then p:revive() end end) end
 end)
 cw.tool{ name = "shoot_somebody", about = "you pull a gun and shoot at whoever is closest", run = function(p) attack(p) end }

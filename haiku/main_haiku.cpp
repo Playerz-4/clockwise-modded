@@ -1145,6 +1145,7 @@ static Menu *build_menu(Pet *p)
     SEP(m);
     if (p) { swprintf(buf, 128, L"Bye %ls", CHARS[p->who].name); ITEM(m, buf, IDM_BYE_ONE, 0); }
     if (p && can_rampage(p)) ITEM(m, L"Go on a rampage (cheese pull)", IDM_RAMPAGE, 0);
+    if (p) ITEM(m, L"RKO somebody", IDM_RKO, 0);
     if (p && p->who == WHO_CIRCUIT) ITEM(m, zd_on(p) ? L"Turn back into Circuit" : L"Turn into the Zandronum Demon", IDM_ZANDRO, 0);
     if (p && round_one(p)) ITEM(m, L"Roll super fast", IDM_ROLL, 0);
     if (p && round_one(p)) ITEM(m, L"Bounce all over the screen", IDM_BOUNCE, 0);

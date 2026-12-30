@@ -1,0 +1,7 @@
+{
+  "name": "Guns for Everyone",
+  "description": "Right-click a pet and choose Spawn guns (or ask with Pet AI): every pet gets a gun in its hand and they shoot it out, with real wounds, blood and deaths. Whoever dies stays down until you revive them.",
+  "author": "Freebuff",
+  "version": "4.0",
+  "builtin": true
+}

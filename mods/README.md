@@ -22,7 +22,7 @@ Change the file and save it again, and the mod starts again with the new version
 what and in which line, and a notification says which function failed. Its **See more** button opens the log of your mod, which also shows
 how the program got there. `cw.log("anything", 123)` writes to that log. On the Mods page, **Log** opens the one of a mod and **Mod logs** the one of all mods.
 
-The P-80 planes and laser duels are built in: switch them on in Settings, Mods. The folder `examples` holds seven finished mods to look at. Copy one next to this file (or press Add on the Mods page) to run it.
+The P-80 planes with laser duels, and Guns for Everyone, are built in: switch them on in Settings, Mods. The folder `examples` holds eight finished mods to look at. Copy one next to this file (or press Add on the Mods page) to run it.
 
 | Where the folder is | |
 |---|---|
@@ -94,6 +94,7 @@ Tell them what to do. Note the `:`. These answer `true` if they could and `false
 | `p:ragdoll()` | fall over |
 | `p:teleport(x, y)` | be somewhere else (without `y`: same height) |
 | `p:sit()` `p:sleep()` `p:wake()` `p:stand()` | |
+| `p:free()` | drops whatever it is doing, also a game, a stunt or a tower with others (Clockwise 3.9) |
 | `p:dance()` `p:unique()` `p:trick()` | `unique` is what only this one can do |
 | `p:wave()` `p:stretch()` `p:shake()` `p:chatter()` | `chatter` says one of their own lines |
 | `p:hang()` `p:edge()` `p:climb_up()` `p:climb_down()` `p:ceiling()` `p:underside()` | windows and the top of the screen |

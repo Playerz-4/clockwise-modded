@@ -21,7 +21,7 @@ static int ramp_target(Pet *p)
     }
     return best;
 }
-static void zap_tick(void);
+static void zap_tick(void), rko_tick(void);
 static int sp_pick(Pet *p), sp_more(Pet *p);          /* special.h: whom he was told to get, whoever of them can be had now; and on to the next one */
 static int mon_target(Pet *p)
 {
@@ -418,7 +418,7 @@ static int aaden_did_it(Pet *k) { Pet *a = &g_pets[WHO_AADEN]; return k->who == 
 static void monster_tick(void)
 {
     static unsigned mad; slime_tick(); if (g_ramp.on >= 0 && (!g_pets[g_ramp.on].alive || g_pets[g_ramp.on].uq != UQ_MONSTER)) g_ramp.on = -1;
-    zap_tick();
+    zap_tick(); rko_tick();
     if (g_cheesed.o >= 0) { Pet *o = &g_pets[g_cheesed.o]; if (!o->alive || o->cut != 1 || !puppet_of(g_cheesed.o, PUP_MONSTER)) g_cheesed.o = -1; }
     for (int i = 0; i < WHO_COUNT; i++) {
         Pet *p = &g_pets[i]; if (!p->alive) continue;

@@ -19,7 +19,7 @@ def pack(folder):
 for p in sorted(glob.glob("mods/*.lua") + glob.glob("mods/*/main.lua")):
     if p.endswith("/main.lua") or p.endswith("\\main.lua"):
         f = os.path.dirname(p); n = os.path.basename(f); d = pack(f); j = json.load(open(f + "/manifest.json")); about = j["description"]
-        out += arr("MOD_EX_" + n, d); ex.append('    { "%s", "zip", %s, MOD_EX_%s, sizeof MOD_EX_%s, %d },' % (n, json.dumps(about), n, n, zlib.crc32(d) >> 1 | 1 if j.get("builtin") else 0)); continue
+        c = n.replace("-", "_"); out += arr("MOD_EX_" + c, d); ex.append('    { "%s", "zip", %s, MOD_EX_%s, sizeof MOD_EX_%s, %d },' % (n, json.dumps(about), c, c, zlib.crc32(d) >> 1 | 1 if j.get("builtin") else 0)); continue
     n = os.path.basename(p)[:-4]; d = rd(p); about = re.search(rb'about = "([^"]*)"', d).group(1).decode()
     out += arr("MOD_EX_" + n, d); ex.append('    { "%s", "lua", %s, MOD_EX_%s, sizeof MOD_EX_%s, 0 },' % (n, json.dumps(about), n, n))
 out += "static const struct { const char *name, *ext, *about; const unsigned char *d; size_t n; int built; /* a built-in one: its sum */ } MOD_EXAMPLE[] = {\n" + "\n".join(ex) + "\n};\n#define MOD_EXAMPLES %d\n" % len(ex)

@@ -385,6 +385,10 @@ static int mod_act(lua_State *L, Pet *p, const char *k)
         if (!p->rb_on) { mod_free(p); force_ragdoll(p); } if (!p->rb_on) return 0;
         for (int i = 0; i < p->nrb; i++) { p->rb[i].vx += vx; p->rb[i].vy -= vy; } return 1;
     }
+    if (K("free")) {                                                /* out of whatever it is, a game with others too */
+        if (p->dragging || p->pressed || p->st == ST_DRAG || p->popping || p->uq == UQ_MOD) return 0;
+        if (g_sp.on && g_sp.who == p->who) sp_stop(); if (p->uq >= GX_HIGHFIVE) ga_end(); sp_free(p, p); mod_free(p); if (p->st == ST_SIT) set_state(p, ST_STAND, 40); return 1;
+    }
     if (K("shoot")) { double x, y; if (!mod_can(p)) return 0; mod_free(p); head_center(p, &x, &y); shoot_pet(p, x, y + 30 * p->s); return 1; }
     if (!mod_can(p)) return 0;
     for (int i = 0; i < (int)(sizeof CMD / sizeof CMD[0]); i++) if (K(CMD[i].n)) { if (p->uq) uq_end(p); g_mod_going[p->who] = 0; if (p->st == ST_SIT) set_state(p, ST_STAND, 40); handle_cmd(p, CMD[i].cmd); return 1; }
