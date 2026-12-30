@@ -21,9 +21,11 @@ his menu, tap a tile or the bar to open Settings.
 | `www/index.html` | The Windows Phone Start screen host page.  Its tiles, the bar buttons and the hint are page elements, so the engine treats them as windows and ledges to stand on, jump to, hang from and climb. |
 | `www/engine/` | `clockwise.js` + `clockwise.wasm` from the upstream v3.3 release, plus the optional `clockwise.asm.js` fallback for phones without WebAssembly.  Not in git; the fetch and build scripts put them here. |
 | `Clockwise.WP/` | The UWP app: `App.xaml`, `MainPage.xaml` with the `WebView`, `Package.appxmanifest` (Windows.Mobile and Windows.Desktop) and tile logos. |
+| `native/ClockwiseWP.cpp` | The same host written in C++/WinRT with no XAML files. It compiles with the MSVC and Windows 10 SDK alone, without the Visual Studio UWP workload. |
 | `fetch-engine.sh`, `fetch-engine.ps1` | Download and unpack the prebuilt 3.3 WebAssembly engine from the `gigachadtrey/clockwise-modded` v3.3 release. |
 | `build-asmjs.sh` | Builds `www/engine/clockwise.asm.js` from the shared C source with Emscripten for Windows 10 Mobile 1709's EdgeHTML 15, which has no WebAssembly. |
-| `build-wp.ps1` | Restores and builds the UWP project with MSBuild (and makes an unsigned `.appx` with `-Package`). |
+| `build-wp.ps1` | Restores and builds the C# UWP project with MSBuild (and makes an unsigned `.appx` with `-Package`). |
+| `build-wp-native.ps1` | Builds `native/ClockwiseWP.cpp`, makes `resources.pri` and packs `ClockwiseWP_3.3.0.0_x64.appx` with the Windows 10 SDK tools. This works without the UWP workload and makes an x64 PC package (it also runs in a phone-sized window on Windows 10). |
 
 ## Build and run
 
@@ -42,6 +44,18 @@ his menu, tap a tile or the bar to open Settings.
 4. To make an installable package, build with `-Package` and sign the `.appx` with your own
    certificate (`signtool sign /fd SHA256 /a /f your.pfx Clockwise.WP_3.3.0.0_ARM.appx`), or
    use **Project > Store > Create App Packages** in Visual Studio for sideloading.
+
+### Build an x64 .appx without the UWP workload
+
+If the PC has MSVC and the Windows 10 SDK but not the Visual Studio UWP workload, use:
+
+    powershell -ExecutionPolicy Bypass -File windowsphone\build-wp-native.ps1
+
+This compiles `native\ClockwiseWP.cpp` with the SDK's C++/WinRT headers, makes
+`resources.pri` and packs `windowsphone\ClockwiseWP_3.3.0.0_x64.appx`. The package is x64
+(Windows 10 PC); installing it needs sideloading or Developer Mode. To build an ARM package
+for a Windows 10 Mobile phone, use `Clockwise.WP.csproj` in Visual Studio with the UWP
+workload and ARM tools.
 
 The phone hardware Back button closes Settings if it is open (in `MainPage.xaml.cs`).
 
