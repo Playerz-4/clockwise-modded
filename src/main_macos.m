@@ -975,6 +975,7 @@ static NSMenu *build_menu(Pet *p)
         add_sep(m);
         if (p->nwounds) add_item(m, [@"Patch up " stringByAppendingString:name], IDM_PATCH, 0);
         add_item(m, [NSString stringWithFormat:@"Talk to %@...", name], IDM_TALKTO, 0); add_item(m, @"Talk to everyone...", IDM_TALKALL, 0);
+        if (p->who == WHO_VERITY) add_item(m, @"Say his voice line", IDM_HELLO, 0);
         if (can_rampage(p)) add_item(m, @"Go on a rampage (cheese pull)", IDM_RAMPAGE, 0);
         add_item(m, @"RKO somebody", IDM_RKO, 0);
         if (p->who == WHO_CIRCUIT) add_item(m, zd_on(p) ? @"Turn back into Circuit" : @"Turn into the Zandronum Demon", IDM_ZANDRO, 0);

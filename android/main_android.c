@@ -472,6 +472,7 @@ static Menu *build_menu(Pet *p)
         SEP(m);
         if (p->nwounds) { swprintf(buf, 128, L"Patch up %ls", CHARS[p->who].name); ITEM(m, buf, IDM_PATCH, 0); }
         swprintf(buf, 128, L"Talk to %ls...", CHARS[p->who].name); ITEM(m, buf, IDM_TALKTO, 0); ITEM(m, L"Talk to everyone...", IDM_TALKALL, 0);
+        if (p->who == WHO_VERITY) ITEM(m, L"Say his voice line", IDM_HELLO, 0);
         if (can_rampage(p)) ITEM(m, L"Go on a rampage (cheese pull)", IDM_RAMPAGE, 0);
         if (p->who == WHO_CIRCUIT) ITEM(m, zd_on(p) ? L"Turn back into Circuit" : L"Turn into the Zandronum Demon", IDM_ZANDRO, 0);
         if (round_one(p)) ITEM(m, L"Roll super fast", IDM_ROLL, 0);

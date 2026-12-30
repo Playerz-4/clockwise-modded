@@ -976,6 +976,7 @@ static void show_menu(Pet *p)
         AppendMenuW(m, MF_SEPARATOR, 0, NULL);
         if (p->nwounds) { swprintf(buf, 128, L"Patch up %ls", CHARS[p->who].name); AppendMenuW(m, MF_STRING, IDM_PATCH, buf); }
         { wchar_t t[96]; swprintf(t, 96, L"Talk to %ls...", CHARS[p->who].name); AppendMenuW(m, MF_STRING, IDM_TALKTO, t); AppendMenuW(m, MF_STRING, IDM_TALKALL, L"Talk to everyone..."); }
+        if (p->who == WHO_VERITY) AppendMenuW(m, MF_STRING, IDM_HELLO, L"Say his voice line");
         if (can_rampage(p)) AppendMenuW(m, MF_STRING, IDM_RAMPAGE, L"Go on a rampage (cheese pull)");
         AppendMenuW(m, MF_STRING, IDM_RKO, L"RKO somebody");
         if (p->who == WHO_CIRCUIT) AppendMenuW(m, MF_STRING, IDM_ZANDRO, zd_on(p) ? L"Turn back into Circuit" : L"Turn into the Zandronum Demon");

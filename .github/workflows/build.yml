@@ -165,7 +165,9 @@ jobs:
           ./doubles > doubles.log || { grep -av '^\[' doubles.log; exit 1; }
           seq 0 2 | xargs -P 3 -I{} sh -c './draws {} > draws{}.log' || { grep -ah 'lines begun\|draw:' draws*.log; exit 1; }
           mkdir modtmp && ASAN_OPTIONS=detect_leaks=0 ./mtest modtmp 1 10 > mods.log || { grep -a -v '^\[' mods.log; exit 1; }
-          rm -r modtmp
+          mkdir modtmp2 modtmp3; ONLYFIGHT=1 ./mtest modtmp2 1 5 > fight.log & T=$!; ONLYMAN=1 ./mtest modtmp3 1 5 > man.log || { grep -a 'FAIL\|bad\|managing' man.log; exit 1; }
+          wait $T || { grep -a 'FAIL\|bad\|gunfight' fight.log; exit 1; }
+          rm -r modtmp modtmp2 modtmp3
       - name: Build
         run: |
           V=$(sh tools/version.sh)
@@ -456,6 +458,7 @@ jobs:
           - **Maxi** has a whole new look
           - **Loco Sunds** throws bones and calls gaster blasters in green hats, and has new lines
           - **Verity**: turns into the monster much faster, and the monster is brighter and closer to the real one. The ripping sound starts with the pull. The rampage finds everybody who is there
+          - **Verity's voice line** whenever you want it: right-click him and choose Say his voice line, or write "say your voice line" in Talk to
           - **Seth against Verity**: Seth throws books and leaps out of the way. After five seconds Verity gets bored
           - **Accessories** move with the head and body in every pose: dancing, ducking, thinking, reaching, wrestling
           - **Bring all friends**: a full screen no longer makes the right click slow

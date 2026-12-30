@@ -21,6 +21,7 @@ static void put(Pet *q, double x) { if (q->uq) uq_end(q); end_inter(q); q->rb_on
 static int until(Pet *m, Pet *p)
 {
     for (int k = 0; k < (g_cheese ? 20 : 2); k++) {
+        g_duel.bored = 0;                               /* (Seth may have talked his way out of the last one) */
         put(m, 600); put(p, 720); uq_begin(m, UQ_MONSTER);
         for (int f = 0; f < 60 * 25 && m->uq == UQ_MONSTER; f++) { frame(); if (p->st == ST_STAND) set_state(p, ST_STAND, 900); if (m->uq_ph == 8 && m->uq_with == p->who) return 1; }
     }

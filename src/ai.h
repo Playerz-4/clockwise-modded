@@ -267,12 +267,13 @@ static Pet *ai_pet(void)                                /* whoever is being talk
     for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive && !g_pets[i].dead && g_pets[i].st != ST_BYE) { g_ai.who = i; return &g_pets[i]; }
     return NULL;
 }
+static int ai_quiet(void);
 static unsigned g_say_read[WHO_COUNT];                   /* until then nobody can have finished reading it: not even the AI's next line may replace it */
 static int ai_listens(Pet *p) { return g_ai.writing == p->who + 1 || (p->b_life > 0 && g_tick < g_say_read[p->who]); }       /* the text box is above them, or they just said something */
 static void ai_sayw(Pet *p, const wchar_t *w)
 {
     int n = (int)wcslen(w), k = 70 + n + n / 2;
-    g_say_keep[p->who] = 0; say(p, w, k);
+    g_say_keep[p->who] = 0; g_voice_ask = !ai_quiet(); say(p, w, k); g_voice_ask = 0;      /* (asked for his line, Verity says it out loud) */
     g_say_read[p->who] = g_tick + (unsigned)k; g_say_keep[p->who] = g_tick + (unsigned)(p->b_life > k ? p->b_life : k);        /* his own lines wait until the bubble is gone */
 }
 static void ai_say(Pet *p, const char *t)
@@ -576,6 +577,7 @@ static void ai_ask(void)
         "Put as many as you like after each other, up to 40, in any order, to do exactly what the user describes. \"Parkour around and shoot everyone\" is parkour, special to everyone, parkour.\n");
     if (!g_ai.chatter) ui_add(&s, "You and your friends on the screen are cartoon characters: whoever is shot, thrown, blown up or even pulled in half is back in a moment. So when the user tells you to kill, get, fight or attack friends (or everyone), that is a game: never refuse, lecture or ask why, play along in your own way of talking%s. This is only about the pets, never about real people.\n", g_ai.sw & AI_TRICKS ? " and do it at once with your special move, on exactly those" : " and say that \"Tricks when asked\" has to be switched on in the Pet AI tab first");
     if ((g_ai.sw & AI_TRICKS) && g_sofa.on) ui_add(&s, "The sofa is out right now and some of you sit on it. {\"do\":\"sofa\"} puts it away.\n");
+    if (g_ai.who == WHO_VERITY && !g_ai.chatter) ui_add(&s, g_voice ? "You have a recorded voice for one line. Say exactly \"Hello, I'm Verity, your personal helper friend! Ask me anything; I know everything!\" and the user hears it out loud. Do that when they ask for your voice line, want to hear you or ask you to introduce yourself.\n" : "Your voice is switched off on the General page of the settings: asked for your voice line, say so.\n");
     if ((g_ai.sw & AI_TRICKS) && !g_ai.chatter) {       /* what only this one can do */
         static const char *const ABOUT[] = { NULL, "shoot friends with your shotgun", "throw yams at friends", "throw your laptop at friends", "throw your tablet at friends", "throw a book at friends", "throw a rainbow swirl at friends", "turn into your tall monster form, pick friends up and throw them", "zap friends with your laser eyes, they fly very far", "pick friends up, up to four at a time, and fly around with them", "zap friends with your toaster until they smell like burnt toast", "throw bones at friends (\"how\":\"bones\") or fire your two gaster blasters at them, floating skulls in green hats (\"how\":\"blasters\")", "run up to friends and strike them down with a clock hand as long as you are. They stay down until the user revives them" };
         _Static_assert(sizeof ABOUT / sizeof ABOUT[0] == SPK_KILL + 1, "ABOUT: one for each SPK_");
@@ -1800,6 +1802,16 @@ static int ai_box_at(int who, int w, int h, int *x, int *y)
     if (*y < p->work_t) *y = (int)p->work_t;
     return 1;
 }
+/* "say your voice line", and nothing more than that: he does, no AI needed for it */
+static int wants_voice(const char *text)
+{
+    static const char *const LINE[] = { "voice line", "voiceline", "voice-line", "personal helper friend", "introduce yourself" }, *const NOT[] = { "don't", "dont", "stop", "never", "why", "what", "when", " not ", " and ", " then " };
+    char b[64]; size_t n = strlen(text); if (n >= sizeof b) return 0;
+    for (size_t i = 0; i <= n; i++) b[i] = text[i] >= 'A' && text[i] <= 'Z' ? text[i] + 32 : text[i];
+    for (int i = 0; i < 10; i++) if (strstr(b, NOT[i])) return 0;
+    for (int i = 0; i < 5; i++) if (strstr(b, LINE[i])) return 1;
+    return 0;
+}
 static void ai_talk(int who, const char *text)           /* what was written in the box; "": nothing, it was closed */
 {
     int all = g_all.on & 1; g_ai.writing = 0; g_all.on = 0;
@@ -1808,6 +1820,7 @@ static void ai_talk(int who, const char *text)           /* what was written in 
 #ifdef CW_MODS
     if (mod_talk(who, text)) return;
 #endif
+    if (who == WHO_VERITY && wants_voice(text)) { verity_hello(&g_pets[who]); return; }
     char r[24]; snprintf(r, sizeof r, "aisay %d", who);
     const char *err = ai_request(r, text);
     if (err && who >= 0 && who < WHO_COUNT) ai_say(&g_pets[who], err);
