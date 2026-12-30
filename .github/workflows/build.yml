@@ -395,32 +395,9 @@ jobs:
           - Others: [Windows on ARM](URL/Clockwise-windows-arm64.zip), Windows installer [x64](URL/Clockwise-windows-installer-x64.zip) or [ARM](URL/Clockwise-windows-installer-arm64.zip), [Haiku](URL/Clockwise-Haiku.zip), [web](URL/Clockwise-web-wasm.zip)
 
           **New in this version**
-          - New friend: Taphine, with green spikes, red eyes and a backpack. It all sucks. Homer Simpson
-          - New friend: RFM, with a pot for a hat and very good ears. They listen to a song, tell you it sounds horrible and kick the speaker away
-          - Sofa: up to five pets sit down together and talk about what is on your screen, with one AI call for all of them
-          - Talk to everyone: in the right click menu and the Pet AI tab. One AI call, everybody answers
-          - Six new group actions: ping pong, disco, pizza, karaoke, the stadium wave and limbo
-          - New actions of their own for Verity, 99aka69, RFM, Sarah, Websim Bot, Bread, S Button, Skull Dude and Burrito
-          - Verity: talks more like Verity, says hello out loud (switch in the settings), transforms, and runs very fast as a new looking monster
-          - Quit Clockwise: all your pets wave bye first
-          - Pet AI: plans in fewer steps and answers sooner, draws better houses, and can read the text and layout of a web page
-          - Pet AI: pressing Backspace works, as often as you ask
-          - The pyramid ends properly: they all jump off, or one loses balance and everybody falls
-          - Aaden acts annoyed when hugged. He is not
-          - Pet AI: pets can search the web for your question (off by default, "Pets can search the web"). Verity looks things up whenever he isn't sure. The words of the search go to exa.ai, Wikipedia or wttr.in
-          - Pet AI: when you talk to a pet who may look at your screen, a picture goes along, so they answer right away instead of checking the screen first
-          - Verity cheese pull (off by default, in the settings): the monster stretches a friend like cheese until they rip in half. Revive them in the Gun menu
-          - Mods can do more: see the mods folder's README
-          - Fixed: Elite Octagon and other big friends got in the way of their own pen while drawing
-          - Android: updates download and install inside the app, with a progress bar. Android asks once and your pets come back by themselves
-          - Elite Octagon shouts "octajump!" instead of "leapfrog!"
-          - Double jump: two pets jump the same way, and one jumps again off the other's back. For fun, and to reach high buttons
-          - Pet AI: more believable ways to a button: climbing a rope, swinging over, using windows as steps, jumping from right below. No more shooting across the screen
-          - Pet AI: pets can look at your screen on their own (off by default), say or do something about it, look for their names, and tell a friend whose name they see
-          - Throw a pet at somebody who hangs from the ceiling, a window or a chain of friends, and they fall
-          - Fixed on Android: pets that draw grabbed themselves with their own finger, fell over and drew nothing
-          - Pet AI: with no internet they tell you so within seconds instead of thinking for minutes
-          - Discord status: a Download button under it that opens the releases page
+          - The P-80 planes and laser duels are built in now. Switch them on in Settings, Mods (off by default). If you added that mod yourself before, delete one of the two
+          - Android: the Updates page no longer eats your taps or jumps while you scroll, and pressing Install too early no longer breaks the update
+          - Android: with "Gravity follows this device", a small tilt is enough to make everybody slide, also while you hold the phone almost flat
 
           **First run**
           - Android: allow installing from that source, open the app and press Allow in the red Permissions tab. Coming from 3.5 or older, uninstall that one first, one last time: from now on it updates itself.

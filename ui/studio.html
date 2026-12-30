@@ -228,7 +228,7 @@ async function send(req) {
     if (r.error) { toast(r.error); return false; }
     const same = req === 'state' && JSON.stringify(r) === JSON.stringify(S);
     took(r); const typing = req === 'state' && tab === 'mods' && /^(INPUT|SELECT)$/.test((document.activeElement || {}).tagName);
-    if (tab !== 'creator' && !same && !typing) render();
+    if (tab !== 'creator' && !same && !typing) { if (req === 'state') redraw(); else render(); }
     return true;
   } catch (e) { toast('Clockwise is not answering. Is it still running?'); return false; }
 }
@@ -276,7 +276,7 @@ async function android(req) {
   const was = A; A = await call(req || 'android');
   const t = $('#permtab'); t.classList.add('show'); t.classList.toggle('note', !A.overlay);
   if (!was && (!A.overlay || !A.running)) show(A.overlay ? 'friends' : 'perms');
-  else if (!was || JSON.stringify(was) !== JSON.stringify(A)) { if (!(tab === 'ai' && S)) render(); }
+  else if (!was || JSON.stringify(was) !== JSON.stringify(A)) { if (!(tab === 'ai' && S)) redraw(); }
   if (A.running && (!was || !was.running)) { S = null; send('state'); }
   if (A.mod) send('modsee\n' + A.mod);
 }
@@ -522,7 +522,7 @@ function pageUpdates() {
   const u = S.up;
   if (!u) return [head('Updates'), el('div', { className: 'card' }, 'The browser version is always the newest one.')];
   const ago = u.ago < 0 ? 'not checked yet' : u.ago < 90 ? 'checked just now' : 'checked ' + Math.round(u.ago / 60) + ' minutes ago';
-  const text = { 0: 'Not checked yet', 1: 'Looking for a new version...', 2: u.version ? 'You have the newest version' : 'This is a test build', 3: 'Version ' + u.latest + ' is out!', 4: 'Could not reach GitHub', 5: u.pct >= 100 ? 'Putting ' + u.latest + ' in place...' : 'Downloading ' + u.latest + '...', 6: window.cwAndroid ? 'Downloaded. Press Install.' : 'Ready. Restart to finish.', 7: 'The download did not work' }[u.st];
+  const text = { 0: 'Not checked yet', 1: 'Looking for a new version...', 2: u.version ? 'You have the newest version' : 'This is a test build', 3: 'Version ' + u.latest + ' is out!', 4: 'Could not reach GitHub', 5: u.pct >= 100 ? (window.cwAndroid ? 'Opening the installer...' : 'Putting ' + u.latest + ' in place...') : 'Downloading ' + u.latest + '...', 6: window.cwAndroid ? 'Downloaded. Press Install.' : 'Ready. Restart to finish.', 7: 'The download did not work' }[u.st];
   return [head('Updates', el('button', { onclick: () => send('upcheck') }, 'Check now')),
     el('div', { className: 'card' }, el('div', { className: 'big' }, text), el('p', { className: 'dim' }, 'You have ' + (u.version || 'a test build') + (u.latest ? ', the newest release is ' + u.latest : '') + ', ' + ago + '.'),
       u.st === 5 && u.pct >= 0 && el('div', { className: 'load' }, el('progress', { max: 100, value: u.pct, ariaLabel: 'Download' }), el('b', {}, u.pct + '%')),
@@ -581,7 +581,7 @@ function pageGeneral() {
       S.tilt !== undefined && sw('Gravity follows this device', S.tilt, () => send('tilt')),
       A && sw('Show speed numbers', A.speed, () => android('speed'))),
     el('p', { className: 'dim' }, 'Verity cheese pull: as a monster he sometimes stretches a friend like cheese until they rip in half, with blood. Revive them under Gun and rope, or in the Gun menu.'),
-    S.tilt !== undefined && el('p', { className: 'dim' }, 'With gravity following your device: tilt it and your friends slide to the low side, tilt it far enough and that side becomes the floor. Shake it and they go flying.'),
+    S.tilt !== undefined && el('p', { className: 'dim' }, 'With gravity following your device: tilt it a little and your friends slide to the low side, tilt it far enough and that side becomes the floor. Shake it and they go flying.'),
     A && el('p', { className: 'dim' }, 'Drag and throw a friend with your finger. Tap to poke. Double tap, or press and hold, for their menu. On Samsung DeX, open this app on the monitor and they appear there.')];
 }
 function pagePlay() {
@@ -1055,13 +1055,27 @@ function pageCreator() {
 }
 
 /* ---------- the window ---------- */
+/* a page that is replaced under a finger loses the press: what comes by itself waits until it is lifted */
+let held = 0, late = false;
+const redraw = () => { if (held && Date.now() - held < 8000) late = true; else render(); };
+addEventListener('pointerdown', () => { held = Date.now(); }, true);
+for (const e of ['pointerup', 'pointercancel']) addEventListener(e, () => setTimeout(() => { held = 0; if (late) { late = false; render(); } }, 120), true);
+/* the same page as before but for the progress bar: only that moves */
+function updatesSame(m) {
+  const u = S && S.up, p = m.firstChild; if (!u) return false;
+  const key = JSON.stringify([u.version, u.latest, u.st, u.notify, u.news, u.pct >= 0, u.pct >= 100, u.ago < 0 ? -1 : u.ago < 90 ? 0 : Math.round(u.ago / 60)]);
+  if (p && p.upKey === key) { const l = p.querySelector('.load'); if (l) { l.firstChild.value = u.pct; l.lastChild.textContent = u.pct + '%'; } return true; }
+  updatesSame.key = key; return false;
+}
 function render() {
   const m = $('#main'), y = m.scrollTop;
   if (window.cwAndroid && !(A && A.running) && tab !== 'perms' && tab !== 'credits') { if (A) m.replaceChildren(el('div', { className: 'wrap' }, pageOff())); return; }
   if (!S && tab !== 'perms' && tab !== 'credits') return;
   if (tab === 'ai' && S.ai && $('#ai')) { aiSync(); return; }
+  if (tab === 'updates' && updatesSame(m)) return;
   const page = { friends: pageFriends, general: pageGeneral, play: pagePlay, physics: pagePhysics, gallery: pageGallery, creator: pageCreator, ai: pageAI, updates: pageUpdates, mods: pageMods, credits: pageCredits, perms: pagePerms }[tab];
   m.replaceChildren(tab === 'creator' ? page() : el('div', { className: 'wrap' }, page()));
+  if (tab === 'updates' && m.firstChild) m.firstChild.upKey = updatesSame.key;
   m.scrollTop = y;
   if (S) loadFaces();
 }

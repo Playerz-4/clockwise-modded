@@ -610,7 +610,7 @@ static void plat_open_url(const char *url) { jbyteArray a = jbytes(url); CALL(m_
 static void plat_notify(const char *t, const char *x) { jbyteArray a = jbytes(t), b = jbytes(x); CALL(m_notice, a, b); DROP(a); DROP(b); g_ui_goto = "updates"; }
 static void plat_mod_notice(const char *t, const char *x, const char *id) { jbyteArray a = jbytes(t), b = jbytes(x), c = jbytes(id); CALL(m_modNotice, a, b, c); DROP(a); DROP(b); DROP(c); }
 static void plat_mod_page(void) { }                                /* (the notification opens the app itself) */
-static int plat_update(const char *url) { jbyteArray a = jbytes(url ? url : ""); CALL(m_update, a); DROP(a); if (!url) g_up.st = UP_READY; return 1; }       /* Updater.java; Android asks, and may be told no */
+static int plat_update(const char *url) { jbyteArray a = jbytes(url ? url : ""); CALL(m_update, a); DROP(a); if (!url) { if (g_up.size < 1) g_up.size = 1; g_up.got = g_up.size; } return 1; }       /* Updater.java; it says when Android has asked */
 
 /* ------------------------------------------------------------------ input and timing */
 static int g_bq[WHO_COUNT], g_bq_n, g_bq_t;

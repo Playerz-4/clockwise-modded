@@ -51,8 +51,10 @@ static void plat_blood_release(Pet *p) { bl_release(&g_blood, p); }
 static void plat_blood_clear(void) { bl_clear(&g_blood); }
 static void plat_shot_sound(int weapon) { (void)weapon; }
 static uint32_t *plat_load_image(const wchar_t *path, int *w, int *h) { (void)path; (void)w; (void)h; return NULL; }
+#ifndef OWN_INI
 static int ini_get(const wchar_t *sec, const wchar_t *key, int def) { (void)sec; (void)key; return def; }
 static void ini_put(const wchar_t *sec, const wchar_t *key, int v) { (void)sec; (void)key; (void)v; }
+#endif
 static void ini_gets(const wchar_t *sec, const wchar_t *key, wchar_t *out, int cap) { (void)sec; (void)key; (void)cap; out[0] = 0; }
 static void ini_puts(const wchar_t *sec, const wchar_t *key, const wchar_t *v) { (void)sec; (void)key; (void)v; }
 #ifdef CW_MODS

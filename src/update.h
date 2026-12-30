@@ -31,7 +31,8 @@ static int up_pct(void)                             /* of the download, -1 while
 static void up_state(UiStr *u)
 {
 #if defined CW_AI && !defined CW_NO_UPDATES
-    ui_add(u, "\"up\":{\"version\":\"%s\",\"latest\":\"%s\",\"st\":%d,\"ago\":%d,\"notify\":%d,\"pct\":%d,\"news\":[", up_version(), g_up.tag, g_up.st,
+    int st = g_up.st == UP_CHECKING && g_up.tag[0] && up_version()[0] && up_newer(g_up.tag, up_version()) ? UP_NEW : g_up.st;       /* looking again: the button stays where it is */
+    ui_add(u, "\"up\":{\"version\":\"%s\",\"latest\":\"%s\",\"st\":%d,\"ago\":%d,\"notify\":%d,\"pct\":%d,\"news\":[", up_version(), g_up.tag, st,
            g_up.at ? (int)(time(NULL) - g_up.at) : -1, ini_get(L"General", L"update_notify", 1), up_pct());
     for (const char *l = g_up.news; l && *l; ) {
         char one[600]; size_t n = strcspn(l, "\n"); snprintf(one, sizeof one, "%.*s", (int)(n < sizeof one ? n : sizeof one - 1), l);
@@ -89,6 +90,7 @@ static void up_news(const char *text)
 }
 static void up_answer(int status, const char *text)
 {
+    if (g_up.st != UP_CHECKING) return;              /* the download has begun meanwhile */
     char tag[32]; JsV t = js_get(js_root(text), "tag_name");
     js_str(t, tag, sizeof tag);
     int ok = status == 200 && tag[0];

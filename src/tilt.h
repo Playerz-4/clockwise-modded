@@ -112,6 +112,9 @@ static void tilt_set(int on)
     if (!on && g_tl.dw && g_tl.q != (-g_tl.rot & 3)) tilt_turn(-g_tl.rot & 3);
     plat_tilt(on);
 }
+/* a light tilt pulls like a big one, or nobody would slide before the device is half way round. 45 degrees stay 45, so that the pull is the same
+ * before and after another side becomes the floor */
+static double tilt_pull(double a) { return a < 24 ? a * 45 / 24 : a < 50 ? 45 : a; }
 /* the accelerometer, m/s^2 along the device's own x (right) and y (up); t in seconds */
 static void tilt_sense(double ax, double ay, double t)
 {
@@ -128,12 +131,12 @@ static void tilt_sense(double ax, double ay, double t)
     if (j > 10 && (!g_tl.shakes || jx * g_tl.sx + jy * g_tl.sy < 0)) { g_tl.shakes++; g_tl.shake_t = t; g_tl.sx = jx; g_tl.sy = jy; }
     int shaking = g_tl.shakes >= 2;
     if (shaking && t - g_tl.thrown_t > 0.5) { g_tl.thrown_t = t; tilt_loosen_all(ux / j * 700, uy / j * 500 - 350, TILT_SHAKE, 6); }
-    if (m > 3.2) {                                      /* (nearly flat on the table there is no low side) */
-        double a = atan2(fabs(x), y) * 180 / M_PI;
-        g_tl.wx = x / m; g_tl.wy = y / m;
-        int was = g_tl.limp; g_tl.limp = a > (was ? 24 : 32);
+    if (m > (g_tl.limp ? 1.2 : 1.6)) {                  /* (nearly flat on the table there is no low side) */
+        int was = g_tl.limp, turns = m > 2.6; double a = atan2(fabs(x), y) * 180 / M_PI, f = tilt_pull(turns ? a : fmin(a, 80)) * M_PI / 180;
+        g_tl.wx = (x < 0 ? -1 : 1) * sin(f); g_tl.wy = cos(f);
+        g_tl.limp = a > (was ? 9 : 15) && fabs(x) > (was ? 0.8 : 1.3);
         if (g_tl.limp && !was) tilt_loosen_all(0, 0, TILT_SLIDE, 4);
-        int to = a <= 52 ? -1 : (q + (a > 135 ? 2 : x > 0 ? 1 : 3)) & 3;
+        int to = a <= 50 || !turns ? -1 : (q + (a > 135 ? 2 : x > 0 ? 1 : 3)) & 3;
         if (to != g_tl.pend) { g_tl.pend = to; g_tl.pend_t = t; }
         if (to >= 0 && !shaking && t - g_tl.pend_t > 0.2) { g_tl.pend = -1; tilt_turn(to); return; }
     } else { g_tl.wx = 0; g_tl.wy = 1; g_tl.limp = 0; g_tl.pend = -1; }

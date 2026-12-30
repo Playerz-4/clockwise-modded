@@ -765,6 +765,22 @@ static void mods_scan(void)                                         /* what is n
     if (!mod_list(root, mod_found, root)) return;
     for (int i = 0; i < g_nmod; i++) if (!g_mod[i].seen && g_mod[i].stamp) { mod_close(&g_mod[i]); g_mod[i].stamp = 0; g_mod[i].err[0] = 0; }      /* (its place stays: others point at theirs) */
 }
+/* the built-in ones are in the folder from the start, switched off. Once only: who deletes one finds it under the examples. The sum in the settings tells
+ * which one was put there, so a newer version replaces ours and never one somebody has changed */
+static int mod_crc(const unsigned char *d, size_t n) { unsigned c = ~0u; for (size_t i = 0; i < n; i++) { c ^= d[i]; for (int k = 0; k < 8; k++) c = c >> 1 ^ (0xedb88320u & (0u - (c & 1))); } return (int)(~c >> 1 | 1); }
+static void mods_builtin(void)
+{
+    for (int i = 0; i < MOD_EXAMPLES; i++) {
+        if (!MOD_EXAMPLE[i].built) continue;
+        char n[80], p[640], f[80], q[640]; wchar_t mark[80] = L"builtin_", *key = mark + 8; { int k = 0; for (; MOD_EXAMPLE[i].name[k]; k++) key[k] = (wchar_t)MOD_EXAMPLE[i].name[k]; key[k] = 0; }
+        int was = ini_get(L"Mods", mark, 0); if (was == MOD_EXAMPLE[i].built) continue;
+        snprintf(n, sizeof n, "%s.%s", MOD_EXAMPLE[i].name, MOD_EXAMPLE[i].ext); snprintf(f, sizeof f, "%s/main.lua", MOD_EXAMPLE[i].name); if (!mod_root(p, sizeof p, n) || !mod_root(q, sizeof q, f)) continue;
+        size_t k = 0; unsigned char *old = was ? (unsigned char *)mod_readn(p, MOD_ZIP, &k) : NULL; int put = was ? old && mod_crc(old, k) == was : !mod_stamp(p) && !mod_stamp(q); free(old);
+        if (put && !mod_write(p, (const char *)MOD_EXAMPLE[i].d, MOD_EXAMPLE[i].n)) continue;
+        if (put && !was) ini_put(L"Mods", key, 0);
+        ini_put(L"Mods", mark, MOD_EXAMPLE[i].built);
+    }
+}
 static void mods_files(void)                                        /* the folder, with the README and the examples in it */
 {
     char p[640], n[80]; if (!mod_root(p, sizeof p, "")) return;
@@ -852,7 +868,7 @@ static void mods_tick(void)                                         /* every 30 
 {
     twins_tick();
     static int alive[WHO_COUNT], st[WHO_COUNT], dead[WHO_COUNT], air[WHO_COUNT]; static Window plat[WHO_COUNT];
-    if (!g_mod_ready) { g_mod_ready = 1; mods_files(); mods_scan(); g_mod_scan = g_tick; }
+    if (!g_mod_ready) { g_mod_ready = 1; mods_files(); mods_builtin(); mods_scan(); g_mod_scan = g_tick; }
     if (g_tick - g_mod_scan > (unsigned)(2 * TPS)) { g_mod_scan = g_tick; mods_scan(); }
     for (int i = 0; i < WHO_COUNT; i++) if (g_mod_going[i]) {      /* sent somewhere: there yet? */
         Pet *p = &g_pets[i];

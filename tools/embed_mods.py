@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""src/mods_files.h from src/mods.lua, mods/README.md and mods/*.lua and mods/*/ (the examples; the folders become zips). Run after changing any of them."""
-import glob, io, json, os, re, zipfile
+"""src/mods_files.h from src/mods.lua, mods/README.md and mods/*.lua and mods/*/ (the examples; the folders become zips. "builtin": true in a manifest: it is in the mods folder from the start, switched off). Run after changing any of them."""
+import glob, io, json, os, re, zipfile, zlib
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 def arr(name, d):
     return "static const unsigned char %s[%d] = {\n" % (name, len(d)) + "\n".join(",".join(map(str, d[i:i + 32])) + "," for i in range(0, len(d), 32)) + "\n};\n"
@@ -18,10 +18,10 @@ def pack(folder):
     return b.getvalue()
 for p in sorted(glob.glob("mods/*.lua") + glob.glob("mods/*/main.lua")):
     if p.endswith("/main.lua") or p.endswith("\\main.lua"):
-        f = os.path.dirname(p); n = os.path.basename(f); d = pack(f); about = json.load(open(f + "/manifest.json"))["description"]
-        out += arr("MOD_EX_" + n, d); ex.append('    { "%s", "zip", %s, MOD_EX_%s, sizeof MOD_EX_%s },' % (n, json.dumps(about), n, n)); continue
+        f = os.path.dirname(p); n = os.path.basename(f); d = pack(f); j = json.load(open(f + "/manifest.json")); about = j["description"]
+        out += arr("MOD_EX_" + n, d); ex.append('    { "%s", "zip", %s, MOD_EX_%s, sizeof MOD_EX_%s, %d },' % (n, json.dumps(about), n, n, zlib.crc32(d) >> 1 | 1 if j.get("builtin") else 0)); continue
     n = os.path.basename(p)[:-4]; d = rd(p); about = re.search(rb'about = "([^"]*)"', d).group(1).decode()
-    out += arr("MOD_EX_" + n, d); ex.append('    { "%s", "lua", %s, MOD_EX_%s, sizeof MOD_EX_%s },' % (n, json.dumps(about), n, n))
-out += "static const struct { const char *name, *ext, *about; const unsigned char *d; size_t n; } MOD_EXAMPLE[] = {\n" + "\n".join(ex) + "\n};\n#define MOD_EXAMPLES %d\n" % len(ex)
+    out += arr("MOD_EX_" + n, d); ex.append('    { "%s", "lua", %s, MOD_EX_%s, sizeof MOD_EX_%s, 0 },' % (n, json.dumps(about), n, n))
+out += "static const struct { const char *name, *ext, *about; const unsigned char *d; size_t n; int built; /* a built-in one: its sum */ } MOD_EXAMPLE[] = {\n" + "\n".join(ex) + "\n};\n#define MOD_EXAMPLES %d\n" % len(ex)
 open("src/mods_files.h", "w", newline="\n").write(out)
 print("src/mods_files.h:", len(ex), "examples")

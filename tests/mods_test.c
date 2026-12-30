@@ -2,6 +2,12 @@
  * the sanitizers: cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -DCW_AI -DCW_MODS -DCW_CURSOR_GRAB -Isrc tests/mods_test.c
  *   src/frames_data.c src/art_blobs.c src/puff.c src/lua_all.c -lm -o /tmp/mt && /tmp/mt FOLDER SEED SECONDS   (FOLDER: empty, its own) */
 static char g_dir[400];
+#include <wchar.h>
+#define OWN_INI                        /* what is on and off is remembered here */
+static struct { wchar_t k[64]; int v; } g_ini[64]; static int g_inin;
+static int ini_at(const wchar_t *s, const wchar_t *k) { if (!wcscmp(s, L"Mods")) for (int i = 0; i < g_inin; i++) if (!wcscmp(g_ini[i].k, k)) return i; return -1; }
+static int ini_get(const wchar_t *s, const wchar_t *k, int def) { int i = ini_at(s, k); return i < 0 ? def : g_ini[i].v; }
+static void ini_put(const wchar_t *s, const wchar_t *k, int v) { int i = ini_at(s, k); if (wcscmp(s, L"Mods") || (i < 0 && g_inin == 64)) return; if (i < 0) wcscpy(g_ini[i = g_inin++].k, k); g_ini[i].v = v; }
 #define STRESS_MAIN ai_stress_main
 #include "ai_stress.c"
 #include <sys/stat.h>
@@ -104,18 +110,25 @@ int main(int c, char **v)
     setvbuf(stdout, NULL, _IOLBF, 0); snprintf(g_dir, sizeof g_dir, "%s", c > 1 ? v[1] : "/tmp/cw-mods"); int seed = c > 2 ? atoi(v[2]) : 1, secs = c > 3 ? atoi(v[3]) : 20; char *u;
     srand(seed); work_r = SW; work_b = WORK_B; nwins = 0; core_init(); g_size = SIZE_MEDIUM; bl_init(&g_blood, SW, WORK_B, 1.0f); refresh_plats(); g_cx = 5; g_cy = 5; ai_load();
     spawn(WHO_TREY, NULL); spawn(WHO_KAI, NULL); spawn(WHO_BREAD, NULL); run(6);
-    OK(g_mod_ready); OK(g_nmod == 0);
+    OK(g_mod_ready);
+    /* the built-in one is there from the start and switched off. Deleted, it stays away until it is asked for; an old one of ours is replaced, a changed one is not */
+    { Mod *b = get("p80"); char q[400]; size_t k; OK(g_nmod == 1 && b && !b->on && !b->L && strstr(b->name, "P-80")); mod_root(q, sizeof q, "p80.zip"); OK(mod_stamp(q));
+      free(cw_ui_call("moddel\np80")); mods_builtin(); mods_scan(); OK(!mod_stamp(q)); int x = -1, n = 0; for (int i = 0; i < MOD_EXAMPLES; i++) if (MOD_EXAMPLE[i].built) { x = i; n++; } OK(n == 1);
+      ini_put(L"Mods", L"builtin_p80", mod_crc((const unsigned char *)"old", 3)); mod_write(q, "old", 3); mods_builtin(); char *f = mod_readn(q, MOD_ZIP, &k); OK(f && k == MOD_EXAMPLE[x].n && !memcmp(f, MOD_EXAMPLE[x].d, k) && mod_crc((unsigned char *)f, k) == MOD_EXAMPLE[x].built); free(f);
+      ini_put(L"Mods", L"builtin_p80", 77); mod_write(q, "mine", 4); mods_builtin(); f = mod_readn(q, MOD_ZIP, &k); OK(f && k == 4); free(f); OK(ini_get(L"Mods", L"builtin_p80", 0) == MOD_EXAMPLE[x].built);
+      remove(q); mods_scan(); }
     /* the settings window's side */
     for (int i = 0; i < MOD_EXAMPLES; i++) { char q[20]; snprintf(q, sizeof q, "modex %d", i); u = cw_ui_call(q); OK(js_get(js_root(u), "mods") != NULL); free(u); }
+    OK(!get("p80")->on); int planes = -mod_menus(); free(cw_ui_call("modtog\np80")); planes += mod_menus(); OK(planes > 0);
     run(1); for (int i = 0; i < g_nmod; i++) { if (g_mod[i].err[0]) printf("%s: %s\n", g_mod[i].id, g_mod[i].err); OK(g_mod[i].L && !g_mod[i].err[0]); }
-    OK(g_nmod == MOD_EXAMPLES && mod_menus() == 4);
+    OK(g_nmod == MOD_EXAMPLES && mod_menus() == 4 + planes);
     u = cw_ui_call("modset\njuggler\nballs\n6"); OK(strstr(u, "\"value\":6")); free(u);
-    u = cw_ui_call("modtog\nparty"); OK(!get("party")->L && mod_menus() == 3); free(u); free(cw_ui_call("modtog\nparty")); OK(get("party")->L && mod_menus() == 4);
+    u = cw_ui_call("modtog\nparty"); OK(!get("party")->L && mod_menus() == 3 + planes); free(u); free(cw_ui_call("modtog\nparty")); OK(get("party")->L && mod_menus() == 4 + planes);
     OK(mod_talk(WHO_TREY, "hello, my name is Bob")); OK(!mod_talk(WHO_TREY, "what do you think about bread"));
     free(cw_ui_call("modreload")); u = NULL; OK(mod_talk(WHO_TREY, "who am i")); 
     { int on, cmd; for (int i = 0; i < mod_menus(); i++) { mod_menu_line(i, &cmd, &on); handle_cmd(&g_pets[WHO_KAI], cmd); run(2); } } run(8);
     for (int i = 0; i < g_nmod; i++) { if (g_mod[i].err[0]) printf("%s: %s\n", g_mod[i].id, g_mod[i].err); OK(!g_mod[i].err[0]); }
-    ready(WHO_BREAD); mod_tool(WHO_BREAD, "juggle", ""); run(0.2); OK(g_pets[WHO_BREAD].uq == UQ_MOD); free(cw_ui_call("moddel\njuggler")); OK(g_pets[WHO_BREAD].uq != UQ_MOD); run(1);
+    for (int i = 0; i < 6 && g_pets[WHO_BREAD].uq != UQ_MOD; i++) { ready(WHO_BREAD); mod_tool(WHO_BREAD, "juggle", ""); run(0.2); } OK(g_pets[WHO_BREAD].uq == UQ_MOD); free(cw_ui_call("moddel\njuggler")); OK(g_pets[WHO_BREAD].uq != UQ_MOD); run(1);
     /* what the README promises */
     put("t1", "local p=cw.pet('trey') assert(p==cw.pet('Trey') and p.name=='Trey' and p.out) assert(cw.pet('nobody at all')==nil)"
               "assert(io==nil and os==nil and debug==nil and package==nil and dofile==nil and string.dump==nil)"

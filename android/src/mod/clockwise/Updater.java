@@ -20,7 +20,7 @@ import java.net.URL;
 /** Gets the new version and hands it to Android, which asks whether to update. Afterwards they come back by themselves. Android only takes
  *  an update that is signed with the same key as this app, whatever it was that got downloaded. */
 public class Updater extends BroadcastReceiver {
-    private static boolean busy;
+    private static volatile boolean busy, copying;
 
     private static File file(Context c) { return new File(c.getCacheDir(), "update.apk"); }
 
@@ -53,13 +53,14 @@ public class Updater extends BroadcastReceiver {
             }
             busy = false;
             Log.i("Clockwise", "update downloaded: " + ok);
-            Overlay.updating(ok ? 1 : -1, 0, 0);
-            if (ok) install(app);
+            if (ok) { Overlay.updating(0, 1, 1); install(app); } else Overlay.updating(-1, 0, 0);
         }, "update").start();
     }
 
     /** Android shows its own question; what became of it comes to onReceive. */
     static void install(Context c) {
+        if (copying) return;                            // a second press would only stop the first one
+        copying = true;
         Context app = c.getApplicationContext();
         new Thread(() -> {
             PackageInstaller pi = app.getPackageManager().getPackageInstaller();
@@ -82,7 +83,7 @@ public class Updater extends BroadcastReceiver {
                 Log.w("Clockwise", "install: " + e);
                 if (id >= 0) try { pi.abandonSession(id); } catch (RuntimeException x) { /* never mind */ }
                 Overlay.updating(-1, 0, 0);
-            }
+            } finally { copying = false; }
         }, "install").start();
     }
 
@@ -101,11 +102,14 @@ public class Updater extends BroadcastReceiver {
                 Log.i("Clockwise", "install answer " + st + " " + i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
                 if (st == PackageInstaller.STATUS_PENDING_USER_ACTION) {
                     Intent ask = i.getParcelableExtra(Intent.EXTRA_INTENT);
-                    if (ask != null) try { c.startActivity(ask.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (RuntimeException e) { Log.w("Clockwise", "ask: " + e); Overlay.updating(-1, 0, 0); }
+                    if (ask == null) Overlay.updating(-1, 0, 0);
+                    else try { c.startActivity(ask.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); Overlay.updating(1, 0, 0); } catch (RuntimeException e) { Log.w("Clockwise", "ask: " + e); Overlay.updating(-1, 0, 0); }
                 } else if (st == PackageInstaller.STATUS_FAILURE_CONFLICT || st == PackageInstaller.STATUS_FAILURE_INCOMPATIBLE) {
                     Toast.makeText(c, "This copy of Clockwise has a different signature. Delete it once and install the new one from GitHub.", Toast.LENGTH_LONG).show();
                     Overlay.updating(-1, 0, 0);
-                } else if (st != PackageInstaller.STATUS_SUCCESS && st != PackageInstaller.STATUS_FAILURE_ABORTED) {
+                } else if (st == PackageInstaller.STATUS_FAILURE_ABORTED) {      // told no: the button is there to ask again
+                    if (!copying) Overlay.updating(1, 0, 0);
+                } else if (st != PackageInstaller.STATUS_SUCCESS) {
                     Toast.makeText(c, "Android did not install the update.", Toast.LENGTH_LONG).show();
                     Overlay.updating(-1, 0, 0);
                 }

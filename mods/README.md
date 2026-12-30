@@ -22,7 +22,7 @@ Change the file and save it again, and the mod starts again with the new version
 what and in which line, and a notification says which function failed. Its **See more** button opens the log of your mod, which also shows
 how the program got there. `cw.log("anything", 123)` writes to that log. On the Mods page, **Log** opens the one of a mod and **Mod logs** the one of all mods.
 
-The folder `examples` holds five finished mods to look at. Copy one next to this file (or press Add on the Mods page) to run it.
+The P-80 planes and laser duels are built in: switch them on in Settings, Mods. The folder `examples` holds six finished mods to look at. Copy one next to this file (or press Add on the Mods page) to run it.
 
 | Where the folder is | |
 |---|---|

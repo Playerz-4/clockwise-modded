@@ -36,6 +36,9 @@ int main(int argc, char **argv)
     run(5, 0, 9.8, 0);
     tilt_set(1); run(3, 0, 9.8, 0); check("on, held upright: they just walk about", g_side == 0 && count(99) + count(ST_GETUP) >= 3);
     run(2, 2, 9.6, 0); check("a little crooked: nothing", g_side == 0 && count(99) + count(ST_GETUP) >= 3);
+    { double L[3][2] = { { 3.3, 9.2 }, { -3.3, 9.2 }, { 2, 2.8 } }; const char *N[3] = { "tilted 20 degrees: they slide to the left", "   and to the right", "held almost flat, one side 12 degrees lower: they slide too" };
+      for (int k = 0; k < 3; k++) { run(3, L[k][0], L[k][1], 0); int n = 0; for (int i = 0; i < 6; i++) n += L[k][0] > 0 ? g_pets[i].px < 300 : g_pets[i].px > 500; printf("      %d of 6 there\n", n); check(N[k], g_side == 0 && count(ST_RAGDOLL) == 6 && n >= 5 && !out()); } }
+    run(6, 0, 9.8, 0); check("straight again: they get up", count(99) + count(ST_GETUP) >= 3 && !out());
     run(2, 6.5, 7.3, 0); check("tilted 42 degrees: all limp, same floor", g_side == 0 && count(ST_RAGDOLL) == 6 && !out());
     { int left = 0; for (int i = 0; i < 6; i++) left += g_pets[i].px < 400; check("   and they slid to the low (left) side", left == 6); }
     run(6, 0, 9.8, 0); check("straight again: back on their feet", count(99) + count(ST_GETUP) >= 3 && !out());
