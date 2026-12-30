@@ -128,7 +128,8 @@ int main(int c, char **v)
     free(cw_ui_call("modreload")); u = NULL; OK(mod_talk(WHO_TREY, "who am i")); 
     { int on, cmd; for (int i = 0; i < mod_menus(); i++) { mod_menu_line(i, &cmd, &on); handle_cmd(&g_pets[WHO_KAI], cmd); run(2); } } run(8);
     for (int i = 0; i < g_nmod; i++) { if (g_mod[i].err[0]) printf("%s: %s\n", g_mod[i].id, g_mod[i].err); OK(!g_mod[i].err[0]); }
-    for (int i = 0; i < 6 && g_pets[WHO_BREAD].uq != UQ_MOD; i++) { ready(WHO_BREAD); mod_tool(WHO_BREAD, "juggle", ""); run(0.2); } OK(g_pets[WHO_BREAD].uq == UQ_MOD); free(cw_ui_call("moddel\njuggler")); OK(g_pets[WHO_BREAD].uq != UQ_MOD); run(1);
+    free(cw_ui_call("modtog\np80")); OK(!get("p80")->L); /* (nobody in a plane for this) */
+    for (int i = 0; i < 6 && g_pets[WHO_BREAD].uq != UQ_MOD; i++) { ready(WHO_BREAD); mod_tool(WHO_BREAD, "juggle", ""); run(0.2); } OK(g_pets[WHO_BREAD].uq == UQ_MOD); free(cw_ui_call("moddel\njuggler")); OK(g_pets[WHO_BREAD].uq != UQ_MOD); run(1); free(cw_ui_call("modtog\np80")); OK(get("p80")->L);
     /* what the README promises */
     put("t1", "local p=cw.pet('trey') assert(p==cw.pet('Trey') and p.name=='Trey' and p.out) assert(cw.pet('nobody at all')==nil)"
               "assert(io==nil and os==nil and debug==nil and package==nil and dofile==nil and string.dump==nil)"
