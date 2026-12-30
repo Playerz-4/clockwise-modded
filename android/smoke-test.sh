@@ -134,9 +134,9 @@ python3 android/tap.py --awake --enter "draw a house"; sleep 1
 before=$(asks)
 adb shell am start -W -n com.termux/.app.TermuxActivity || true
 planned '"a house"'; yes_; sleep 1
-lines=$(log | grep -c "drew a line"); grabbed=$(log | grep -c "touched "); own=$(log | grep -c "his own finger")
+lines=$(log | grep -c "drew a line" || true); grabbed=$(log | grep -c "touched " || true); own=$(log | grep -c "his own finger" || true)      # (none is fine)
 for i in $(seq 30); do sleep 2; [ "$i" -gt 6 ] || shot "6-drawing-$i"; [ "$(log | grep -c 'drew a line')" -ge $((lines + 4)) ] && break; done; sleep 3
-log | grep -E "drew a line|his own finger|touched " | tail
+log | grep -E "drew a line|his own finger|touched " | tail || true
 [ "$(log | grep -c 'drew a line')" -ge $((lines + 4)) ] || { echo "he did not draw all of it"; exit 1; }
 [ "$(log | grep -c 'touched ')" = "$grabbed" ] && [ "$(log | grep -c 'his own finger')" = "$own" ] || { echo "he got hold of himself while drawing"; exit 1; }
 # gravity follows the device: on its left side, then upright again
