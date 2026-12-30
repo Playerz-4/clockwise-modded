@@ -581,7 +581,7 @@ static int plat_ai_pen(int how, int x, int y) { return (*g_env)->CallStaticBoole
 static void plat_ai_type(const char *t)
 {
     jbyteArray a = jbytes(t); jboolean ok = (*g_env)->CallStaticBooleanMethod(g_env, g_cls, m_type, a); DROP(a);
-    if (!ok) { snprintf(g_ai.note, sizeof g_ai.note, "Stopped typing: there was no text box to write in."); ai_end(); }
+    if (!ok) { snprintf(g_ai.note, sizeof g_ai.note, "Stopped typing: there was nowhere to type."); Pet *p = ai_pet(); ai_end(); if (p) ai_say(p, "i can't type in this one, sorry"); }
 }
 static void plat_ai_keys(void) { CALL(m_keys); }
 static void plat_key_flash(int x, int y, int w, int h) { CALL(m_flash, x, y, w, h); }

@@ -27,6 +27,11 @@ class H(BaseHTTPRequestHandler):
         a, b = find(press), find(box) if box else None
         if eyes and not os.path.exists(eyes):
             answer = {"say": "let me look", "actions": [{"do": "look"}], "done": False}
+        elif "run it" in said:                       # a terminal: no text box, only a typing area
+            area = next((m for m in here.values() if m[2].startswith("typing area")), None)
+            ran = 'Type "touch' in said or 'touch cw_ok' in said.split("</screen>")[0].split("<screen>")[-1]
+            answer = {"say": "done", "actions": [], "done": True} if ran else {"say": "running it", "actions": [{"do": "click", "target": int(area[0])}, {"do": "type", "text": "touch cw_ok"}, {"do": "key", "key": "enter"}], "done": False} if area \
+                else {"say": "loading", "actions": [{"do": "wait", "after": 3}], "done": False}
         elif "draw a house" in said:
             answer = {"say": "a house", "actions": [{"do": "draw", "lines": [[10, 90, 10, 50, 90, 50, 90, 90, 10, 90], [10, 50, 50, 15, 90, 50], [40, 90, 40, 70, 55, 70, 55, 90]], "circles": [[72, 68, 8]]}], "done": True}
         elif a and not planned[0]:

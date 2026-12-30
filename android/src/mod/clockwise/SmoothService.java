@@ -100,10 +100,14 @@ public class SmoothService extends AccessibilityService {
         else if (n.isCheckable()) role = "check box";
         else if (n.isClickable()) role = cls.endsWith("Button") ? "button" : "item";
         else if (!name.isEmpty()) role = "text";
+        if (!n.isEditable() && n.isFocused() && line()) {          // not a text box, but what is typed goes there: its last words say what happened
+            String t = n.getText() != null ? n.getText().toString() : n.getContentDescription() != null ? n.getContentDescription().toString() : "";
+            t = clean(t.trim(), 100000); role = "text box"; name = "typing area" + (t.isEmpty() ? "" : ", ends with: " + t.substring(Math.max(0, t.length() - 70)));
+        }
         if (role != null) {
             Rect r = new Rect(); n.getBoundsInScreen(r);
             if (name.isEmpty()) name = clean(n.getContentDescription(), 90);
-            if (role.equals("text box")) {
+            if (role.equals("text box") && n.isEditable()) {
                 boolean hint = n.isShowingHintText() || name.isEmpty();
                 String label = clean(n.getHintText(), 60);
                 name = (label.isEmpty() ? "text box" : label) + (hint ? " (empty)" : " (contains: " + name + ")");
@@ -192,7 +196,7 @@ public class SmoothService extends AccessibilityService {
                     android.util.Log.i("Clockwise", "keyboard " + r.toShortString() + " keys=" + n[0] + " " + ime);
                     if (r.height() < s.y * 0.1 || r.height() > s.y * 0.75 || r.width() < s.x * 0.3) { o.setLength(0); continue; }        // only a bar, or not to be told apart from the app
                     int[] b = Overlay.toEngine(r);
-                    o.append("R\t").append(b[0]).append('\t').append(b[1]).append('\t').append(b[2]).append('\t').append(b[3]).append('\t').append(ime.contains("honeyboard") ? 1 : 0).append('\n');
+                    o.append("R\t").append(b[0]).append('\t').append(b[1]).append('\t').append(b[2]).append('\t').append(b[3]).append('\t').append(b[2] > b[3] * 2.2 ? (writing() == null ? 3 : 2) : ime.contains("honeyboard") ? 1 : 0).append('\n');      // 1 a row of numbers, 2 wide: a tablet
                     break;
                 }
             } catch (RuntimeException e) { android.util.Log.w("Clockwise", "keys", e); o.setLength(0); }
@@ -214,6 +218,34 @@ public class SmoothService extends AccessibilityService {
         for (int i = 0; i < n.getChildCount(); i++) letters(n.getChild(i), o, all, c, until, depth + 1);
     }
 
+    /* ---------- typing where there is no text box (a terminal, a game): Android 13+ lets the service write like a keyboard ---------- */
+    @android.annotation.TargetApi(33) private static final class Line {
+        static android.accessibilityservice.InputMethod.AccessibilityInputConnection open(SmoothService s) {
+            android.accessibilityservice.InputMethod m = s.getInputMethod();
+            android.view.inputmethod.EditorInfo e = m == null || !m.getCurrentInputStarted() ? null : m.getCurrentInputEditorInfo();
+            if (e == null || !s.target.equals(e.packageName)) return null;
+            int kind = e.inputType & android.text.InputType.TYPE_MASK_CLASS, how = e.inputType & android.text.InputType.TYPE_MASK_VARIATION;
+            if (kind == android.text.InputType.TYPE_CLASS_TEXT && (how == android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD || how == android.text.InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
+                    || how == android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD && !e.packageName.equals("com.termux"))        // (terminals say this to get a plain keyboard)
+                    || kind == android.text.InputType.TYPE_CLASS_NUMBER && how == android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD) return null;
+            return m.getCurrentInputConnection();
+        }
+        static boolean write(SmoothService s, String t) {
+            android.accessibilityservice.InputMethod.AccessibilityInputConnection c = open(s);
+            if (c == null) return false;
+            c.commitText(t, 1, null);
+            return true;
+        }
+        static boolean key(SmoothService s, int code) {
+            android.accessibilityservice.InputMethod.AccessibilityInputConnection c = open(s);
+            if (c == null) return false;
+            long t = SystemClock.uptimeMillis();
+            for (int a = 0; a < 2; a++) c.sendKeyEvent(new android.view.KeyEvent(t, t, a == 0 ? android.view.KeyEvent.ACTION_DOWN : android.view.KeyEvent.ACTION_UP, code, 0, 0, -1, 0, android.view.KeyEvent.FLAG_SOFT_KEYBOARD));
+            return true;
+        }
+    }
+    private boolean line() { try { return Build.VERSION.SDK_INT >= 33 && Line.open(this) != null; } catch (RuntimeException e) { return false; } }
+
     /* ---------- typing ---------- */
     private AccessibilityNodeInfo writing() {
         AccessibilityNodeInfo n = null;
@@ -228,10 +260,19 @@ public class SmoothService extends AccessibilityService {
         return n != null && n.isEditable() && !n.isPassword() && target.contentEquals(n.getPackageName()) ? n : null;
     }
 
+    /** The cursor is in a password box. */
+    private boolean secret() {
+        for (AccessibilityWindowInfo w : getWindows()) {
+            AccessibilityNodeInfo r = w.getType() == AccessibilityWindowInfo.TYPE_APPLICATION ? w.getRoot() : null, n = r == null ? null : r.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+            if (n != null && n.isPassword()) return true;
+        }
+        return false;
+    }
+
     boolean write(String more, int cut) {                    // adds to what is there, or takes cut characters away
         try {
             AccessibilityNodeInfo n = writing();
-            if (n == null) return false;
+            if (n == null) return cut == 0 && Build.VERSION.SDK_INT >= 33 && !secret() && Line.write(this, more);
             n.refresh();
             String t = n.getText() == null || n.isShowingHintText() ? "" : n.getText().toString();
             if (cut > 0 && !t.isEmpty()) t = t.substring(0, t.offsetByCodePoints(t.length(), -1));
@@ -259,6 +300,11 @@ public class SmoothService extends AccessibilityService {
 
     void key(String k) {
         try {
+            if (Build.VERSION.SDK_INT >= 33 && writing() == null && !secret()) {
+                String[] names = { "enter", "tab", "escape", "backspace", "space", "up", "down", "left", "right", "pageup", "pagedown" };
+                int[] codes = { 66, 61, 111, 67, 62, 19, 20, 21, 22, 92, 93 };          // KeyEvent.KEYCODE_
+                for (int i = 0; i < names.length; i++) if (names[i].equals(k) && Line.key(this, codes[i])) return;
+            }
             switch (k) {
                 case "enter":
                     AccessibilityNodeInfo n = writing();

@@ -338,7 +338,7 @@ static void ai_ask(void)
     if (see & 4) {
         ui_add(&s, "\"actions\" is a list, done in order, for controlling the computer:\n"
                    "{\"do\":\"click\",\"target\":ID}  ID is the number of an element in the list below\n"
-                   "{\"do\":\"type\",\"text\":\"...\"}  types into whatever has the focus, so click the text box first\n"
+                   "{\"do\":\"type\",\"text\":\"...\"}  types into whatever has the focus, so click the text box first. In a terminal, follow it with the key enter to run the command\n"
                    "{\"do\":\"key\",\"key\":\"enter\"}  one of enter, tab, escape, backspace, space, up, down, left, right, pageup, pagedown\n"
                    "{\"do\":\"window\",\"window\":N}  brings window N of the list to the front, minimized ones too. This is how you switch windows, never by clicking around. What is inside it you only see afterwards: set \"done\" to false if you have to click there\n"
                    "{\"do\":\"draw\",\"lines\":[[10,90,10,50,90,50,90,90,10,90],[10,50,50,15,90,50]],\"circles\":[[50,70,8]]}  draws with the mouse in the window in front (Paint, a whiteboard), with the tool that is on there. "

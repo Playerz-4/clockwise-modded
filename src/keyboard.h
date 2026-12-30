@@ -9,7 +9,7 @@ static struct {
     struct { int c, x, y, w, h; } k[96];
     double fx, fy, tx, ty; int d, spin, to, tries, landed, kx, ky, kw, kh; unsigned at;       /* the hop he is in: from, to, how many ticks, and up to which letter it types */
 } g_kb;
-/* "R x y w h numbers" is where it is (numbers: it has a row of them), "K code x y w h" one of its keys, if it tells. Nothing at all: no keyboard */
+/* "R x y w h numbers" is where it is (numbers: 1 = it has a row of them, 2 = it is a wide one), "K code x y w h" one of its keys, if it tells. Nothing at all: no keyboard */
 static void ai_keys(const char *s)
 {
     int x, y, w, h, c; g_kb.n = 0;
@@ -24,7 +24,17 @@ static void kb_find(int c)
     static const char *const ROW[] = { "1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm" };
     if (c >= 'A' && c <= 'Z') c += 32;
     for (int i = 0; i < g_kb.n; i++) if (g_kb.k[i].c == c) { g_kb.kx = g_kb.k[i].x; g_kb.ky = g_kb.k[i].y; g_kb.kw = g_kb.k[i].w; g_kb.kh = g_kb.k[i].h; return; }
-    int rows = g_kb.numbers ? 5 : 4, row = -1, col = 0; double top = g_kb.h * 0.14, rh = (g_kb.h * (g_kb.numbers ? 0.97 : 0.93) - top) / rows, kw = g_kb.w / 10.0;
+    int col = 0;
+    if (g_kb.numbers & 2) {                              /* a wide one, with more keys around the letters */
+        static const double IN[] = { 0.103, 0.143, 0.161, 0.2 }; const char *q = NULL; int r = 0, nr = g_kb.numbers & 1;
+        for (; r < 4 && !q; r++) q = c > ' ' && c < 128 ? strchr(ROW[r], c) : NULL;
+        if (q) { r--; col = (int)(q - ROW[r]); } else { r = 2; col = (c & 0x7fffffff) % 9; }
+        double h = g_kb.h * (nr ? 0.145 : 0.175), y = nr ? 0.19 + 0.145 * r : 0.22 + 0.175 * (r ? r - 1 : 0);
+        if (c == ' ') { g_kb.kx = (int)(g_kb.x + g_kb.w * 0.3); g_kb.kw = (int)(g_kb.w * 0.4); y = nr ? 0.775 : 0.744; }
+        else { g_kb.kw = (int)(g_kb.w * 0.0805); g_kb.kx = (int)(g_kb.x + g_kb.w * (IN[r] + 0.0805 * col) - g_kb.kw / 2.0); }
+        g_kb.kh = (int)h; g_kb.ky = (int)(g_kb.y + g_kb.h * y - h / 2); return;
+    }
+    int rows = g_kb.numbers ? 5 : 4, row = -1; double top = g_kb.h * 0.14, rh = (g_kb.h * (g_kb.numbers ? 0.97 : 0.93) - top) / rows, kw = g_kb.w / 10.0;
     for (int r = 0; r < 4 && c > ' ' && c < 128; r++) { const char *q = strchr(ROW[r], c); if (q) { row = r; col = (int)(q - ROW[r]); } }
     if (c == ' ') { g_kb.kx = (int)(g_kb.x + g_kb.w * 0.3); g_kb.kw = (int)(g_kb.w * 0.4); g_kb.ky = (int)(g_kb.y + top + rh * (rows - 1)); g_kb.kh = (int)rh; return; }
     if (row < 0) { row = 1 + (c & 0x7fffffff) % 3; col = (c & 0x7fffffff) % (row == 1 ? 10 : row == 2 ? 9 : 7); }        /* not on the first page: some other key will do */

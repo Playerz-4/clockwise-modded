@@ -93,6 +93,25 @@ for i in 1 2 3; do python3 android/tap.py --awake --once "Do it" || true; for k 
 sleep 4; shot 6-typed; tail -30 ai.txt | grep ANSWER || true
 log | grep -E "keyboard |tapped a key" | tail -30
 [ "$(log | grep -c 'tapped a key')" -gt 5 ] || { echo "he did not type on the keyboard"; exit 1; }
+# a terminal has no text box: he types there like a keyboard does, and presses Enter
+curl -fsSL -o termux.apk https://github.com/termux/termux-app/releases/download/v0.118.3/termux-app_v0.118.3+github-debug_x86_64.apk
+adb install termux.apk; adb shell am start -W -n com.termux/.app.TermuxActivity || true; sleep 25; shot 6-termux
+adb shell input keyevent HOME; sleep 2
+adb shell ls /data/data/com.termux/files/home || true
+menu=
+for i in 1 2 3 4; do adb shell sh /data/local/tmp/hold.sh; sleep 1; python3 android/tap.py --once "Talk to*" && { menu=1; break; }; adb shell input keyevent BACK; done
+[ -n "$menu" ] || { echo "the menu did not open for the terminal"; exit 1; }
+sleep 3; for w in run%s it; do adb shell input text "$w"; sleep 1; done
+python3 android/tap.py --awake --enter "run it"; sleep 1
+adb shell am start -W -n com.termux/.app.TermuxActivity || true
+ran=
+for i in 1 2 3 4 5; do
+    python3 android/tap.py --awake --once "Do it" || true
+    for k in 1 2 3 4 5 6 7 8; do shot "6-terminal-$i-$k"; done
+    adb shell ls /data/data/com.termux/files/home | grep cw_ok && { ran=1; break; }
+done
+grep -E "typing area|ANSWER" ai.txt | tail -12; log | grep "keyboard " | tail -2
+[ -n "$ran" ] || { echo "he could not type in the terminal"; exit 1; }
 # gravity follows the device: on its left side, then upright again
 app; sleep 3; python3 android/tap.py "General"; sleep 1; python3 android/tap.py --switch "Gravity follows this device"; sleep 1; shot 7-tilt-switch
 adb shell input keyevent HOME; sleep 2

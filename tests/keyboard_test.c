@@ -22,7 +22,7 @@ int main(int c, char **v)
         for (; f < 9000 && (g_ai.phase != AP_IDLE || f < 5); f++) {
             frame();
             if (g_ai.phase == AP_DO && knock && --knock == 0) pet_knock(p, 400, -400, 0);
-            if (g_ask) { g_ask = 0; char r[80]; snprintf(r, sizeof r, "R\t0\t%d\t%d\t%d\t%d\nK\t%d\t%d\t%d\t60\t40\n", WORK_B - 260, SW, 250, k & 1, 'a', 30, WORK_B - 150); ai_keys(g_have ? r : ""); }
+            if (g_ask) { g_ask = 0; char r[80]; snprintf(r, sizeof r, "R\t0\t%d\t%d\t%d\t%d\nK\t%d\t%d\t%d\t60\t40\n", WORK_B - 260, SW, 250, k % 4, 'a', 30, WORK_B - 150); ai_keys(g_have ? r : ""); }
             if (g_look) { g_look = 0; ai_seen("W\tApp\nR\t0\t0\t900\t600\nE\ttext box\tSearch\t300\t200\t200\t60\n"); }
             if (g_tag >= 0) {
                 int tag = g_tag; g_tag = -1; UiStr a = { NULL, 0, 0 }, b = { NULL, 0, 0 };

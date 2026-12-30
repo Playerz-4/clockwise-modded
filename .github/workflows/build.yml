@@ -260,7 +260,7 @@ jobs:
   android-emulator:
     needs: android
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -380,6 +380,7 @@ jobs:
           - Pet AI: friends no longer give up when something has to load first. They wait, look at the screen again and go on, for example to play the video you asked for
           - Pet AI: the friend you ask does the job themselves. The others leave them alone meanwhile, and if they are knocked over they get up and go on
           - Android: friends type on your on-screen keyboard now, jumping from key to key
+          - Android 13 and newer: friends can also type where there is no text box, like in Termux, and press Enter to run it
           - Android: Accessibility no longer turns into "This service is malfunctioning" on older phones or after sending everyone home. If Android stopped it, Permissions says how to start it again
           - Mac: Restart now after an update opens Clockwise again. Before, it sometimes only closed
 
