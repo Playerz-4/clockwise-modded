@@ -148,8 +148,8 @@ int main(int c, char **v)
     for (int i = 0; i < g_nmod; i++) { if (g_mod[i].err[0]) printf("%s: %s\n", g_mod[i].id, g_mod[i].err); OK(!g_mod[i].err[0]); }
     free(cw_ui_call("modtog\np80")); OK(!get("p80")->L); /* (nobody in a plane for this) */
     for (int i = 0; i < 6 && g_pets[WHO_BREAD].uq != UQ_MOD; i++) { ready(WHO_BREAD); mod_tool(WHO_BREAD, "juggle", ""); run(0.2); } OK(g_pets[WHO_BREAD].uq == UQ_MOD); free(cw_ui_call("moddel\njuggler")); OK(g_pets[WHO_BREAD].uq != UQ_MOD); run(1); free(cw_ui_call("modtog\np80")); OK(get("p80")->L);
-    /* what the README promises */
-    put("t1", "local function must(n,v) if not v then error('check '..n) end end local p=cw.pet('trey') must(1,p==cw.pet('Trey') and p.name=='Trey' and p.out) must(2,cw.pet('nobody at all')==nil)"
+    /* what the README promises (Trey has nothing else to do: a pet in the middle of something is left alone, without an error) */
+    ready(WHO_TREY); put("t1", "local function must(n,v) if not v then error('check '..n) end end local p=cw.pet('trey') must(1,p==cw.pet('Trey') and p.name=='Trey' and p.out) must(2,cw.pet('nobody at all')==nil)"
               "must(3,io==nil and os==nil and debug==nil and package==nil and dofile==nil and string.dump==nil)"
               "local s=cw.screen() must(4,s.width>100 and #cw.pets()==3 and #cw.everyone()>30) must(5,cw.clock().year>2024)"
               "cw.store.a={1,2,{b='x\\ny\"'}} cw.save() p.mine=5 must(6,p.mine==5) must(7,not pcall(function() p.y=3 end)) must(8,not pcall(function() p.x=3 end))"
