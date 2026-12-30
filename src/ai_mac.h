@@ -4,6 +4,7 @@
 #import <ApplicationServices/ApplicationServices.h>
 #import <UserNotifications/UserNotifications.h>
 #import <Carbon/Carbon.h>          /* IsSecureEventInputEnabled */
+#include <dlfcn.h>
 
 /* ------------------------------------------------------------------ the web, notifications */
 static NSURLSession *mac_web(void)
