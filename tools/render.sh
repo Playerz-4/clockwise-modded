@@ -9,11 +9,12 @@ cd "$(dirname "$0")/.."
 [ -z "$TRY" ] || [ -n "$SHEETS" ] || { echo "TRY needs SHEETS=<folder>"; exit 1; }
 MORE="verity veritym aka99 aka99red jumpline"         # these come out of tools/more_render.m
 T=$(mktemp -d); trap 'rm -rf "${T:?}"' EXIT
-[ "$1" = all ] && set -- $(ls tools/*_render.m | sed 's,.*/,,; s/_render.m//' | grep -v '^evil$\|^more$') $MORE rudolphb
+[ "$1" = all ] && set -- $(ls tools/*_render.m | sed 's,.*/,,; s/_render.m//' | grep -v '^evil$\|^more$') $MORE rudolphb zandrob
 
 draw() {
     src=tools/$1_render.m; look=; n=0; for m in $MORE; do [ "$1" = "$m" ] && { src=tools/more_render.m; look=-DLOOK=$n; }; n=$((n + 1)); done
     [ "$1" = rudolphb ] && { src=tools/rudolph_render.m; look=-DLOOK=1; }                  # the same one with other faces
+    [ "$1" = zandrob ] && { src=tools/zandro_render.m; look=-DLOOK=1; }                    # and as a shadow
     [ -f "$src" ] || { echo "there is no $src"; return 1; }
     if [ "$(uname)" = Darwin ]; then
         clang -O2 $look -fobjc-arc -framework Cocoa "$src" -o "$T/$1"

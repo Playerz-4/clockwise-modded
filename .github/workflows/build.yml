@@ -130,6 +130,9 @@ jobs:
           cc -O2 -w -Isrc tests/cheese_test.c $R -o cheese &
           cc -O2 -w -Isrc tests/rampage_test.c $R -o ramp &
           cc -O2 -w -Isrc tests/moves_test.c $R -o moves &
+          cc -O2 -w -DCW_CURSOR_GRAB -Isrc tests/monitors_test.c $R -o monitors &
+          cc -O2 -w -Isrc tests/pals_test.c $R -o pals &
+          cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -Isrc tests/zandro_test.c $R -o zandro &
           cc -O2 -w -DCW_AI -DCW_CURSOR_GRAB -Isrc tests/draw_test.c $R -o draws &
           cc -O2 -w -DCW_CURSOR_GRAB -Isrc tests/double_test.c $R -o doubles &
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -DCW_AI -DCW_CURSOR_GRAB -Isrc tests/keyboard_test.c $R -o keys &
@@ -149,6 +152,9 @@ jobs:
           seq 0 7 | ASAN_OPTIONS=detect_leaks=0 xargs -P 4 -I{} sh -c './cheese {} > cheese{}.log' || { grep -ah 'FAIL\|bad\|rror' cheese*.log; exit 1; }
           seq 1 8 | xargs -P 4 -I{} sh -c './ramp {} $(( {} % 5 )) > ramp{}.log' || { tail -n 3 ramp*.log; exit 1; }
           seq 0 3 | xargs -P 4 -I{} sh -c './moves {} > moves{}.log' || { grep -ah FAIL moves*.log; exit 1; }
+          seq 0 6 | xargs -P 4 -I{} sh -c './monitors {} > monitors{}.log' || { grep -ahv '^\[' monitors*.log; exit 1; }
+          ./pals > pals.log || { grep -a 'FAIL' pals.log; exit 1; }
+          ./zandro 4 > zandro.log || { grep -av '^\[' zandro.log; exit 1; }
           ./notes > notes.log & T=$!; seq 1 3 | xargs -P 3 -I{} sh -c './tasks2 {} > tasks2{}.log' || { grep -ah 'FAIL\|said\|step takes\|rror' tasks2*.log; exit 1; }
           wait $T || { grep -a 'FAIL\|bad\|rror' notes.log; exit 1; }
           ./doubles > doubles.log || { grep -av '^\[' doubles.log; exit 1; }
@@ -219,6 +225,8 @@ jobs:
       - name: Zip the app (keeps it intact)
         run: |
           lipo -archs Clockwise.app/Contents/MacOS/Clockwise
+          # both programs have to open on Big Sur
+          for f in Clockwise ClockwiseStudio; do vtool -show-build Clockwise.app/Contents/MacOS/$f | grep -E "minos|version [0-9]" | tee /dev/stderr | awk '{ if ($2 + 0 > 11) bad = 1 } END { exit bad }' || { echo "$f wants a newer macOS"; exit 1; }; done
           mkdir Clockwise-mac && cp -R Clockwise.app CREDITS.txt Clockwise-mac/
           ditto -c -k Clockwise-mac Clockwise-macos-universal-intel-arm.zip
       - name: The .dmg to drag it from (the zip stays, the app's own updater downloads that)
@@ -439,6 +447,17 @@ jobs:
           - Others: [Windows on ARM](URL/Clockwise-windows-arm64.zip), Windows installer [x64](URL/Clockwise-windows-installer-x64.zip) or [ARM](URL/Clockwise-windows-installer-arm64.zip), [Haiku](URL/Clockwise-Haiku.zip), [web](URL/Clockwise-web-wasm.zip), [Windows Phone](URL/Clockwise-windows-phone-arm.appx) (needs sideloading)
 
           **New in this version**
+          - New friend: **Loco Sunds**, a skeleton in a green jacket who makes sundaes and calls bones out of the floor. Are we feeling sundacious?
+          - Circuit sometimes turns into his alter ego, **the Zandronum Demon**, with horns, a tail and a lot to say about GZDoom. Also in his menu, or ask him
+          - Two new pets for your pets: the Basic Bee and the Basic Cat, under Accessories
+          - Clockwise can actually kill, with a clock hand. Switch it on in Settings (off by default)
+          - Everybody has something of their own to say when a friend dies, about that friend and what they leave behind
+          - Friends can go through to your other monitors, with a second switch for when you throw them. Both in Settings
+          - Verity cheese pull has sound: paper tearing and a scream, with another one for the girls. If you pick up half of a friend, only that half moves
+          - Elena does her own disco move and says "oh yeah disco" over and over at the disco party
+          - Emoticon smiles like :3 now, with cat fangs
+          - Mods: "Copy AI prompt" now holds the whole guide and finished example mods, so the AI can write a mod straight away
+          - Mac: starts on macOS 11 Big Sur and newer. Earlier versions wrongly asked for macOS 15
           - Verity cheese pull, when it is switched on, now has a rampage too: as a monster he runs down up to 10 friends and rips them apart, one after another. Settings, the Gun menu, or ask him
           - Verity, Burrito and Elite Octagon can roll super fast or bounce all over the screen, and bowl over whoever is in the way
           - Bread can zap friends with the toaster, with sound. Switch it on in Settings (off by default)

@@ -157,6 +157,13 @@ fn general(app: &mut App, ui: &mut Ui) {
         toggle(app, ui, "Verity introduces himself out loud", s["voice"] == 1, "voice");
         toggle(app, ui, "Verity cheese pull", s["cheese"] == 1, "cheese");
         toggle(app, ui, "Bread can zap friends", s["zap"] == 1, "zap");
+        toggle(app, ui, "Clockwise can actually kill", s["kill"] == 1, "kill");
+        if num(&s["thru"]) >= 0 {
+            toggle(app, ui, "Friends go through to other monitors", s["thru"] == 1, "thru");
+        }
+        if num(&s["thru"]) == 1 {
+            toggle(app, ui, "    also when you throw them", s["thruThrow"] == 1, "thruThrow");
+        }
         if num(&s["discord"]) >= 0 {
             toggle(app, ui, "Show on Discord", s["discord"] == 1, "discord");
         }

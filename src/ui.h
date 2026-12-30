@@ -65,7 +65,7 @@ static const struct { int id; const char *name; } UI_ACTIONS[] = {
     { UQ_CASTLE, "Build a castle (needs a friend)" }, { UQ_TRAIN, "Ride the train" }, { UQ_RAM, "RAM upgrade" },
     { UQ_FISH, "Go fishing" }, { UQ_MINES, "Play minesweeper" }, { UQ_PJSK, "Rhythm game (may throw the tablet)" }, { UQ_MILK, "Drink a whole milk carton" }, { UQ_IPOD, "Dance to an iPod" },
     { UQ_BOOK, "Read a book (may throw it)" }, { UQ_BOOM, "Explode" }, { UQ_GOLD, "Admire some gold" }, { UQ_SAW, "Saw a plank" }, { UQ_COCO, "Juggle coconuts" }, { UQ_CHEESE, "Eat some cheese" }, { UQ_ICE, "Freeze into an ice block" }, { UQ_VOLLEY, "Fire every cannon" }, { UQ_BOGO, "Bogo sort" }, { UQ_TV, "Watch TV" }, { UQ_BOP, "Bop dance" }, { UQ_SOULS, "Eat souls" }, { UQ_ROBUX, "Look for robux" }, { UQ_PRESS, "Press the button" }, { UQ_SWIRL, "Throw a rainbow swirl" }, { UQ_MANGOS, "Juggle mangos" }, { UQ_MONSTER, "Pick somebody up and throw them" }, { UQ_JUMPS, "Jump a lot" }, { UQ_LISTEN, "Review a song" },
-    { UQ_ORACLE, "Know the answer" }, { UQ_DOODLE, "Draw a friend" }, { UQ_SHRED, "Play a loud guitar" }, { UQ_STORM, "Make a thunderstorm" }, { UQ_SITE, "Build a website" }, { UQ_TOAST, "Jump into a toaster" }, { UQ_GADGET, "Run the duck machine" }, { UQ_CANDLES, "Light candles, call a ghost" }, { UQ_SAUCE, "Drink hot sauce" }, { UQ_TANTRUM, "Throw a tantrum, eat a donut" }, { UQ_RAVE, "Start a rave" }, { UQ_SONG, "Write a banger" }, { UQ_KAO, "Hug a bunny, make every face" } };
+    { UQ_ORACLE, "Know the answer" }, { UQ_DOODLE, "Draw a friend" }, { UQ_SHRED, "Play a loud guitar" }, { UQ_STORM, "Make a thunderstorm" }, { UQ_SITE, "Build a website" }, { UQ_TOAST, "Jump into a toaster" }, { UQ_GADGET, "Run the duck machine" }, { UQ_CANDLES, "Light candles, call a ghost" }, { UQ_SAUCE, "Drink hot sauce" }, { UQ_TANTRUM, "Throw a tantrum, eat a donut" }, { UQ_RAVE, "Start a rave" }, { UQ_SONG, "Write a banger" }, { UQ_KAO, "Hug a bunny, make every face" }, { UQ_SUNDAE, "Make a sundae, call up bones" } };
 
 static void ui_b64(UiStr *u, const unsigned char *d, size_t n)
 {
@@ -140,8 +140,14 @@ static void ui_state(UiStr *u)
 #ifdef __APPLE__
     mac_perms(u);
 #endif
-    ui_add(u, "\"size\":%d,\"gun\":%d,\"gunSound\":%d,\"voice\":%d,\"cheese\":%d,\"zap\":%d,\"weapon\":%d,\"winmove\":%d,\"discord\":%d,\"launch\":%d,",
-           g_size == SIZE_TINY ? 0 : g_size == SIZE_MEDIUM ? 1 : 2, g_gun, g_gun_sound, g_voice, g_cheese, g_zap, g_weapon, g_winmove,
+    ui_add(u, "\"size\":%d,\"gun\":%d,\"gunSound\":%d,\"voice\":%d,\"cheese\":%d,\"zap\":%d,\"kill\":%d,\"thru\":%d,\"thruThrow\":%d,\"weapon\":%d,\"winmove\":%d,\"discord\":%d,\"launch\":%d,",
+           g_size == SIZE_TINY ? 0 : g_size == SIZE_MEDIUM ? 1 : 2, g_gun, g_gun_sound, g_voice, g_cheese, g_zap, g_kill,
+#if defined(__ANDROID__) || defined(__EMSCRIPTEN__) || defined(__HAIKU__)
+           -1,                                          /* there is one screen */
+#else
+           g_thru,
+#endif
+           g_thru_throw, g_weapon, g_winmove,
 #ifdef CW_DISCORD
            g_discord_on,
 #else
@@ -176,8 +182,8 @@ static void ui_state(UiStr *u)
     for (int i = 0; i < CW_CATS; i++) ui_add(u, "%s\"%s\"", i ? "," : "", CW_CAT_KEY[i]);
     ui_add(u, "],\"ids\":{\"tiny\":%d,\"medium\":%d,\"big\":%d,\"bring\":%d,\"bye\":%d,\"byeAll\":%d,\"def\":%d,\"say\":%d,\"wave\":%d,\"sit\":%d,\"follow\":%d,\"trick\":%d,",
            IDM_TINY, IDM_MEDIUM, IDM_BIG, IDM_BRING, IDM_BYE_ONE, IDM_BYE_ALL, IDM_MAKE_DEFAULT, IDM_SAY, IDM_WAVE, IDM_SIT, IDM_FOLLOW, IDM_TRICK);
-    ui_add(u, "\"gun\":%d,\"talkAll\":%d,\"gunSound\":%d,\"voice\":%d,\"cheese\":%d,\"zap\":%d,\"weapon\":%d,\"clean\":%d,\"revive\":%d,\"winmove\":%d,\"set\":%d,\"discord\":%d,\"quit\":%d",
-           IDM_GUN, IDM_TALKALL, IDM_GUNSND, IDM_VOICE, IDM_CHEESE, IDM_ZAP, IDM_WEAPON, IDM_CLEAN, IDM_REVIVE_ALL, IDM_WINMOVE, IDM_SET, IDM_DISCORD, IDM_QUIT);
+    ui_add(u, "\"gun\":%d,\"talkAll\":%d,\"gunSound\":%d,\"voice\":%d,\"cheese\":%d,\"zap\":%d,\"kill\":%d,\"thru\":%d,\"thruThrow\":%d,\"weapon\":%d,\"clean\":%d,\"revive\":%d,\"winmove\":%d,\"set\":%d,\"discord\":%d,\"quit\":%d",
+           IDM_GUN, IDM_TALKALL, IDM_GUNSND, IDM_VOICE, IDM_CHEESE, IDM_ZAP, IDM_KILL, IDM_THRU, IDM_THRUTHROW, IDM_WEAPON, IDM_CLEAN, IDM_REVIVE_ALL, IDM_WINMOVE, IDM_SET, IDM_DISCORD, IDM_QUIT);
 #ifdef CW_CURSOR_GRAB
     ui_add(u, ",\"cgrab\":%d", IDM_CGRAB);
 #endif

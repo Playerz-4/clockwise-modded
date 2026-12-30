@@ -613,6 +613,7 @@ static void read_workarea(void)
     g_wa[2] = (int)frame.right + 1; g_wa[3] = (int)frame.bottom + 1;
 }
 
+static int plat_mon_at(double, double, int *, int *) { return 0; }                /* there is one screen */
 static void plat_pet_monitor(Pet *p)
 {
     p->dpi_k = 1;
@@ -1085,6 +1086,8 @@ static Menu *accessories_menu(Pet *p)
     }
     SUB(am, L"Custom image", cm);
     ITEM(am, L"Evil Gotham", IDM_EVIL, p->evil);
+    ITEM(am, L"Basic Bee (pet)", IDM_BEE, p->bee);
+    ITEM(am, L"Basic Cat (pet)", IDM_CAT, p->cat);
     ITEM(am, L"Take everything off", IDM_ACC_CLEAR, 0);
     return am;
 }
@@ -1142,9 +1145,11 @@ static Menu *build_menu(Pet *p)
     SEP(m);
     if (p) { swprintf(buf, 128, L"Bye %ls", CHARS[p->who].name); ITEM(m, buf, IDM_BYE_ONE, 0); }
     if (p && can_rampage(p)) ITEM(m, L"Go on a rampage (cheese pull)", IDM_RAMPAGE, 0);
+    if (p && p->who == WHO_CIRCUIT) ITEM(m, zd_on(p) ? L"Turn back into Circuit" : L"Turn into the Zandronum Demon", IDM_ZANDRO, 0);
     if (p && round_one(p)) ITEM(m, L"Roll super fast", IDM_ROLL, 0);
     if (p && round_one(p)) ITEM(m, L"Bounce all over the screen", IDM_BOUNCE, 0);
     if (p && g_zap && p->who == WHO_BREAD) ITEM(m, L"Zap somebody (toaster)", IDM_ZAPNOW, 0);
+    if (p && g_kill && p->who == WHO_CLOCKWISE) ITEM(m, L"Kill somebody (for real)", IDM_KILLNOW, 0);
     if (p) ITEM(m, L"Starts with app", IDM_MAKE_DEFAULT, is_starter(p->who));
     if (p) { swprintf(buf, 128, L"Bye friends (everyone but %ls)", CHARS[p->who].name); ITEM(m, buf, IDM_BYE_OTHERS, 0); }
     ITEM(m, L"Bye everyone (exit)", IDM_BYE_ALL, 0);

@@ -443,8 +443,13 @@ static int ga_step(int t)
     case GX_DISCO: {                                    /* a mirror ball comes down and they dance round each other */
         double u = fmin(1, t / (0.8 * sec)); g_ga.by = 236 - 60 * u * (2 - u);
         for (int i = 0; i < 2; i++) { Pet *p = ga_m(i); double w = t < sec ? 0 : (t - sec) / (double)sec * 1.1; p->px = g_ga.cx + (i ? 1 : -1) * 46 * cos(w * M_PI * 0.5) * s; p->facing = i ? -1 : 1; p->frame = XF_ANIM((t / (2 * sec)) & 1 ? AN_BOP : AN_DISCO, (t / 7 + i) % ((t / (2 * sec)) & 1 ? 4 : 2)); p->hop = -fabs(sin(t * 0.26 + i)) * 5 * s; }
-        if (t == sec) say(a, L"is that a disco ball", 40);
-        if (t == 5 * sec) say(b, L"best party ever", 45);
+        int el = -1; for (int i = 0; i < 2; i++) if (ga_m(i)->who == WHO_ELENA) el = i;
+        if (el >= 0) {                                  /* Elena has a move of her own: the hand across her body down to the other leg, then all the way up */
+            Pet *p = ga_m(el); if (t > sec / 2 && t < 9 * sec - sec / 2 && t % (sec * 6 / 5) == sec * 6 / 5 - 1) { static const wchar_t *const O[] = { L"oh yeah disco", L"oh yeah disco", L"OH YEAH DISCO", L"oh yeah disco!!" }; say(p, O[rnd(0, 3)], sec); }
+            if (t >= sec) { int half = sec * 3 / 5, q = t % half, up = (t / half) & 1, k = q < 2 ? 1 : q < 4 ? 2 : 3; p->frame = XF_ANIM(AN_FEVER, up ? k : 3 - k); p->hop = up && k == 3 ? -2 * s : 0; }
+        }
+        if (t == sec && el != 0) say(a, L"is that a disco ball", 40);
+        if (t == 5 * sec && el != 1) say(b, L"best party ever", 45);
         return t < 8 * sec;
     }
     case GX_PIZZA: {                                    /* eight slices for three: that cannot end well */

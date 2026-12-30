@@ -17,6 +17,7 @@
 #include <math.h>
 #include <time.h>
 #include <wchar.h>
+#include <wctype.h>
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
 #endif
@@ -35,8 +36,12 @@ extern "C" {
 #include "lines.h"
 #include "middle.h"
 #include "evil_data.h"     /* the Evil Gotham hat: tools/evil_render.m */
+#include "bee_data.h"      /* the Basic Bee: tools/bee_render.py */
+#include "cat_data.h"      /* the Basic Cat that follows him: tools/basic_cat.py */
 #include "voice_data.h"
 #define IDM_EVIL 900
+#define IDM_BEE 923            /* his pet bee */
+#define IDM_CAT 924            /* his pet Basic Cat */
 #define FX_BEAMS 2
 #define FX_IDS (FX_BEAMS + 12)
 #ifndef CW_CAN_CARRY
@@ -96,6 +101,9 @@ static double g_dt = 1.0 / 60.0;     /* simulated seconds per frame (slow motion
 #include "janix_data.h"
 #include "rudolph_data.h"
 #include "rudolphb_data.h"
+#include "zandro_data.h"
+#include "zandrob_data.h"
+#include "sunds_data.h"
 #include "aiden_data.h"   /* tools/aiden_render.m */
 #include "playerz_data.h"  /* Playerz: tools/playerz_render.m */
 #include "dew_data.h"      /* Dew: tools/dew_render.m */
@@ -122,7 +130,7 @@ enum { IDM_SAY = 100, IDM_WAVE, IDM_SIT, IDM_FOLLOW, IDM_HEAD, IDM_TINY, IDM_MED
        IDM_BYE_ONE, IDM_BYE_ALL, IDM_JUMP, IDM_HANG, IDM_EDGE, IDM_ACC_CLEAR, IDM_CUSTOM_LOAD, IDM_CUSTOM_DEL,
        IDM_GUN, IDM_GUNSND, IDM_CLEAN, IDM_REVIVE, IDM_PATCH, IDM_REVIVE_ALL, IDM_CGRAB,
        IDM_BRING = 200, IDM_SET = 300, IDM_ACC = 500, IDM_CSLOT = 600, IDM_CSIZE = 610, IDM_WEAPON = 620, IDM_BYE_OTHERS = 701, IDM_MAKE_DEFAULT = 702, IDM_DISCORD = 703, IDM_STUDIO = 704, IDM_QUIT = 705,   /* 704: the front ends open the settings window */
-       IDM_TALKTO = 710, IDM_AISTOP = 711, IDM_VOICE = 712, IDM_TALKALL = 713, IDM_CHEESE = 714, IDM_RAMPAGE = 715, IDM_ROLL = 716, IDM_BOUNCE = 717, IDM_ZAP = 718, IDM_ZAPNOW = 719,
+       IDM_TALKTO = 710, IDM_AISTOP = 711, IDM_VOICE = 712, IDM_TALKALL = 713, IDM_CHEESE = 714, IDM_RAMPAGE = 715, IDM_ROLL = 716, IDM_BOUNCE = 717, IDM_ZAP = 718, IDM_ZAPNOW = 719, IDM_KILL = 720, IDM_KILLNOW = 721, IDM_THRU = 722, IDM_THRUTHROW = 723, IDM_ZANDRO = 724,
        /* these have one or more for everybody, so they are kept far apart */
        IDM_ACT = 2000 /* + who * 4 + kind */, IDM_WITH = 2500 /* + who */, IDM_WITH_N = 2600 /* + 2,3,4, or 0 for a lot */, IDM_MOD = 2700 /* + a menu line of a mod */ };     /* (700 is the front ends' "bring all") */
 #define IDM_ROPE 2400            /* + who: tie / untie that friend to the cursor */
@@ -149,7 +157,7 @@ enum { ST_STAND, ST_WALK, ST_SIT, ST_FALL, ST_LAND, ST_DRAG, ST_WAVE, ST_SURPRIS
        ST_CROUCH, ST_BYE, ST_RAGDOLL, ST_GETUP, ST_WHANG, ST_EDGE, ST_TALK, ST_HUG, ST_CHASE, ST_FLEE, ST_CARRY, ST_EVENT, ST_BRIDGE };
 /* extra poses built at run time from the ragdoll part layers (so every character gets them): arms up, and a run
    with one arm raised. They keep the head and torso of the standing pose, so head / joint tables are the standing ones. */
-enum { AN_CLAP, AN_CHEER, AN_BALANCE, AN_JACKS, AN_POINT, AN_DAB, AN_FLEX, AN_KICK, AN_PUNCH, AN_SHRUG, AN_GUITAR, AN_MARCH, AN_STRETCH, AN_DISCO, AN_SNEEZE, AN_SHIVER, AN_PULL, AN_SWING, AN_HOLD, AN_SIP, AN_BROOM, AN_BOP, AN_BOP2, AN_THINK, AN_COUNT };
+enum { AN_CLAP, AN_CHEER, AN_BALANCE, AN_JACKS, AN_POINT, AN_DAB, AN_FLEX, AN_KICK, AN_PUNCH, AN_SHRUG, AN_GUITAR, AN_MARCH, AN_STRETCH, AN_DISCO, AN_SNEEZE, AN_SHIVER, AN_PULL, AN_SWING, AN_HOLD, AN_SIP, AN_BROOM, AN_BOP, AN_BOP2, AN_THINK, AN_FEVER, AN_FEVER2, AN_COUNT };
 #define AN_IDLE AN_SNEEZE            /* the ones before this are also done just for fun */
 /* pressing something: 0..RC_AIR-1 on his feet with the arm 30, 45, 60 ... degrees up, then hanging in the air, then squatting for something low.
    Two of each: the arm pulled back, and the finger on it */
@@ -217,6 +225,7 @@ static CharDef CHARS[WHO_COUNT] = {       /* custom ones are filled in by custom
     { L"Emoticon", SET_EMOTICON, CHAR_LINES(EM) },
     { L"Janix", SET_JANIX, CHAR_LINES(JX) },
     { L"Rudolph", SET_RUDOLPH, CHAR_LINES(RU) },
+    { L"Loco Sunds", SET_SUNDS, CHAR_LINES(LS) },
 };
 static const wchar_t *EVIL_LINES[WHO_COUNT] = {
     L"i'm j,ust a ch,ill g,uy wh,o c,an im,prove y,our ch,ess g,ame.",
@@ -347,6 +356,7 @@ typedef struct Pet {
     double low[2][NF];                          /* lowest opaque edge of each frame, relative to the feet anchor */
     double s;
     int work_l, work_t, work_r, work_b;
+    int mon_up, mon_go;                   /* on the way up to the monitor above; walking over to the one on the left (-1) or right (1) */
     int st, st_t, st_dur;
     double pt;                               /* seconds spent in this state (physics clock) */
     double px, py, vx, vy, hop;              /* px,py = feet-centre anchor; v in px/s while airborne */
@@ -421,6 +431,8 @@ typedef struct Pet {
     int cg, cg_ph, cg_mode, cg_rev, cg_lx, cg_ly, cg_dir[2];
     double cg_t, cg_dur, cg_rt, cg_flip;
     int evil;                                /* wearing the Evil Gotham head */
+    int cat, cat_on, cat_right, cat_go, cat_still, cat_fr, cat_key; double cat_x, cat_y, cat_vy;    /* he has a pet cat; its feet are at (cat_x, cat_y) on the screen */
+    int bee, bee_on, bee_view, bee_look, bee_t; double bee_x, bee_y;    /* he has a pet bee; bee_on: it is in the air, at (bee_x, bee_y) on the screen; bee_view: which way it looks, 0 = left ... BEE_VIEWS - 1 = right; bee_look: where it is turning to */
     int act, act_t, act_n, act_dir; double act_x;          /* ST_EVENT: what he is doing (events.h) */
     int pounce, pounce_who, chain;           /* jumping at a friend (1 tackle, 2 leapfrog, 3 hug); window hops left */
 } Pet;
@@ -452,7 +464,7 @@ static int alive_count(void) { int n = 0; for (int i = 0; i < WHO_COUNT; i++) n 
 #define CV_W (CW_GRID_W + 2 * CW_PADX)          /* the canvas pets are drawn on */
 #define CV_H (CW_GRID_H + CW_PADT + CW_PADB)
 #define CV_GROUND (CW_GROUND_Y + CW_PADT)
-static const FrameSet *fs_raw(int set) { return set >= SET_COUNT ? &g_cust[set - SET_COUNT].fs : set == SET_TREY ? &TREY_FS : set == SET_BRANDON ? &BRANDON_FS : set == SET_CRYOGEN ? &CRYOGEN_FS : set == SET_OCTAGON ? &OCTAGON_FS : set == SET_NORMALGUY ? &NORMALGUY_FS : set == SET_GURT ? &GURT_FS : set == SET_SKULLDUDE ? &SKULLDUDE_FS : set == SET_BREAD ? &BREAD_FS : set == SET_SBUTTON ? &SBUTTON_FS : set == SET_WEBSIMBOT ? &WEBSIMBOT_FS : set == SET_SARAH ? &SARAH_FS : set == SET_VERITY ? &VERITY_FS : set == SET_VERITYM ? &VERITYM_FS : set == SET_AKA99 ? &AKA99_FS : set == SET_AKA99RED ? &AKA99RED_FS : set == SET_JUMPLINE ? &JUMPLINE_FS : set == SET_RFM ? &RFM_FS : set == SET_TAPHINE ? &TAPHINE_FS : set == SET_EMOTICON ? &EMOTICON_FS : set == SET_JANIX ? &JANIX_FS : set == SET_RUDOLPH ? &RUDOLPH_FS : set == SET_RUDOLPHB ? &RUDOLPHB_FS : set == SET_CIRCUIT ? &CIRCUIT_FS : set == SET_PIERRE ? &PIERRE_FS : set == SET_ROCK ? &ROCK_FS : set == SET_KAI ? &KAI_FS : set == SET_PLAYERZ ? &PLAYERZ_FS : set == SET_DEW ? &DEW_FS : set == SET_MAXI ? &MAXI_FS : set == SET_AADEN ? &AADEN_FS : set == SET_SINGUS ? &SINGUS_FS : set == SET_BURRITO ? &BURRITO_FS : set == SET_JASON ? &JASON_FS : set == SET_SETH ? &SETH_FS : set == SET_MACE ? &MACE_FS : set == SET_AFFECTION ? &AFFECTION_FS : set == SET_ELENA ? &ELENA_FS : set == SET_CICI ? &CICI_FS : set == SET_GABRIELLE ? &GABRIELLE_FS : set == SET_PINK ? &PINK_FS : set == SET_PLUMGUBBY ? &PLUMGUBBY_FS : set == SET_SEBITA ? &SEBITA_FS : set == SET_BADTHINGS ? &BADTHINGS_FS : set == SET_COCONUT ? &COCONUT_FS : set == SET_AIDEN ? &AIDEN_FS : &cw_sets[set]; }
+static const FrameSet *fs_raw(int set) { return set >= SET_COUNT ? &g_cust[set - SET_COUNT].fs : set == SET_TREY ? &TREY_FS : set == SET_BRANDON ? &BRANDON_FS : set == SET_CRYOGEN ? &CRYOGEN_FS : set == SET_OCTAGON ? &OCTAGON_FS : set == SET_NORMALGUY ? &NORMALGUY_FS : set == SET_GURT ? &GURT_FS : set == SET_SKULLDUDE ? &SKULLDUDE_FS : set == SET_BREAD ? &BREAD_FS : set == SET_SBUTTON ? &SBUTTON_FS : set == SET_WEBSIMBOT ? &WEBSIMBOT_FS : set == SET_SARAH ? &SARAH_FS : set == SET_VERITY ? &VERITY_FS : set == SET_VERITYM ? &VERITYM_FS : set == SET_AKA99 ? &AKA99_FS : set == SET_AKA99RED ? &AKA99RED_FS : set == SET_JUMPLINE ? &JUMPLINE_FS : set == SET_RFM ? &RFM_FS : set == SET_TAPHINE ? &TAPHINE_FS : set == SET_EMOTICON ? &EMOTICON_FS : set == SET_JANIX ? &JANIX_FS : set == SET_RUDOLPH ? &RUDOLPH_FS : set == SET_RUDOLPHB ? &RUDOLPHB_FS : set == SET_SUNDS ? &SUNDS_FS : set == SET_ZANDRO ? &ZANDRO_FS : set == SET_ZANDROB ? &ZANDROB_FS : set == SET_CIRCUIT ? &CIRCUIT_FS : set == SET_PIERRE ? &PIERRE_FS : set == SET_ROCK ? &ROCK_FS : set == SET_KAI ? &KAI_FS : set == SET_PLAYERZ ? &PLAYERZ_FS : set == SET_DEW ? &DEW_FS : set == SET_MAXI ? &MAXI_FS : set == SET_AADEN ? &AADEN_FS : set == SET_SINGUS ? &SINGUS_FS : set == SET_BURRITO ? &BURRITO_FS : set == SET_JASON ? &JASON_FS : set == SET_SETH ? &SETH_FS : set == SET_MACE ? &MACE_FS : set == SET_AFFECTION ? &AFFECTION_FS : set == SET_ELENA ? &ELENA_FS : set == SET_CICI ? &CICI_FS : set == SET_GABRIELLE ? &GABRIELLE_FS : set == SET_PINK ? &PINK_FS : set == SET_PLUMGUBBY ? &PLUMGUBBY_FS : set == SET_SEBITA ? &SEBITA_FS : set == SET_BADTHINGS ? &BADTHINGS_FS : set == SET_COCONUT ? &COCONUT_FS : set == SET_AIDEN ? &AIDEN_FS : &cw_sets[set]; }
 static void fs_shift(short *xy) { xy[0] += CW_PADX * 10; xy[1] += CW_PADT * 10; }
 static FrameSet *g_fsc[CW_SETS];
 static const FrameSet *fs_of(int set)          /* the set with every picture coordinate moved onto the canvas */
@@ -497,6 +509,8 @@ static void plat_bubble_place(Pet *p);
 static void plat_bubble_hide(Pet *p);
 static void plat_pet_create(Pet *p);
 static void plat_pet_destroy(Pet *p);
+static int g_thru, g_thru_throw = 1;                                    /* "Friends go through to other monitors", also when thrown (Settings) */
+static int plat_mon_at(double x, double y, int work[4], int mon[4]);       /* the monitor that has this point (left, top, right, bottom); 0: none */
 static void plat_pet_monitor(Pet *p);                                   /* p->work_* and p->dpi_k for his screen */
 static Blood *plat_blood(Pet *p, float *ox, float *oy);                 /* blood layer of his screen (NULL = none) */
 static int oily(const Pet *p) { return p->who == WHO_WEBSIM; }          /* a robot: oil comes out, not blood */
@@ -648,6 +662,7 @@ static void acc_save(Pet *p)
     ini_put(sec, L"custom_size", p->csize);
     ini_put(sec, L"custom_on", p->cworn);
     ini_put(sec, L"evil", p->evil);
+    ini_put(sec, L"bee", p->bee); ini_put(sec, L"cat", p->cat);
 }
 static void acc_load(Pet *p)
 {
@@ -661,6 +676,7 @@ static void acc_load(Pet *p)
     }
     p->cslot = ini_get(sec, L"custom_slot", SLOT_HEAD); p->csize = ini_get(sec, L"custom_size", 1); p->cworn = ini_get(sec, L"custom_on", 0);
     p->evil = ini_get(sec, L"evil", 0) != 0;
+    p->bee = ini_get(sec, L"bee", 0) != 0; p->cat = ini_get(sec, L"cat", 0) != 0;
     if (p->cslot < 0 || p->cslot >= SLOT_COUNT) p->cslot = SLOT_HEAD;
     ini_gets(sec, L"custom", p->cpath, 260);
     if (p->cpath[0]) p->cimg = plat_load_image(p->cpath, &p->cimg_w, &p->cimg_h);
@@ -782,8 +798,8 @@ static const uint32_t *set_words(int set)
 {
     if (set >= SET_COUNT) return g_cust[set - SET_COUNT].words;
     if (!g_words[set]) {
-        static const int own[] = { SET_TREY, SET_CIRCUIT, SET_PIERRE, SET_ROCK, SET_KAI, SET_PLAYERZ, SET_DEW, SET_MAXI, SET_AADEN, SET_SINGUS, SET_BURRITO, SET_JASON, SET_SETH, SET_MACE, SET_AFFECTION, SET_ELENA, SET_CICI, SET_GABRIELLE, SET_PINK, SET_PLUMGUBBY, SET_SEBITA, SET_BADTHINGS, SET_COCONUT, SET_AIDEN, SET_BRANDON, SET_CRYOGEN, SET_OCTAGON, SET_NORMALGUY, SET_GURT, SET_SKULLDUDE, SET_BREAD, SET_SBUTTON, SET_WEBSIMBOT, SET_SARAH, SET_VERITY, SET_VERITYM, SET_AKA99, SET_AKA99RED, SET_JUMPLINE, SET_RFM, SET_TAPHINE, SET_EMOTICON, SET_JANIX, SET_RUDOLPH, SET_RUDOLPHB };   /* res/art/*.bin */
-        static const unsigned long count[] = { TREY_WORDS, CIRCUIT_WORDS, PIERRE_WORDS, ROCK_WORDS, KAI_WORDS, PLAYERZ_WORDS, DEW_WORDS, MAXI_WORDS, AADEN_WORDS, SINGUS_WORDS, BURRITO_WORDS, JASON_WORDS, SETH_WORDS, MACE_WORDS, AFFECTION_WORDS, ELENA_WORDS, CICI_WORDS, GABRIELLE_WORDS, PINK_WORDS, PLUMGUBBY_WORDS, SEBITA_WORDS, BADTHINGS_WORDS, COCONUT_WORDS, AIDEN_WORDS, BRANDON_WORDS, CRYOGEN_WORDS, OCTAGON_WORDS, NORMALGUY_WORDS, GURT_WORDS, SKULLDUDE_WORDS, BREAD_WORDS, SBUTTON_WORDS, WEBSIMBOT_WORDS, SARAH_WORDS, VERITY_WORDS, VERITYM_WORDS, AKA99_WORDS, AKA99RED_WORDS, JUMPLINE_WORDS, RFM_WORDS, TAPHINE_WORDS, EMOTICON_WORDS, JANIX_WORDS, RUDOLPH_WORDS, RUDOLPHB_WORDS };
+        static const int own[] = { SET_TREY, SET_CIRCUIT, SET_PIERRE, SET_ROCK, SET_KAI, SET_PLAYERZ, SET_DEW, SET_MAXI, SET_AADEN, SET_SINGUS, SET_BURRITO, SET_JASON, SET_SETH, SET_MACE, SET_AFFECTION, SET_ELENA, SET_CICI, SET_GABRIELLE, SET_PINK, SET_PLUMGUBBY, SET_SEBITA, SET_BADTHINGS, SET_COCONUT, SET_AIDEN, SET_BRANDON, SET_CRYOGEN, SET_OCTAGON, SET_NORMALGUY, SET_GURT, SET_SKULLDUDE, SET_BREAD, SET_SBUTTON, SET_WEBSIMBOT, SET_SARAH, SET_VERITY, SET_VERITYM, SET_AKA99, SET_AKA99RED, SET_JUMPLINE, SET_RFM, SET_TAPHINE, SET_EMOTICON, SET_JANIX, SET_RUDOLPH, SET_RUDOLPHB, SET_ZANDRO, SET_ZANDROB, SET_SUNDS };   /* res/art/*.bin */
+        static const unsigned long count[] = { TREY_WORDS, CIRCUIT_WORDS, PIERRE_WORDS, ROCK_WORDS, KAI_WORDS, PLAYERZ_WORDS, DEW_WORDS, MAXI_WORDS, AADEN_WORDS, SINGUS_WORDS, BURRITO_WORDS, JASON_WORDS, SETH_WORDS, MACE_WORDS, AFFECTION_WORDS, ELENA_WORDS, CICI_WORDS, GABRIELLE_WORDS, PINK_WORDS, PLUMGUBBY_WORDS, SEBITA_WORDS, BADTHINGS_WORDS, COCONUT_WORDS, AIDEN_WORDS, BRANDON_WORDS, CRYOGEN_WORDS, OCTAGON_WORDS, NORMALGUY_WORDS, GURT_WORDS, SKULLDUDE_WORDS, BREAD_WORDS, SBUTTON_WORDS, WEBSIMBOT_WORDS, SARAH_WORDS, VERITY_WORDS, VERITYM_WORDS, AKA99_WORDS, AKA99RED_WORDS, JUMPLINE_WORDS, RFM_WORDS, TAPHINE_WORDS, EMOTICON_WORDS, JANIX_WORDS, RUDOLPH_WORDS, RUDOLPHB_WORDS, ZANDRO_WORDS, ZANDROB_WORDS, SUNDS_WORDS };
         for (int i = 0; i < (int)(sizeof own / sizeof own[0]); i++) if (set == own[i]) {
             unsigned long dlen = count[i] * 4, slen = 0;
             const unsigned char *z = cw_blob(i, &slen);
@@ -1061,11 +1077,14 @@ static void need_frame(Pet *p, int fi, int i)
             { { 176, 184, -30, -14 }, { 176, 184, 32, 48 } },
             { { 0, 48, 0, 0 }, { 0, 70, 0, 0 } },           { { 0, 104, 0, 0 }, { 0, 118, 0, 0 } },           /* hold, sip */
             { { 30, 40, -10, 12 }, { 55, 66, -10, 12 } } }; /* (AN_BOP and AN_BOP2 have joints: see bop) */
-        static const BentPose bop[6] = {      /* duck with a knee up, up with the hands at the chest, duck on the other leg, up with a fist out */
+        static const BentPose bop[10] = {      /* duck with a knee up, up with the hands at the chest, duck on the other leg, up with a fist out */
             { 30, 26, { -30, -38 }, { 25, 30 }, { 14, 74 }, { -38, -62 } },  { -7, -15, { 22, 14 }, { 100, 112 }, { -34, 40 }, { -4, -8 } },
             { 30, 26, { 40, 34 }, { 70, 78 }, { 74, 14 }, { -62, -38 } },    { -7, -15, { 20, 46 }, { 95, 52 }, { 24, -20 }, { -6, -4 } },
             /* thinking: a hand at the chin, the head to one side and the other */
-            { -3, -9, { -8, 62 }, { 6, 98 }, { 0, 0 }, { 0, 0 } },         { 2, 9, { -4, 56 }, { 4, 108 }, { 0, 0 }, { 0, 0 } } };
+            { -3, -9, { -8, 62 }, { 6, 98 }, { 0, 0 }, { 0, 0 } },         { 2, 9, { -4, 56 }, { 4, 108 }, { 0, 0 }, { 0, 0 } },
+            /* disco fever: the hand down across the body to the other leg, and up in the air on the other side */
+            { 14, 12, { -38, 34 }, { -70, 10 }, { -6, 24 }, { 0, -22 } }, { 6, 5, { -38, -28 }, { -70, 6 }, { -8, 16 }, { 0, -12 } },
+            { -4, -3, { -38, -88 }, { -70, -4 }, { -12, 8 }, { 0, 0 } },        { -9, -12, { -38, -142 }, { -70, -6 }, { -20, 6 }, { -4, 0 } } };
                                       /* broom */                                        /* hanging by the hands */                                             /* pull */
     if (x == 0) compose_pose(p, fi, x, 165, 205, -26, 20);                              /* leap: reaching up, legs trailing */
     else if (x < 7) { double ph = 2 * M_PI * (x - 1) / 6; compose_pose(p, fi, x, 14 + 30 * sin(ph), 205 + 6 * sin(2 * ph), 30 * sin(ph), -30 * sin(ph)); }   /* one hand held up high */
@@ -1181,6 +1200,15 @@ static double hull_bottom(Pet *p, int frame, double theta)
     return best;
 }
 
+static int mon_next(Pet *p, int side, int w[4]);
+/* can he walk over there? The floor there may be higher or lower: *up is how much higher */
+static int mon_find(Pet *p, int side, double *up)
+{
+    int w[4], m[4]; if (p->plat || !g_thru) return 0;
+    for (double y = p->mon_b - 60 * p->s; y > p->mon_t; y -= 90) if (plat_mon_at(side ? p->mon_r + 4 : p->mon_l - 4, y, w, m)) { *up = p->work_b - w[3]; return w[3] > p->mon_t + 80 * p->s; }
+    return 0;
+}
+static int mon_walk(Pet *p, int side) { double up; return mon_find(p, side, &up) && up < 30 * p->s; }
 static void walk_bounds(Pet *p, double *l, double *r, int *edge_l, int *edge_r)
 {
     double hw = half_w(p), L = p->work_l + hw, Rr = p->work_r - hw;
@@ -1341,13 +1369,36 @@ static RBSurf plat_surface(Pet *p, const Plat *q, int id)
 }
 
 /* floor, walls, ceiling -- always solid */
+/* "Go through to other monitors": the monitor beside his, at his height (0 left, 1 right, 2 above, 3 below). Its work area goes to w */
+static double mon_x(Pet *p) { return p->rb_on && p->nrb > 0 ? p->rb[p->cut == 2 && p->dragging && p->pin.body < p->nrb ? p->pin.body : 0].x : p->px; }
+static double mon_y(Pet *p) { return p->rb_on && p->nrb > 0 ? p->rb[p->cut == 2 && p->dragging && p->pin.body < p->nrb ? p->pin.body : 0].y : p->py - 60 * p->s; }
+static int mon_next(Pet *p, int side, int w[4])
+{
+    double x = mon_x(p), y = mon_y(p); int m[4]; if (!g_thru) return 0;
+    if (side == 0) x = p->mon_l - 4; else if (side == 1) x = p->mon_r + 4; else if (side == 2) y = p->mon_t - 4; else y = p->mon_b + 4;
+    if (!plat_mon_at(x, y, w, m)) return 0;
+    return m[0] != p->mon_l || m[1] != p->mon_t || m[2] != p->mon_r || m[3] != p->mon_b;
+}
+static int mon_open(Pet *p, int side)                     /* does what flies go through there? */
+{
+    int w[4]; if (!g_thru_throw || !mon_next(p, side, w)) return 0;
+    return side >= 2 || mon_y(p) < w[3];           /* (not into the taskbar over there) */
+}
+static int mon_held(Pet *p, int cx, int cy)               /* the hand that holds him is on another monitor */
+{
+    int w[4], m[4]; if (!g_thru || p->st != ST_DRAG || (cx >= p->mon_l && cx < p->mon_r && cy >= p->mon_t && cy < p->mon_b)) return 0;
+    return plat_mon_at(cx, cy, w, m);
+}
+static int mon_below(Pet *p) { int w[4]; return mon_next(p, 3, w); }
+static double rb_lowest(Pet *p) { double y = -1e18; for (int i = 0; i < p->nrb; i++) for (int k = 0; k < p->rb[i].n; k++) if (p->rb[i].wy[k] > y) y = p->rb[i].wy[k]; return y; }
 static int world_surfaces(Pet *p, RBSurf *out)
 {
     int n = 0;
-    out[n++] = rb_floor(p->work_b, p->work_b, -1e9, 1e9, -1);
-    out[n++] = rb_wall_l(p->work_l);
-    out[n++] = rb_wall_r(p->work_r);
-    out[n++] = rb_ceil(p->work_t);
+    if (p->mon_up && (!p->rb_on || !mon_below(p) || rb_lowest(p) <= p->work_b)) p->mon_up = 0;       /* all of him is up there now */
+    if (!p->mon_up) out[n++] = rb_floor(p->work_b, p->work_b, -1e9, 1e9, -1);
+    if (!mon_open(p, 0)) out[n++] = rb_wall_l(p->work_l);
+    if (!mon_open(p, 1)) out[n++] = rb_wall_r(p->work_r);
+    if (!mon_open(p, 2)) out[n++] = rb_ceil(p->work_t);
     return n;
 }
 /* + the window tops he can land on during this flight */
@@ -1486,6 +1537,98 @@ static void limbs_extras(Pet *p, uint32_t *buf, int W, int H, int ox, int oy, co
 }
 
 /* ------------------------------------------------------------------ drawing a pet */
+/* ------------------------------------------------------------------ his pets: drawn on his own picture */
+static void pal_images(uint32_t **img, int n, const uint32_t *px, const int *off, int sw, int sh, int w, int h)
+{
+    Taps *tx = (Taps *)malloc(sizeof(Taps) * w), *ty = (Taps *)malloc(sizeof(Taps) * h);
+    make_taps(sw, w, tx); make_taps(sh, h, ty);
+    uint32_t *full = (uint32_t *)malloc((size_t)sw * sh * 4);
+    for (int i = 0; i < n; i++) { rle_decode(px + off[i], full, sw * sh); free(img[i]); img[i] = scale_img(full, sw, sh, w, h, tx, ty); }
+    free(full); free(tx); free(ty);
+}
+static void pal_blit(const uint32_t *src, int w, int h, int flip, uint32_t *buf, int W, int H, double px, double py)     /* never leaves the picture */
+{
+    int x0 = (int)clampd(px, 0, W - w), y0 = (int)clampd(py, 0, H - h);
+    for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+        uint32_t s = src[y * w + (flip ? w - 1 - x : x)], *d = &buf[(size_t)(y0 + y) * W + x0 + x], ia = 255 - (s >> 24);
+        if (ia == 255) continue;
+        uint32_t o = 0;
+        for (int b = 0; b < 32; b += 8) { uint32_t v = ((s >> b) & 255) + (((*d >> b) & 255) * ia + 127) / 255; o |= (v > 255 ? 255 : v) << b; }
+        *d = o;
+    }
+}
+/* ------------------------------------------------------------------ the pet bee */
+/* one behaviour tick: it hovers behind his shoulder and trails after him when he moves */
+static void bee_step(Pet *p)
+{
+    if (!p->bee) return;
+    double tx = p->px - p->facing * 62 * p->s, ty = p->py + p->hop + (sin(g_tick * 0.13) * 5 - 114) * p->s;
+    if (!p->bee_on) { p->bee_on = 1; p->bee_x = tx; p->bee_y = ty; p->bee_view = p->bee_look = BEE_VIEWS / 2; }
+    if (fabs(tx - p->bee_x) > 12 * p->s) { p->bee_look = tx < p->bee_x ? 0 : BEE_VIEWS - 1; p->bee_t = 25; }      /* looks where it flies */
+    else if (--p->bee_t <= 0) { p->bee_look = rnd(0, 4) * (BEE_VIEWS - 1) / 4; p->bee_t = rnd(45, 130); }           /* or around */
+    if (g_tick % 2 == 0) p->bee_view += (p->bee_look > p->bee_view) - (p->bee_look < p->bee_view);
+    p->bee_x += (tx - p->bee_x) * 0.16; p->bee_y += (ty - p->bee_y) * 0.16;
+    p->gen++;                                            /* it moved: redraw */
+}
+/* onto his picture, whose corner is at (ox, oy) on the screen; it never leaves the picture */
+static void bee_draw(Pet *p, uint32_t *buf, int W, int H, int ox, int oy)
+{
+    if (!p->bee_on) return;
+    static uint32_t *img[BEE_VIEWS * 3]; static int bw;
+    int w = (int)lround(84 * p->s), h = w * BEE_H / BEE_W;
+    if (w < 8 || w > W || h > H) return;
+    if (w != bw) { pal_images(img, BEE_VIEWS * 3, BEE_PX, BEE_OFF, BEE_W, BEE_H, w, h); bw = w; }
+    static const int flap[4] = { 0, 1, 2, 1 };
+    pal_blit(img[p->bee_view * 3 + flap[(g_tick / 2) % 4]], w, h, 0, buf, W, H, p->bee_x - ox - w / 2, p->bee_y - oy - h / 2);
+}
+
+/* ------------------------------------------------------------------ the pet cat */
+/* one behaviour tick: it waddles after him, sits down when he stays put, naps when he does, and is swept along when he flies */
+static int on_ground(Pet *p);
+static void cat_step(Pet *p)
+{
+    if (!p->cat) return;
+    double tx = p->px - p->facing * 66 * p->s, floor = p->py + p->hop;
+    if (p->rb_on) {                                      /* a ragdoll: level with his lowest point */
+        floor = -1e9;
+        for (int i = 0; i < p->nrb; i++) for (int k = 0; k < p->rb[i].n; k++) if (p->rb[i].wy[k] > floor) floor = p->rb[i].wy[k];
+    }
+    int down = p->st == ST_GETUP || (p->st == ST_RAGDOLL && p->rest_t > 0);      /* he lies there: the cat waits next to him */
+    int air = !down && (p->rb_on || !(on_ground(p) || (p->st == ST_BRIDGE && p->pup == PUP_WARP)) || p->hop < -8 * p->s);   /* (warping is walking) */
+    if (!p->cat_on) { p->cat_on = 1; p->cat_x = tx; p->cat_y = floor; p->cat_vy = 0; p->cat_right = p->facing > 0; p->cat_still = p->cat_go = 0; }
+    double d = tx - p->cat_x;
+    if (air) {
+        p->cat_x += d * 0.2; p->cat_y += (floor - p->cat_y) * 0.2; p->cat_vy = 0; p->cat_go = 1; p->cat_still = 0; p->cat_fr = CAT_SCREAM;
+        if (fabs(d) > 6 * p->s) p->cat_right = d > 0;
+    } else {
+        int falling = p->cat_y < floor - 1;
+        if (falling) { p->cat_vy += 1.6 * p->s; p->cat_y += p->cat_vy; }
+        if (p->cat_y >= floor - 1) { p->cat_y = floor; p->cat_vy = 0; }
+        if (fabs(d) > 16 * p->s) p->cat_go = 1;
+        if (p->cat_go) {
+            double v = clampd(fabs(d) * 0.14, 1.2 * p->s, 14 * p->s);
+            if (fabs(d) <= v) { p->cat_x = tx; p->cat_go = 0; p->cat_right = p->facing > 0; }
+            else { p->cat_x += d > 0 ? v : -v; p->cat_right = d > 0; }
+            p->cat_still = 0;
+        } else p->cat_still++;
+        static const int walk[4] = { CAT_STAND, CAT_WALK_A, CAT_STAND, CAT_WALK_B };
+        int blink = p->cat_still % 110 > 105;
+        p->cat_fr = falling ? CAT_SCREAM : p->cat_go ? walk[(g_tick / 4) % 4] : p->st == ST_SIT && p->sit_sleep ? CAT_NAP :
+                    p->cat_still > 90 ? (blink ? CAT_NAP : CAT_SIT) : blink ? CAT_BLINK : CAT_STAND;
+    }
+    int key = (int)lround(p->cat_x - p->px) * 65536 + (int)lround(p->cat_y - floor) * 32 + p->cat_fr * 2 + p->cat_right;
+    if (key != p->cat_key) { p->cat_key = key; p->gen++; }       /* it moved: redraw */
+}
+static void cat_draw(Pet *p, uint32_t *buf, int W, int H, int ox, int oy)
+{
+    if (!p->cat_on) return;
+    static uint32_t *img[CAT_FRAMES]; static int cw;
+    int w = (int)lround(62 * p->s), h = w * CAT_H / CAT_W;
+    if (w < 8 || w > W || h > H) return;
+    if (w != cw) { pal_images(img, CAT_FRAMES, CAT_PX, CAT_OFF, CAT_W, CAT_H, w, h); cw = w; }
+    pal_blit(img[p->cat_fr], w, h, p->cat_right, buf, W, H, p->cat_x - ox - w * 0.5, p->cat_y - oy - (double)CAT_FEET * h / CAT_H);
+}
+
 /* Limb ragdoll: composite every part at its own position/angle onto one transparent canvas.
    Halos first (so they only show around the outline), then the parts back to front. */
 static void present_limbs(Pet *p)
@@ -1509,7 +1652,7 @@ static void present_limbs(Pet *p)
     /* Windows can show the old picture at the new place for a frame when a window moves and changes together. Swinging on a rope
        or by the hand that would be all the time, so then the window is the whole screen and stands still: only what he covers is updated */
     int nbig = 0; for (int i = 0; i < WHO_COUNT; i++) nbig += &g_pets[i] != p && g_pets[i].alive && g_pets[i].big;
-    if ((p->rope || p->dragging) && nbig < 3 && p->mon_r - p->mon_l > 200 && p->mon_b - p->mon_t > 200 && p->mon_r - p->mon_l <= 8000 && p->mon_b - p->mon_t <= 8000 &&
+    if ((p->rope || p->dragging) && !p->bee_on && !p->cat_on && nbig < 3 && p->mon_r - p->mon_l > 200 && p->mon_b - p->mon_t > 200 && p->mon_r - p->mon_l <= 8000 && p->mon_b - p->mon_t <= 8000 &&
         minx >= p->mon_l - 40 && maxx <= p->mon_r + 40 && miny >= p->mon_t - 40 && maxy <= p->mon_b + 40) { p->big = 1; W = p->mon_r - p->mon_l; H = p->mon_b - p->mon_t; }
 #endif
     /* The window is NOT moved every frame (a compositor can show the old picture at the new place for a
@@ -1571,6 +1714,7 @@ static void present_limbs(Pet *p)
         if (was_big) for (int i = 0; i < 4; i++) g_pdirty[i] = (i < 2) == (p->big_b[i] < box[i]) ? p->big_b[i] : box[i];
         memcpy(p->big_b, box, sizeof box);
     } else limbs_extras(p, p->rot_buf, W, H, ox, oy, box);
+    cat_draw(p, p->rot_buf, W, H, ox, oy); bee_draw(p, p->rot_buf, W, H, ox, oy);
     plat_present(p, p->rot_buf, W, H, ox, oy, p->alpha); memset(g_pdirty, 0, sizeof g_pdirty);
     p->pv_valid = 0; p->pv_w = W; p->pv_h = H; p->pv_x = ox; p->pv_y = oy;
     plat_bubble_place(p);
@@ -1664,6 +1808,14 @@ static void present(Pet *p)
                     row[x] = src[(size_t)sy * sw + sx];
             }
         }
+    }
+    if (p->bee_on || p->cat_on) {
+        if (!rotating) {                                 /* (src is kept between frames, so the bee goes on a copy) */
+            if (p->rot_cap < W * H) { free(p->rot_buf); p->rot_cap = W * H; p->rot_buf = (uint32_t *)malloc((size_t)p->rot_cap * 4); }
+            memcpy(p->rot_buf, src, (size_t)W * H * 4); out = p->rot_buf;
+        }
+        p->big = 0;
+        cat_draw(p, p->rot_buf, W, H, wx, wy); bee_draw(p, p->rot_buf, W, H, wx, wy);
     }
     plat_present(p, out, W, H, wx, wy, p->alpha); if (g_twin_want == p) g_twin_bits = out;
     p->pv_valid = 1; p->pv_x = wx; p->pv_y = wy; p->pv_w = W; p->pv_h = H;
@@ -2497,6 +2649,9 @@ static void catch_in_air(Pet *p)
 
 static int stretch_hold(Pet *p);
 static void cut_undo(Pet *p);
+static int cut_low(const Pet *p, int body);
+/* pulled in half: the piece you hold is the one that moves */
+static int in_hand(const Pet *p, int body) { return p->cut != 2 || cut_low(p, body) == cut_low(p, p->pin.body); }
 static void begin_drag(Pet *p)
 {
     cut_undo(p);
@@ -2843,7 +2998,7 @@ static void drag_frame(Pet *p)
     else if (p->hang_phase == 2 || p->hang_phase == 4) { p->pin.freq = 28; p->pin.zeta = 1.0; p->pin.max_f = 1e9; }
     else { p->pin.freq = 40; p->pin.zeta = 1.0; }
     if (p->rope) p->pin.max_f = !p->pressed ? 0 : 1e9;                   /* on a rope he is never pulled by a spring: the rope constraint below only stops him getting farther away */                 /* slack rope: no pull at all, the end is free; taut: it holds */
-    RBSurf sf[8]; int ns = world_surfaces(p, sf);
+    RBSurf sf[8]; int away = mon_held(p, cx, cy), ns = away ? 0 : world_surfaces(p, sf);        /* (away: over to the other monitor) */
     RBWorld w = g_world; w.air_ang = 0.9; w.air_lin = 0.4;
 #ifdef CW_TILT
     tilt_world(&w);
@@ -2854,6 +3009,7 @@ static void drag_frame(Pet *p)
     if (p->limbs) { w.nsub = 6; w.iters = 16; w.air_ang = 0.2; w.air_lin = 0.1; }
     if (p->hang_phase == 2) { w.air_ang = 2.2; w.air_lin = 1.6; }                  /* hanging by his arms: hangs steadily instead of swinging forever */
     rb_step(p->rb, p->nrb, p->rj, p->limbs ? p->nrj : 0, sf, ns, &w, &p->pin, FRAME_DT, NULL);
+    if (p->cut == 2) for (int i = 0; i < p->nrb; i++) if (!in_hand(p, i)) { p->rb[i].vx *= 0.9; p->rb[i].w *= 0.9; }        /* (the other half comes to rest: nothing is slippery for it) */
     /* instant: the hold point sits exactly on the cursor (the body keeps its swing velocity),
        but never pushed through the floor/dock, walls or ceiling */
     if (p->hang_phase == 0 && !p->rope) {          /* (while he holds on by his hands the pin alone holds him: teleporting a swinging body pumps energy into it) */
@@ -2862,17 +3018,19 @@ static void drag_frame(Pet *p)
         double dx = cx - wx, dy = cy - wy;
         double mnx = 1e18, mxx = -1e18, mny = 1e18, mxy = -1e18;
         for (int i = 0; i < p->nrb; i++) {
-            RBody *b = &p->rb[i];
+            RBody *b = &p->rb[i]; if (!in_hand(p, i)) continue;
             for (int k = 0; k < b->n; k++) {
                 if (b->wx[k] < mnx) mnx = b->wx[k]; if (b->wx[k] > mxx) mxx = b->wx[k];
                 if (b->wy[k] < mny) mny = b->wy[k]; if (b->wy[k] > mxy) mxy = b->wy[k];
             }
         }
+        if (!away) {
         if (mxx + dx > p->work_r) dx = p->work_r - mxx;
         if (mnx + dx < p->work_l) dx = p->work_l - mnx;
         if (mxy + dy > p->work_b) dy = p->work_b - mxy;
         if (mny + dy < p->work_t) dy = p->work_t - mny;
-        for (int i = 0; i < p->nrb; i++) { p->rb[i].x += dx; p->rb[i].y += dy; rb_update_world(&p->rb[i]); }
+        }
+        for (int i = 0; i < p->nrb; i++) if (in_hand(p, i)) { p->rb[i].x += dx; p->rb[i].y += dy; rb_update_world(&p->rb[i]); }
     }
 #ifdef CW_ROPE
     if (p->rope && !p->pressed && p->st == ST_DRAG) {                  /* the rope: a distance limit from the cursor to his hold point */
@@ -2880,7 +3038,7 @@ static void drag_frame(Pet *p)
         double dx = ax - p->rope_cx, dy = ay - p->rope_cy, d = hypot(dx, dy);
         if (d > p->rope_len && d > 1e-6) {
             double nx = dx / d, ny = dy / d, over = d - p->rope_len;
-            for (int i = 0; i < p->nrb; i++) { p->rb[i].x -= nx * over; p->rb[i].y -= ny * over; rb_update_world(&p->rb[i]); }
+            for (int i = 0; i < p->nrb; i++) if (in_hand(p, i)) { p->rb[i].x -= nx * over; p->rb[i].y -= ny * over; rb_update_world(&p->rb[i]); }
             RBody *pb = &p->rb[p->pin.body];
             double rx = ax - nx * over - pb->x, ry = ay - ny * over - pb->y;
             double vax = pb->vx - pb->w * ry - p->rope_vx, vay = pb->vy + pb->w * rx - p->rope_vy, vn = vax * nx + vay * ny;     /* (relative to the moving cursor) */
@@ -2965,7 +3123,7 @@ static void end_drag(Pet *p)
     p->dragging = 0; p->cg = 0;
     if (!p->rb_on) { set_state(p, ST_FALL, 0); return; }
     throw_grace(p);
-    RBody *b = &p->rb[0];
+    RBody *b = &p->rb[p->cut == 2 && p->pin.body < p->nrb ? p->pin.body : 0];
     /* let go: the body simply keeps the momentum it has (hand velocity + swing) -- clamped to what a hand can do */
     double sp = hypot(b->vx, b->vy);
     if (sp > 3000) for (int i = 0; i < p->nrb; i++) { p->rb[i].vx *= 3000 / sp; p->rb[i].vy *= 3000 / sp; }
@@ -3617,7 +3775,7 @@ static void step(Pet *p)
     }
     if (p->alpha < 255 && p->st != ST_BYE) { p->alpha += 30; if (p->alpha > 255) p->alpha = 255; }
 
-    if (on_ground(p)) { p->py = ground_y(p) - frame_low(p, p->frame); p->px = clampd(p->px, left, right); p->angle = 0; }
+    if (on_ground(p)) { p->py = ground_y(p) - frame_low(p, p->frame); if (!p->mon_go) p->px = clampd(p->px, left, right); p->angle = 0; }
 
     switch (p->st) {
     case ST_STAND: {
@@ -3712,7 +3870,7 @@ static void step(Pet *p)
             tx = o->px + (p->px < o->px ? -1 : 1) * (body ? 44 : 34) * p->s; target = 2;
         }
         if (target) {
-            tx = clampd(tx, left, right);
+            double up; if (!((tx < left && mon_find(p, 0, &up)) || (tx > right && mon_find(p, 1, &up)))) tx = clampd(tx, left, right);
             double dx = tx - p->px;
             if (target != 3 && fabs(dx) < (target == 1 ? 34 : 6) * p->s) {
                 if (target == 2) {
@@ -3740,6 +3898,13 @@ static void step(Pet *p)
         else p->frame = F_WALK0 + (p->st_t / 4) % 6;
         p->px += p->facing * (32.0 / 24.0) * p->s * (p->run_t > 0 ? 2.3 : 1.0);
         }
+        if (p->mon_go && p->px > left && p->px < right) p->mon_go = 0;      /* he is over */
+#ifdef CW_CURSOR_GRAB
+        { double up, e = p->facing > 0 ? right - p->px : p->px - left; if (g_thru && !p->mon_go && e < 190 * p->s && e > 90 * p->s && target != 3 && mon_find(p, p->facing > 0, &up) && up >= 30 * p->s && up < 1500 * p->s) { launch_to(p, (p->facing > 0 ? p->mon_r : p->mon_l) + p->facing * 130 * p->s, p->work_b - up); break; } }       /* a run-up, and he jumps onto it */
+#endif
+        if ((p->px <= left && p->facing < 0 && mon_walk(p, 0)) || (p->px >= right && p->facing > 0 && mon_walk(p, 1))) { p->mon_go = p->facing; if (p->st_dur - p->st_t < 40) p->st_dur = p->st_t + 40; break; }
+        if (p->mon_go && (p->px - (left + right) / 2) * p->facing < 0) break;                     /* half of him is on the last one still */
+        p->mon_go = 0;
         if (p->px <= left || p->px >= right) {
             int at_edge = (p->px <= left && edge_l) || (p->px >= right && edge_r);
             p->px = clampd(p->px, left, right);
@@ -4143,7 +4308,7 @@ static void scare_others(Pet *v)
 {
     for (int i = 0; i < WHO_COUNT; i++) {
         Pet *o = &g_pets[i];
-        if (o == v || !o->alive || o->dead || o->st == ST_BYE || o->rb_on || o->scared_cd > 0) continue;
+        if (o == v || !o->alive || o->dead || o->st == ST_BYE || o->rb_on || o->scared_cd > 0 || o->uq == UQ_KILL) continue;
         o->scared_cd = rnd(110, 220);
         if (rnd(0, 99) < 60) say(o, pick(CHARS[o->who].scared), 55);
         if (on_ground(o) && o->st != ST_CROUCH) {
@@ -4157,14 +4322,15 @@ static void scare_others(Pet *v)
     }
 }
 
+#include "deaths.h"
 static void go_down(Pet *p)
 {
     p->dead = 1; p->dead_rest = 0; p->hp = 0; p->talk_anim = 0;
     if (p->b_life > 0) p->b_life = 1;                    /* his speech bubble goes away */
     for (int i = 0; i < WHO_COUNT; i++) {
         Pet *o = &g_pets[i];
-        if (o == p || !o->alive || o->dead || o->st == ST_BYE || o->uq == UQ_MONSTER) continue;       /* (whoever did it is not sorry) */
-        say(o, DOWN[o->who][p->who] ? DOWN[o->who][p->who] : pick(CHARS[o->who].mourn), 90);
+        if (o == p || !o->alive || o->dead || o->st == ST_BYE || o->uq == UQ_MONSTER || o->uq == UQ_KILL) continue;       /* (whoever did it is not sorry) */
+        { wchar_t b[200]; say(o, death_line(o, p, b, 200), 90); }
         o->scared_cd = 160;
         if (!o->rb_on && on_ground(o) && rnd(0, 99) < 55) go_hang_out(o, p->who, IT_MOURN);
     }
@@ -4450,6 +4616,9 @@ static void handle_cmd(Pet *p, int cmd)
     case IDM_GUN: set_gun(!g_gun); return;
     case IDM_VOICE: g_voice = !g_voice; ini_put(L"General", L"verityvoice", g_voice); if (g_voice) plat_evil_sound(2); return;
     case IDM_ZAP: g_zap = !g_zap; ini_put(L"General", L"breadzap", g_zap); return;
+    case IDM_KILL: g_kill = !g_kill; ini_put(L"General", L"clockwisekill", g_kill); return;
+    case IDM_THRU: g_thru = !g_thru; ini_put(L"General", L"monitors", g_thru); return;
+    case IDM_THRUTHROW: g_thru_throw = !g_thru_throw; ini_put(L"General", L"monitorthrow", g_thru_throw); return;
     case IDM_CHEESE: g_cheese = !g_cheese; ini_put(L"General", L"veritycheese", g_cheese); return;
     case IDM_GUNSND: g_gun_sound = !g_gun_sound; ini_put(L"Gun", L"sound", g_gun_sound); return;
 #ifdef CW_CURSOR_GRAB
@@ -4470,6 +4639,8 @@ static void handle_cmd(Pet *p, int cmd)
     if (cmd == IDM_RAMPAGE) { go_rampage(p); return; }
     if (cmd == IDM_ROLL || cmd == IDM_BOUNCE) { if (p) { sp_up(p); roll_begin(p, cmd == IDM_ROLL ? UQ_ROLL : UQ_BOUNCE); } return; }
     if (cmd == IDM_ZAPNOW) { if (p && g_zap) { sp_up(p); if (!zap_begin(p, -1) && uq_free(p)) say(p, L"nobody to toast", 50); } return; }
+    if (cmd == IDM_ZANDRO) { if (p) { sp_up(p); zandro_begin(p); } return; }
+    if (cmd == IDM_KILLNOW) { if (g_kill) { sp_up(p); if (!kill_begin(p, -1) && uq_free(p)) say(p, L"n,obody h,ere to k,ill", 50); } return; }
     if (cmd == IDM_GROUP) { if (!ev_start(p, 0)) say(p, L"need 3 of us together!", 70); return; }
     if (cmd == IDM_TRICK) { if (on_ground(p)) { end_inter(p); if (p->st == ST_SIT) set_state(p, ST_STAND, 40); try_act(p); } return; }
     if (cmd == IDM_BRIDGE) { if (!start_bridge()) say(p, L"need 3+ of us and two windows with a gap", 90); return; }
@@ -4487,8 +4658,10 @@ static void handle_cmd(Pet *p, int cmd)
     if (cmd == IDM_REVIVE) { revive(p); return; }
     if (cmd == IDM_PATCH) { patch_up(p); return; }
     int wardrobe = (cmd >= IDM_ACC && cmd < IDM_ACC + ACC_COUNT) || (cmd >= IDM_CSLOT && cmd < IDM_CSIZE + 3) ||
-                   cmd == IDM_ACC_CLEAR || cmd == IDM_CUSTOM_DEL || cmd == IDM_EVIL;
+                   cmd == IDM_ACC_CLEAR || cmd == IDM_CUSTOM_DEL || cmd == IDM_EVIL || cmd == IDM_BEE || cmd == IDM_CAT;
     if (p->dead && cmd != IDM_BYE_ONE && !wardrobe) return;
+    if (cmd == IDM_CAT) { p->cat = !p->cat; p->cat_on = 0; p->gen++; acc_save(p); return; }
+    if (cmd == IDM_BEE) { p->bee = !p->bee; p->bee_on = 0; p->gen++; acc_save(p); return; }
     if (cmd == IDM_EVIL) {
         p->evil = !p->evil; acc_rebuild(p); acc_save(p);
         if (p->evil) { say(p, EVIL_LINES[p->who] ? EVIL_LINES[p->who] : pick(CHARS[p->who].click), 130); plat_evil_sound(0); }
@@ -4618,7 +4791,7 @@ static void core_init(void)
     g_size = sz == 1 ? SIZE_MEDIUM : sz == 2 ? SIZE_BIG : SIZE_TINY;
     g_weapon = ini_get(L"Gun", L"weapon", GUN_PISTOL);
     if (g_weapon < 0 || g_weapon >= GUN_COUNT) g_weapon = GUN_PISTOL;
-    g_cheese = ini_get(L"General", L"veritycheese", 0) != 0; g_zap = ini_get(L"General", L"breadzap", 0) != 0;
+    g_cheese = ini_get(L"General", L"veritycheese", 0) != 0; g_zap = ini_get(L"General", L"breadzap", 0) != 0; g_kill = ini_get(L"General", L"clockwisekill", 0) != 0; g_thru = ini_get(L"General", L"monitors", 0) != 0; g_thru_throw = ini_get(L"General", L"monitorthrow", 1) != 0;
     g_voice = ini_get(L"General", L"verityvoice", 1) != 0;
     g_gun_sound = ini_get(L"Gun", L"sound", 1) != 0;
     g_discord_on = ini_get(L"General", L"discord", 1) != 0;
@@ -4692,6 +4865,18 @@ static void laser_beams(Pet *w, Pet *v) { (void)w; (void)v; plat_evil_sound(1); 
 #ifdef CW_AI
 static void ai_tick(void);          /* ai.h */
 #endif
+/* which monitor he is on, and what happens as he comes to another one */
+static void mon_track(Pet *p)
+{
+    int l = p->mon_l, t = p->mon_t, r = p->mon_r; double x = p->px, y = p->py;
+    if (p->rb_on && p->nrb > 0) { p->px = mon_x(p); p->py = mon_y(p) + 60 * p->s; }      /* tumbling: the middle of him counts, not where his feet would be */
+    plat_pet_monitor(p); p->px = x; p->py = y;
+    if (!g_thru || (l == p->mon_l && t == p->mon_t)) return;
+    p->mon_up = p->rb_on && p->mon_b <= t + 8 && p->mon_r > l && p->mon_l < r;
+    if (!p->mon_go || p->rb_on || !on_ground(p) || p->plat) return;
+    double fl = ground_y(p) - frame_low(p, F_STAND), d = fl - p->py;
+    if (d > 30 * p->s) { p->vx = p->facing * 60 * p->s; p->vy = 0; p->flight = FLIGHT_ANY; p->tgt_kind = TGT_NONE; p->mon_go = 0; set_state(p, ST_FALL, 0); }        /* a step down */
+}
 /* one 60 Hz frame for everyone. legacy: a 30 ms behaviour tick is due too; refreshed: the window list is new */
 #ifdef CW_TILT
 #include "tilt.h"
@@ -4702,7 +4887,7 @@ static void core_frame(int legacy, int refreshed)
     for (int i = 0; i < WHO_COUNT; i++) {
         Pet *p = &g_pets[i];
         if (!p->alive) continue;
-        if (legacy) { plat_pet_monitor(p); track_plat(p, refreshed); step(p); }
+        if (legacy) { mon_track(p); track_plat(p, refreshed); step(p); bee_step(p); cat_step(p); }
         if (!p->alive) continue;
         phys_frame(p);
         if (p->st == ST_BYE && p->alpha <= 0) { despawn(p); continue; }

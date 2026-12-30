@@ -67,7 +67,7 @@ static void sound_send(int kind, const unsigned char *wav, int len)
 }
 static void plat_evil_sound(int which)
 {
-    static int up[4];
+    static int up[EVIL_SOUNDS];
     if (!up[which]) { sound_send(GUN_COUNT + which, EVIL_WAV(which), (int)EVIL_LEN(which)); up[which] = 1; }
     CALL(m_soundPlay, GUN_COUNT + which);
 }
@@ -242,6 +242,7 @@ static void plat_pet_destroy(Pet *p)
     free(w->bits); free(w->crop); free(w); p->pdat = NULL;
 }
 static void plat_quit(void) { if (!g_quit) { g_quit = 1; CALL(m_quit); } }
+static int plat_mon_at(double x, double y, int work[4], int mon[4]) { (void)x; (void)y; (void)work; (void)mon; return 0; }       /* there is one screen */
 static void plat_pet_monitor(Pet *p)
 {
     p->dpi_k = g_dpr;
@@ -451,6 +452,8 @@ static Menu *accessories_menu(Pet *p)
     }
     SEP(am);
     ITEM(am, L"Evil Gotham", IDM_EVIL, p->evil);
+    ITEM(am, L"Basic Bee (pet)", IDM_BEE, p->bee);
+    ITEM(am, L"Basic Cat (pet)", IDM_CAT, p->cat);
     ITEM(am, L"Take everything off", IDM_ACC_CLEAR, 0);
     return am;
 }
@@ -470,9 +473,11 @@ static Menu *build_menu(Pet *p)
         if (p->nwounds) { swprintf(buf, 128, L"Patch up %ls", CHARS[p->who].name); ITEM(m, buf, IDM_PATCH, 0); }
         swprintf(buf, 128, L"Talk to %ls...", CHARS[p->who].name); ITEM(m, buf, IDM_TALKTO, 0); ITEM(m, L"Talk to everyone...", IDM_TALKALL, 0);
         if (can_rampage(p)) ITEM(m, L"Go on a rampage (cheese pull)", IDM_RAMPAGE, 0);
+        if (p->who == WHO_CIRCUIT) ITEM(m, zd_on(p) ? L"Turn back into Circuit" : L"Turn into the Zandronum Demon", IDM_ZANDRO, 0);
         if (round_one(p)) ITEM(m, L"Roll super fast", IDM_ROLL, 0);
         if (round_one(p)) ITEM(m, L"Bounce all over the screen", IDM_BOUNCE, 0);
         if (g_zap && p->who == WHO_BREAD) ITEM(m, L"Zap somebody (toaster)", IDM_ZAPNOW, 0);
+        if (g_kill && p->who == WHO_CLOCKWISE) ITEM(m, L"Kill somebody (for real)", IDM_KILLNOW, 0);
         if (ai_busy()) ITEM(m, L"Stop what you're doing", IDM_AISTOP, 0);
         for (int i = 0, n = mod_menus(); i < n; i++) { int c, on; const wchar_t *t = mod_menu_line(i, &c, &on); ITEM(m, t, c, on); }
         ITEM(m, L"Say something", IDM_SAY, 0);

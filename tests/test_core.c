@@ -45,7 +45,13 @@ static void plat_bubble_hide(Pet *p) { (void)p; }
 static void plat_pet_create(Pet *p) { (void)p; }
 static void plat_pet_destroy(Pet *p) { Shot *s = img_of(p->who); free(s->buf); memset(s, 0, sizeof(Shot)); }
 static int mon_w = SW, mon_h = WORK_B;
-static void plat_pet_monitor(Pet *p) { p->work_l = 0; p->work_t = 0; p->work_r = mon_w; p->work_b = mon_h; p->dpi_k = 1; p->mon_l = 0; p->mon_t = 0; p->mon_r = SW; p->mon_b = SH; }
+static int g_mons[4][4], g_nmons;                          /* a test may have more than one: left, top, right, bottom; 40 of it is the taskbar */
+static int plat_mon_at(double x, double y, int work[4], int mon[4])
+{
+    for (int i = 0; i < g_nmons; i++) { const int *m = g_mons[i]; if (x < m[0] || x >= m[2] || y < m[1] || y >= m[3]) continue; for (int k = 0; k < 4; k++) work[k] = mon[k] = m[k]; work[3] -= 40; return 1; }
+    return 0;
+}
+static void plat_pet_monitor(Pet *p) { int w[4], m[4]; if (g_nmons) { if (!plat_mon_at(p->px, p->py - 60 * p->s, w, m)) { for (int k = 0; k < 4; k++) w[k] = m[k] = g_mons[0][k]; w[3] -= 40; } p->dpi_k = 1; p->work_l = w[0]; p->work_t = w[1]; p->work_r = w[2]; p->work_b = w[3]; p->mon_l = m[0]; p->mon_t = m[1]; p->mon_r = m[2]; p->mon_b = m[3]; return; } p->work_l = 0; p->work_t = 0; p->work_r = mon_w; p->work_b = mon_h; p->dpi_k = 1; p->mon_l = 0; p->mon_t = 0; p->mon_r = SW; p->mon_b = SH; }
 static Blood *plat_blood(Pet *p, float *ox, float *oy) { (void)p; *ox = 0; *oy = 0; return &g_blood; }
 static void plat_blood_release(Pet *p) { bl_release(&g_blood, p); }
 static void plat_blood_clear(void) { bl_clear(&g_blood); }
@@ -63,7 +69,7 @@ static int plat_custom_file(int slot, char *path, int cap) { if (!g_dir[0]) retu
 static int plat_custom_file(int slot, char *path, int cap) { (void)slot; (void)path; (void)cap; return 0; }
 #endif
 static void plat_win_nudge(Window w, int dx, int dy, int dw, int dh) { (void)w; (void)dx; (void)dy; (void)dw; (void)dh; }
-static int g_sounds[3]; 
+static int g_sounds[8]; 
 #ifdef CW_MODS
 static int g_mod_played; static void plat_mod_sound(int slot, const unsigned char *wav, size_t n) { (void)slot; g_mod_played += wav && n > 0; }
 #endif

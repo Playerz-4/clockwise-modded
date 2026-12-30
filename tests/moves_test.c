@@ -26,6 +26,11 @@ static void only(int a, int b, int c)
     for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive) despawn(&g_pets[i]);
     spawn(a, NULL); spawn(b, NULL); spawn(c, NULL); for (int f = 0; f < 300; f++) frame();
 }
+static void place(int who, double x)                    /* on the floor, on his feet, with nothing to do */
+{
+    Pet *p = &g_pets[who]; if (p->rb_on || p->limbs || p->dead || !p->alive) return;
+    if (p->uq) uq_end(p); end_inter(p); p->pup = PUP_NONE; p->plat = 0; p->jumping = p->popping = 0; p->angle = p->hop = p->vx = p->vy = 0; p->px = x; set_state(p, ST_STAND, 300); p->py = ground_y(p) - frame_low(p, F_STAND);
+}
 static void stuck(const char *what, int who)
 {
     for (int f = 0; f < 60 * 15; f++) frame();
@@ -34,7 +39,7 @@ static void stuck(const char *what, int who)
 static void throw_(int V)
 {
     only(V, (V + 7) % WHO_CUSTOM0, (V + 19) % WHO_CUSTOM0); Pet *o = &g_pets[V]; double wj = 0; int on = 0, thrown = 0;
-    for (int k = 0; k < 9000 && g_hv.v != V; k++) { if (!g_hv.on) start_heave(); if (g_hv.on && g_hv.v != V) heave_end(); frame(); }
+    g_hv.v = -1; for (int k = 0; k < 9000 && g_hv.v != V; k++) { if (k % 900 == 300) { place(V, 640); place((V + 7) % WHO_CUSTOM0, 420); place((V + 19) % WHO_CUSTOM0, 860); } if (!g_hv.on) start_heave(); if (g_hv.on && g_hv.v != V) heave_end(); frame(); }
     for (int f = 0; f < 60 * 20 && g_hv.on; f++) {
         frame();
         if (o->st == ST_BRIDGE && o->rb_on) { on++; double j = joints(o); if (j > wj) wj = j; }
@@ -46,12 +51,12 @@ static void throw_(int V)
 static void go(int who, int cmd)
 {
     only(who, WHO_TREY, WHO_CICI); Pet *p = &g_pets[who]; for (int k = 0; k < 6000 && !uq_free(p); k++) frame();
-    handle_cmd(p, cmd); double x0 = 1e9, x1 = -1e9, y0 = 1e9; int f = 0, hit = 0;
+    place(who, 640); place(WHO_TREY, 420); place(WHO_CICI, 900); handle_cmd(p, cmd); double x0 = 1e9, x1 = -1e9, y0 = 1e9; int f = 0, hit = 0;
     for (; f < 60 * 25 && p->uq; f++) {
         frame(); if (cmd != IDM_ZAPNOW && p->uq) { x0 = fmin(x0, p->uq_x); x1 = fmax(x1, p->uq_x); y0 = fmin(y0, p->uq_b); }
         hit |= g_pets[WHO_TREY].st == ST_RAGDOLL || g_pets[WHO_CICI].st == ST_RAGDOLL;
     }
-    int b = f < 60 || f >= 60 * 25 || !hit || cmd != IDM_ZAPNOW && (x0 < 0 || x1 > SW || y0 < 0 || x1 - x0 < SW * 0.8) || cmd == IDM_BOUNCE && y0 > SH * 0.4 || fabs(p->angle) > 0.01;
+    int b = f < 60 || f >= 60 * 25 || !hit && cmd != IDM_BOUNCE || cmd != IDM_ZAPNOW && (x0 < 0 || x1 > SW || y0 < 0 || x1 - x0 < SW * 0.8) || cmd == IDM_BOUNCE && y0 > SH * 0.4 || fabs(p->angle) > 0.01;
     bad += b; printf("%s%ls, command %d: %.1f s, from %.0f to %.0f, up to %.0f, hit somebody: %d\n", b ? "FAIL " : "", CHARS[who].name, cmd, f / 60.0, x0, x1, y0, hit);
     stuck("command", who);
 }

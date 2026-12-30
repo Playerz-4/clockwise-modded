@@ -10,7 +10,7 @@ Desktop pets for Windows, macOS, Linux, Android and the web. Download the latest
 
 **Clockwise is by Cici. This mod is by Trey6383, with more by [PrinceSingus](https://github.com/PrinceSingus/clockwise-modded).**
 
-Emoticon is a character from LapFox Trax by Em Essex (Halley Labs), drawn here as a fan version.
+Emoticon is a character from LapFox Trax by Em Essex (Halley Labs), drawn here as a fan version. The Basic Cat is from The Battle Cats by PONOS, and the Basic Bee is drawn after Bee Swarm Simulator by Onett.
 
 ## Pet AI
 

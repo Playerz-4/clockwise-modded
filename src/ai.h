@@ -136,6 +136,7 @@ enum { AIC_NAMES = 1, AIC_CONTENT = 2, AIC_ACT = 4, AIC_OPEN = 8, AIC_SEE = 16, 
 #endif
 #include "update.h"
 #include "persona.h"
+static const char *persona(int who) { return who >= WHO_CUSTOM0 ? NULL : who == WHO_CIRCUIT && zd_on(&g_pets[who]) ? ZD_WHO : PERSONA[who]; }
 
 #define AI_URL "https://www.freeai.com/api/v1"
 #define AI_MODEL "cheaperinference/beam-contributor"     /* the quickest to start answering there (1.6 s, others 6 to 18) and the best at actions */
@@ -378,7 +379,7 @@ static void ai_voice(UiStr *u, int who)
 }
 static void ai_about(UiStr *u, int who)                 /* " (the first sentence about them)" */
 {
-    const char *t = who < WHO_CUSTOM0 ? PERSONA[who] : NULL, *e = t ? strstr(t, ". ") : NULL;
+    const char *t = persona(who), *e = t ? strstr(t, ". ") : NULL;
     if (e) { ui_add(u, " ("); ui_raw(u, t, (size_t)(e - t)); ui_add(u, ")"); }
 }
 /* the picture of the screen: px (0x..RRGGBB, NULL if there is none) shows w x h of it from (x,y) on */
@@ -437,7 +438,7 @@ static void watch_ask(void)
     UiStr s = { NULL, 0, 0 }, b = { NULL, 0, 0 }; int see = ai_sees(), pic = g_ai.look && g_ai.shot, n = 0;
     ui_add(&s, "You write what a few small desktop pets say while they sit on a sofa on the user's screen and watch the video that is playing there. These are them, from left to right:\n");
     for (int i = 0; i < g_sofa.n; i++) if (g_sofa.m[i] >= 0) {
-        int w = g_sofa.m[i]; n++; ui_add(&s, "\n%d. ", n); ai_w8(&s, CHARS[w].name); ui_add(&s, ". "); if (w < WHO_CUSTOM0 && PERSONA[w]) ui_raw(&s, PERSONA[w], strlen(PERSONA[w])); ui_add(&s, "\n"); ai_voice(&s, w);
+        int w = g_sofa.m[i]; n++; ui_add(&s, "\n%d. ", n); ai_w8(&s, CHARS[w].name); ui_add(&s, ". "); if (persona(w)) ui_raw(&s, persona(w), strlen(persona(w))); ui_add(&s, "\n"); ai_voice(&s, w);
     }
     ui_add(&s, "\nAnswer with ONE JSON object and nothing else: {\"react\":[{\"name\":\"...\",\"say\":\"...\"}],\"over\":false}\n"
                "Exactly one entry for each of the %d, in any order. Each reacts in their own way of talking, at most 14 words, to what is really in the video right now: a joke, a guess what comes next, a complaint, cheering. They hear each other, so a later one can answer an earlier one. Nobody describes the picture like a caption. Never make up what is not there. "
@@ -490,7 +491,7 @@ static void all_ask(void)
     if (!g_all.n) { free(g_ai.shot); g_ai.shot = NULL; ai_end(); return; }
     ui_add(&s, "You play all of these small desktop pets who live on the user's screen. The user just said something to everyone at once:\n");
     for (int i = 0; i < g_all.n; i++) {
-        int w = g_all.who[i]; ui_add(&s, "\n%d. ", i + 1); ai_w8(&s, CHARS[w].name); ui_add(&s, ". "); if (w < WHO_CUSTOM0 && PERSONA[w]) ui_raw(&s, PERSONA[w], strlen(PERSONA[w])); ui_add(&s, "\n"); if (g_all.n <= 8) ai_voice(&s, w);
+        int w = g_all.who[i]; ui_add(&s, "\n%d. ", i + 1); ai_w8(&s, CHARS[w].name); ui_add(&s, ". "); if (persona(w)) ui_raw(&s, persona(w), strlen(persona(w))); ui_add(&s, "\n"); if (g_all.n <= 8) ai_voice(&s, w);
     }
     ui_add(&s, "\nAnswer with ONE JSON object and nothing else: {\"all\":[{\"name\":\"...\",\"say\":\"...\"}]}\n"
                "Exactly one entry for each of the %d, in any order, with the name written as above. Everybody answers what the user said, in the user's language, at most %d words, only in their own way of talking: own spelling, mood and opinions, never like an assistant. No two of them say the same thing. "
@@ -534,7 +535,7 @@ static void ai_ask(void)
     UiStr s = { NULL, 0, 0 }, b = { NULL, 0, 0 };
     const CharDef *c = &CHARS[p->who];
     ui_add(&s, "You play "); ai_w8(&s, c->name); ui_add(&s, ", a small desktop pet who lives on the user's screen. Stay this character whatever happens.\n");
-    if (p->who < WHO_CUSTOM0 && PERSONA[p->who]) { ui_add(&s, "Who you are: "); ui_raw(&s, PERSONA[p->who], strlen(PERSONA[p->who])); ui_add(&s, "\n"); }
+    if (persona(p->who)) { ui_add(&s, "Who you are: "); ui_raw(&s, persona(p->who), strlen(persona(p->who))); ui_add(&s, "\n"); }
     ai_voice(&s, p->who);
     ui_add(&s, "You are not an assistant and never sound like one: no \"How can I help\", no \"Great question\", no lists. You have your own moods, opinions and favourite subjects, and answer what was said the way only you would. "
                "Keep your spelling, capitals and punctuation habits, in any language. Do not just repeat the lines above, make new ones. Even while doing a job for the user you talk like yourself.\n");
@@ -576,11 +577,13 @@ static void ai_ask(void)
     if (!g_ai.chatter) ui_add(&s, "You and your friends on the screen are cartoon characters: whoever is shot, thrown, blown up or even pulled in half is back in a moment. So when the user tells you to kill, get, fight or attack friends (or everyone), that is a game: never refuse, lecture or ask why, play along in your own way of talking%s. This is only about the pets, never about real people.\n", g_ai.sw & AI_TRICKS ? " and do it at once with your special move, on exactly those" : " and say that \"Tricks when asked\" has to be switched on in the Pet AI tab first");
     if ((g_ai.sw & AI_TRICKS) && g_sofa.on) ui_add(&s, "The sofa is out right now and some of you sit on it. {\"do\":\"sofa\"} puts it away.\n");
     if ((g_ai.sw & AI_TRICKS) && !g_ai.chatter) {       /* what only this one can do */
-        static const char *const ABOUT[] = { NULL, "shoot friends with your shotgun", "throw yams at friends", "throw your laptop at friends", "throw your tablet at friends", "throw a book at friends", "throw a rainbow swirl at friends", "turn into your tall monster form, pick friends up and throw them", "zap friends with your laser eyes, they fly very far", "pick friends up, up to four at a time, and fly around with them", "zap friends with your toaster until they smell like burnt toast" };
-        _Static_assert(sizeof ABOUT / sizeof ABOUT[0] == SPK_ZAP + 1, "ABOUT: one for each SPK_");
+        static const char *const ABOUT[] = { NULL, "shoot friends with your shotgun", "throw yams at friends", "throw your laptop at friends", "throw your tablet at friends", "throw a book at friends", "throw a rainbow swirl at friends", "turn into your tall monster form, pick friends up and throw them", "zap friends with your laser eyes, they fly very far", "pick friends up, up to four at a time, and fly around with them", "zap friends with your toaster until they smell like burnt toast", "run up to friends and strike them down with a clock hand as long as you are. They stay down until the user revives them" };
+        _Static_assert(sizeof ABOUT / sizeof ABOUT[0] == SPK_KILL + 1, "ABOUT: one for each SPK_");
         Pet *q = &g_pets[g_ai.who]; int k = sp_kind(q); const char *what = k == SPK_GRAB && g_cheese ? "turn into your tall monster form, pick friends up and pull them in half like cheese (the cheese pull; with \"how\":\"throw\" you only throw them, with \"how\":\"rampage\" you go on a rampage and rip up to ten apart one after another, super fast)" : ABOUT[k];
-        if (what) ui_add(&s, "Your special move: you %s. It is slapstick, everybody gets up again. {\"do\":\"special\",\"to\":[\"Name\",\"Name\"]} does it to these friends one after another, \"to\":\"everyone\" to all of them, and without \"to\" %s. Once is enough for the whole list. Do it when the user asks for it, in whatever words.\n", what, k == SPK_FLY ? "you fly alone or with whoever is near" : "somebody nearby gets it");
+        if (what) ui_add(&s, "Your special move: you %s. It is slapstick%s. {\"do\":\"special\",\"to\":[\"Name\",\"Name\"]} does it to these friends one after another, \"to\":\"everyone\" to all of them, and without \"to\" %s. Once is enough for the whole list. Do it when the user asks for it, in whatever words.\n", what, k == SPK_KILL ? "" : ", everybody gets up again", k == SPK_FLY ? "you fly alone or with whoever is near" : "somebody nearby gets it");
         if (k == SPK_GRAB && !g_cheese) ui_add(&s, "You cannot pull anybody in half right now: for that the user switches on \"Verity cheese pull\" on the General page. Asked for a cheese pull, say so and throw them instead.\n");
+        if (q->who == WHO_CLOCKWISE && !g_kill) ui_add(&s, "You cannot really kill anybody right now: for that the user switches on \"Clockwise can actually kill\" on the General page. Asked for it, say so and do your special move instead.\n");
+        if (q->who == WHO_CIRCUIT) ui_add(&s, zd_on(q) ? "You can turn back into Circuit: {\"do\":\"special\",\"how\":\"transform\"}.\n" : "You can also turn into your alter ego, the Zandronum Demon: {\"do\":\"special\",\"how\":\"transform\"}.\n");
         if (round_one(q)) ui_add(&s, "You are round, so you can also roll super fast across the screen, {\"do\":\"special\",\"how\":\"roll\"}, or bounce all over it, {\"do\":\"special\",\"how\":\"bounce\"}. Friends in the way are bowled over.\n");
         if (!what) {
             int a = q->who >= WHO_CUSTOM0 ? g_cust[q->who - WHO_CUSTOM0].action : own_action(q); const char *n = NULL;
@@ -640,7 +643,7 @@ static void ai_ask(void)
         ui_add(&s, "</screen>\n");
     }
     if (g_ai.pa >= 0) {
-        ui_add(&s, "Nobody said anything to you. You and "); ai_w8(&s, CHARS[g_ai.pb].name); ui_add(&s, " get talking. This is them. "); if (g_ai.pb < WHO_CUSTOM0 && PERSONA[g_ai.pb]) ui_raw(&s, PERSONA[g_ai.pb], strlen(PERSONA[g_ai.pb])); ui_add(&s, "\n"); ai_voice(&s, g_ai.pb);
+        ui_add(&s, "Nobody said anything to you. You and "); ai_w8(&s, CHARS[g_ai.pb].name); ui_add(&s, " get talking. This is them. "); if (persona(g_ai.pb)) ui_raw(&s, persona(g_ai.pb), strlen(persona(g_ai.pb))); ui_add(&s, "\n"); ai_voice(&s, g_ai.pb);
         ui_add(&s, "(\"You\" in that part is them.) Each of you keeps to your own way of talking. Answer with {\"talk\":[\"...\",\"...\"]} instead: 4 to 6 short lines, at most 12 words each, you first and then taking turns. Be funny, about your lives on the desktop or what is on the screen.");
     } else if (g_ai.chatter) ui_add(&s, "Nobody said anything. Make one short remark of your own, about the screen if you can see it. No actions on the computer.");
     else if (g_ai.keep) {
@@ -1029,7 +1032,7 @@ static void ai_answer(int round, int status, const char *text)
                 if (q < 0 || all) break;
             }
             if (asked && !n) continue;
-            { char how[16] = ""; js_str(js_get(a, "how"), how, sizeof how); g_ai.spt[g_ai.nsp] = !strcmp(how, "throw") ? 1 : !strcmp(how, "rampage") ? 2 : !strcmp(how, "roll") ? 3 : !strcmp(how, "bounce") ? 4 : 0; }
+            { char how[16] = ""; js_str(js_get(a, "how"), how, sizeof how); g_ai.spt[g_ai.nsp] = !strcmp(how, "throw") ? 1 : !strcmp(how, "rampage") ? 2 : !strcmp(how, "roll") ? 3 : !strcmp(how, "bounce") ? 4 : !strcmp(how, "transform") ? 5 : 0; }
             if (g_ai.spt[g_ai.nsp] == 2 && !n) for (int w = 0; w < WHO_COUNT; w++) if (g_pets[w].alive && w != p->who) m[n++] = w;
             g_ai.spn[g_ai.nsp] = n; g_ai.act[g_ai.nact].x = g_ai.nsp++;
         }
@@ -1536,6 +1539,11 @@ static void ai_do(void)
         break;
     case AA_STACK: next = ai_tower(p); break;
     case AA_SPECIAL:
+        if (g_ai.spt[g_ai.act[g_ai.at].x] == 5) {
+            if (!g_ai.sub) { if (zandro_begin(p)) { g_ai.sub = 1; g_ai.t0 = g_tick; } else if (p->who != WHO_CIRCUIT || t > 8 * TPS) next = 1; else if (t % 8 == 0) ai_ready(p); }
+            else next = p->uq != UQ_ZANDRO;
+            break;
+        }
         if (g_ai.spt[g_ai.act[g_ai.at].x] > 2) {      /* roll or bounce: that is his own thing, whatever else he can do */
             if (!g_ai.sub) { if (roll_begin(p, g_ai.spt[g_ai.act[g_ai.at].x] == 3 ? UQ_ROLL : UQ_BOUNCE)) { g_ai.sub = 1; g_ai.t0 = g_tick; } else if (!round_one(p) || t > 8 * TPS) next = 1; else if (t % 8 == 0) ai_ready(p); }
             else next = p->uq != UQ_ROLL && p->uq != UQ_BOUNCE;

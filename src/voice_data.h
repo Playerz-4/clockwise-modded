@@ -11079,5 +11079,13 @@ static const unsigned char TOASTER_BRR[92844] = {
 30,0,40,0,47,0,51,0,53,0,52,0,49,0,45,0,40,0,35,0,30,0,26,0,22,0,19,0,17,0,15,0,14,0,12,0,11,0,8,0,
 6,0,3,0,
 };
-#define EVIL_WAV(w) ((w) == 3 ? TOASTER_BRR : (w) == 2 ? VERITY_VOICE : (w) ? EVIL_LASER : EVIL_VOICE)          /* what plat_evil_sound(0, 1, 2, 3) plays */
-#define EVIL_LEN(w) ((w) == 3 ? sizeof TOASTER_BRR : (w) == 2 ? sizeof VERITY_VOICE : (w) ? sizeof EVIL_LASER : sizeof EVIL_VOICE)
+#include "rip_data.h"
+#define EVIL_SOUNDS 8
+static const unsigned char *evil_wav(int w, unsigned *n)          /* what plat_evil_sound(0, 1, 2, 3) plays; 4 to 7: rip_data.h */
+{
+    if (w >= 4) return rip_wav(w, n);
+    *n = w == 3 ? sizeof TOASTER_BRR : w == 2 ? sizeof VERITY_VOICE : w ? sizeof EVIL_LASER : sizeof EVIL_VOICE;
+    return w == 3 ? TOASTER_BRR : w == 2 ? VERITY_VOICE : w ? EVIL_LASER : EVIL_VOICE;
+}
+static inline const unsigned char *EVIL_WAV(int w) { unsigned n; return evil_wav(w, &n); }
+static inline unsigned EVIL_LEN(int w) { unsigned n; evil_wav(w, &n); return n; }

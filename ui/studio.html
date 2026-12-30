@@ -673,7 +673,8 @@ function pageCredits() {
     el('div', { className: 'credit' }, pic('Cici'), el('div', {}, el('b', {}, 'Clockwise is by Cici'), el('div', { className: 'dim' }, 'The original desktop friends'))),
     el('div', { className: 'credit' }, pic('Trey'), el('div', {}, el('b', {}, 'This is a mod by Trey6383'), el('div', { className: 'dim' }, 'github.com/gigachadtrey/clockwise-modded'))),
     el('div', { className: 'credit' }, pic('Singus'), el('div', {}, el('b', {}, 'More by PrinceSingus'), el('div', { className: 'dim' }, 'Haiku version, Windows Phone version, Discord status, Windows installer, Singus and Burrito'), el('div', { className: 'dim' }, 'github.com/PrinceSingus/clockwise-modded'))),
-    el('div', { className: 'credit' }, pic('Emoticon'), el('div', {}, el('b', {}, 'Emoticon is from LapFox Trax'), el('div', { className: 'dim' }, 'A character by Em Essex (Halley Labs), drawn here as a fan version')))];
+    el('div', { className: 'credit' }, pic('Emoticon'), el('div', {}, el('b', {}, 'Emoticon is from LapFox Trax'), el('div', { className: 'dim' }, 'A character by Em Essex (Halley Labs), drawn here as a fan version'))),
+    el('div', { className: 'credit' }, el('div', {}, el('b', {}, 'Basic Cat and Basic Bee'), el('div', { className: 'dim' }, 'The cat is from The Battle Cats by PONOS, the bee is drawn after Bee Swarm Simulator by Onett')))];
 }
 
 /* ---------- settings pages ---------- */
@@ -709,12 +710,17 @@ function pageGeneral() {
       sw('Verity introduces himself out loud', S.voice, () => cmd(I.voice)),
       sw('Verity cheese pull', S.cheese, () => cmd(I.cheese)),
       sw('Bread can zap friends', S.zap, () => cmd(I.zap)),
+      sw('Clockwise can actually kill', S.kill, () => cmd(I.kill)),
+      S.thru >= 0 && sw('Friends go through to other monitors', S.thru, () => cmd(I.thru)),
+      S.thru === 1 && sw('↳ Also when you throw them', S.thruThrow, () => cmd(I.thruThrow)),
       S.discord >= 0 && sw('Show on Discord', S.discord, () => cmd(I.discord)),
       !embedded && !window.cwAndroid && sw('Open this window when Clockwise starts', S.launch, () => send('launch')),
       S.tilt !== undefined && sw('Gravity follows this device', S.tilt, () => send('tilt')),
       A && sw('Show speed numbers', A.speed, () => android('speed'))),
     el('p', { className: 'dim' }, 'Verity cheese pull: as a monster he sometimes stretches a friend like cheese until they rip in half, with blood. Now and then he goes on a rampage, chases everybody and rips up to ten apart super fast. You can also start one from his right-click menu, or by asking him with Pet AI. Revive them under Gun and rope, or in the Gun menu.'),
     el('p', { className: 'dim' }, 'Bread can zap friends: now and then Bread plugs in the toaster and zaps somebody with it, with sound. You can also pick it in Bread\'s right-click menu, or ask with Pet AI. They get up again.'),
+    el('p', { className: 'dim' }, 'Clockwise can actually kill: now and then Clockwise takes a clock hand and strikes somebody down, and they stay dead until you revive them under Gun and rope, or in the Gun menu. You can also pick it in Clockwise\'s right-click menu, or ask with Pet AI.'),
+    S.thru >= 0 && el('p', { className: 'dim' }, 'Friends go through to other monitors: instead of turning round at the edge they walk on to the monitor next to it, and you can carry them over. With the second switch they also fly there when you throw them sideways or up in its direction.'),
     S.tilt !== undefined && el('p', { className: 'dim' }, 'With gravity following your device: tilt it a little and your friends slide to the low side, tilt it far enough and that side becomes the floor. Shake it and they go flying.'),
     A && el('p', { className: 'dim' }, 'Drag and throw a friend with your finger. Tap to poke. Double tap, or press and hold, for their menu. On Samsung DeX, open this app on the monitor and they appear there.')];
 }

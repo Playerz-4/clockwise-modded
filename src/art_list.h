@@ -43,7 +43,10 @@
     X(38, JUMPLINE, "res/art/jumpline.bin", 391260, 325024) \
     X(39, RFM, "res/art/rfm.bin", 1160887, 776894) \
     X(40, TAPHINE, "res/art/taphine.bin", 1440662, 853342) \
-    X(41, EMOTICON, "res/art/emoticon.bin", 1941518, 1000928) \
+    X(41, EMOTICON, "res/art/emoticon.bin", 1947353, 1004440) \
     X(42, JANIX, "res/art/janix.bin", 2743886, 1772223) \
     X(43, RUDOLPH, "res/art/rudolph.bin", 1340659, 802656) \
-    X(44, RUDOLPHB, "res/art/rudolphb.bin", 1343847, 804102)
+    X(44, RUDOLPHB, "res/art/rudolphb.bin", 1343847, 804102) \
+    X(45, ZANDRO, "res/art/zandro.bin", 1375018, 862194) \
+    X(46, ZANDROB, "res/art/zandrob.bin", 1234695, 844058) \
+    X(47, SUNDS, "res/art/sunds.bin", 1036730, 658742)

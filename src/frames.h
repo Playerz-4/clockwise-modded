@@ -81,6 +81,9 @@ enum {
     SET_JANIX,
     SET_RUDOLPH,
     SET_RUDOLPHB,       /* the same, with other faces */
+    SET_SUNDS,
+    SET_ZANDRO,         /* who Circuit turns into */
+    SET_ZANDROB,        /* his shadow */
     SET_PLAYERZ,
     SET_DEW,
     SET_KAI,

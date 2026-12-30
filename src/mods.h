@@ -938,6 +938,7 @@ static void mods_tick(void)                                         /* every 30 
 /* ------------------------------------------------------------------ the settings window */
 static void mod_ask(UiStr *u)                                       /* the text to give to an AI that is to write a mod, as a JSON string */
 {
+    static UiStr done; if (done.n) { ui_raw(u, done.s, done.n); return; }      /* (long, and always the same) */
     char p[700], line[1100] = ""; (void)p;
 #ifndef __ANDROID__
     if (mod_root(p, sizeof p, "")) {                                /* without the name of the user in it: ~ and %APPDATA% say the same */
@@ -957,18 +958,20 @@ static void mod_ask(UiStr *u)                                       /* the text 
 #endif
     UiStr t = { NULL, 0, 0 };
     ui_add(&t, "Make a mod for Clockwise, a desktop pets app: little characters that walk around on my screen and on top of my windows. Mods are written in Lua 5.4 and can give the pets new moves, lines, games, props, menu entries and skills.\n\n"
-        "The repository: https://github.com/gigachadtrey/clockwise-modded\n"
-        "Read the guide first, it has every function there is: https://raw.githubusercontent.com/gigachadtrey/clockwise-modded/main/mods/README.md\n"
-        "Finished examples: https://github.com/gigachadtrey/clockwise-modded/tree/main/mods\n"
-        "Use only what the guide describes. If you cannot open links, tell me, and I will paste the guide.\n\n");
+        "Everything you need is in this text: the whole guide with every function there is, and finished mods as examples. Do NOT download, clone or read the repository, search the web or look at the source of the program first; that only takes long. Write the mod straight away, in one go, and use only what the guide describes.\n\n");
     ui_add(&t, "What a mod is: a folder (letters, digits, spaces, - and _ in its name) with\n"
         "- manifest.json: {\"name\": \"My mod\", \"description\": \"What it does\", \"author\": \"me\", \"version\": \"1.0\"}\n"
         "- main.lua: the code. It starts here, and require \"other\" loads other.lua next to it\n"
         "- its textures as .png files, for example textures/hat.png, loaded with cw.image(\"textures/hat.png\")\n"
         "A zip of that folder works just the same.\n\n"
-        "Good to know: call the methods of a pet with a colon, like pet:say(\"hi\"). They return false when the pet is busy. Never write a loop that waits: use cw.after, cw.every, or cw.run with cw.wait. There is no io, os, network, clicking or typing. If you cannot make pictures, draw with g.disc, g.line, g.box or cw.sprite instead. Errors show up on the Mods page in the settings.\n\n");
-    ui_raw(&t, line, strlen(line)); ui_add(&t, "The mod I want: ");
-    size_t cap = strlen(t.s) + 1; wchar_t *w2 = (wchar_t *)malloc(cap * sizeof *w2); if (w2) { ai_u2w(t.s, w2, (int)cap); ui_wstr(u, w2); free(w2); } else ui_add(u, "\"\""); free(t.s);
+        "Good to know: call the methods of a pet with a colon, like pet:say(\"hi\"). They return false when the pet is busy. Never write a loop that waits: use cw.after, cw.every, or cw.run with cw.wait. There is no io, os, network, clicking or typing. If you cannot make pictures, draw with g.disc, g.line, g.box or cw.sprite instead. Errors show up on the Mods page in the settings, with the line.\n\n"
+        "How to answer: finish the whole mod, every file complete, nothing left out and no \"add this later\". Go through each call once more before you give it to me: does the guide have it, with these arguments? A small mod with no pictures can be a single file, name.lua. For many things on the screen use cw.thing, for a performance of one pet use pet:act.\n\n");
+    ui_raw(&t, line, strlen(line));
+    const char *g = (const char *)MOD_README; size_t gn = sizeof MOD_README; for (size_t i = 0; i + 20 < gn; i++) if (!memcmp(g + i, "\n---\nMods run on Lua", 20)) { gn = i; break; }
+    ui_add(&t, "========== THE GUIDE ==========\n\n"); ui_raw(&t, g, gn); ui_add(&t, "\n\n========== FINISHED MODS ==========\n");
+    for (int i = 0; i < MOD_EXAMPLES; i++) if (!strcmp(MOD_EXAMPLE[i].ext, "lua")) { ui_add(&t, "\n%s.lua:\n```lua\n", MOD_EXAMPLE[i].name); ui_raw(&t, (const char *)MOD_EXAMPLE[i].d, MOD_EXAMPLE[i].n); ui_add(&t, "```\n"); }
+    ui_add(&t, "\n========== NOW ==========\n\nThat was all there is to know. (Only for later, should I ask: the program is at https://github.com/gigachadtrey/clockwise-modded)\n\nThe mod I want: ");
+    size_t cap = strlen(t.s) + 1; wchar_t *w2 = (wchar_t *)malloc(cap * sizeof *w2); if (w2) { ai_u2w(t.s, w2, (int)cap); ui_wstr(&done, w2); free(w2); ui_raw(u, done.s, done.n); } else ui_add(u, "\"\""); free(t.s);
 }
 static void mods_state(UiStr *u)
 {

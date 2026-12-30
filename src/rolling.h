@@ -19,6 +19,8 @@ static void roll_hits(Pet *p, double r)                 /* like bowling */
         double v = p->uq_a; pet_knock(o, (fabs(v) > 300 ? v * 0.55 : ox < p->uq_x ? -400 : 400), -rnd(420, 760) * o->s, o->plat); p->uq_ph |= 16;
     }
 }
+/* the picture turns round his anchor (the feet), but he turns round his middle */
+static int roll_place(Pet *p, double mid, double feet) { p->px = p->uq_x - mid * sin(p->angle); p->hop = p->uq_b - mid * cos(p->angle) - feet; return 1; }
 static int roll_step(Pet *p, int t)
 {
     int sec = TPS, kind = p->uq, ph = p->uq_ph & 15; double s = p->s, h = stand_height(p), r = roll_r(p) * 0.92, dt = 1.0 / TPS, g = grav_px();
@@ -27,7 +29,7 @@ static int roll_step(Pet *p, int t)
     if (ph == 0) {                                      /* winds up on the spot */
         double u = t / (0.8 * sec); p->uq_len += (kind == UQ_ROLL ? 0.1 + 0.9 * u * u : 0) * p->facing;
         p->uq_b = feet + mid - (kind == UQ_BOUNCE ? fabs(sin(u * M_PI * 2)) * 14 * s : 0);
-        p->angle = -p->uq_len; if (u < 1) goto place;
+        p->angle = -p->uq_len; if (u < 1) return roll_place(p, mid, feet);
         p->uq_ph = 1; p->uq_t = 0; p->uq_b = feet + mid;
         double L = p->work_r - p->work_l, H = p->work_b - p->work_t;
         if (kind == UQ_ROLL) { p->uq_a = p->facing * 1900 * s; p->uq_v = 0; }
@@ -48,20 +50,64 @@ static int roll_step(Pet *p, int t)
         p->facing = p->uq_a < 0 ? -1 : 1; roll_hits(p, r);
         p->angle = -p->uq_len;
         if (over && fabs(p->uq_a) < 330 * s && p->uq_v == 0) { p->uq_ph = 2 | (p->uq_ph & 16); p->uq_t = 0; p->uq_v = p->uq_len; }
-        goto place;
+        return roll_place(p, mid, feet);
     }
     if (ph == 2) {                                      /* round to his feet, and he stands */
         double to = floor(p->uq_v / (2 * M_PI) + (p->uq_a < 0 ? 0 : 1)) * 2 * M_PI, u = fmin(1, t / (0.45 * sec)); p->uq_len = p->uq_v + (to - p->uq_v) * (1 - (1 - u) * (1 - u));
         double fl = feet + mid + h * 0.5 - r; p->uq_x = clampd(p->uq_x + p->uq_a * (1 - u) * dt, p->work_l + r, p->work_r - r); p->uq_b = fl + (feet + mid - fl) * u; p->angle = -p->uq_len;
-        if (u < 1) goto place;
+        if (u < 1) return roll_place(p, mid, feet);
         static const wchar_t *const HIT[] = { L"STRIKE!", L"was that somebody", L"10 points" }, *const NO[] = { L"the room is still spinning", L"again again", L"ok now i feel sick" };
         p->angle = 0; p->hop = 0; p->px = p->uq_x; say(p, p->uq_ph & 16 ? HIT[rnd(0, 2)] : NO[rnd(0, 2)], 55); p->uq_ph = 3; p->uq_t = 0; return 1;
     }
     p->frame = t < sec ? (t % 10 < 5 ? F_SURPRISED : F_STAND) : F_STAND; return t < sec * 3 / 2;
-place:
-    /* the picture turns round his anchor (the feet), but he turns round his middle */
-    p->px = p->uq_x - mid * sin(p->angle); p->hop = p->uq_b - mid * cos(p->angle) - feet;
-    return 1;
+}
+/* ---- Clockwise means it: he takes one of his hands, the long one. Whoever is hit is dead until somebody revives them */
+static int zap_ok(Pet *p, Pet *o);
+static int kill_begin(Pet *p, int who)                  /* who: -1: whoever is nearest */
+{
+    if (!g_kill || p->who != WHO_CLOCKWISE || !uq_free(p)) return 0;
+    if (who < 0) { double best = 900 * p->s; for (int i = 0; i < WHO_COUNT; i++) if (zap_ok(p, &g_pets[i]) && fabs(g_pets[i].px - p->px) < best) { best = fabs(g_pets[i].px - p->px); who = i; } }
+    if (who < 0) return 0;
+    static const wchar_t *const W[] = { L"y,our t,ime is up", L"t,ick t,ock", L"i,t is l,ater than y,ou think", L"h,old still for a s,econd", L"n,o hard f,eelings" };
+    uq_begin(p, UQ_KILL); p->uq_with = who; say(p, W[rnd(0, 4)], 50); return 1;
+}
+static int kill_step(Pet *p, int t, double l, double r)
+{
+    int sec = TPS; double s = p->s; Pet *o = p->uq_with >= 0 && p->uq_with < WHO_COUNT ? &g_pets[p->uq_with] : NULL;
+    if (p->uq_ph < 2 && (!o || !o->alive || o->dead)) return 0;
+    if (p->uq_ph == 0) {                                /* over to them, quickly */
+        double d = o->px - p->px, near_ = 62 * s; if (t > 9 * sec) return 0; p->frame = F_STAND; if (d) p->facing = d < 0 ? -1 : 1;
+        if (!zap_ok(p, o)) return 1;
+        if (o->st == ST_STAND && !o->uq && o->st_dur - o->st_t < 20) o->st_dur = o->st_t + 30;
+        if (fabs(d) > near_ + 8 * s) { double to = clampd(p->px + p->facing * fmin(11 * s * 30 / TPS, fabs(d) - near_), l, r); if (fabs(to - p->px) > 0.01) { p->px = to; p->frame = XF_SPRINT0 + (t / 2) % 8; return 1; } }
+        end_inter(o); if (o->uq) uq_end(o); set_state(o, ST_SURPRISE, 60); o->facing = -p->facing;
+        static const wchar_t *const NO_[] = { L"wait", L"clockwise?", L"what are you holding", L"we can talk about this", L"is that a clock hand" }; say(o, NO_[rnd(0, 4)], 40);
+        p->uq_ph = 1; p->uq_t = 0; return 1;
+    }
+    if (p->uq_ph == 1) {                                /* up, and down */
+        p->frame = t < 0.7 * sec ? XF_ANIM(AN_CHEER, 0) : XF_ANIM(AN_POINT, 0); if (t < 0.86 * sec) return 1;
+        if (zap_ok(p, o) || (o->alive && !o->dead && fabs(o->px - p->px) < 130 * s && !o->dragging && !o->pressed)) {
+            int w = g_weapon; g_weapon = GUN_KNIFE; o->hp = 1; o->stag_t = 0; double x = o->px - p->facing * 5 * o->s, y = o->py - stand_height(o) * 0.52;
+            if (g_gun_sound) plat_shot_sound(GUN_KNIFE);
+            shoot_pet(o, x, y); if (!o->dead && o->alive && o->rb_on) go_down(o); o->flash_t = 0; g_weapon = w; p->uq_ph = 2;
+        } else p->uq_ph = 3;
+        p->uq_t = 0; return 1;
+    }
+    p->frame = t < sec / 2 ? XF_ANIM(AN_POINT, 0) : F_STAND; static const wchar_t *const AFTER[] = { L"t,ime of d,eath: n,ow", L"y,our clock s,topped", L"...t,ick.", L"i s,aid i was s,erious", L"r,est in p,ieces" }, *const MISS[] = { L"h,ey c,ome back", L"m,issed by a s,econd" };
+    if (t == sec * 2 / 3) say(p, p->uq_ph == 2 ? AFTER[rnd(0, 4)] : MISS[rnd(0, 1)], 60); return t < 2 * sec;
+}
+static void kill_draw(Pet *p, Pic *c, int fr)           /* a clock hand: a long blade with the ring at the end he holds */
+{
+    int t = p->uq_t; if (p->uq_ph >= 2 && t > 1.5 * TPS) return;
+    double hx = uq_hx(p, fr), hy = uq_hy(p, fr), a = 1.15; if (p->uq_ph == 1) { double u = t / (double)TPS; a = u < 0.3 ? 1.15 + 1.1 * u / 0.3 : u < 0.7 ? 2.25 + 0.05 * sin(t * 2.0) : 2.3 - 2.75 * fmin(1, (u - 0.7) / 0.12); } else if (p->uq_ph >= 2) a = -0.45;
+    double ca = cos(a), sa = sin(a);
+    for (int o = 1; o >= 0; o--) {
+        double e = o ? 1.5 : 0; uint32_t k = o ? INK : 0xff3a3f4cu;
+        for (int i = 0; i <= 10; i++) { double u = i / 10.0, w = (u < 0.7 ? 1.6 + 2.6 * u / 0.7 : 4.2 * (1 - (u - 0.7) / 0.3) + 0.3) + e, d = 4 + 52 * u; pic_disc(c, hx + ca * d, hy + sa * d, w, k); if (i < 10) pic_blob(c, hx + ca * d, hy + sa * d, hx + ca * (d + 5.2), hy + sa * (d + 5.2), w * 0.9, k); }
+        pic_disc(c, hx - ca * 3, hy - sa * 3, 5 + e, k);
+    }
+    pic_disc(c, hx - ca * 3, hy - sa * 3, 2.2, 0xffc8ccd8u); pic_blob(c, hx + ca * 12 - sa, hy + sa * 12 + ca, hx + ca * 46 - sa, hy + sa * 46 + ca, 0.7, 0xff9aa2b4u);
+    if (p->uq_ph == 1 && t > 0.7 * TPS) for (int i = 0; i < 9; i++) { double w = a + 0.1 + i * 0.2; if (w > 2.3) break; pic_blob(c, hx + cos(w) * 50, hy + sin(w) * 50, hx + cos(w + 0.16) * 50, hy + sin(w + 0.16) * 50, 1.6, 0xb0ffffffu); }
 }
 /* ---- Bread's toaster: everybody knows what happens when you put a friend into the circuit */
 enum { ZAP_REACH = 330 };

@@ -14,12 +14,15 @@ else
     for a in $ARCHS; do ARCHFLAGS="$ARCHFLAGS -arch $a"; done
 fi
 
+# what the oldest Mac has to run (Big Sur; the same as in res/Info-macos.plist). Without it the program would want the version it is built on
+export MACOSX_DEPLOYMENT_TARGET=11.0
+
 APP="Clockwise.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 # shellcheck disable=SC2086
-clang $ARCHFLAGS -O2 -std=gnu11 -fobjc-arc -Isrc ${VERSION:+-DCW_VERSION="\"$VERSION\""} \
+clang $ARCHFLAGS -mmacosx-version-min=11.0 -Werror=unguarded-availability -Werror=unguarded-availability-new -O2 -std=gnu11 -fobjc-arc -Isrc ${VERSION:+-DCW_VERSION="\"$VERSION\""} \
     src/main_macos.m src/frames_data.c src/art_blobs.c src/puff.c src/lua_all.c \
     -framework Cocoa -framework QuartzCore -framework WebKit -framework UserNotifications -framework Carbon \
     -o "$APP/Contents/MacOS/Clockwise"

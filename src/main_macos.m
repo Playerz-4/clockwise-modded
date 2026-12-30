@@ -544,6 +544,12 @@ static void screen_rects(NSScreen *s, int out_work[4], int out_full[4])
         o[i][3] = (int)lround(primary_height() - r[i].origin.y);
     }
 }
+static int plat_mon_at(double x, double y, int work[4], int mon[4])
+{
+    NSPoint c = NSMakePoint(x, primary_height() - y);
+    for (NSScreen *s in NSScreen.screens) if (NSPointInRect(c, s.frame)) { screen_rects(s, work, mon); return 1; }
+    return 0;
+}
 static void plat_pet_monitor(Pet *p)
 {
     NSPoint c = NSMakePoint(p->px, primary_height() - (p->py - 60 * p->s));
@@ -790,7 +796,7 @@ static NSData *make_bang(int kind)
 }
 static void plat_evil_sound(int which)
 {
-    static NSSound *s[4];
+    static NSSound *s[EVIL_SOUNDS];
     if (!s[which]) s[which] = [[NSSound alloc] initWithData:[NSData dataWithBytes:EVIL_WAV(which) length:EVIL_LEN(which)]];
     [s[which] stop]; [s[which] play];
 }
@@ -950,6 +956,8 @@ static NSMenu *accessories_menu(Pet *p)
     }
     add_sub(am, @"Custom image", cm);
     add_item(am, @"Evil Gotham", IDM_EVIL, p->evil);
+    add_item(am, @"Basic Bee (pet)", IDM_BEE, p->bee);
+    add_item(am, @"Basic Cat (pet)", IDM_CAT, p->cat);
     add_item(am, @"Take everything off", IDM_ACC_CLEAR, 0);
     return am;
 }
@@ -968,9 +976,11 @@ static NSMenu *build_menu(Pet *p)
         if (p->nwounds) add_item(m, [@"Patch up " stringByAppendingString:name], IDM_PATCH, 0);
         add_item(m, [NSString stringWithFormat:@"Talk to %@...", name], IDM_TALKTO, 0); add_item(m, @"Talk to everyone...", IDM_TALKALL, 0);
         if (can_rampage(p)) add_item(m, @"Go on a rampage (cheese pull)", IDM_RAMPAGE, 0);
+        if (p->who == WHO_CIRCUIT) add_item(m, zd_on(p) ? @"Turn back into Circuit" : @"Turn into the Zandronum Demon", IDM_ZANDRO, 0);
         if (round_one(p)) add_item(m, @"Roll super fast", IDM_ROLL, 0);
         if (round_one(p)) add_item(m, @"Bounce all over the screen", IDM_BOUNCE, 0);
         if (g_zap && p->who == WHO_BREAD) add_item(m, @"Zap somebody (toaster)", IDM_ZAPNOW, 0);
+        if (g_kill && p->who == WHO_CLOCKWISE) add_item(m, @"Kill somebody (for real)", IDM_KILLNOW, 0);
         if (ai_busy()) add_item(m, @"Stop what you're doing", IDM_AISTOP, 0);
         for (int i = 0, n = mod_menus(); i < n; i++) { int c, on; const wchar_t *t = mod_menu_line(i, &c, &on); add_item(m, wstr(t), c, on); }
         add_item(m, @"Say something", IDM_SAY, 0);

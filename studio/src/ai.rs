@@ -438,7 +438,9 @@ pub fn credits(app: &mut App, ui: &mut Ui) {
     heading(ui, "Credits", |_| {});
     let friends = app.friends();
     for (who, line, small) in [("Cici", "Clockwise is by Cici", "The original desktop friends"), ("Trey", "This is a mod by Trey6383", "github.com/gigachadtrey/clockwise-modded"),
-        ("Singus", "More by PrinceSingus", "Haiku version, Discord status, Windows installer, Singus and Burrito\ngithub.com/PrinceSingus/clockwise-modded")] {
+        ("Singus", "More by PrinceSingus", "Haiku version, Windows Phone version, Discord status, Windows installer, Singus and Burrito\ngithub.com/PrinceSingus/clockwise-modded"),
+        ("Emoticon", "Emoticon is from LapFox Trax", "A character by Em Essex (Halley Labs), drawn here as a fan version"),
+        ("", "Basic Cat and Basic Bee", "The cat is from The Battle Cats by PONOS, the bee is drawn after Bee Swarm Simulator by Onett")] {
         card().inner_margin(egui::Margin::symmetric(20, 16)).show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {

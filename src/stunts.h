@@ -217,7 +217,12 @@ static void bounce_tick(Pet *p)
 static int start_warp(Pet *p)
 {
     if (!sc_free(p) || p->plat || p->st == ST_SIT) return 0;
-    int dir = p->px - p->work_l < p->work_r - p->px ? -1 : 1;
+    int dir = p->px - p->work_l < p->work_r - p->px ? -1 : 1; double up;
+    for (int k = 0; k < 2; k++) if (mon_find(p, (dir > 0) ^ k, &up)) {        /* another monitor there: over to it, not round to the other side of this one */
+        if (k) dir = -dir; p->walk_to = -1; p->walk_follow = 0; p->pending = 0; p->facing = dir; set_state(p, ST_WALK, 2000); if (p->work_r - p->work_l > 1500 * p->s) p->run_t = 400;
+        if (p->b_life <= 0) say(p, rnd(0, 1) ? L"brb" : L"other screen!", 40);
+        return 1;
+    }
     if (fabs((dir < 0 ? p->work_l : p->work_r) - p->px) > 800 * p->s) return 0;
     pup_begin(p, PUP_WARP);
     p->facing = dir;

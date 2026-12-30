@@ -1259,7 +1259,7 @@ static const wchar_t *SG_PATCH[] = { L"thanks", L"ok better", L"patched", L"good
 
 /* ============================================================ conversations
  * a starts, b answers; `who` says who speaks each line ('a' or 'b'). Any pair can also be started by b (roles swap). */
-enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_JASON, WHO_SETH, WHO_MACE, WHO_AFFECTION, WHO_ELENA, WHO_PINK, WHO_PLUM, WHO_SEBITA, WHO_BAD, WHO_COCO, WHO_AIDEN, WHO_CRYOGEN, WHO_OCTAGON, WHO_NORMAL, WHO_GURT, WHO_SKULL, WHO_BREAD, WHO_SBUTTON, WHO_WEBSIM, WHO_SARAH, WHO_VERITY, WHO_AKA, WHO_JUMPLINE, WHO_RFM, WHO_TAPHINE, WHO_EMOTICON, WHO_JANIX, WHO_RUDOLPH, WHO_CUSTOM0,
+enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_JASON, WHO_SETH, WHO_MACE, WHO_AFFECTION, WHO_ELENA, WHO_PINK, WHO_PLUM, WHO_SEBITA, WHO_BAD, WHO_COCO, WHO_AIDEN, WHO_CRYOGEN, WHO_OCTAGON, WHO_NORMAL, WHO_GURT, WHO_SKULL, WHO_BREAD, WHO_SBUTTON, WHO_WEBSIM, WHO_SARAH, WHO_VERITY, WHO_AKA, WHO_JUMPLINE, WHO_RFM, WHO_TAPHINE, WHO_EMOTICON, WHO_JANIX, WHO_RUDOLPH, WHO_SUNDS, WHO_CUSTOM0,
        WHO_COUNT = WHO_CUSTOM0 + CW_CUSTOM };      /* the last ones are the user's own characters (custom.h) */
 typedef struct { int a, b; const char *who; const wchar_t *l[6]; } Convo;
 
@@ -1658,6 +1658,16 @@ static const Convo CONVOS[] = {
     { WHO_RUDOLPH, WHO_AADEN, "aba", { L"umm sorry what is ur game about", L"jumplines!!!", L"oh ok supr cute" } },
     { WHO_VERITY, WHO_RUDOLPH, "abab", { L"Hello! You haven't slept!", L"how do u know that", L"I know everything!", L"heh,,, im scared" } },
     { WHO_RUDOLPH, WHO_CLOCKWISE, "abab", { L"r u tired 2", L"al,ways", L"same,,, wanna nap", L"y,es" } },
+    { WHO_SUNDS, WHO_TREY, "abab", { L"Hey its me sunds, Are we feeling sundacious?", L"bro what does that even mean", L"exactly", L"ok yeah im sundacious" } },
+    { WHO_SUNDS, WHO_SKULL, "abab", { L"hey, nice skull", L"thanks. yours is square", L"its pixel perfect", L"ill eat your souls" } },
+    { WHO_SUNDS, WHO_CLOCKWISE, "abab", { L"what day is it, clock face", L"m,onday", L"no its not. its always sunday", L"i ne,ed a n,ap" } },
+    { WHO_SUNDS, WHO_CICI, "aba", { L"want a sundae? it has a bone in it", L"YES!! :3", L"sundacious" } },
+    { WHO_SUNDS, WHO_CIRCUIT, "abab", { L"are we feeling sundacious?", L"lowkey yeah", L"heh. loco", L"bro" } },
+    { WHO_SUNDS, WHO_VERITY, "abab", { L"what is sundacious", L"I know everything! Except that!", L"heh. got you", L"You are a skeleton!" } },
+    { WHO_BRANDON, WHO_SUNDS, "aba", { L"...you look tired", L"bone tired", L"...respect." } },
+    { WHO_SUNDS, WHO_BURRITO, "aba", { L"you look like lunch", L"!!", L"kidding. i dont have a stomach" } },
+    { WHO_SUNDS, WHO_RUDOLPH, "abab", { L"are we feeling sundacious?", L"umm maybe,,, im sleepy", L"sleepy is very sundacious", L"oh ok yay ^_^" } },
+    { WHO_SUNDS, WHO_WEBSIM, "aba", { L"make me a website about sundaes", L"ok done. it only works on sundays", L"perfect" } },
     { WHO_JUMPLINE, WHO_AADEN, "abab", { L"aaden did you wishlist me", L"i MADE you", L"so is that a yes", L"...yes" } },
     { WHO_JUMPLINE, WHO_AADEN, "aba", { L"make my next level", L"after this miku song", L"ok but its a short song right" } },
     { WHO_AADEN, WHO_JUMPLINE, "abab", { L"jumpline!", L"thats me", L"JUMPLINE!", L"jumping on my line" } },
@@ -2665,6 +2675,38 @@ static const wchar_t *RU_MOURN[] = { L"no no no", L"pls wake up ;_;", L"umm this
 static const wchar_t *RU_REVIVE[] = { L"im back ^_^", L"wha,,, did i sleep", L"umm ty 4 waiting", L"hihihi hi again", L"what happened" };
 static const wchar_t *RU_PATCH[] = { L"ty ty ty", L"ur so nice", L"its a cute bandage", L"all better ^w^", L"ouchie but ok" };
 
+/* ============================================================ Loco Sunds: a relaxed skeleton. Everything good is "sundacious" */
+static const wchar_t *LS_IDLE[] = { L"Hey its me sunds, Are we feeling sundacious?", L"heh", L"today feels like a sunday", L"im loco. ask anybody", L"i got a bone to pick with this desktop", L"sundacious weather in here", L"who wants a sundae", L"im working myself to the bone. not really", L"every day is sunday if you try", L"this taskbar is pretty sundacious", L"loco? me? heh. yeah", L"i put a cherry on it" };
+static const wchar_t *LS_CLICK[] = { L"hey its me sunds", L"heh. that rattles", L"feeling sundacious?", L"you clicked a bone", L"yo", L"careful, im pixels", L"what's up" };
+static const wchar_t *LS_DRAG[] = { L"heh. going up", L"my slippers", L"i weigh nothing. im bones", L"this is loco", L"where to, sunday?", L"dont lose my jacket" };
+static const wchar_t *LS_THROWN[] = { L"LOCOOOO", L"SUNDACIOUSSSS", L"NOT THE BONES", L"WHEEE. heh", L"MY SLIPPERS", L"this is not sunday behavior" };
+static const wchar_t *LS_LAND[] = { L"*rattle*", L"heh. nothing broken. i checked", L"ow. my everything bone", L"still sundacious", L"that one hit my funny bone" };
+static const wchar_t *LS_GETUP[] = { L"put myself back together", L"206 bones. all here", L"heh. again?", L"dusting off the jacket" };
+static const wchar_t *LS_WAKE[] = { L"is it sunday", L"huh. five more sundays", L"i was dreaming of sundaes", L"heh. morning" };
+static const wchar_t *LS_PET[] = { L"heh. thats nice", L"sundacious", L"you're petting a skull. bold", L"keep going", L"aw. my jaw bone" };
+static const wchar_t *LS_WAVE[] = { L"Hey its me sunds", L"hey hey", L"yo. feeling sundacious?" };
+static const wchar_t *LS_HI[] = { L"Hey its me sunds, Are we feeling sundacious?", L"heh. im here", L"loco sunds in the house" };
+static const wchar_t *LS_BYE[] = { L"see you sunday", L"stay sundacious", L"gotta split. like a banana" };
+static const wchar_t *LS_ZZZ[] = { L"zzz.. sundae..", L"zzz.. sunday..", L"zzz.. heh", L"zzz.. rattle.." };
+static const wchar_t *LS_WINDOW[] = { L"sundacious view", L"windows. heh. i got no curtains", L"im on top of things for once" };
+static const wchar_t *LS_RIDE[] = { L"LOCO", L"my bones are shaking", L"heh. free ride", L"slow down, its sunday" };
+static const wchar_t *LS_STARE[] = { L"heh. what", L"do i have ice cream on my skull", L"staring contest? i got no eyelids", L"yeah its me sunds" };
+static const wchar_t *LS_HOP[] = { L"hup", L"heh", L"bone hop", L"loco jump" };
+static const wchar_t *LS_MORNING[] = { L"morning. sundacious one", L"sunday morning. probably", L"sundae for breakfast" };
+static const wchar_t *LS_NIGHT[] = { L"bone tired", L"its late. go be sundacious in bed", L"spooky hours. heh" };
+static const wchar_t *LS_COMFORT[] = { L"hey. chin bone up", L"here. have a sundae", L"you'll be sundacious again soon", L"its ok. i fall apart too" };
+static const wchar_t *LS_TAG[] = { L"tag. heh", L"you're it", L"loco chase" };
+static const wchar_t *LS_CATCH[] = { L"got you. to the bone", L"heh. caught", L"sundacious catch" };
+static const wchar_t *LS_TAGEND[] = { L"im done. no lungs", L"good game. sundae?", L"my legs are just bones, man" };
+static const wchar_t *LS_KNOCK[] = { L"oops. clack", L"heh. sorry", L"bone collision" };
+static const wchar_t *LS_HUG[] = { L"bony hug", L"come here", L"sundacious hug" };
+static const wchar_t *LS_HUGBACK[] = { L"heh. warm", L"careful with the ribs", L"sundacious" };
+static const wchar_t *LS_SHOT[] = { L"hey. thats my rib", L"OW. how do i even feel that", L"not sundacious", L"you shot my jacket" };
+static const wchar_t *LS_SCARED[] = { L"nope", L"thats a bit too loco", L"heh.. put it down?", L"im shaking to the bone" };
+static const wchar_t *LS_MOURN[] = { L"hey. wake up", L"this isnt sundacious", L"come on. ill make you a sundae", L"..heh?" };
+static const wchar_t *LS_REVIVE[] = { L"Hey its me sunds. again", L"skeletons come back. heh", L"did i miss sunday", L"back and sundacious" };
+static const wchar_t *LS_PATCH[] = { L"heh. bandage on a bone", L"thanks", L"good as sunday", L"sundacious work" };
+
 /* ============================================================ S Button: a button with an S on it, an inventor, and no idea what it does */
 static const wchar_t *SQ_IDLE[] = { L"Yes, i am a button. But I don't know what i do.", L"Is that the last cheese?", L"Well i do say, i am an inventor.", L"He did what now?", L"somebody pressed me once. nothing happened. i think", L"i invented a thing. it is behind the other thing", L"the S is for something. i will get back to you", L"do not press me. or do. for science", L"the pink was my idea", L"my next invention needs cheese", L"what if i am the off button", L"i am in a box. or i am the box", L"i do say, this is a fine desk" };
 static const wchar_t *SQ_CLICK[] = { L"you pressed me. what happened", L"click", L"anything? no?", L"i felt that do something" };
@@ -2791,5 +2833,6 @@ static const wchar_t *const LONELY[WHO_COUNT][24] = {
     /* taphine */ { L"nobody here. sucks", L"homer simpson. ...nobody laughed", L"fine ill eat my snack alone", L"who am i calling bozo now", L"sergeant mexico? is that you?", L"IT ALL SUCKS. ...it echoes", L"talking to my zipper", L"i do care a little" },
     /* emoticon */ { L"helo?", L"helo guys where r yall", L"party of 1 is still a party", L"ok ill b the crowd too WOOO ty", L"more dance floor 4 me", L"i shud call Rotteen he says im loud", L"who wants a bracelet ...me. ty me", L"nobody can say its 2 fast now" },
     /* janix */ { L"bro where did everyone go", L"ok solo queue then", L"nobody wants to play my game", L"at least the yams are safe", L"guess ill write a sad song", L"this silence is not tuff", L"hello?? anyone?? ok", L"first place in being alone. ez" },
-    /* rudolph */ { L"umm where is every1", L"its so quiet,,,", L"its ok i have my bunny", L"singus? hello?", L"im gunna draw every1 so its less lonely", L"did i scare them away ;_;", L"ok nap time then", L"hihihi im talking 2 myself" }
+    /* rudolph */ { L"umm where is every1", L"its so quiet,,,", L"its ok i have my bunny", L"singus? hello?", L"im gunna draw every1 so its less lonely", L"did i scare them away ;_;", L"ok nap time then", L"hihihi im talking 2 myself" },
+    /* sunds */ { L"are we feeling sundacious? ..just me? ok", L"heh. talking to myself. loco", L"a sundae for one", L"its so quiet i can hear my bones", L"hey its me sunds. hey me", L"knock knock. nobody. heh" }
 };

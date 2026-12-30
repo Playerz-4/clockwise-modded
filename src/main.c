@@ -192,6 +192,13 @@ static UINT monitor_dpi(HMONITOR m)
     HDC dc = GetDC(NULL); x = (UINT)GetDeviceCaps(dc, LOGPIXELSX); ReleaseDC(NULL, dc);
     return x ? x : 96;
 }
+static int plat_mon_at(double x, double y, int work[4], int mon[4])
+{
+    POINT c = { (LONG)floor(x), (LONG)floor(y) }; HMONITOR m = MonitorFromPoint(c, MONITOR_DEFAULTTONULL); MONITORINFO i; i.cbSize = sizeof i;
+    if (!m || !GetMonitorInfoW(m, &i)) return 0;
+    work[0] = i.rcWork.left; work[1] = i.rcWork.top; work[2] = i.rcWork.right; work[3] = i.rcWork.bottom;
+    mon[0] = i.rcMonitor.left; mon[1] = i.rcMonitor.top; mon[2] = i.rcMonitor.right; mon[3] = i.rcMonitor.bottom; return 1;
+}
 /* his screen: work area (without the taskbar), its whole rectangle and its scale */
 static void plat_pet_monitor(Pet *p)
 {
@@ -946,6 +953,8 @@ static HMENU accessories_menu(Pet *p)
     }
     AppendMenuW(am, MF_POPUP, (UINT_PTR)cm, L"Custom image");
     AppendMenuW(am, MF_STRING | (p->evil ? MF_CHECKED : 0), IDM_EVIL, L"Evil Gotham");
+    AppendMenuW(am, MF_STRING | (p->bee ? MF_CHECKED : 0), IDM_BEE, L"Basic Bee (pet)");
+    AppendMenuW(am, MF_STRING | (p->cat ? MF_CHECKED : 0), IDM_CAT, L"Basic Cat (pet)");
     AppendMenuW(am, MF_STRING, IDM_ACC_CLEAR, L"Take everything off");
     return am;
 }
@@ -968,9 +977,11 @@ static void show_menu(Pet *p)
         if (p->nwounds) { swprintf(buf, 128, L"Patch up %ls", CHARS[p->who].name); AppendMenuW(m, MF_STRING, IDM_PATCH, buf); }
         { wchar_t t[96]; swprintf(t, 96, L"Talk to %ls...", CHARS[p->who].name); AppendMenuW(m, MF_STRING, IDM_TALKTO, t); AppendMenuW(m, MF_STRING, IDM_TALKALL, L"Talk to everyone..."); }
         if (can_rampage(p)) AppendMenuW(m, MF_STRING, IDM_RAMPAGE, L"Go on a rampage (cheese pull)");
+        if (p->who == WHO_CIRCUIT) AppendMenuW(m, MF_STRING, IDM_ZANDRO, zd_on(p) ? L"Turn back into Circuit" : L"Turn into the Zandronum Demon");
         if (round_one(p)) AppendMenuW(m, MF_STRING, IDM_ROLL, L"Roll super fast");
         if (round_one(p)) AppendMenuW(m, MF_STRING, IDM_BOUNCE, L"Bounce all over the screen");
         if (g_zap && p->who == WHO_BREAD) AppendMenuW(m, MF_STRING, IDM_ZAPNOW, L"Zap somebody (toaster)");
+        if (g_kill && p->who == WHO_CLOCKWISE) AppendMenuW(m, MF_STRING, IDM_KILLNOW, L"Kill somebody (for real)");
         if (ai_busy()) AppendMenuW(m, MF_STRING, IDM_AISTOP, L"Stop what you're doing");
         for (int i = 0, n = mod_menus(); i < n; i++) { int c, on; const wchar_t *t = mod_menu_line(i, &c, &on); AppendMenuW(m, MF_STRING | (on ? MF_CHECKED : 0), c, t); }
         AppendMenuW(m, MF_STRING, IDM_SAY, L"Say something");
