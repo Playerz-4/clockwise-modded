@@ -16,6 +16,6 @@ emcc -O2 -Isrc web/main_web.c src/frames_data.c src/art_blobs.c src/puff.c -lm -
   -sEXPORTED_RUNTIME_METHODS=UTF8ToString,stringToUTF8,lengthBytesUTF8,HEAPU8,HEAP32 \
   --post-js web/cw_host.js --extern-pre-js web/cw_pre.js --extern-post-js web/cw_auto.js
 # Emscripten 3.1 writes optional chaining and nullish coalescing, which EdgeHTML 15 cannot parse.
-npx --yes esbuild "$raw" --target=es2017 --outfile=windowsphone/www/engine/clockwise.asm.js
+npx --yes esbuild "$raw" --target=es2017 --minify --outfile=windowsphone/www/engine/clockwise.asm.js
 rm -f "$raw"
 ls -la windowsphone/www/engine/clockwise.asm.js

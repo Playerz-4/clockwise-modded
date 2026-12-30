@@ -111,7 +111,7 @@ button:disabled{opacity:.45;cursor:default}
 .credit .face{width:77px;height:96px}
 .credit b{font-size:19px}
 .warn{background:#3a1c1c;border:1px solid #7d3030}
-#tut{position:fixed;inset:0;z-index:5;background:#101312;display:flex;flex-direction:column;padding:22px 28px 20px;gap:14px}
+#tut{position:fixed;left:0;right:0;top:0;bottom:0;z-index:5;background:#101312;display:flex;flex-direction:column;padding:22px 28px 20px;gap:14px}
 #tut h2{font-size:25px;margin:0}
 #tut p{margin:4px 0 0;font-size:15px;line-height:1.5;color:#c9cfcc;max-width:760px}
 #tut .top{display:flex;gap:14px;align-items:flex-start}
@@ -175,6 +175,27 @@ nav h1,nav button svg{display:none}nav button{white-space:nowrap}main{padding:14
 @media (max-width:640px),(max-height:560px){.fit{height:auto}.stage{flex:none;flex-direction:column}.side{width:auto;overflow:visible}
 .board{flex:none;min-height:160px}.editor{flex:none}.fit .editor textarea{flex:none;height:104px}.parts{grid-template-columns:1fr 1fr}
 .cats{grid-template-columns:52px 1fr}.foot{flex-wrap:wrap}}
+/* EdgeHTML 15 (Windows 10 Mobile 1709) has no CSS grid and no flex gap: keep the layout usable with margins. */
+@supports not (display:grid){
+  .grid,.gallery,.chips,.parts{display:flex;flex-wrap:wrap;align-items:stretch}
+  .grid>*,.gallery>*,.chips>*,.parts>*{flex:1 1 100px;min-width:100px;margin:3px}
+  .gallery>*{flex-basis:150px;min-width:150px}
+  .chips>*{flex-basis:120px;min-width:120px}
+  .parts>*{flex-basis:140px;min-width:140px}
+  .cats,.field{display:flex;flex-wrap:wrap;align-items:center}
+  .cats>*:first-child{flex:0 0 62px}
+  .cats>*{margin:2px 4px}
+  .cats>div>*{margin:2px}
+  .field label{flex:0 0 92px}
+  .field>*{margin-right:8px}
+  nav button>*+*{margin-left:10px}
+  header>*+*,.row>*+*,.foot>*+*,.aihead>*+*,.credit>*+*,.cols>*+*{margin-left:8px}
+  .row>*,.foot>*,.aiall>*{margin-bottom:4px}
+  .seg button+button{margin-left:2px}
+  .setting>*+*{margin-left:14px}
+  .out>*+*{margin-left:12px}
+  .tile{min-width:92px}
+}
 </style>
 </head>
 <body>
@@ -197,6 +218,115 @@ nav h1,nav button svg{display:none}nav button{white-space:nowrap}main{padding:14
 <div id="toast"></div>
 <script>
 "use strict";
+/* EdgeHTML 15 (Windows 10 Mobile 1709) has no Array.flat/flatMap, NodeList.forEach,
+   Element.append/replaceChildren or the ImageData(data,w,h) constructor. */
+(function () {
+  function flatten(input, depth, out) {
+    for (var i = 0; i < input.length; i++) {
+      if (!(i in input)) continue;
+      var v = input[i];
+      if (depth > 0 && Array.isArray(v)) flatten(v, depth - 1, out);
+      else out.push(v);
+    }
+    return out;
+  }
+  if (!Array.prototype.flat) Array.prototype.flat = function (depth) {
+    var d = depth === undefined ? 1 : Number(depth);
+    if (!(d > 0)) d = 0;
+    if (d === Infinity) d = 1e9;
+    return flatten(this, d, []);
+  };
+  if (!Array.prototype.flatMap) Array.prototype.flatMap = function (fn, thisArg) {
+    var out = [];
+    for (var i = 0; i < this.length; i++) if (i in this) out.push(fn.call(thisArg, this[i], i, this));
+    return flatten(out, 1, []);
+  };
+  if (window.NodeList && !NodeList.prototype.forEach) NodeList.prototype.forEach = Array.prototype.forEach;
+
+  if (window.Blob && !Blob.prototype.arrayBuffer) {
+    Blob.prototype.arrayBuffer = function () {
+      return new Promise(function (resolve, reject) {
+        var r = new FileReader();
+        r.onload = function () { resolve(r.result); };
+        r.onerror = function () { reject(r.error || new Error('read')); };
+        r.readAsArrayBuffer(this);
+      });
+    };
+  }
+  if (window.Response && !Response.prototype.arrayBuffer) {
+    Response.prototype.arrayBuffer = function () {
+      return this.blob().then(function (b) { return b.arrayBuffer(); });
+    };
+  }
+  if (!window.TextDecoder) {
+    window.TextDecoder = function () {};
+    window.TextDecoder.prototype.decode = function (input) {
+      var b = input instanceof Uint8Array ? input : new Uint8Array(input && input.buffer ? input.buffer : input), out = '', i = 0;
+      while (i < b.length) {
+        var c = b[i++];
+        if (c < 128) out += String.fromCharCode(c);
+        else if (c > 191 && c < 224) out += String.fromCharCode(((c & 31) << 6) | (b[i++] & 63));
+        else if (c > 223 && c < 240) out += String.fromCharCode(((c & 15) << 12) | ((b[i++] & 63) << 6) | (b[i++] & 63));
+        else { var cp = ((c & 7) << 18) | ((b[i++] & 63) << 12) | ((b[i++] & 63) << 6) | (b[i++] & 63); cp -= 0x10000; out += String.fromCharCode(0xD800 + (cp >> 10), 0xDC00 + (cp & 1023)); }
+      }
+      return out;
+    };
+  }
+  if (window.DOMTokenList) {
+    var tl = document.createElement('div');
+    tl.classList.add('x'); tl.classList.toggle('x', true);
+    if (!tl.classList.contains('x')) {
+      var origToggle = DOMTokenList.prototype.toggle;
+      DOMTokenList.prototype.toggle = function (name, force) {
+        if (force === undefined) return origToggle.call(this, name);
+        if (force) this.add(name); else this.remove(name);
+        return !!force;
+      };
+    }
+  }
+
+  function appendNodes(parent, args, before) {
+    var doc = parent.ownerDocument || document;
+    for (var i = 0; i < args.length; i++) {
+      var n = args[i];
+      if (!(n instanceof Node)) n = doc.createTextNode(String(n));
+      if (before && before.parentNode === parent) parent.insertBefore(n, before);
+      else parent.appendChild(n);
+    }
+  }
+  function addAppend(proto) {
+    if (!proto || proto.append) return;
+    proto.append = function () { appendNodes(this, arguments, null); };
+    proto.prepend = function () { appendNodes(this, arguments, this.firstChild); };
+  }
+  addAppend(window.Element && Element.prototype);
+  addAppend(window.Document && Document.prototype);
+  addAppend(window.DocumentFragment && DocumentFragment.prototype);
+  if (window.Element && !Element.prototype.replaceChildren) {
+    Element.prototype.replaceChildren = function () {
+      while (this.firstChild) this.removeChild(this.firstChild);
+      appendNodes(this, arguments, null);
+    };
+  }
+  if (window.Element && !Element.prototype.remove) {
+    Element.prototype.remove = function () { if (this.parentNode) this.parentNode.removeChild(this); };
+  }
+  try { new ImageData(new Uint8ClampedArray(4), 1, 1); }
+  catch (e) {
+    var gc = null, cache = {}, keys = [];
+    window.ImageData = function (data, w, h) {
+      var key = w + 'x' + h, img = cache[key];
+      if (!img) {
+        if (!gc) { var c = document.createElement('canvas'); c.width = 1; c.height = 1; gc = c.getContext('2d'); }
+        img = gc.createImageData(w, h);
+        cache[key] = img; keys.push(key);
+        if (keys.length > 8) delete cache[keys.shift()];
+      }
+      if (data) img.data.set(data);
+      return img;
+    };
+  }
+})();
 /* ---------- talking to the engine ---------- */
 const waiting = new Map(); let nextCall = 1;
 window.cwReply = (id, data) => { const f = waiting.get(id); if (f) { waiting.delete(id); f(data); } };
@@ -955,7 +1085,7 @@ async function pasteImage() {
 document.addEventListener('paste', e => {
   if (tab !== 'creator' || C.step !== 0 || /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'file') return;
   if (native()) { e.preventDefault(); return pasteImage(); }
-  const file = [...e.clipboardData.files].find(f => f.type.startsWith('image/'));
+  const file = Array.prototype.slice.call(e.clipboardData.files).find(f => f.type.startsWith('image/'));
   if (file) { e.preventDefault(); useImage(file); }
 });
 

@@ -4,7 +4,7 @@ Module.cw = (function () {
   var M = Module;
   var host, root, cv, cx, menuEl = null, running = false, raf = 0;
   var dpr = 1, vw = 0, vh = 0;
-  var pets = {}, bubs = {}, bloodCv = null, bloodCx = null, bloodOn = false;
+  var pets = {}, bubs = {}, bloodCv = null, bloodCx = null, bloodImg = null, bloodOn = false;
   var sndRaw = {}, sndBuf = {}, actx = null;
   var els = [], elIds = new WeakMap(), nextId = 1, lastList = 0;
   var listeners = [];
@@ -16,8 +16,9 @@ Module.cw = (function () {
   function present(id, ptr, W, H, x, y, alpha) {
     var pe = pets[id];
     if (!pe) pe = pets[id] = { c: document.createElement('canvas'), x: 0, y: 0, a: 255 };
-    if (pe.c.width !== W || pe.c.height !== H) { pe.c.width = W; pe.c.height = H; pe.g = pe.c.getContext('2d'); }
-    pe.g.putImageData(new ImageData(new Uint8ClampedArray(M.HEAPU8.buffer, ptr, W * H * 4), W, H), 0, 0);
+    if (pe.c.width !== W || pe.c.height !== H) { pe.c.width = W; pe.c.height = H; pe.g = pe.c.getContext('2d'); pe.img = pe.g.createImageData(W, H); }
+    pe.img.data.set(new Uint8ClampedArray(M.HEAPU8.buffer, ptr, W * H * 4));     /* reuse the picture buffer: no new canvas/ImageData every frame */
+    pe.g.putImageData(pe.img, 0, 0);
     pe.x = x; pe.y = y; pe.a = alpha;
   }
   function move(id, x, y, alpha) { var pe = pets[id]; if (pe) { pe.x = x; pe.y = y; pe.a = alpha; } }
@@ -69,7 +70,9 @@ Module.cw = (function () {
   function blood(ptr, W, H, x0, y0) {
     if (!bloodCv) { bloodCv = document.createElement('canvas'); bloodCx = bloodCv.getContext('2d'); }
     if (bloodCv.width !== vw || bloodCv.height !== vh) { bloodCv.width = vw; bloodCv.height = vh; }
-    bloodCx.putImageData(new ImageData(new Uint8ClampedArray(M.HEAPU8.buffer, ptr, W * H * 4), W, H), x0, y0);
+    if (!bloodImg || bloodImg.width !== W || bloodImg.height !== H) bloodImg = bloodCx.createImageData(W, H);
+    bloodImg.data.set(new Uint8ClampedArray(M.HEAPU8.buffer, ptr, W * H * 4));
+    bloodCx.putImageData(bloodImg, x0, y0);
     bloodOn = true;
   }
   function bloodClear() { if (bloodCx) bloodCx.clearRect(0, 0, bloodCv.width, bloodCv.height); bloodOn = false; }
@@ -382,10 +385,10 @@ Module.cw = (function () {
     '.m.sub{position:absolute}.it,.lbl{position:relative;display:flex;align-items:center;padding:5px 12px 5px 6px;white-space:nowrap}' +
     '.it{cursor:default}.it:hover{background:#6a30b8;color:#fff}.lbl{color:#7d7589;font-weight:600}' +
     '.ck{width:16px;text-align:center}.tx{flex:1}.ar{margin-left:18px;opacity:.7}.sep{height:1px;background:#d9d4de;margin:4px 8px}' +
-    '.talk{position:fixed;display:flex;gap:6px;width:min(290px,92vw);box-sizing:border-box;margin:0;padding:6px;background:#fff;border:2px solid #2a2230;border-radius:14px;box-shadow:0 6px 20px rgba(0,0,0,.25);pointer-events:auto;z-index:3}' +
+    '.talk{position:fixed;display:flex;width:290px;max-width:92vw;box-sizing:border-box;margin:0;padding:6px;background:#fff;border:2px solid #2a2230;border-radius:14px;box-shadow:0 6px 20px rgba(0,0,0,.25);pointer-events:auto;z-index:3}' +
     '.talk:after{content:"";position:absolute;left:50%;bottom:-8px;margin-left:-7px;width:12px;height:12px;background:#fff;border:solid #2a2230;border-width:0 2px 2px 0;transform:rotate(45deg)}' +
     '.talk input{flex:1;min-width:0;border:0;outline:0;background:none;color:#221e2a;padding:4px 6px;font:16px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}' +
-    '.talk button{position:relative;z-index:1;width:32px;height:32px;border:0;border-radius:10px;background:#6a30b8;color:#fff;font:700 17px system-ui,sans-serif;cursor:pointer}';
+    '.talk button{margin-left:6px;position:relative;z-index:1;width:32px;height:32px;border:0;border-radius:10px;background:#6a30b8;color:#fff;font:700 17px system-ui,sans-serif;cursor:pointer}';
   function start() {
     if (running) return;
     if (!document.body) { document.addEventListener('DOMContentLoaded', start, { once: true }); return; }
@@ -441,11 +444,11 @@ Module.cw = (function () {
     if (studio || !running) return;
     closeMenu();
     studio = document.createElement('div');
-    studio.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center';
+    studio.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;width:100%;height:100%;z-index:2147483000;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center';
     var frame = document.createElement('iframe');
     frame.title = 'Clockwise settings';
     frame.allow = 'clipboard-read';
-    frame.style.cssText = 'width:min(1180px,96vw);height:min(840px,92vh);border:0;border-radius:12px;background:#fff';
+    frame.style.cssText = 'width:96vw;height:92vh;max-width:1180px;max-height:840px;border:0;border-radius:12px;background:#fff';
     frame.srcdoc = studioCall('html');
     studio.appendChild(frame);
     studio.addEventListener('mousedown', function (e) { if (e.target === studio) closeStudio(); });
