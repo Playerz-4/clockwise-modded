@@ -23,7 +23,7 @@ class H(BaseHTTPRequestHandler):
             open(eyes, "wb").write(pic); print("PICTURE", len(pic), "bytes", flush=True)
         print(said, flush=True)
         here = {m[2].strip(): m for m in re.findall(r"^(\d+) ([a-z ]+): (.*?)(?: @(-?\d+),(-?\d+))?$", said, re.M)}
-        find = lambda want: next((m for n, m in here.items() if n.startswith(tuple(want.split("|")))), None)
+        find = lambda want: next((m for w in want.split("|") for n, m in here.items() if n.startswith(w)), None)      # the first name comes first
         a, b = find(press), find(box) if box else None
         if eyes and not os.path.exists(eyes):
             answer = {"say": "let me look", "actions": [{"do": "look"}], "done": False}
