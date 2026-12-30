@@ -368,15 +368,15 @@ static int typing_ok(void);
 static int plat_ai_pen(int how, int x, int y)
 {
     INPUT in; memset(&in, 0, sizeof in); in.type = INPUT_MOUSE; int swap = GetSystemMetrics(SM_SWAPBUTTON);
+    if (!g_glass_until) pets_glass(1);                   /* see-through from the first line to the last: Elite Octagon is under the pen most of the time, and Paint asks who is there on every move */
+    g_glass_until = GetTickCount64() + 500;
     if (how == PEN_DOWN) {
         if (((GetAsyncKeyState(VK_LBUTTON) | GetAsyncKeyState(VK_RBUTTON)) & 0x8000) || !typing_ok() || aw_shuts(x, y)) return 0;
-        for (int k = 0; k < WHO_COUNT; k++) if (g_pets[k].alive && g_pets[k].pdat) { HWND h = PW(&g_pets[k])->wnd; SetWindowLongPtrW(h, GWL_EXSTYLE, GetWindowLongPtrW(h, GWL_EXSTYLE) | WS_EX_TRANSPARENT); }
     }
     SetCursorPos(x, y);                                  /* and a move that programs which only listen to the mouse itself notice too */
     in.mi.dwFlags = how == PEN_DOWN ? (swap ? MOUSEEVENTF_RIGHTDOWN : MOUSEEVENTF_LEFTDOWN) : how == PEN_UP ? (swap ? MOUSEEVENTF_RIGHTUP : MOUSEEVENTF_LEFTUP) : MOUSEEVENTF_MOVE;
     SendInput(1, &in, sizeof in);
     if (how == PEN_DOWN || how == PEN_UP) Sleep(25);
-    if (how == PEN_DOWN) for (int k = 0; k < WHO_COUNT; k++) if (g_pets[k].alive && g_pets[k].pdat) { HWND h = PW(&g_pets[k])->wnd; SetWindowLongPtrW(h, GWL_EXSTYLE, GetWindowLongPtrW(h, GWL_EXSTYLE) & ~(LONG_PTR)WS_EX_TRANSPARENT); }
     return 1;
 }
 static void plat_ai_front(int i, const char *name)

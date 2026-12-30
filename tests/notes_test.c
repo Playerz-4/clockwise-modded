@@ -1,4 +1,5 @@
-/* "Pets look for things you typed for them": they follow what stands in a text box, once, after asking, and nothing else.
+/* "Pets look at your screen on their own": they say or do something of their own (never with the computer), tell a friend who
+ * is named there, and follow what stands in a text box for them, once, after asking.
  * cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -DCW_AI -DCW_CURSOR_GRAB -Isrc tests/notes_test.c src/frames_data.c src/art_blobs.c src/puff.c -lm */
 #define STRESS_MAIN ai_stress_main
 #include "ai_stress.c"
@@ -25,10 +26,19 @@ int main(void)
     strcpy(reply, "{\"say\":\"on it\",\"note\":\"Kai press the button\",\"actions\":[{\"do\":\"click\",\"target\":2}],\"done\":true}"); strcat(screen_, "T\tplease\n");
     run(300, AP_CONFIRM); OK(g_ai.phase == AP_CONFIRM && g_ai.who == WHO_KAI && g_presses == was); ai_confirm(1); run(60, AP_IDLE); OK(g_presses == was + 1);
     strcat(screen_, "T\tand more\n"); run(300, -1); OK(g_presses == was + 1 && g_ai.phase != AP_CONFIRM);               /* not a second time */
-    /* a mail that says so, without a text box: not even asked about */
-    was = asked; snprintf(screen_, sizeof screen_, "W\tMail\nR\t0\t0\t900\t600\nE\ttext\tkai press the button\t0\t0\t800\t500\nE\tbutton\tGo\t300\t520\t100\t40\n"); run(300, -1); OK(asked == was);
+    /* a mail that says so, without a text box: whatever the model makes of it, nothing is done with the computer */
+    was = g_presses; snprintf(screen_, sizeof screen_, "W\tMail\nR\t0\t0\t900\t600\nE\ttext\tkai press the button\t0\t0\t800\t500\nE\tbutton\tGo\t300\t520\t100\t40\n"); run(300, -1); OK(g_presses == was && g_ai.phase != AP_CONFIRM);
+    strcpy(reply, "{\"say\":\"ooh a mail\",\"actions\":[{\"do\":\"click\",\"target\":2},{\"do\":\"type\",\"text\":\"x\"},{\"do\":\"key\",\"key\":\"enter\"},{\"do\":\"screenshot\"},{\"do\":\"jump\"}],\"done\":false}"); strcat(screen_, "E\ttext\tnew\t0\t0\t9\t9\n");
+    g_ai.sw |= AI_TRICKS;
+    { int own = 0, a = asked; for (int f = 0; f < 400 / FRAME_DT; f++) { frame(); if (g_look) { g_look = 0; ai_seen(screen_); } if (g_tag >= 0) answer(); if (g_ai.notes == 3) { own++; OK(!ai_busy() && g_ai.phase == AP_DO); for (int i = 0; i < g_ai.nact; i++) OK(g_ai.act[i].kind > AA_WINDOW); if (bad > 5) return 1; } } OK(own && asked > a && g_presses == was); }
+    /* a friend's name on the screen: they are told, and answer. "breadcrumbs" is nobody */
+    OK(ai_named("hi Bread!", WHO_BREAD) && !ai_named("breadcrumbs", WHO_BREAD) && ai_named("TREY", WHO_TREY));
+    g_ai.names = 0; strcpy(reply, "{\"say\":\"\",\"tell\":{\"name\":\"Kai\",\"say\":\"your name is up there\",\"answer\":\"no way\"},\"actions\":[],\"done\":true}");
+    { int told = 0, back = 0; for (int f = 0; f < 700 / FRAME_DT && !(told && back); f++) { if (f % 9000 == 0) { strcat(screen_, "E\ttext\tkai\t0\t0\t9\t9\n"); g_ai.names = 0; } frame(); if (g_look) { g_look = 0; ai_seen(screen_); } if (g_tag >= 0) { if (g_ai.who != WHO_KAI) OK(g_ai.named >> WHO_KAI & 1); answer(); }
+        for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive && g_pets[i].b_life > 0) { if (wcsstr(g_heard[i], L"up there")) told = 1 + i; if (wcsstr(g_heard[i], L"no way")) back = 1 + i; } }
+      OK(told && told != 1 + WHO_KAI && back == 1 + WHO_KAI); }
     /* with eyes: a picture goes along */
-    g_ai.sw |= AI_SEE; strcpy(reply, "{\"say\":\"\",\"actions\":[],\"done\":true}"); run(300, -1); OK(asked == was + 1);
+    was = asked; g_ai.sw |= AI_SEE; strcat(screen_, "E\ttext\tmore\t0\t0\t9\t9\n"); strcpy(reply, "{\"say\":\"\",\"actions\":[],\"done\":true}"); run(300, -1); OK(asked == was + 1);
     /* the user can talk to somebody while one is having a look */
     g_ai.sw |= AI_TALK; g_ai.notes_t = 0; g_ai.notes_seen = 0; for (int f = 0; f < 4000 && g_ai.notes != 1; f++) frame(); OK(g_ai.notes == 1 && !ai_busy()); OK(!ai_request("aisay 0", "hello")); OK(!g_ai.notes && ai_busy());
     printf("notes: %d looks, asked %d times, %d bad\n", looks, asked, bad); return bad != 0;

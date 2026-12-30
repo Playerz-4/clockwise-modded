@@ -347,7 +347,7 @@ static int plat_ai_pen(int how, int x, int y)
 {
     CGPoint at = CGPointMake(x, y);
     if (how == PEN_DOWN && (mouse_buttons() || NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier != g_target)) return 0;
-    if (how == PEN_HOVER || how == PEN_DOWN) {           /* he stands on the line: let the pen through */
+    if (how != PEN_UP) {                                 /* he stands on the line: let the pen through, for as long as the line is */
         g_hands_off = CACurrentMediaTime() + 0.25;
         for (int k = 0; k < WHO_COUNT; k++) if (g_pets[k].alive && g_pets[k].pdat) PANEL(PW(&g_pets[k])->wnd).ignoresMouseEvents = YES;
     }

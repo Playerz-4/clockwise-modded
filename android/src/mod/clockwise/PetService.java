@@ -21,6 +21,9 @@ public class PetService extends Service {
         @Override public void onReceive(Context c, Intent i) { Overlay.pause(Intent.ACTION_SCREEN_OFF.equals(i.getAction())); }
     };
 
+    /** Whether they are out, and on which display: an update ends this process, and brings them back. */
+    static android.content.SharedPreferences out(Context c) { return c.getSharedPreferences("out", 0); }
+
     @Override public IBinder onBind(Intent intent) { return null; }
 
     @Override public int onStartCommand(Intent intent, int flags, int id) {
@@ -43,7 +46,9 @@ public class PetService extends Service {
             IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_OFF);
             f.addAction(Intent.ACTION_SCREEN_ON);
             registerReceiver(screen, f);
-            Overlay.start(this, intent == null ? 0 : intent.getIntExtra("display", 0));
+            int display = intent == null ? 0 : intent.getIntExtra("display", 0);
+            out(this).edit().putBoolean("out", true).putInt("display", display).apply();
+            Overlay.start(this, display);
         }
         return START_NOT_STICKY;
     }
@@ -51,6 +56,7 @@ public class PetService extends Service {
     @Override public void onConfigurationChanged(Configuration c) { if (running) Overlay.measure(); }
 
     @Override public void onDestroy() {
+        out(this).edit().putBoolean("out", false).commit();
         if (running) { unregisterReceiver(screen); Overlay.stop(); MainActivity.wentHome = true; }
         super.onDestroy();
         // A fresh process is a fresh start. But the accessibility service lives in this process too: ending it makes Android say

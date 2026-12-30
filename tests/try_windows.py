@@ -87,7 +87,20 @@ try:
     if ok and paint:
         started[-1].kill(); time.sleep(1)                    # the form stands in front of everything
         subprocess.Popen([paint]); time.sleep(9); shot("6-paint")
-        ask("aisay 0\ndraw a house")
+        # Elite Octagon draws it: no arms, so they stand on the pen most of the time. Nobody may be found there, or Paint gets nothing
+        ask("cmd 232 0"); time.sleep(3)
+        u.WindowFromPoint.restype = ctypes.c_void_p; u.WindowFromPoint.argtypes = [ctypes.c_longlong]; u.GetClassNameW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_int]
+        import threading
+        looked = [0, 0]; stop = threading.Event()
+        def watch():
+            while not stop.is_set():
+                time.sleep(0.005); at = (ctypes.c_long * 2)(); name = ctypes.create_unicode_buffer(80)
+                if not u.GetAsyncKeyState(1) & 0x8000: continue
+                u.GetCursorPos(at); u.GetClassNameW(u.WindowFromPoint((at[1] & 0xffffffff) << 32 | (at[0] & 0xffffffff)), name, 80)
+                if not u.GetAsyncKeyState(1) & 0x8000: continue
+                looked[0] += 1; looked[1] += name.value.startswith("ClockwiseFamily")
+        threading.Thread(target=watch, daemon=True).start()
+        ask("aisay 32\ndraw a house")
         begun = None
         for i in range(100):
             time.sleep(0.4); phase = json.loads(ask("state"))["ai"]["phase"]
@@ -98,8 +111,8 @@ try:
         shot("8-drawn"); pet.kill(); time.sleep(2); shot("9-picture")       # without the pet: what is dark now and was white before is ink
         ink = ps("Add-Type -AssemblyName System.Drawing; $a=[Drawing.Bitmap]::FromFile('%s'); $b=[Drawing.Bitmap]::FromFile('%s'); $n=0;"
                  "for($y=0;$y -lt $a.Height;$y+=2){for($x=0;$x -lt $a.Width;$x+=2){if($a.GetPixel($x,$y).GetBrightness() -gt 0.95 -and $b.GetPixel($x,$y).GetBrightness() -lt 0.2){$n++}}}; $n" % tuple(os.path.join(shots, n + ".png") for n in ("6-paint", "9-picture")))
-        print("ink:", ink.strip())
-        ok = int(ink.strip() or 0) > 300 and begun is not None
+        stop.set(); print("ink:", ink.strip(), "looked under the pen %d times, a pet was there %d times" % tuple(looked))
+        ok = int(ink.strip() or 0) > 300 and begun is not None and looked[0] > 5 and not looked[1]
         subprocess.run(["taskkill", "/IM", "mspaint.exe", "/F"], capture_output=True)
 finally:
     log.flush(); log.seek(0); seen = log.read(); print(seen[-3500:])

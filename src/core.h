@@ -89,6 +89,7 @@ static double g_dt = 1.0 / 60.0;     /* simulated seconds per frame (slow motion
 #include "aka99_data.h"
 #include "aka99red_data.h"
 #include "jumpline_data.h"
+#include "rfm_data.h"
 #include "aiden_data.h"   /* tools/aiden_render.m */
 #include "playerz_data.h"  /* Playerz: tools/playerz_render.m */
 #include "dew_data.h"      /* Dew: tools/dew_render.m */
@@ -205,6 +206,7 @@ static CharDef CHARS[WHO_COUNT] = {       /* custom ones are filled in by custom
     { L"Verity", SET_VERITY, CHAR_LINES(VT) },
     { L"99aka69", SET_AKA99, CHAR_LINES(NK) },
     { L"Jumpline", SET_JUMPLINE, CHAR_LINES(JP) },
+    { L"RFM", SET_RFM, CHAR_LINES(RF) },
 };
 static const wchar_t *EVIL_LINES[WHO_COUNT] = {
     L"i'm j,ust a ch,ill g,uy wh,o c,an im,prove y,our ch,ess g,ame.",
@@ -250,6 +252,7 @@ static const wchar_t *EVIL_LINES[WHO_COUNT] = {
     L"I'm Verity, your personal helper friend! I can improve your chess game. I know everything!",
     L"im just a chill stickman who can improve your chess game. now gimme something",
     L"im jumpline. i can improve your chess game. did you wishlist me",
+    L"im just a chill guy with a pot on my head who can improve your chess game. your opening is horrible dude",
 };
 static int rnd(int a, int b) { return a + rand() % (b - a + 1); }
 static const wchar_t *pick(Lines l) { return l.v[rand() % l.n]; }
@@ -437,7 +440,7 @@ static int alive_count(void) { int n = 0; for (int i = 0; i < WHO_COUNT; i++) n 
 #define CV_W (CW_GRID_W + 2 * CW_PADX)          /* the canvas pets are drawn on */
 #define CV_H (CW_GRID_H + CW_PADT + CW_PADB)
 #define CV_GROUND (CW_GROUND_Y + CW_PADT)
-static const FrameSet *fs_raw(int set) { return set >= SET_COUNT ? &g_cust[set - SET_COUNT].fs : set == SET_TREY ? &TREY_FS : set == SET_BRANDON ? &BRANDON_FS : set == SET_CRYOGEN ? &CRYOGEN_FS : set == SET_OCTAGON ? &OCTAGON_FS : set == SET_NORMALGUY ? &NORMALGUY_FS : set == SET_GURT ? &GURT_FS : set == SET_SKULLDUDE ? &SKULLDUDE_FS : set == SET_BREAD ? &BREAD_FS : set == SET_SBUTTON ? &SBUTTON_FS : set == SET_WEBSIMBOT ? &WEBSIMBOT_FS : set == SET_SARAH ? &SARAH_FS : set == SET_VERITY ? &VERITY_FS : set == SET_VERITYM ? &VERITYM_FS : set == SET_AKA99 ? &AKA99_FS : set == SET_AKA99RED ? &AKA99RED_FS : set == SET_JUMPLINE ? &JUMPLINE_FS : set == SET_CIRCUIT ? &CIRCUIT_FS : set == SET_PIERRE ? &PIERRE_FS : set == SET_ROCK ? &ROCK_FS : set == SET_KAI ? &KAI_FS : set == SET_PLAYERZ ? &PLAYERZ_FS : set == SET_DEW ? &DEW_FS : set == SET_MAXI ? &MAXI_FS : set == SET_AADEN ? &AADEN_FS : set == SET_SINGUS ? &SINGUS_FS : set == SET_BURRITO ? &BURRITO_FS : set == SET_JASON ? &JASON_FS : set == SET_SETH ? &SETH_FS : set == SET_MACE ? &MACE_FS : set == SET_AFFECTION ? &AFFECTION_FS : set == SET_ELENA ? &ELENA_FS : set == SET_CICI ? &CICI_FS : set == SET_GABRIELLE ? &GABRIELLE_FS : set == SET_PINK ? &PINK_FS : set == SET_PLUMGUBBY ? &PLUMGUBBY_FS : set == SET_SEBITA ? &SEBITA_FS : set == SET_BADTHINGS ? &BADTHINGS_FS : set == SET_COCONUT ? &COCONUT_FS : set == SET_AIDEN ? &AIDEN_FS : &cw_sets[set]; }
+static const FrameSet *fs_raw(int set) { return set >= SET_COUNT ? &g_cust[set - SET_COUNT].fs : set == SET_TREY ? &TREY_FS : set == SET_BRANDON ? &BRANDON_FS : set == SET_CRYOGEN ? &CRYOGEN_FS : set == SET_OCTAGON ? &OCTAGON_FS : set == SET_NORMALGUY ? &NORMALGUY_FS : set == SET_GURT ? &GURT_FS : set == SET_SKULLDUDE ? &SKULLDUDE_FS : set == SET_BREAD ? &BREAD_FS : set == SET_SBUTTON ? &SBUTTON_FS : set == SET_WEBSIMBOT ? &WEBSIMBOT_FS : set == SET_SARAH ? &SARAH_FS : set == SET_VERITY ? &VERITY_FS : set == SET_VERITYM ? &VERITYM_FS : set == SET_AKA99 ? &AKA99_FS : set == SET_AKA99RED ? &AKA99RED_FS : set == SET_JUMPLINE ? &JUMPLINE_FS : set == SET_RFM ? &RFM_FS : set == SET_CIRCUIT ? &CIRCUIT_FS : set == SET_PIERRE ? &PIERRE_FS : set == SET_ROCK ? &ROCK_FS : set == SET_KAI ? &KAI_FS : set == SET_PLAYERZ ? &PLAYERZ_FS : set == SET_DEW ? &DEW_FS : set == SET_MAXI ? &MAXI_FS : set == SET_AADEN ? &AADEN_FS : set == SET_SINGUS ? &SINGUS_FS : set == SET_BURRITO ? &BURRITO_FS : set == SET_JASON ? &JASON_FS : set == SET_SETH ? &SETH_FS : set == SET_MACE ? &MACE_FS : set == SET_AFFECTION ? &AFFECTION_FS : set == SET_ELENA ? &ELENA_FS : set == SET_CICI ? &CICI_FS : set == SET_GABRIELLE ? &GABRIELLE_FS : set == SET_PINK ? &PINK_FS : set == SET_PLUMGUBBY ? &PLUMGUBBY_FS : set == SET_SEBITA ? &SEBITA_FS : set == SET_BADTHINGS ? &BADTHINGS_FS : set == SET_COCONUT ? &COCONUT_FS : set == SET_AIDEN ? &AIDEN_FS : &cw_sets[set]; }
 static void fs_shift(short *xy) { xy[0] += CW_PADX * 10; xy[1] += CW_PADT * 10; }
 static FrameSet *g_fsc[CW_SETS];
 static const FrameSet *fs_of(int set)          /* the set with every picture coordinate moved onto the canvas */
@@ -753,8 +756,8 @@ static const uint32_t *set_words(int set)
 {
     if (set >= SET_COUNT) return g_cust[set - SET_COUNT].words;
     if (!g_words[set]) {
-        static const int own[] = { SET_TREY, SET_CIRCUIT, SET_PIERRE, SET_ROCK, SET_KAI, SET_PLAYERZ, SET_DEW, SET_MAXI, SET_AADEN, SET_SINGUS, SET_BURRITO, SET_JASON, SET_SETH, SET_MACE, SET_AFFECTION, SET_ELENA, SET_CICI, SET_GABRIELLE, SET_PINK, SET_PLUMGUBBY, SET_SEBITA, SET_BADTHINGS, SET_COCONUT, SET_AIDEN, SET_BRANDON, SET_CRYOGEN, SET_OCTAGON, SET_NORMALGUY, SET_GURT, SET_SKULLDUDE, SET_BREAD, SET_SBUTTON, SET_WEBSIMBOT, SET_SARAH, SET_VERITY, SET_VERITYM, SET_AKA99, SET_AKA99RED, SET_JUMPLINE };   /* res/art/*.bin */
-        static const unsigned long count[] = { TREY_WORDS, CIRCUIT_WORDS, PIERRE_WORDS, ROCK_WORDS, KAI_WORDS, PLAYERZ_WORDS, DEW_WORDS, MAXI_WORDS, AADEN_WORDS, SINGUS_WORDS, BURRITO_WORDS, JASON_WORDS, SETH_WORDS, MACE_WORDS, AFFECTION_WORDS, ELENA_WORDS, CICI_WORDS, GABRIELLE_WORDS, PINK_WORDS, PLUMGUBBY_WORDS, SEBITA_WORDS, BADTHINGS_WORDS, COCONUT_WORDS, AIDEN_WORDS, BRANDON_WORDS, CRYOGEN_WORDS, OCTAGON_WORDS, NORMALGUY_WORDS, GURT_WORDS, SKULLDUDE_WORDS, BREAD_WORDS, SBUTTON_WORDS, WEBSIMBOT_WORDS, SARAH_WORDS, VERITY_WORDS, VERITYM_WORDS, AKA99_WORDS, AKA99RED_WORDS, JUMPLINE_WORDS };
+        static const int own[] = { SET_TREY, SET_CIRCUIT, SET_PIERRE, SET_ROCK, SET_KAI, SET_PLAYERZ, SET_DEW, SET_MAXI, SET_AADEN, SET_SINGUS, SET_BURRITO, SET_JASON, SET_SETH, SET_MACE, SET_AFFECTION, SET_ELENA, SET_CICI, SET_GABRIELLE, SET_PINK, SET_PLUMGUBBY, SET_SEBITA, SET_BADTHINGS, SET_COCONUT, SET_AIDEN, SET_BRANDON, SET_CRYOGEN, SET_OCTAGON, SET_NORMALGUY, SET_GURT, SET_SKULLDUDE, SET_BREAD, SET_SBUTTON, SET_WEBSIMBOT, SET_SARAH, SET_VERITY, SET_VERITYM, SET_AKA99, SET_AKA99RED, SET_JUMPLINE, SET_RFM };   /* res/art/*.bin */
+        static const unsigned long count[] = { TREY_WORDS, CIRCUIT_WORDS, PIERRE_WORDS, ROCK_WORDS, KAI_WORDS, PLAYERZ_WORDS, DEW_WORDS, MAXI_WORDS, AADEN_WORDS, SINGUS_WORDS, BURRITO_WORDS, JASON_WORDS, SETH_WORDS, MACE_WORDS, AFFECTION_WORDS, ELENA_WORDS, CICI_WORDS, GABRIELLE_WORDS, PINK_WORDS, PLUMGUBBY_WORDS, SEBITA_WORDS, BADTHINGS_WORDS, COCONUT_WORDS, AIDEN_WORDS, BRANDON_WORDS, CRYOGEN_WORDS, OCTAGON_WORDS, NORMALGUY_WORDS, GURT_WORDS, SKULLDUDE_WORDS, BREAD_WORDS, SBUTTON_WORDS, WEBSIMBOT_WORDS, SARAH_WORDS, VERITY_WORDS, VERITYM_WORDS, AKA99_WORDS, AKA99RED_WORDS, JUMPLINE_WORDS, RFM_WORDS };
         for (int i = 0; i < (int)(sizeof own / sizeof own[0]); i++) if (set == own[i]) {
             unsigned long dlen = count[i] * 4, slen = 0;
             const unsigned char *z = cw_blob(i, &slen);
@@ -3904,12 +3907,31 @@ static void pet_knock(Pet *v, double vx, double vy, Window keep)
     v->was_thrown = 1;
     if (aaden_did_it(v)) slime_threat(v); else say(v, pick(CHARS[v->who].knock), 55);
 }
+/* hanging from a window, from the top of the screen, from a web or from a friend: somebody thrown at him takes him down */
+static int hangs(const Pet *p) { return p->st == ST_WHANG || p->st == ST_EDGE; }
+static int dangles(const Pet *p) { return p->st == ST_BRIDGE && (p->pup == PUP_TOWER || p->pup == PUP_SPIDER || p->pup == PUP_SWING || p->pup == PUP_CLING || p->pup == PUP_WALL); }
+static int was_hurled(const Pet *p) { return p->rb_on && !hangs(p) && (p->st == ST_RAGDOLL || p->st == ST_FALL) && p->was_thrown; }
+static void hang_knock(Pet *v, double vx, double vy)
+{
+    if (hangs(v)) {
+        release_scripted(v, 1); v->job = 0;
+        for (int k = 0; k < v->nrb; k++) { v->rb[k].vx += vx; v->rb[k].vy += vy; }
+        rb_sync_pet(v);
+    } else {
+        double a = v->angle; v->hop = 0;
+        rb_begin_body(v, F_FALL0, v->px, v->py, a, vx, vy, (vx >= 0 ? 1 : -1) * (2.0 + fabs(vx) / 300.0));
+        v->pup = PUP_NONE; v->web = 0; v->plat = 0; v->angle = 0; v->flight = FLIGHT_ANY; v->tgt_kind = TGT_NONE; memset(v->dec_st, 0, sizeof v->dec_st);
+        rb_sync_pet(v); set_state(v, ST_RAGDOLL, 0); limbs_begin(v);
+    }
+    v->was_thrown = 1;
+    say(v, pick(CHARS[v->who].knock), 55);
+}
 static void pets_collide(void)
 {
     PetCol pc[WHO_COUNT]; int np = 0;
     for (int i = 0; i < WHO_COUNT; i++) {
         Pet *p = &g_pets[i];
-        if (!p->alive || p->st == ST_BYE || p->st == ST_BRIDGE || p->alpha < 128 || p->popping || p->first_landing) continue;   /* a jumping pet is solid too */
+        if (!p->alive || p->st == ST_BYE || (p->st == ST_BRIDGE && !dangles(p)) || p->alpha < 128 || p->popping || p->first_landing) continue;   /* a jumping pet is solid too */
         PetCol *c = &pc[np]; memset(c, 0, sizeof *c); c->p = p;
         if (p->rb_on && p->nrb > 0) {
             for (int k = 0; k < p->nrb; k++) { RBody *b = &p->rb[k]; b->c = cos(b->phi); b->s = sin(b->phi); c->b[c->n++] = b; }
@@ -3930,7 +3952,9 @@ static void pets_collide(void)
         PetCol *A = &pc[a], *B = &pc[b];
         if (A->p->popping || B->p->popping) continue;         /* just arriving */
         if (on_task(A->p) || on_task(B->p)) continue;         /* somebody flying past does not knock them over */
-        if (A->p->job || B->p->job) continue;                 /* off to hang somewhere: nobody gets in the way */
+        int down = (hangs(A->p) || dangles(A->p)) && was_hurled(B->p) ? 1 : (hangs(B->p) || dangles(B->p)) && was_hurled(A->p) ? 2 : 0;
+        if (!down && (dangles(A->p) || dangles(B->p))) continue;
+        if (!down && (A->p->job || B->p->job)) continue;                 /* off to hang somewhere: nobody gets in the way */
         if ((A->p->pounce > 1 && A->p->pounce_who == B->p->who) || (B->p->pounce > 1 && B->p->pounce_who == A->p->who)) continue;   /* leapfrog / hug: no collision */
         if (!A->p->rb_on && !B->p->rb_on) continue;           /* two pets on their feet walk through each other */
         double maxc = 0, kx = 0, ky = 0; int touched = 0;
@@ -3947,6 +3971,11 @@ static void pets_collide(void)
 #ifdef CW_ROPE
         if (A->p->rope || B->p->rope) hitv *= 0.6;               /* a pet swung on a rope hits harder than he looks */
 #endif
+        if (down) {
+            double sp = 0.6 * maxc;
+            if (maxc > hitv * 0.6) hang_knock(down == 1 ? A->p : B->p, (down == 1 ? kx : -kx) * sp, (down == 1 ? ky : -ky) * sp - 60);
+            continue;
+        }
         if (maxc > hitv) {                                /* a hard hit: whoever was not already flying is knocked down */
             double sp = 0.45 * maxc;
             if (!A->p->rb_on || A->p->st == ST_FALL) pet_knock(A->p, kx * sp, ky * sp - 170, 0);

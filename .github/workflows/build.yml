@@ -125,6 +125,8 @@ jobs:
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -DCW_AI -DCW_CURSOR_GRAB -Isrc tests/task_test.c $R -o tasks &
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -DCW_AI -DCW_CURSOR_GRAB -Isrc tests/tasks2_test.c $R -o tasks2 &
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -DCW_AI -DCW_CURSOR_GRAB -Isrc tests/notes_test.c $R -o notes &
+          cc -O2 -w -DCW_AI -DCW_CURSOR_GRAB -Isrc tests/draw_test.c $R -o draws &
+          cc -O2 -w -DCW_CURSOR_GRAB -Isrc tests/double_test.c $R -o doubles &
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -DCW_AI -DCW_CURSOR_GRAB -Isrc tests/keyboard_test.c $R -o keys &
           wait
           ./props > props.log || { grep -a "CUT\|could not" props.log; exit 1; }
@@ -139,6 +141,8 @@ jobs:
           wait $T || { grep -a '^job\|jobs:' tasks.log; exit 1; }
           ./notes > notes.log & T=$!; seq 1 3 | xargs -P 3 -I{} sh -c './tasks2 {} > tasks2{}.log' || { grep -ah 'FAIL\|said\|step takes\|rror' tasks2*.log; exit 1; }
           wait $T || { grep -a 'FAIL\|bad\|rror' notes.log; exit 1; }
+          ./doubles > doubles.log || { grep -av '^\[' doubles.log; exit 1; }
+          seq 0 2 | xargs -P 3 -I{} sh -c './draws {} > draws{}.log' || { grep -ah 'lines begun\|draw:' draws*.log; exit 1; }
           mkdir modtmp && ASAN_OPTIONS=detect_leaks=0 ./mtest modtmp 1 10 > mods.log || { grep -a -v '^\[' mods.log; exit 1; }
           rm -r modtmp
       - name: Build
@@ -256,7 +260,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build the APK
+        env:
+          ANDROID_KEY: ${{ secrets.ANDROID_KEY }}
         run: |
+          case "$GITHUB_REF" in refs/heads/main|refs/tags/*) [ -n "$ANDROID_KEY" ] || { echo "a release needs the secret ANDROID_KEY, or nobody could update to it"; exit 1; };; esac
           export ANDROID_NDK_HOME=${ANDROID_NDK_HOME:-$ANDROID_NDK_LATEST_HOME}
           V=$(sh tools/version.sh)
           VERSION=$V CODE=$GITHUB_RUN_NUMBER sh android/build-apk.sh
@@ -384,13 +391,20 @@ jobs:
           - Others: [Windows on ARM](URL/Clockwise-windows-arm64.zip), Windows installer [x64](URL/Clockwise-windows-installer-x64.zip) or [ARM](URL/Clockwise-windows-installer-arm64.zip), [Haiku](URL/Clockwise-Haiku.zip), [web](URL/Clockwise-web-wasm.zip)
 
           **New in this version**
-          - Mods: when a mod fails you get a notification with its name and the function that failed. See more opens its log
-          - Mods: every mod has a Log button on the Mods page, and Mod logs shows the logs of all of them in one place
-          - New friend: Jumpline. She jumps all the time, off heads and walls too, and asks Trey, Burrito and 99aka69 if they wishlisted. Better say yes
-          - Aaden talks more about Miku and his game jumpline, and shouts jumpline instead of leapfrog
+          - New friend: RFM, with a pot for a hat and very good ears. They listen to a song, tell you it sounds horrible and kick the speaker away
+          - Fixed: Elite Octagon and other big friends got in the way of their own pen while drawing
+          - Android: updates download and install inside the app, with a progress bar. Android asks once and your pets come back by themselves
+          - Elite Octagon shouts "octajump!" instead of "leapfrog!"
+          - Double jump: two pets jump the same way, and one jumps again off the other's back. For fun, and to reach high buttons
+          - Pet AI: more believable ways to a button: climbing a rope, swinging over, using windows as steps, jumping from right below. No more shooting across the screen
+          - Pet AI: pets can look at your screen on their own (off by default), say or do something about it, look for their names, and tell a friend whose name they see
+          - Throw a pet at somebody who hangs from the ceiling, a window or a chain of friends, and they fall
+          - Fixed on Android: pets that draw grabbed themselves with their own finger, fell over and drew nothing
+          - Pet AI: with no internet they tell you so within seconds instead of thinking for minutes
+          - Discord status: a Download button under it that opens the releases page
 
           **First run**
-          - Android: allow installing from that source, open the app and press Allow in the red Permissions tab. To update, uninstall the old one first.
+          - Android: allow installing from that source, open the app and press Allow in the red Permissions tab. Coming from 3.5 or older, uninstall that one first, one last time: from now on it updates itself.
           - Linux: `chmod +x` the AppImage, then run it.
           - Mac: open the `.dmg` and drag Clockwise into Applications. Then right-click it there and choose Open (it isn't notarized).
           NOTES

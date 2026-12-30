@@ -1259,7 +1259,7 @@ static const wchar_t *SG_PATCH[] = { L"thanks", L"ok better", L"patched", L"good
 
 /* ============================================================ conversations
  * a starts, b answers; `who` says who speaks each line ('a' or 'b'). Any pair can also be started by b (roles swap). */
-enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_JASON, WHO_SETH, WHO_MACE, WHO_AFFECTION, WHO_ELENA, WHO_PINK, WHO_PLUM, WHO_SEBITA, WHO_BAD, WHO_COCO, WHO_AIDEN, WHO_CRYOGEN, WHO_OCTAGON, WHO_NORMAL, WHO_GURT, WHO_SKULL, WHO_BREAD, WHO_SBUTTON, WHO_WEBSIM, WHO_SARAH, WHO_VERITY, WHO_AKA, WHO_JUMPLINE, WHO_CUSTOM0,
+enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_JASON, WHO_SETH, WHO_MACE, WHO_AFFECTION, WHO_ELENA, WHO_PINK, WHO_PLUM, WHO_SEBITA, WHO_BAD, WHO_COCO, WHO_AIDEN, WHO_CRYOGEN, WHO_OCTAGON, WHO_NORMAL, WHO_GURT, WHO_SKULL, WHO_BREAD, WHO_SBUTTON, WHO_WEBSIM, WHO_SARAH, WHO_VERITY, WHO_AKA, WHO_JUMPLINE, WHO_RFM, WHO_CUSTOM0,
        WHO_COUNT = WHO_CUSTOM0 + CW_CUSTOM };      /* the last ones are the user's own characters (custom.h) */
 typedef struct { int a, b; const char *who; const wchar_t *l[6]; } Convo;
 
@@ -1607,6 +1607,14 @@ static const Convo CONVOS[] = {
     { WHO_AADEN, WHO_AKA, "aba", { L"guys get jumpline on itch.io", L"one more word and i remove miku slime", L"..." } },
     { WHO_AADEN, WHO_AKA, "abab", { L"hey. hey. hey", L"WHAT", L"hey", L"ok im removing miku slime" } },
     { WHO_AKA, WHO_AADEN, "abab", { L"WORK ON SLIME KILLER", L"im working on jumpline", L"WORK. ON. SLIME. KILLER.", L"ok ok" } },
+    { WHO_RFM, WHO_AADEN, "abab", { L"what the fuck dude this sounds horrible", L"thats MIKU", L"turn her down then", L"never" } },
+    { WHO_RFM, WHO_PINK, "abab", { L"is that song still going", L"10 HOUR VERSION 😂👌", L"what the fuck dude", L"9 hours left 🥭" } },
+    { WHO_RFM, WHO_ELENA, "aba", { L"your tablet is out of tune", L"its a rhythm game", L"where is the rhythm dude" } },
+    { WHO_TREY, WHO_RFM, "abab", { L"why is there a pot on your head", L"why is there none on yours", L"...", L"exactly" } },
+    { WHO_RFM, WHO_CIRCUIT, "abab", { L"what are you dancing to", L"nothing bro", L"best thing ive heard all day", L"lowkey thanks" } },
+    { WHO_RFM, WHO_CLOCKWISE, "aba", { L"dude you tick", L"i,m a c,lock", L"off beat too" } },
+    { WHO_RFM, WHO_PIERRE, "aba", { L"lend me a spoon", L"for the pot, oui?", L"for the drum solo" } },
+    { WHO_JUMPLINE, WHO_RFM, "abab", { L"did you wishlist jumpline", L"does it have music", L"yes", L"ill wishlist it on mute" } },
     { WHO_JUMPLINE, WHO_AADEN, "abab", { L"aaden did you wishlist me", L"i MADE you", L"so is that a yes", L"...yes" } },
     { WHO_JUMPLINE, WHO_AADEN, "aba", { L"make my next level", L"after this miku song", L"ok but its a short song right" } },
     { WHO_AADEN, WHO_JUMPLINE, "abab", { L"jumpline!", L"thats me", L"JUMPLINE!", L"jumping on my line" } },
@@ -2457,6 +2465,37 @@ static const wchar_t *JP_SCARED[] = { L"i have one of those too you know", L"put
 static const wchar_t *JP_MOURN[] = { L"press retry. please", L"they never got to wishlist" };
 static const wchar_t *JP_REVIVE[] = { L"retry worked", L"back on my line" };
 static const wchar_t *JP_PATCH[] = { L"full health. thanks", L"ok you get a free jump" };
+/* ============================================================ RFM: a pot for a hat, a cone for a beak, very good ears. Reviews every sound, badly */
+static const wchar_t *RF_IDLE[] = { L"what the fuck dude this sounds horrible", L"who picked this song", L"turn that down. no. off", L"is that music or is your fan dying", L"the pot stays on", L"my hat is a pot. next question", L"i have heard better drums from my own head", L"dude your notification sound is ass", L"2 out of 10. nice cover tho", L"ok this one is not bad. dont get used to it", L"its a beak. what else would it be", L"the bass is just gone. where did it go", L"i can hear your keyboard from here. its out of tune", L"who mastered this. a toaster?", L"skip", L"skip. SKIP.", L"im not mad thats just my face", L"green shirt day. every day", L"send me something good for once", L"dude what is that noise", L"silence. finally. 10 out of 10", L"i hit my hat once. best sound all week" };
+static const wchar_t *RF_CLICK[] = { L"what dude", L"ow. that sounded horrible", L"tap the hat. it rings", L"what the fuck dude" };
+static const wchar_t *RF_DRAG[] = { L"dude put me down", L"dont drop the pot", L"what the fuck dude where are we going" };
+static const wchar_t *RF_THROWN[] = { L"WHAT THE FUCK DUUUDE", L"THE POOOOT" };
+static const wchar_t *RF_LAND[] = { L"clang", L"that sounded horrible", L"ow. my beak" };
+static const wchar_t *RF_GETUP[] = { L"pots fine. im fine", L"dude." };
+static const wchar_t *RF_WAKE[] = { L"what was that sound", L"i was having a quiet dream" };
+static const wchar_t *RF_PET[] = { L"ok thats alright", L"mind the tufts", L"7 out of 10 pat" };
+static const wchar_t *RF_WAVE[] = { L"yo dude", L"hey" };
+static const wchar_t *RF_HI[] = { L"RFM is here. turn that off", L"sup dude" };
+static const wchar_t *RF_BYE[] = { L"im out. fix your speakers", L"later dude" };
+static const wchar_t *RF_ZZZ[] = { L"zzz... skip...", L"zzz... so quiet..." };
+static const wchar_t *RF_WINDOW[] = { L"is this thing playing audio", L"nice view. bad soundtrack" };
+static const wchar_t *RF_RIDE[] = { L"dude slow down", L"this squeaks. of course it squeaks" };
+static const wchar_t *RF_STARE[] = { L"can you hear that too", L"dude." };
+static const wchar_t *RF_HOP[] = { L"clang", L"hup" };
+static const wchar_t *RF_MORNING[] = { L"whose alarm is that. its horrible", L"morning dude. quietly please" };
+static const wchar_t *RF_NIGHT[] = { L"quiet hours start now", L"dude its late. no bass" };
+static const wchar_t *RF_COMFORT[] = { L"hey dude. its ok. first takes always suck", L"here. bang on my pot. it helps" };
+static const wchar_t *RF_TAG[] = { L"youre it dude", L"tag. clang" };
+static const wchar_t *RF_CATCH[] = { L"heard you coming", L"got you dude" };
+static const wchar_t *RF_TAGEND[] = { L"ok im done. good game", L"my pot is rattling. enough" };
+static const wchar_t *RF_KNOCK[] = { L"what the fuck dude", L"watch the pot" };
+static const wchar_t *RF_HUG[] = { L"bring it in dude. careful, beak", L"ok one hug" };
+static const wchar_t *RF_HUGBACK[] = { L"ok dude. ok.", L"that was alright" };
+static const wchar_t *RF_SHOT[] = { L"WHAT THE FUCK DUDE", L"that sounded horrible AND it hurt" };
+static const wchar_t *RF_SCARED[] = { L"dude put that down", L"nah nah dude. so loud" };
+static const wchar_t *RF_MOURN[] = { L"dude. get up. ill listen to your song", L"its too quiet now" };
+static const wchar_t *RF_REVIVE[] = { L"what the fuck dude that was horrible", L"im back. what is playing" };
+static const wchar_t *RF_PATCH[] = { L"thanks dude", L"ok you get aux for one song" };
 
 /* ============================================================ S Button: a button with an S on it, an inventor, and no idea what it does */
 static const wchar_t *SQ_IDLE[] = { L"Yes, i am a button. But I don't know what i do.", L"Is that the last cheese?", L"Well i do say, i am an inventor.", L"He did what now?", L"somebody pressed me once. nothing happened. i think", L"i invented a thing. it is behind the other thing", L"the S is for something. i will get back to you", L"do not press me. or do. for science", L"the pink was my idea", L"my next invention needs cheese", L"what if i am the off button", L"i am in a box. or i am the box", L"i do say, this is a fine desk" };
@@ -2579,5 +2618,6 @@ static const wchar_t *const LONELY[WHO_COUNT][24] = {
     /* sarah */ { L"There is no god. Only me.", L"Everyone left. They always come back.", L"I'm not lonely. I'm waiting.", L"Where is everybody? ...Lily?", L"They'll come back. They don't get a choice.", L"Finally quiet. ...Too quiet.", L"If I can't go home, I'll just stand here.", L"I'm supposed to look after somebody." },
     /* verity */ { L"Everybody left. I didn't!", L"Finally. Just you and me!", L"I know where they went.", L"Hello? I know you can hear me.", L"I have been alone for a very long time.", L"You won't leave. I would know.", L"Nobody? Good.", L"Ask me something. Please." },
     /* 99aka69 */ { L"wow nobody to be mean to", L"i even miss aaden. dont tell him", L"who do i ask for stuff now", L"hello?? gimme a friend", L"its just me and my thing with the eyes", L"ok this is boring. bring aaden", L"anyone got robux. anyone at all", L"fine ill work on slime killer myself" },
-    /* jumpline */ { L"nobody left to wishlist", L"just me and my line", L"no heads to jump on", L"is this the bonus level", L"jumping alone still counts", L"hello? did you wishlist", L"solo run", L"i could jump off the wall. the wall never leaves" }
+    /* jumpline */ { L"nobody left to wishlist", L"just me and my line", L"no heads to jump on", L"is this the bonus level", L"jumping alone still counts", L"hello? did you wishlist", L"solo run", L"i could jump off the wall. the wall never leaves" },
+    /* rfm */ { L"finally some quiet", L"ok its too quiet", L"dude. anyone. even bad music", L"just me and the pot", L"clang. clang. ...clang", L"nobody to review", L"i miss complaining about somebody", L"fine ill play something. ...what the fuck this sounds horrible" }
 };

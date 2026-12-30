@@ -29,8 +29,11 @@ cp android-out/dex/classes.dex android-out/
 (cd android-out && zip -q base.apk classes.dex lib/*/libclockwise.so)
 "$BT/zipalign" -f 4 android-out/base.apk android-out/aligned.apk
 
-# signed with a key made on the spot (nothing secret is kept in this public repo). A newer build therefore needs the old one uninstalled first.
-keytool -genkeypair -keystore android-out/key.jks -storepass clockwise -keypass clockwise -alias k -keyalg RSA -keysize 2048 -validity 10000 -dname CN=Clockwise
+# Android only updates an app when the new one is signed with the same key. That key is a secret of the GitHub repository (ANDROID_KEY: the
+# keystore in base64), never a file in it. Without it, as in a fork, the key is made on the spot and the old app has to be uninstalled first.
+if [ -n "$ANDROID_KEY" ]; then printf %s "$ANDROID_KEY" | tr -d ' \r\n' | base64 -d > android-out/key.jks
+else echo "no ANDROID_KEY: signing with a key of its own"; keytool -genkeypair -keystore android-out/key.jks -storepass clockwise -keypass clockwise -alias k -keyalg RSA -keysize 2048 -validity 10000 -dname CN=Clockwise
+fi
 "$BT/apksigner" sign --ks android-out/key.jks --ks-pass pass:clockwise --out Clockwise-android.apk android-out/aligned.apk
-"$BT/apksigner" verify Clockwise-android.apk
+"$BT/apksigner" verify --print-certs Clockwise-android.apk; rm android-out/key.jks
 ls -la Clockwise-android.apk

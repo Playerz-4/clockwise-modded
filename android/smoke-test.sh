@@ -48,7 +48,8 @@ adb shell dumpsys window windows | grep -A14 "Window #.*mod.clockwise" | grep -E
 # the accessibility service: the layer must become a solid one while they are out
 adb shell settings put secure enabled_accessibility_services mod.clockwise/mod.clockwise.SmoothService
 adb shell settings put secure accessibility_enabled 1
-sleep 12
+for i in $(seq 20); do sleep 3; log | grep -q "layer=accessibility" && break; done      # (this emulator can be very slow)
+sleep 3
 adb shell dumpsys accessibility | grep -iE "Bound services|Enabled services|Binding services|Crashed" || true
 log | grep "layer="; log | grep -q "layer=accessibility" || { echo "no solid layer"; exit 1; }
 # on the home screen (Android's Settings app hides everyone's overlays): press and hold a pet, Talk to, and have him open an app
@@ -124,6 +125,20 @@ for i in 1 2 3 4 5; do
 done
 grep -E "typing area|ANSWER" ai.txt | tail -12; log | grep "keyboard " | tail -2
 [ -n "$ran" ] || { echo "he could not type in the terminal"; exit 1; }
+# drawing: a closed shape starts and ends right under him. His own finger must not take hold of him
+adb shell input keyevent HOME; sleep 2; menu=
+for i in 1 2 3 4; do adb shell sh /data/local/tmp/hold.sh; sleep 1; python3 android/tap.py --once "Talk to*" && { menu=1; break; }; adb shell input keyevent BACK; done
+[ -n "$menu" ] || { echo "the menu did not open for the drawing"; exit 1; }
+sleep 3; for w in draw%s a%s house; do adb shell input text "$w"; sleep 1; done
+python3 android/tap.py --awake --enter "draw a house"; sleep 1
+before=$(asks)
+adb shell am start -W -n com.termux/.app.TermuxActivity || true
+planned '"a house"'; yes_; sleep 1
+lines=$(log | grep -c "drew a line" || true); grabbed=$(log | grep -c "touched " || true); own=$(log | grep -c "his own finger" || true)      # (none is fine)
+for i in $(seq 30); do sleep 2; [ "$i" -gt 6 ] || shot "6-drawing-$i"; [ "$(log | grep -c 'drew a line')" -ge $((lines + 4)) ] && break; done; sleep 3
+log | grep -E "drew a line|his own finger|touched " | tail || true
+[ "$(log | grep -c 'drew a line')" -ge $((lines + 4)) ] || { echo "he did not draw all of it"; exit 1; }
+[ "$(log | grep -c 'touched ')" = "$grabbed" ] && [ "$(log | grep -c 'his own finger')" = "$own" ] || { echo "he got hold of himself while drawing"; exit 1; }
 # gravity follows the device: on its left side, then upright again
 app; sleep 3; python3 android/tap.py "General"; sleep 1; python3 android/tap.py --switch "Gravity follows this device"; sleep 1; shot 7-tilt-switch
 adb shell input keyevent HOME; sleep 2
@@ -141,6 +156,17 @@ grep -q "wobble() failed" notes.txt && grep -q "See more" notes.txt || { echo "n
 adb shell am start -W -n mod.clockwise/.MainActivity --es mod hats; sleep 6; shot 7-mod-log         # (what the button does)
 log | grep "studio modsee" || { echo "the log of the mod did not open"; exit 1; }
 adb shell rm /data/data/mod.clockwise/files/mods/hats.lua
+# an update from inside the app: it downloads, Android asks, and with the new version they are back. (The same build once more stands in for a newer one)
+adb shell input keyevent HOME; sleep 2
+mkdir -p serve; cp Clockwise-android.apk serve/; python3 -m http.server 8124 -d serve >/dev/null 2>&1 &
+adb reverse tcp:8124 tcp:8124; adb shell appops set mod.clockwise REQUEST_INSTALL_PACKAGES allow
+old=$(adb shell pidof mod.clockwise | tr -d '\r'); starts=$(log | grep -c "started ")
+adb shell am broadcast -n mod.clockwise/.Updater -a get --es url http://127.0.0.1:8124/Clockwise-android.apk
+for i in $(seq 40); do sleep 2; log | grep -q "install answer -1" && break; done
+sleep 4; shot 8-update-asks; python3 android/tap.py "Update" || python3 android/tap.py "Install"
+for i in $(seq 40); do sleep 2; log | grep -q "updated, they were out: true" && [ "$(log | grep -c 'started ')" -gt "$starts" ] && break; done
+sleep 8; shot 8-updated; log | grep -E "update|install"; new=$(adb shell pidof mod.clockwise | tr -d '\r')
+[ -n "$new" ] && [ "$new" != "$old" ] && [ "$(log | grep -c 'started ')" -gt "$starts" ] || { echo "the update did not work ($old, $new)"; exit 1; }
 # how fast is it with everyone out?
 app; sleep 4
 python3 android/tap.py "Friends"; sleep 1          # (it was left on General)

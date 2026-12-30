@@ -3,8 +3,8 @@
  * way down, beating on the way up, now and then a loop), and lands with his wings spread against the air. Up to four friends can
  * hang on; then he stays upright and beats harder. Included by tricks.h. */
 #pragma once
-#define UQ_MOD 46              /* what a mod makes him do (mods.h) */
-#define UQ_WINGS 44            /* (one past UQ_PARTNER in uniques.h) */
+#define UQ_MOD 47              /* what a mod makes him do (mods.h) */
+#define UQ_WINGS 45            /* (one past UQ_PARTNER in uniques.h) */
 static struct { double phi, beat, open, lift; } g_wing;       /* phase of the beat, how big it is (0 gliding), 0 folded .. 1 spread, tilt of the glide */
 static struct { int on, kai, t, n, m[4], phase, loop; double x, y, th, sp, ang, gx, gy, vx, vy, mx[4], my[4], mvx[4], mvy[4]; } g_fly;
 

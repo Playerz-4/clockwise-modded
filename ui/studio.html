@@ -485,7 +485,7 @@ const AI_SW = [
   [128, 'Stack up for high buttons', 'If a button is too high, friends climb on each other.'],
   [256, 'Tricks when asked', 'Wave, hug, parkour around the screen, their special move, in any order you like.'],
   [64, 'Memory', 'Each of them keeps a notebook of their own and sees the last 200 things you two said. Off: nothing is written down or looked at.'],
-  [4096, 'Pets look for things you typed for them', "Now and then a random pet has a look at the text boxes in the window in front. If you typed something for them there, like \"trey open the calculator\", they do it. They always ask once first, because it could be somebody else's words. What you typed there goes to the API address, and a picture of the screen too if \"Pets can look at the screen\" is on. \"Turn everything on\" leaves this one alone."]];
+  [4096, 'Pets look at your screen on their own', "Now and then a random pet looks at your screen and says or does something about it. They look for their names, and tell a friend whose name they find. If you typed something for them, like \"trey open the calculator\", they do it, but always ask once first, because it could be somebody else's words. What is in the window in front goes to the API address, and a picture of the screen too if \"Pets can look at the screen\" is on. \"Turn everything on\" leaves this one alone."]];
 /* a web page cannot see or press anything outside of it: those switches are only in the app */
 const aiGroups = () => S.ai.web ? [['Talking', [1, 512, 32]], ['What they can do', [256]], ['Memory', [64]]] : AI_GROUPS;
 const aiSw = () => { const bits = aiGroups().flatMap(g => g[1]); return AI_SW.filter(x => bits.includes(x[0])); };
@@ -650,15 +650,15 @@ function pageUpdates() {
   const u = S.up;
   if (!u) return [head('Updates'), el('div', { className: 'card' }, 'The browser version is always the newest one.')];
   const ago = u.ago < 0 ? 'not checked yet' : u.ago < 90 ? 'checked just now' : 'checked ' + Math.round(u.ago / 60) + ' minutes ago';
-  const text = { 0: 'Not checked yet', 1: 'Looking for a new version...', 2: u.version ? 'You have the newest version' : 'This is a test build', 3: 'Version ' + u.latest + ' is out!', 4: 'Could not reach GitHub', 5: u.pct >= 100 ? 'Putting ' + u.latest + ' in place...' : 'Downloading ' + u.latest + '...', 6: 'Ready. Restart to finish.', 7: 'The download did not work' }[u.st];
+  const text = { 0: 'Not checked yet', 1: 'Looking for a new version...', 2: u.version ? 'You have the newest version' : 'This is a test build', 3: 'Version ' + u.latest + ' is out!', 4: 'Could not reach GitHub', 5: u.pct >= 100 ? 'Putting ' + u.latest + ' in place...' : 'Downloading ' + u.latest + '...', 6: window.cwAndroid ? 'Downloaded. Press Install.' : 'Ready. Restart to finish.', 7: 'The download did not work' }[u.st];
   return [head('Updates', el('button', { onclick: () => send('upcheck') }, 'Check now')),
     el('div', { className: 'card' }, el('div', { className: 'big' }, text), el('p', { className: 'dim' }, 'You have ' + (u.version || 'a test build') + (u.latest ? ', the newest release is ' + u.latest : '') + ', ' + ago + '.'),
       u.st === 5 && u.pct >= 0 && el('div', { className: 'load' }, el('progress', { max: 100, value: u.pct, ariaLabel: 'Download' }), el('b', {}, u.pct + '%')),
       el('div', { className: 'row' },
         (u.st === 3 || u.st === 7) && el('button', { className: 'pri', onclick: () => send('upget') }, 'Update to ' + u.latest),
-        u.st === 6 && el('button', { className: 'pri', onclick: () => send('uprestart') }, 'Restart now'),
+        u.st === 6 && el('button', { className: 'pri', onclick: () => send('uprestart') }, window.cwAndroid ? 'Install' : 'Restart now'),
         el('button', { onclick: () => send('uppage') }, 'Open on GitHub')),
-      window.cwAndroid && u.st === 3 && el('p', { className: 'dim' }, 'Android may say the app was not installed. Then uninstall this one first and open the download again.')),
+      window.cwAndroid && u.st === 3 && el('p', { className: 'dim' }, 'Android asks whether to update, and the first time also whether Clockwise may install apps: allow it. Your settings and characters stay.')),
     u.news && u.news.length > 0 && el('h4', {}, (u.st === 2 && u.version ? 'New in the version you have, ' : 'New in ') + u.latest),
     u.news && u.news.length > 0 && el('ul', { className: 'card news' }, u.news.map(t => el('li', {}, t))),
     el('div', { className: 'card list' }, sw('Tell me when a new version is out', u.notify, () => send('upnotify'))),

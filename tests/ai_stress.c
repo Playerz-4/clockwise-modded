@@ -8,8 +8,8 @@
 #include <time.h>
 static int mouse_buttons(void) { return 0; }
 static void cursor_warp(int x, int y) { g_cx = x; g_cy = y; }
-static int g_tag = -1, g_look = 0, g_shot = 0, g_yes = 0, g_talkto = -1; static int g_caps = 31;
-static void plat_http(int tag, const char *u, const char *k, const char *b) { (void)u; (void)k; if ((tag & 15) == HT_CHAT && b) { if (js_get(js_root(b), "messages") == NULL) { fprintf(stderr, "not JSON\n"); abort(); } g_tag = tag; } }
+static int g_net = -1, g_tag = -1, g_look = 0, g_shot = 0, g_yes = 0, g_talkto = -1; static int g_caps = 31;
+static void plat_http(int tag, const char *u, const char *k, const char *b) { (void)u; (void)k; if ((tag & 15) == HT_CHAT && b) { if (js_get(js_root(b), "messages") == NULL) { fprintf(stderr, "not JSON\n"); abort(); } g_tag = tag; } if ((tag & 15) == HT_NET) { if (!strstr(u, "/models") || k) abort(); g_net = tag; } }
 static int plat_ai_caps(void) { return g_caps; }
 static void plat_ai_look(int c) { (void)c; g_look = 1; }
 static void plat_ai_shot(void) { g_shot = 1; }
@@ -19,7 +19,9 @@ static void press_seen(void);
 static void plat_ai_click(int i, int x, int y) { (void)i; (void)x; (void)y; press_seen(); }
 static char g_typed[2000];
 static void plat_ai_type(const char *t) { if (strlen(g_typed) + strlen(t) < sizeof g_typed) strcat(g_typed, t); }
+#ifndef STRESS_PEN
 static int plat_ai_pen(int how, int x, int y) { if (how == PEN_DOWN && rnd(0, 60) == 0) return 0; g_cx = x; g_cy = y; return 1; }
+#endif
 static void plat_ai_front(int i, const char *n) { (void)i; (void)n; }
 static void plat_ai_key(const char *k) { snprintf(g_key, sizeof g_key, "%s", k); }
 static void plat_ai_talk(Pet *p) { (void)p; }

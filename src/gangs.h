@@ -2,7 +2,7 @@
  * on-ground act as a solo action; if any of them is grabbed, hit, thrown or loses its footing, the whole thing breaks up.
  * Shared objects live in one picture space ("grid units", x from the middle of the group, y up from the ground) and each
  * member paints all of them offset by where it stands, so things pass seamlessly from one pet's picture to the next. */
-enum { GX_HIGHFIVE = 48, GX_CATCH, GX_SEESAW, GX_PILLOW, GX_ARM,                  /* two */
+enum { GX_HIGHFIVE = 64, GX_CATCH, GX_SEESAW, GX_PILLOW, GX_ARM,                  /* two */
        GX_ROPE, GX_MONKEY, GX_BAND, GX_RPS, GX_FIRE,                              /* three */
        GX_TUG, GX_VOLLEY, GX_BLANKET, GX_CARDS, GX_DRAGON,                        /* four */
        GX_LAPTOP, GX_YAMS, GX_SHOT, GX_JUMPLINE, GX_WISH, GX_END };                /* aimed: Rock, Counterclockwise, Circuit, Aaden, Jumpline */
@@ -601,5 +601,11 @@ static void ga_tick(void)
     int first = !g_ga.next;
     g_ga.next = g_tick + (unsigned)(rnd(14, 30) * TPS);
     if (first || g_gun || g_ev.kind || g_sc.kind || g_br.on) return;
+#ifdef CW_CURSOR_GRAB
+    if (rnd(0, 3) == 0) {                                /* a double jump: two who stand near each other on the floor */
+        for (int tries = 0; tries < 30; tries++) { Pet *u = &g_pets[rnd(0, WHO_COUNT - 1)], *b = &g_pets[rnd(0, WHO_COUNT - 1)];
+            if (u != b && uq_free(u) && uq_free(b) && fabs(u->px - b->px) < 600 * u->s && aim_double_fun(u, b)) return; }
+    }
+#endif
     for (int tries = 0; tries < 6; tries++) if (start_gang(GX_HIGHFIVE + rnd(0, 14), -1)) return;
 }

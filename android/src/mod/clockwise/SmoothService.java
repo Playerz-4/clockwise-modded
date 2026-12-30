@@ -180,7 +180,7 @@ public class SmoothService extends AccessibilityService {
             @Override public void onCancelled(GestureDescription g) { lines.clear(); nextLine(done); }          // a finger on the screen: the user is first
         };
         android.util.Log.i("Clockwise", "drew a line");
-        if (!dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 10, (long) Math.min(1500, 60 + len / 3))).build(), next, null)) { lines.clear(); nextLine(done); }
+        if (!dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, Overlay.settle(), (long) Math.min(1500, 60 + len / 3))).build(), next, null)) { lines.clear(); nextLine(done); }
     }
 
     /* ---------- the keyboard on the screen: where it is, and its keys if it tells ---------- */

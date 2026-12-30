@@ -34,7 +34,7 @@ static int g_draw = 1;
 static JNIEnv *g_env; static jclass g_cls;
 static jmethodID m_present, m_move, m_gone, m_bubble, m_bubbleAt, m_bubbleHide, m_rope, m_blood, m_bloodClear,
                  m_store, m_load, m_soundLoad, m_soundPlay, m_menu, m_quit, m_side, m_tilt,
-                 m_http, m_caps, m_look, m_shot, m_save, m_click, m_pen, m_type, m_keys, m_flash, m_key, m_front, m_talk, m_confirm, m_hideBox, m_settings, m_open, m_notice, m_modNotice;
+                 m_http, m_caps, m_look, m_shot, m_save, m_click, m_pen, m_type, m_keys, m_flash, m_key, m_front, m_talk, m_confirm, m_hideBox, m_settings, m_open, m_update, m_notice, m_modNotice;
 #define CALL(m, ...) (*g_env)->CallStaticVoidMethod(g_env, g_cls, m, ##__VA_ARGS__)
 
 static jintArray to_jints(const uint32_t *bits, int stride, int w, int h)   /* 0xAARRGGBB -> the byte order an Android bitmap wants, still premultiplied */
@@ -607,7 +607,7 @@ static void plat_open_url(const char *url) { jbyteArray a = jbytes(url); CALL(m_
 static void plat_notify(const char *t, const char *x) { jbyteArray a = jbytes(t), b = jbytes(x); CALL(m_notice, a, b); DROP(a); DROP(b); g_ui_goto = "updates"; }
 static void plat_mod_notice(const char *t, const char *x, const char *id) { jbyteArray a = jbytes(t), b = jbytes(x), c = jbytes(id); CALL(m_modNotice, a, b, c); DROP(a); DROP(b); DROP(c); }
 static void plat_mod_page(void) { }                                /* (the notification opens the app itself) */
-static int plat_update(const char *url) { (void)url; return 0; }          /* the browser downloads it, Android installs it */
+static int plat_update(const char *url) { jbyteArray a = jbytes(url ? url : ""); CALL(m_update, a); DROP(a); if (!url) g_up.st = UP_READY; return 1; }       /* Updater.java; Android asks, and may be told no */
 
 /* ------------------------------------------------------------------ input and timing */
 static int g_bq[WHO_COUNT], g_bq_n, g_bq_t;
@@ -693,7 +693,7 @@ JNI(void, boot)(JNIEnv *env, jclass cls, jint w, jint h, jfloat scale, jint slop
     M(m_rope, "rope", "(I[I)V"); M(m_blood, "blood", "([IIIII)V"); M(m_bloodClear, "bloodClear", "()V");
     M(m_store, "store", "([B)V"); M(m_load, "load", "()[B"); M(m_soundLoad, "soundLoad", "(I[B)V"); M(m_soundPlay, "soundPlay", "(I)V");
     M(m_http, "http", "(I[B[B[B)V"); M(m_caps, "caps", "()I"); M(m_look, "look", "(ZZ)V"); M(m_shot, "shot", "()V"); M(m_save, "savePicture", "([B[B)Z"); M(m_click, "click", "(III)V"); M(m_pen, "pen", "(III)Z"); M(m_type, "type", "([B)Z"); M(m_keys, "keys", "()V"); M(m_flash, "flash", "(IIII)V"); M(m_key, "key", "([B)V"); M(m_front, "front", "(I[B)V");
-    M(m_talk, "talk", "(I[B)V"); M(m_confirm, "confirm", "([B[B)V"); M(m_hideBox, "hideBox", "()V"); M(m_settings, "settings", "()V"); M(m_open, "open", "([B)V"); M(m_notice, "notice", "([B[B)V"); M(m_modNotice, "modNotice", "([B[B[B)V");
+    M(m_talk, "talk", "(I[B)V"); M(m_confirm, "confirm", "([B[B)V"); M(m_hideBox, "hideBox", "()V"); M(m_settings, "settings", "()V"); M(m_open, "open", "([B)V"); M(m_update, "update", "([B)V"); M(m_notice, "notice", "([B[B)V"); M(m_modNotice, "modNotice", "([B[B[B)V");
     M(m_menu, "menu", "([BI)V"); M(m_quit, "quit", "()V"); M(m_side, "side", "(I)V"); M(m_tilt, "tilt", "(Z)V");
     g_vw = w; g_vh = h; g_dpr = scale; g_slop = slop; g_quit = 0; g_bq_n = 0;
     g_px = g_py = -100000; g_pdown = 0; g_ex = g_ey = -100000;
@@ -780,6 +780,7 @@ JNI(void, menu)(JNIEnv *env, jclass cls, jint who)     /* long press */
     stop_firing();
     if (p->st != ST_BYE) show_menu(p, 0, 0);
 }
+JNI(void, updateAt)(JNIEnv *env, jclass cls, jint st, jlong got, jlong size) { (void)cls; g_env = env; if (st) g_up.st = st > 0 ? UP_READY : UP_FAILED; else { g_up.got = got; if (size > 0) g_up.size = size; } }
 JNI(void, httpDone)(JNIEnv *env, jclass cls, jint tag, jint status, jbyteArray text) { (void)cls; g_env = env; char *t = cbytes(env, text); cw_http_done(tag, status, t); free(t); }
 JNI(void, aiKeys)(JNIEnv *env, jclass cls, jbyteArray lines) { (void)cls; g_env = env; char *t = cbytes(env, lines); ai_keys(t); free(t); }
 JNI(void, aiSeen)(JNIEnv *env, jclass cls, jbyteArray lines) { (void)cls; g_env = env; char *t = cbytes(env, lines); ai_seen(t); free(t); }

@@ -76,6 +76,8 @@ static void discord_close(void)
     g_discord_rxlen = 0;
 }
 
+/* a button under the status. (Discord shows it to everybody else, not on your own profile) */
+#define DISCORD_BUTTONS "\"buttons\":[{\"label\":\"Download\",\"url\":\"https://github.com/gigachadtrey/clockwise-modded/releases\"}]"
 static void discord_send_activity(void)
 {
     if (!g_discord_start_ms) g_discord_start_ms = (long long)time(NULL) * 1000LL;
@@ -85,13 +87,13 @@ static void discord_send_activity(void)
             "{\"cmd\":\"SET_ACTIVITY\",\"args\":{\"pid\":%d,\"activity\":{"
             "\"state\":\"Playing with desktop pets\",\"details\":\"Clockwise & family\","
             "\"assets\":{\"large_image\":\"clockwise\",\"large_text\":\"Clockwise\"},"
-            "\"timestamps\":{\"start\":%lld},\"instance\":false}},\"nonce\":\"cw-1\"}",
+            "\"timestamps\":{\"start\":%lld},\"instance\":false," DISCORD_BUTTONS "}},\"nonce\":\"cw-1\"}",
             (int)getpid(), g_discord_start_ms);
     else
         snprintf(json, sizeof json,
             "{\"cmd\":\"SET_ACTIVITY\",\"args\":{\"pid\":%d,\"activity\":{"
             "\"state\":\"Playing with desktop pets\",\"details\":\"Clockwise & family\","
-            "\"timestamps\":{\"start\":%lld},\"instance\":false}},\"nonce\":\"cw-1\"}",
+            "\"timestamps\":{\"start\":%lld},\"instance\":false," DISCORD_BUTTONS "}},\"nonce\":\"cw-1\"}",
             (int)getpid(), g_discord_start_ms);
     g_discord_last_set = time(NULL);
     if (!discord_send(1, json)) discord_close();

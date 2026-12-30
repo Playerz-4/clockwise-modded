@@ -32,8 +32,9 @@ static void plat_present(Pet *p, const uint32_t *bits, int W, int H, int x, int 
     s->w = W; s->h = H; s->x = x; s->y = y; s->alpha = alpha;
 }
 static void plat_move(Pet *p, int x, int y) { g_img[p->who].x = x; g_img[p->who].y = y; }
+static wchar_t g_heard[WHO_COUNT][160];                 /* what each of them said last */
 static void plat_say(Pet *p, const wchar_t *text, int ticks)
-{
+{ wcsncpy(g_heard[p->who], text, 159);
     printf("[%5.2fs] %-17ls %ls\n", g_frame / 60.0, CHARS[p->who].name, text);
     p->b_life = ticks; g_said_frame = g_frame;
 }
