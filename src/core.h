@@ -93,6 +93,7 @@ static double g_dt = 1.0 / 60.0;     /* simulated seconds per frame (slow motion
 #include "rfm_data.h"
 #include "taphine_data.h"
 #include "emoticon_data.h"
+#include "janix_data.h"
 #include "aiden_data.h"   /* tools/aiden_render.m */
 #include "playerz_data.h"  /* Playerz: tools/playerz_render.m */
 #include "dew_data.h"      /* Dew: tools/dew_render.m */
@@ -212,6 +213,7 @@ static CharDef CHARS[WHO_COUNT] = {       /* custom ones are filled in by custom
     { L"RFM", SET_RFM, CHAR_LINES(RF) },
     { L"Taphine", SET_TAPHINE, CHAR_LINES(TP) },
     { L"Emoticon", SET_EMOTICON, CHAR_LINES(EM) },
+    { L"Janix", SET_JANIX, CHAR_LINES(JX) },
 };
 static const wchar_t *EVIL_LINES[WHO_COUNT] = {
     L"i'm j,ust a ch,ill g,uy wh,o c,an im,prove y,our ch,ess g,ame.",
@@ -447,7 +449,7 @@ static int alive_count(void) { int n = 0; for (int i = 0; i < WHO_COUNT; i++) n 
 #define CV_W (CW_GRID_W + 2 * CW_PADX)          /* the canvas pets are drawn on */
 #define CV_H (CW_GRID_H + CW_PADT + CW_PADB)
 #define CV_GROUND (CW_GROUND_Y + CW_PADT)
-static const FrameSet *fs_raw(int set) { return set >= SET_COUNT ? &g_cust[set - SET_COUNT].fs : set == SET_TREY ? &TREY_FS : set == SET_BRANDON ? &BRANDON_FS : set == SET_CRYOGEN ? &CRYOGEN_FS : set == SET_OCTAGON ? &OCTAGON_FS : set == SET_NORMALGUY ? &NORMALGUY_FS : set == SET_GURT ? &GURT_FS : set == SET_SKULLDUDE ? &SKULLDUDE_FS : set == SET_BREAD ? &BREAD_FS : set == SET_SBUTTON ? &SBUTTON_FS : set == SET_WEBSIMBOT ? &WEBSIMBOT_FS : set == SET_SARAH ? &SARAH_FS : set == SET_VERITY ? &VERITY_FS : set == SET_VERITYM ? &VERITYM_FS : set == SET_AKA99 ? &AKA99_FS : set == SET_AKA99RED ? &AKA99RED_FS : set == SET_JUMPLINE ? &JUMPLINE_FS : set == SET_RFM ? &RFM_FS : set == SET_TAPHINE ? &TAPHINE_FS : set == SET_EMOTICON ? &EMOTICON_FS : set == SET_CIRCUIT ? &CIRCUIT_FS : set == SET_PIERRE ? &PIERRE_FS : set == SET_ROCK ? &ROCK_FS : set == SET_KAI ? &KAI_FS : set == SET_PLAYERZ ? &PLAYERZ_FS : set == SET_DEW ? &DEW_FS : set == SET_MAXI ? &MAXI_FS : set == SET_AADEN ? &AADEN_FS : set == SET_SINGUS ? &SINGUS_FS : set == SET_BURRITO ? &BURRITO_FS : set == SET_JASON ? &JASON_FS : set == SET_SETH ? &SETH_FS : set == SET_MACE ? &MACE_FS : set == SET_AFFECTION ? &AFFECTION_FS : set == SET_ELENA ? &ELENA_FS : set == SET_CICI ? &CICI_FS : set == SET_GABRIELLE ? &GABRIELLE_FS : set == SET_PINK ? &PINK_FS : set == SET_PLUMGUBBY ? &PLUMGUBBY_FS : set == SET_SEBITA ? &SEBITA_FS : set == SET_BADTHINGS ? &BADTHINGS_FS : set == SET_COCONUT ? &COCONUT_FS : set == SET_AIDEN ? &AIDEN_FS : &cw_sets[set]; }
+static const FrameSet *fs_raw(int set) { return set >= SET_COUNT ? &g_cust[set - SET_COUNT].fs : set == SET_TREY ? &TREY_FS : set == SET_BRANDON ? &BRANDON_FS : set == SET_CRYOGEN ? &CRYOGEN_FS : set == SET_OCTAGON ? &OCTAGON_FS : set == SET_NORMALGUY ? &NORMALGUY_FS : set == SET_GURT ? &GURT_FS : set == SET_SKULLDUDE ? &SKULLDUDE_FS : set == SET_BREAD ? &BREAD_FS : set == SET_SBUTTON ? &SBUTTON_FS : set == SET_WEBSIMBOT ? &WEBSIMBOT_FS : set == SET_SARAH ? &SARAH_FS : set == SET_VERITY ? &VERITY_FS : set == SET_VERITYM ? &VERITYM_FS : set == SET_AKA99 ? &AKA99_FS : set == SET_AKA99RED ? &AKA99RED_FS : set == SET_JUMPLINE ? &JUMPLINE_FS : set == SET_RFM ? &RFM_FS : set == SET_TAPHINE ? &TAPHINE_FS : set == SET_EMOTICON ? &EMOTICON_FS : set == SET_JANIX ? &JANIX_FS : set == SET_CIRCUIT ? &CIRCUIT_FS : set == SET_PIERRE ? &PIERRE_FS : set == SET_ROCK ? &ROCK_FS : set == SET_KAI ? &KAI_FS : set == SET_PLAYERZ ? &PLAYERZ_FS : set == SET_DEW ? &DEW_FS : set == SET_MAXI ? &MAXI_FS : set == SET_AADEN ? &AADEN_FS : set == SET_SINGUS ? &SINGUS_FS : set == SET_BURRITO ? &BURRITO_FS : set == SET_JASON ? &JASON_FS : set == SET_SETH ? &SETH_FS : set == SET_MACE ? &MACE_FS : set == SET_AFFECTION ? &AFFECTION_FS : set == SET_ELENA ? &ELENA_FS : set == SET_CICI ? &CICI_FS : set == SET_GABRIELLE ? &GABRIELLE_FS : set == SET_PINK ? &PINK_FS : set == SET_PLUMGUBBY ? &PLUMGUBBY_FS : set == SET_SEBITA ? &SEBITA_FS : set == SET_BADTHINGS ? &BADTHINGS_FS : set == SET_COCONUT ? &COCONUT_FS : set == SET_AIDEN ? &AIDEN_FS : &cw_sets[set]; }
 static void fs_shift(short *xy) { xy[0] += CW_PADX * 10; xy[1] += CW_PADT * 10; }
 static FrameSet *g_fsc[CW_SETS];
 static const FrameSet *fs_of(int set)          /* the set with every picture coordinate moved onto the canvas */
@@ -771,8 +773,8 @@ static const uint32_t *set_words(int set)
 {
     if (set >= SET_COUNT) return g_cust[set - SET_COUNT].words;
     if (!g_words[set]) {
-        static const int own[] = { SET_TREY, SET_CIRCUIT, SET_PIERRE, SET_ROCK, SET_KAI, SET_PLAYERZ, SET_DEW, SET_MAXI, SET_AADEN, SET_SINGUS, SET_BURRITO, SET_JASON, SET_SETH, SET_MACE, SET_AFFECTION, SET_ELENA, SET_CICI, SET_GABRIELLE, SET_PINK, SET_PLUMGUBBY, SET_SEBITA, SET_BADTHINGS, SET_COCONUT, SET_AIDEN, SET_BRANDON, SET_CRYOGEN, SET_OCTAGON, SET_NORMALGUY, SET_GURT, SET_SKULLDUDE, SET_BREAD, SET_SBUTTON, SET_WEBSIMBOT, SET_SARAH, SET_VERITY, SET_VERITYM, SET_AKA99, SET_AKA99RED, SET_JUMPLINE, SET_RFM, SET_TAPHINE, SET_EMOTICON };   /* res/art/*.bin */
-        static const unsigned long count[] = { TREY_WORDS, CIRCUIT_WORDS, PIERRE_WORDS, ROCK_WORDS, KAI_WORDS, PLAYERZ_WORDS, DEW_WORDS, MAXI_WORDS, AADEN_WORDS, SINGUS_WORDS, BURRITO_WORDS, JASON_WORDS, SETH_WORDS, MACE_WORDS, AFFECTION_WORDS, ELENA_WORDS, CICI_WORDS, GABRIELLE_WORDS, PINK_WORDS, PLUMGUBBY_WORDS, SEBITA_WORDS, BADTHINGS_WORDS, COCONUT_WORDS, AIDEN_WORDS, BRANDON_WORDS, CRYOGEN_WORDS, OCTAGON_WORDS, NORMALGUY_WORDS, GURT_WORDS, SKULLDUDE_WORDS, BREAD_WORDS, SBUTTON_WORDS, WEBSIMBOT_WORDS, SARAH_WORDS, VERITY_WORDS, VERITYM_WORDS, AKA99_WORDS, AKA99RED_WORDS, JUMPLINE_WORDS, RFM_WORDS, TAPHINE_WORDS, EMOTICON_WORDS };
+        static const int own[] = { SET_TREY, SET_CIRCUIT, SET_PIERRE, SET_ROCK, SET_KAI, SET_PLAYERZ, SET_DEW, SET_MAXI, SET_AADEN, SET_SINGUS, SET_BURRITO, SET_JASON, SET_SETH, SET_MACE, SET_AFFECTION, SET_ELENA, SET_CICI, SET_GABRIELLE, SET_PINK, SET_PLUMGUBBY, SET_SEBITA, SET_BADTHINGS, SET_COCONUT, SET_AIDEN, SET_BRANDON, SET_CRYOGEN, SET_OCTAGON, SET_NORMALGUY, SET_GURT, SET_SKULLDUDE, SET_BREAD, SET_SBUTTON, SET_WEBSIMBOT, SET_SARAH, SET_VERITY, SET_VERITYM, SET_AKA99, SET_AKA99RED, SET_JUMPLINE, SET_RFM, SET_TAPHINE, SET_EMOTICON, SET_JANIX };   /* res/art/*.bin */
+        static const unsigned long count[] = { TREY_WORDS, CIRCUIT_WORDS, PIERRE_WORDS, ROCK_WORDS, KAI_WORDS, PLAYERZ_WORDS, DEW_WORDS, MAXI_WORDS, AADEN_WORDS, SINGUS_WORDS, BURRITO_WORDS, JASON_WORDS, SETH_WORDS, MACE_WORDS, AFFECTION_WORDS, ELENA_WORDS, CICI_WORDS, GABRIELLE_WORDS, PINK_WORDS, PLUMGUBBY_WORDS, SEBITA_WORDS, BADTHINGS_WORDS, COCONUT_WORDS, AIDEN_WORDS, BRANDON_WORDS, CRYOGEN_WORDS, OCTAGON_WORDS, NORMALGUY_WORDS, GURT_WORDS, SKULLDUDE_WORDS, BREAD_WORDS, SBUTTON_WORDS, WEBSIMBOT_WORDS, SARAH_WORDS, VERITY_WORDS, VERITYM_WORDS, AKA99_WORDS, AKA99RED_WORDS, JUMPLINE_WORDS, RFM_WORDS, TAPHINE_WORDS, EMOTICON_WORDS, JANIX_WORDS };
         for (int i = 0; i < (int)(sizeof own / sizeof own[0]); i++) if (set == own[i]) {
             unsigned long dlen = count[i] * 4, slen = 0;
             const unsigned char *z = cw_blob(i, &slen);

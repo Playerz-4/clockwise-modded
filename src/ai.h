@@ -124,12 +124,14 @@ enum { PEN_UP, PEN_DOWN, PEN_MOVE, PEN_HOVER };
 static void plat_ai_front(int i, const char *name);     /* the i-th W or M line comes to the front (-1: with AIC_OPEN, the app of that name) */
 #define AI_WINS 30
 static void plat_ai_key(const char *key);          /* one of AI_KEYS */
+static int  plat_ai_hold(const char *key, int down);     /* with AIC_HOLD: a letter, a digit or one of HOLD_NAME goes down (0: not now) or up. NULL: is the window they looked at still in front? */
+static long g_ai_app;                              /* which program was in front at the last look, if the front end knows (a process number) */
 static void cw_http_done(int tag, int status, const char *text);     /* status 0: no connection */
 static void ai_seen(const char *lines);
 static void plat_ai_talk(Pet *p);                 /* a text box above his head (ai_box_at); what is written goes to ai_talk(), Enter sends it */
 static void plat_ai_confirm(const char *plan);    /* a box that asks, one action on each line; the answer goes to ai_confirm() */
 static void plat_ai_settings(void);               /* the settings window, on the Pet AI page (g_ui_goto says so) */
-enum { AIC_NAMES = 1, AIC_CONTENT = 2, AIC_ACT = 4, AIC_OPEN = 8, AIC_SEE = 16 };
+enum { AIC_NAMES = 1, AIC_CONTENT = 2, AIC_ACT = 4, AIC_OPEN = 8, AIC_SEE = 16, AIC_HOLD = 32 };
 #endif
 #include "update.h"
 #include "persona.h"
@@ -150,8 +152,8 @@ static const char *const AI_KEYS[] = { "enter", "tab", "escape", "backspace", "s
 enum { AI_EDITS = 4 };
 enum { AP_IDLE, AP_LOOK, AP_WAIT, AP_CONFIRM, AP_DO, AP_WEB };
 enum { AI_STEPS = 14 };             /* how often one request may look at the screen and go on */
-enum { AA_CLICK, AA_TYPE, AA_KEY, AA_DRAW, AA_SNAP, AA_WINDOW, AA_WAVE, AA_SIT, AA_JUMP, AA_TRICK, AA_FOLLOW, AA_WALK, AA_WAIT, AA_STACK, AA_HUG, AA_TAG, AA_SPECIAL, AA_MOVE, AA_PARKOUR, AA_SAY, AA_SOFA, AA_COUNT };
-static const char *const AA_NAME[] = { "click", "type", "key", "draw", "screenshot", "window", "wave", "sit", "jump", "trick", "follow", "walk", "wait", "stack", "hug", "tag", "special", "move", "parkour", "say", "sofa" };
+enum { AA_CLICK, AA_TYPE, AA_KEY, AA_DRAW, AA_SNAP, AA_HOLD, AA_WINDOW, AA_WAVE, AA_SIT, AA_JUMP, AA_TRICK, AA_FOLLOW, AA_WALK, AA_WAIT, AA_STACK, AA_HUG, AA_TAG, AA_SPECIAL, AA_MOVE, AA_PARKOUR, AA_SAY, AA_SOFA, AA_COUNT };
+static const char *const AA_NAME[] = { "click", "type", "key", "draw", "screenshot", "hold", "window", "wave", "sit", "jump", "trick", "follow", "walk", "wait", "stack", "hug", "tag", "special", "move", "parkour", "say", "sofa" };
 enum { TM_SOLO, TM_STACK, TM_BOOST, TM_DOUBLE, TM_ALL };        /* the others may help, but whoever was asked does the job */
 enum { TY_HOP, TY_STAGE, TY_RUN, TY_SIT, TY_PECK, TY_FLIPS, TY_COUNT, TY_KEYS /* keyboard.h */ };
 static const struct { const char *n; int mv; } AI_MV[] = { { "leap", MV_LEAP }, { "flip", MV_FLIP }, { "zoom", MV_ZOOM }, { "run", MV_RUNUP }, { "hop", MV_HOPS }, { "wallkick", MV_WALLKICK }, { "skydive", MV_SKYDIVE }, { "float", MV_BALLOON },
@@ -205,6 +207,7 @@ static struct {
     char *shot; int look, auto_, again, sw_, sh_, sx, sy, s_w, s_h;                               /* a picture of the screen (base64), its size, and the place on the screen it shows. look: the pet asked for it, or (auto_) it goes along with what the user said; again: and has not seen it yet */
     char *seen; AiEl el[AI_ELS]; int nel; char win[AI_WINS][124], page[200]; int nwin;
     struct { int kind, el, x, y, w, h, times, after; char t[600]; } act[AI_ACTS]; int spm[AI_SPECIALS][WHO_COUNT], spn[AI_SPECIALS], nsp;      /* after: ms since the one before (-1: whenever he is ready) */ int nact, at, sub, done;
+    int keep, bad, away, handy; unsigned until, wake, home, grant; unsigned long long crew; char said[240];      /* keep: goes on until somebody of the crew is picked up. bad: failed answers in a row; away: the user is in another window; until: or until then; wake: not before then; home: where it is played (ai_place), grant: where that was allowed */
     int down; unsigned down_t;                                                              /* knocked over in the middle of it, since when */
     int help[4], nhelp, hat, doer, team, recent[7], nrec, reps, tstyle, tpos, last_el, lastt; double topx, topy;
     struct { int who; wchar_t t[120]; } talk[64]; int ntalk, talki; unsigned talkt;       /* what the others say to it, one after the other */
@@ -281,9 +284,13 @@ static void ai_let_go(void) { for (int i = 0; i < WHO_COUNT; i++) g_aim[i].on = 
 static void ai_forget(void) { for (int i = 0; i < g_ai.npast; i++) free(g_ai.past[i]); g_ai.npast = 0; free(g_ai.small); g_ai.small = NULL; free(g_ai.lite); g_ai.lite = NULL; }
 static int ai_quiet(void) { return g_ai.chatter || g_ai.notes == 1 || g_ai.notes == 3 || g_ai.notes == 4; }       /* nobody asked for it: the user can talk to somebody any time */
 static void web_forget(void);
-static void ai_end(void) { g_ai.snap = 0; ai_forget(); web_forget(); if (g_sp.on && g_sp.who == g_ai.who && !g_ai.chatter) sp_stop(); if (g_ai.pen) { plat_ai_pen(PEN_UP, g_ai.at_x, g_ai.at_y); g_ai.pen = 0; } g_ai.phase = AP_IDLE; g_ai.down = 0; if (g_ai.who >= 0 && g_ai.who < WHO_COUNT && g_aim[g_ai.who].on == 2) g_pets[g_ai.who].angle = 0; free(g_ai.shot); g_ai.shot = NULL; g_ai.look = g_ai.auto_ = g_ai.again = g_ai.same = g_ai.nhit = 0; g_ai.did[0] = 0; g_ai.pa = -1; g_ai.nact = g_ai.at = g_ai.notes = 0; ai_let_go(); }
-static void ai_fail(const char *why) { int quiet = ai_quiet(); ai_end(); if (!quiet) { snprintf(g_ai.note, sizeof g_ai.note, "%s", why); ai_say(ai_pet(), strstr(why, "internet") ? "there's no internet... i can't think without it" : "my brain isn't answering..."); } }
+static void ai_unhold(void);
+static void ai_pause(int ticks);
+static double js_num(JsV v, double none);
+static void ai_end(void) { ai_unhold(); g_ai.keep = g_ai.bad = g_ai.away = g_ai.handy = 0; g_ai.until = g_ai.wake = g_ai.grant = 0; g_ai.crew = 0; g_ai.said[0] = 0; g_ai.snap = 0; ai_forget(); web_forget(); if (g_sp.on && g_sp.who == g_ai.who && !g_ai.chatter) sp_stop(); if (g_ai.pen) { plat_ai_pen(PEN_UP, g_ai.at_x, g_ai.at_y); g_ai.pen = 0; } g_ai.phase = AP_IDLE; g_ai.down = 0; if (g_ai.who >= 0 && g_ai.who < WHO_COUNT && g_aim[g_ai.who].on == 2) g_pets[g_ai.who].angle = 0; free(g_ai.shot); g_ai.shot = NULL; g_ai.look = g_ai.auto_ = g_ai.again = g_ai.same = g_ai.nhit = 0; g_ai.did[0] = 0; g_ai.pa = -1; g_ai.nact = g_ai.at = g_ai.notes = 0; ai_let_go(); }
+static void ai_fail(const char *why) { if (g_ai.keep && ++g_ai.bad < 6) { snprintf(g_ai.note, sizeof g_ai.note, "%s", why); ai_pause(g_ai.bad * 8 * TPS); return; }       /* a long job is not over because of one bad answer */ int quiet = ai_quiet(); ai_end(); if (!quiet) { snprintf(g_ai.note, sizeof g_ai.note, "%s", why); ai_say(ai_pet(), strstr(why, "internet") ? "there's no internet... i can't think without it" : "my brain isn't answering..."); } }
 
+#include "hold.h"
 /* ------------------------------------------------------------------ asking the model */
 static int ai_sees(void) { int c = plat_ai_caps(); return ((g_ai.sw & AI_NAMES) && (c & AIC_NAMES) ? 1 : 0) | ((g_ai.sw & AI_CONTENT) && (c & AIC_CONTENT) ? 2 : 0) | ((g_ai.sw & AI_ACT) && (c & AIC_ACT) && !g_ai.chatter ? 4 : 0) | ((g_ai.sw & AI_SEE) && (c & AIC_SEE) && !g_ai.chatter ? 8 : 0); }
 static int ai_has(const char *in, const char *what);
@@ -444,6 +451,7 @@ static void watch_ask(void)
     g_ai.phase = AP_WAIT; g_ai.t0 = g_tick; free(g_ai.ask); g_ai.ask = b.s; g_ai.asks++; g_ai.open = 0; g_ai.tried = 0; g_ai.net = 0;
     ai_with(g_ai.prefer && g_tick - g_ai.prefer_t < 600 * TPS ? AI_SPARE[g_ai.prefer - 1] : g_ai.model);
 }
+static unsigned long long g_sat;                          /* who sat there a moment ago */
 static void watch_answer(JsV j)
 {
     char nm[64], t[400], over[8]; int who[SOFA_N], n = 0, used = 0; static wchar_t w[SOFA_N][120]; JsV f, arr = js_get(j, "react");
@@ -462,7 +470,8 @@ static void watch_answer(JsV j)
     g_ai.ntalk = n; g_ai.talki = 0; g_ai.talkt = g_tick; unsigned len = 0;
     for (int i = 0; i < n; i++) { g_ai.talk[i].who = who[i]; wcscpy(g_ai.talk[i].t, w[i]); len += 75 + (unsigned)wcslen(w[i]); }
     g_watch.next = g_tick + len + (unsigned)(rnd(8, 16) * TPS); g_watch.failed = n ? 0 : g_watch.failed + 1;
-    if (!strcmp(over, "true") || ++g_watch.asked >= 24 || g_watch.failed > 2) g_watch.asked = 1000;                   /* they get up once everybody has said it */
+    if (!strcmp(over, "true") || g_watch.failed > 4) g_watch.asked = 1000;                   /* they get up once everybody has said it */
+    else if (g_watch.asked < 900) g_watch.asked++;       /* as long as the video goes on */
 }
 /* ---- "Talk to everyone": one request, and a line for each of them */
 static struct { int on, n, who[60]; char said[1600]; } g_all;
@@ -518,6 +527,7 @@ static void ai_ask(void)
     if (!p) { ai_end(); return; }
     if (g_ai.notes == 4) { if (sofa_sits()) watch_ask(); else ai_end(); return; }
     if (g_ai.notes == 5) { all_ask(); return; }
+    if (!ai_quiet() && ai_elsewhere()) return;
     int see = ai_sees(), pic = g_ai.look && g_ai.shot;
     UiStr s = { NULL, 0, 0 }, b = { NULL, 0, 0 };
     const CharDef *c = &CHARS[p->who];
@@ -540,9 +550,11 @@ static void ai_ask(void)
                    "0,0 is the top left and 100,100 the bottom right of a square on its canvas, which is found for you. A line is x,y,x,y,... joined up, a rect is left,top,width,height, a circle is x,y,radius. That one is a house: closed roof that sits on the walls, chimney, door down to the ground, two windows, a door knob. "
                    "Draw like that, whatever it is: 5 to 15 shapes, so big that it fills the square, with the parts that make everybody recognize it at once, each where it belongs and the right size. Parts that belong together touch: use the same numbers for them. Closed shapes end where they began. The whole picture goes in one draw, up to 40 shapes. "
                    "Pick a tool or colour first only if the user wants a certain one, or if the eraser is on. Take the first good idea, do not work it out at length.\n"
-                   "Several clicks can be planned at once with exact timing: {\"do\":\"click\",\"x\":120,\"y\":340,\"after\":0.5} clicks that place on the screen half a second after the action before it. "
+                   "%sSeveral clicks can be planned at once with exact timing: {\"do\":\"click\",\"x\":120,\"y\":340,\"after\":0.5} clicks that place on the screen half a second after the action before it. "
                    "\"after\" also works with target, type and key; \"times\":10 repeats a click that often, \"after\" seconds apart; {\"do\":\"wait\",\"after\":2} only waits. Up to 40 actions. "
-                   "If a page or an app still has to load, end with {\"do\":\"wait\",\"after\":3} and \"done\":false: then you see the screen again and go on. The job is only done when all of it happened, for example when the video is playing. ");
+                   "If a page or an app still has to load, end with {\"do\":\"wait\",\"after\":3} and \"done\":false: then you see the screen again and go on. The job is only done when all of it happened, for example when the video is playing. ", plat_ai_caps() & AIC_HOLD ?
+                   "{\"do\":\"hold\",\"keys\":[\"w\",[\"space\",1,0.2],[\"space\",2,0.2]],\"for\":3}  holds keys down, all at the same time: here w for 3 seconds, and meanwhile space at 1 and at 2 seconds for 0.2 seconds each (key, start, how long). "
+                   "Letters, digits, shift, ctrl, space, enter, tab, escape and the arrows can be held, up to 30 seconds. With \"target\":ID or \"x\",\"y\" (or \"pixel\") the mouse button is held there too. Your friends each take a key, so you play together. That is for games and for buttons that have to be held; to write words use type.\n" : "");
         ui_add(&s, "Be quick. Take the shortest way: most requests need 1 to 3 actions. Decide at once and answer, do not weigh up other ways or think it through at length. "
                    "Put everything you already know into one plan instead of asking to see the screen again: click a text box, type and press enter belong into one answer. No extra steps: nothing to check whether it worked, nothing to prepare or tidy up, no waiting unless something really has to load. Leave \"after\" out unless timing matters.\n"
                    "Use these only for what the user asked for. Set \"done\" to true when these actions do all of it (a search is done with the enter after typing it, opening a page with the enter after its address) or when it cannot be done (say why). Only if there is really more to do on a screen you have not seen yet, set it to false: then you are shown the screen again, which takes long. "
@@ -576,6 +588,8 @@ static void ai_ask(void)
     if ((g_ai.sw & AI_TRICKS) && !g_ai.chatter) mod_prompt(&s);
 #endif
     if ((g_ai.sw & AI_PETS) && g_ai.pa < 0) ui_add(&s, "If a friend on screen would have something funny to add, put it in \"friends\":[{\"name\":\"...\",\"say\":\"...\"}], at most 2, at most 12 words each, each in their own way of talking. Usually leave it out.\n");
+    if (!g_ai.chatter && g_ai.notes != 1 && (see & 12)) ui_add(&s, "If the user wants something that goes on, like playing a game, keeping an eye on something or reacting to a video, add \"keep\":true to the JSON object, or \"keep\":20 if they said for 20 minutes. Then you are shown the screen again and again and go on by yourself until they pick you up. "
+        "Each time plan the next 5 to 15 seconds: in a game many actions in a row, not one. For a video just say something about what is there now. \"keep\":false ends it, only when it is really over. Never use keep for a normal job.\n");
     ui_add(&s, "If you say you are doing something, its action has to be in \"actions\": words alone do nothing.%s\n", g_ai.sw & AI_TRICKS ? " jump, wave and trick can have \"times\":5." : "");
     if ((g_ai.sw & AI_MEMORY) && !g_ai.chatter) ui_add(&s, "You have a notebook of your own, a file only you can see. All of it is shown to you every time, so it is how you remember things for good. Actions for it: {\"do\":\"memory\",\"add\":\"one short line\"}, {\"do\":\"memory\",\"replace\":\"exact old words\",\"with\":\"new words\"} (\"with\":\"\" takes them out). "
         "Whenever the user tells you something worth keeping (their name, what they like, plans, promises, jokes you share) or asks you to remember it, write it down right then, without announcing it. Correct what is no longer true. Never write what only stands on the screen, no passwords, and nothing that is in there already.\n");
@@ -624,6 +638,10 @@ static void ai_ask(void)
         ui_add(&s, "Nobody said anything to you. You and "); ai_w8(&s, CHARS[g_ai.pb].name); ui_add(&s, " get talking. This is them. "); if (g_ai.pb < WHO_CUSTOM0 && PERSONA[g_ai.pb]) ui_raw(&s, PERSONA[g_ai.pb], strlen(PERSONA[g_ai.pb])); ui_add(&s, "\n"); ai_voice(&s, g_ai.pb);
         ui_add(&s, "(\"You\" in that part is them.) Each of you keeps to your own way of talking. Answer with {\"talk\":[\"...\",\"...\"]} instead: 4 to 6 short lines, at most 12 words each, you first and then taking turns. Be funny, about your lives on the desktop or what is on the screen.");
     } else if (g_ai.chatter) ui_add(&s, "Nobody said anything. Make one short remark of your own, about the screen if you can see it. No actions on the computer.");
+    else if (g_ai.keep) {
+        if (g_ai.did[0]) { ui_add(&s, "The last things you did and said, the newest at the end:\n"); ui_raw(&s, g_ai.did, strlen(g_ai.did)); }
+        ui_add(&s, "This is the screen now. You are in the middle of it and go on by yourself, nobody has to tell you anything. See what your last actions did, and if they did not help try something else. Say something new every time, or leave \"say\" empty if there is nothing. It is about this wish of the user: "); ui_raw(&s, g_ai.task, strlen(g_ai.task));
+    }
     else if (g_ai.step) {
         if (g_ai.did[0]) { ui_add(&s, "What you did so far:\n"); ui_raw(&s, g_ai.did, strlen(g_ai.did)); ui_add(&s, "These are done, whether or not the screen looks different: never do the same thing again (only waiting may be repeated). If that was all the user asked for, answer with no actions and \"done\":true.\n"); }
         ui_add(&s, "This is the screen now. Go on with the user's request: "); ui_raw(&s, g_ai.task, strlen(g_ai.task));
@@ -890,6 +908,7 @@ static void ai_answer(int round, int status, const char *text)
     }
     js_str(js_get(js_get(js_at(js_get(root, "choices"), 0), "message"), "content"), msg, sizeof msg);
     char fin[24]; js_str(js_get(js_at(js_get(root, "choices"), 0), "finish_reason"), fin, sizeof fin);
+    if (msg[0]) g_ai.bad = 0;
     if (!msg[0] && (ai_another() || g_ai.open > 0)) return;       /* an empty answer: somebody else may know */
     char used[160]; js_str(js_get(root, "model"), used, sizeof used); int w_ = 0;
     for (int i = 0; i < AI_SPARES; i++) if (!strcmp(AI_SPARE[i], used)) w_ = i + 1;
@@ -929,7 +948,7 @@ static void ai_answer(int round, int status, const char *text)
     }
     g_ai.note[0] = 0;
     if (g_ai.chatter && p && ai_listens(p)) { ai_end(); return; }         /* he only wanted to say something, and the user is about to write to him */
-    if (say_[0]) { ai_say(p, say_); if (!ai_quiet()) ai_logged(0, p ? p->who : 0, say_); }
+    if (say_[0]) { ai_say(p, say_); snprintf(g_ai.said, sizeof g_ai.said, "%.200s", say_); for (char *c = g_ai.said; *c; c++) if (*c == '\n') *c = ' '; if (!ai_quiet() && !(g_ai.keep && g_ai.step)) ai_logged(0, p ? p->who : 0, say_); }
     g_ai.ntalk = g_ai.talki = 0; g_ai.talkt = g_tick + 70 + (unsigned)strlen(say_) / 2;
     if (g_ai.sw & AI_PETS) for (JsV f; g_ai.ntalk < 2 && (f = js_at(js_get(j, "friends"), g_ai.ntalk)) != NULL; ) {
         char nm[64], t[400]; int w = -1; js_str(js_get(f, "name"), nm, sizeof nm);
@@ -939,7 +958,14 @@ static void ai_answer(int round, int status, const char *text)
     }
     char d[12]; js_str(js_get(j, "done"), d, sizeof d);
     g_ai.done = g_ai.notes == 3 || strcmp(d, "false") != 0;
-    g_ai.nact = g_ai.at = g_ai.sub = g_ai.reps = g_ai.nsp = 0; g_ai.screened = g_ai.again = 0;
+    if (p && !ai_quiet() && (ai_sees() & 12)) {
+        char kp[12]; js_str(js_get(j, "keep"), kp, sizeof kp); double min = js_num(js_get(j, "keep"), 0);
+        if (!strcmp(kp, "true") || min > 0) {
+            if (!g_ai.keep) { g_ai.keep = 1; if (min > 0) g_ai.until = g_tick + (unsigned)(clampd(min, 0.2, 1440) * 60 * TPS); if (g_ai.ntalk < 60) { g_ai.talk[g_ai.ntalk].who = p->who; wcscpy(g_ai.talk[g_ai.ntalk++].t, L"pick me up when i should stop!"); } }
+        } else if (g_ai.keep && !strcmp(kp, "false")) { g_ai.keep = 0; g_ai.done = 1; }
+        if (g_ai.keep) { g_ai.done = 0; g_ai.wake = g_tick + (unsigned)(6 * TPS); for (int i = 0; i < g_ai.ntalk; i++) { g_ai.crew |= 1ull << g_ai.talk[i].who; g_ai.wake += 75 + (unsigned)wcslen(g_ai.talk[i].t); } }
+    }
+    g_ai.nact = g_ai.at = g_ai.sub = g_ai.reps = g_ai.nsp = 0; g_ai.screened = g_ai.again = 0; g_hold.n = 0;
     int can = g_ai.notes == 3 ? 0 : ai_sees() & 4, moved = 0; g_ai.nline = g_ai.line[0] = 0;
     JsV acts = js_get(j, "actions"), a;
     for (int i = 0; g_ai.nact < AI_ACTS && (a = js_at(acts, i)) != NULL; i++) {
@@ -953,14 +979,17 @@ static void ai_answer(int round, int status, const char *text)
         if (!strcmp(k, "mod")) { char n[32] = "", t[300] = ""; js_str(js_get(a, "name"), n, sizeof n); js_str(js_get(a, "text"), t, sizeof t); if (p && (g_ai.sw & AI_TRICKS) && !ai_quiet()) mod_tool(p->who, n, t); continue; }
 #endif
         if (!strcmp(k, "search")) { if (web_start(a)) return; continue; }
-        if (!strcmp(k, "look")) { if ((ai_sees() & 8) && !g_ai.look && g_ai.notes != 3) { g_ai.look = g_ai.again = 1; g_ai.done = 0; break; } continue; }
+        if (!strcmp(k, "look")) { if ((ai_sees() & 8) && !g_ai.look && g_ai.notes != 3 && !(g_ai.keep && g_no_pic)) { g_ai.look = g_ai.again = 1; g_ai.done = 0; break; } continue; }
         int kind = -1; for (int q = 0; q < AA_COUNT; q++) if (!strcmp(k, AA_NAME[q])) kind = q;
+        if (kind == AA_KEY && (plat_ai_caps() & AIC_HOLD)) { char t[32]; js_str(js_get(a, "key"), t, sizeof t); if (js_get(a, "for") || strchr(t, '+') || strlen(t) == 1) kind = AA_HOLD; }
+        if (kind == AA_CLICK && js_get(a, "for") && (plat_ai_caps() & AIC_HOLD)) kind = AA_HOLD;
+        if (kind == AA_HOLD && !(plat_ai_caps() & AIC_HOLD)) { snprintf(g_ai.note, sizeof g_ai.note, "Holding keys does not work on this device."); continue; }
         if (kind < 0 || (kind <= AA_WINDOW ? !can : kind != AA_WAIT && !(g_ai.sw & AI_TRICKS))) continue;
         g_ai.act[g_ai.nact].kind = kind; g_ai.act[g_ai.nact].el = -1; g_ai.act[g_ai.nact].t[0] = 0;
         double after = js_num(js_get(a, "after"), -1), times = js_num(js_get(a, "times"), 1);
         g_ai.act[g_ai.nact].after = after < 0 ? -1 : (int)(clampd(after, 0.05, 600) * 1000);
         g_ai.act[g_ai.nact].times = kind == AA_CLICK ? (int)clampd(times, 1, 100) : kind == AA_JUMP || kind == AA_WAVE || kind == AA_TRICK ? (int)clampd(times, 1, 20) : 1;
-        if ((kind == AA_CLICK || kind == AA_DRAW) && moved) { g_ai.done = 0; break; }       /* it has not seen that window yet: look first */
+        if ((kind == AA_CLICK || kind == AA_DRAW || kind == AA_HOLD) && moved) { g_ai.done = 0; break; }       /* it has not seen that window yet: look first */
         if (kind == AA_SNAP) {
             if (g_ai.chatter || !(plat_ai_caps() & AIC_SEE)) continue;
             char of[16] = ""; js_str(js_get(a, "of"), of, sizeof of); JsV px = js_get(a, "pixels"); int el = ai_target(js_get(a, "target"));
@@ -1010,7 +1039,12 @@ static void ai_answer(int round, int status, const char *text)
             else for (int m = 0; m < WHO_COUNT && to[0]; m++) if (g_pets[m].alive && m != p->who) { UiStr u = { NULL, 0, 0 }; ai_w8(&u, CHARS[m].name); if (u.s && ai_same(to, u.s)) g_ai.act[g_ai.nact].w = m + 1; free(u.s); }
         }
         if (kind == AA_WALK) { char to[12] = ""; js_str(js_get(a, "to"), to, sizeof to); g_ai.act[g_ai.nact].x = !strcmp(to, "left") ? -1 : !strcmp(to, "right") ? 1 : 0; }
-        if (kind == AA_CLICK) {
+        if (kind == AA_HOLD) {
+            g_ai.act[g_ai.nact].w = js_get(a, "target") || js_get(a, "pixel") || js_get(a, "x");
+            g_ai.act[g_ai.nact].times = (int)(clampd(js_num(js_get(a, "for"), 0.5), 0.05, 30) * 1000);
+            if (!hold_read(a, g_ai.nact) && !g_ai.act[g_ai.nact].w) { snprintf(g_ai.note, sizeof g_ai.note, "They tried to hold a key they do not have."); continue; }
+        }
+        if (kind == AA_CLICK || (kind == AA_HOLD && g_ai.act[g_ai.nact].w)) {
             int el = ai_target(js_get(a, "target")); double x = js_num(js_get(a, "x"), -1e6), y = js_num(js_get(a, "y"), -1e6);
             JsV px = js_get(a, "pixel");
             if (el < 0 && px && g_ai.look && g_ai.sw_ > 0) {              /* a place in the picture */
@@ -1020,9 +1054,10 @@ static void ai_answer(int round, int status, const char *text)
                 js_str(js_get(a, "name"), g_ai.act[g_ai.nact].t, 60);
             }
             if (el >= 0) { x = g_ai.el[el].x + g_ai.el[el].w / 2; y = g_ai.el[el].y + g_ai.el[el].h / 2; }
+            if (kind == AA_HOLD && el >= 0) snprintf(g_ai.act[g_ai.nact].t, 100, "%s", g_ai.el[el].name);
             if (x < -50000 || y < -50000 || x > 50000 || y > 50000) break;      /* the rest depends on this one: do not go on blindly */
             if (!ai_wants_shut() && ai_shut_at(x, y)) { snprintf(g_ai.note, sizeof g_ai.note, "Did not click a window's close button, because you did not ask for that."); continue; }
-            g_ai.act[g_ai.nact].el = el; g_ai.act[g_ai.nact].x = (int)x; g_ai.act[g_ai.nact].y = (int)y;
+            g_ai.act[g_ai.nact].el = kind == AA_CLICK ? el : -1; g_ai.act[g_ai.nact].x = (int)x; g_ai.act[g_ai.nact].y = (int)y;
         }
         if (kind == AA_DRAW) {
             int first, n = ai_drawing(a, &first);
@@ -1045,18 +1080,20 @@ static void ai_answer(int round, int status, const char *text)
         if (!g_ai.nact && !g_ai.done) { memset(&g_ai.act[0], 0, sizeof g_ai.act[0]); g_ai.act[0].kind = AA_WAIT; g_ai.act[0].el = -1; g_ai.act[0].after = 1500; g_ai.act[0].times = 1; g_ai.nact = 1; }
         if (g_ai.nact && g_ai.act[g_ai.nact - 1].kind == AA_WAIT) g_ai.again = 1;
     }
+    if (g_ai.keep && g_ai.screened) { g_ai.wake = 0; g_ai.handy = 1; }       /* on with it as soon as this is done */
+    if (!g_ai.nact && g_ai.keep) { g_ai.phase = AP_DO; g_ai.t0 = g_tick; return; }
     if (!g_ai.nact) { if (g_ai.again && ++g_ai.step < AI_STEPS) ai_start(); else ai_end(); return; }
     if (g_ai.look && g_ai.nact == 1 && g_ai.act[0].kind == AA_CLICK && g_ai.act[0].el < 0) {
         int x = g_ai.act[0].x, y = g_ai.act[0].y, was = 0;
         for (int i = 0; i < g_ai.nhit; i++) if (abs(x - g_ai.hit[i].x) < 40 && abs(y - g_ai.hit[i].y) < 24) was = 1;
         g_ai.same += was;
         if (!was && g_ai.nhit < 8) { g_ai.hit[g_ai.nhit].x = x; g_ai.hit[g_ai.nhit++].y = y; }
-        if (g_ai.same > 1) { ai_end(); return; }                     /* stuck on one button */
+        if (g_ai.same > 1 && !g_ai.keep) { ai_end(); return; }                     /* stuck on one button */
     }
     g_ai.t0 = g_tick;
-    g_ai.phase = g_ai.screened && ((g_ai.sw & AI_ASK) || (g_ai.notes && !g_ai.step)) ? AP_CONFIRM : AP_DO;
+    g_ai.phase = g_ai.screened && ((g_ai.sw & AI_ASK) || (g_ai.notes && !g_ai.step)) && !ai_granted() ? AP_CONFIRM : AP_DO;
     /* (what they only read on the screen is asked about once in any case: it could be somebody else's words) */
-    if (g_ai.phase == AP_CONFIRM) { UiStr q = { NULL, 0, 0 }; ai_plan(&q); say(p, L"can i?", 90); plat_ai_confirm(q.s); free(q.s); }
+    if (g_ai.phase == AP_CONFIRM) { UiStr q = { NULL, 0, 0 }; ai_plan(&q); if (g_ai.keep) ui_add(&q, "\nand go on with keys and clicks in there, without asking again, until you pick one of them up"); say(p, L"can i?", 90); plat_ai_confirm(q.s); free(q.s); }
 }
 static void ai_plan(UiStr *u)                            /* the waiting actions, in words */
 {
@@ -1064,6 +1101,7 @@ static void ai_plan(UiStr *u)                            /* the waiting actions,
         if (g_ai.act[i].kind > AA_WINDOW) continue;
         if (u->n) ui_raw(u, "\n", 1);
         if (g_ai.act[i].kind == AA_DRAW) { ui_add(u, "Draw a picture (%d line%s) with your mouse", g_ai.act[i].times, g_ai.act[i].times == 1 ? "" : "s"); continue; }
+        if (g_ai.act[i].kind == AA_HOLD) { hold_words(u, i); if (g_ai.act[i].after >= 0) ui_add(u, ", after %.4g s", g_ai.act[i].after / 1000.0); continue; }
         if (g_ai.act[i].kind == AA_KEY) {
             static const char *const SAY[AI_EDITS] = { "Copy what is selected", "Cut what is selected", "Paste what was copied", "Select everything" }; int e = -1;
             for (int q = 0; q < AI_EDITS; q++) if (!strcmp(g_ai.act[i].t, AI_KEYS[sizeof AI_KEYS / sizeof *AI_KEYS - AI_EDITS + q])) e = q;
@@ -1377,36 +1415,91 @@ static int ai_moves(Pet *p, int parkour)
     g_ai.sub = 1; g_ai.t0 = g_tick;
     return 0;
 }
+/* keys and the mouse button at the same time: everybody who is free takes one. He himself has the mouse, or the first key */
+static int ai_hold(Pet *p)
+{
+    int a = g_ai.at, n = g_hold.cn[a], t = (int)(g_tick - g_ai.t0), mouse = g_ai.act[a].w, x = g_ai.act[a].x, y = g_ai.act[a].y;
+    if (!g_ai.sub) {
+        int used = 0; unsigned long long has = mouse ? 1ull << p->who : 0;
+        for (int k = 0; k < n; k++) {
+            int who = -1; for (int i = 0; i < k; i++) if (!strcmp(g_hold.c[a][i].k, g_hold.c[a][k].k)) who = g_hold.c[a][i].who;
+            if (who < 0 && !(has >> p->who & 1)) who = p->who;
+            if (who < 0 && (g_ai.sw & AI_STACK)) { Pet *b = NULL; for (int i = 0; i < WHO_COUNT; i++) { Pet *o = &g_pets[i]; if (!(has >> i & 1) && ai_free(o) && !o->uq && (!b || fabs(o->px - p->px) < fabs(b->px - p->px))) b = o; } if (b) who = b->who; }
+            if (who < 0) who = p->who;
+            has |= 1ull << who; g_hold.c[a][k].who = who; used++;
+        }
+        g_ai.crew |= has; g_ai.sub = 1; g_ai.t0 = g_tick;
+        for (int i = 0; i < WHO_COUNT; i++) if ((has >> i & 1) && i != p->who) { ai_ready(&g_pets[i]); if (g_pets[i].st == ST_STAND && g_pets[i].st_dur - g_pets[i].st_t < 100) g_pets[i].st_dur = g_pets[i].st_t + 100; }
+        if (mouse) { pointer_pos(&g_ai.was_x, &g_ai.was_y); if (ai_free(p)) { aim_go(p, x, y, 1, MV_LEAP); ai_hurry(p->who); return 0; } }
+    }
+    if (g_ai.sub == 1) {
+        if (mouse && g_aim[p->who].on == 1 && p->st == ST_CARRY && t < 3 * TPS) return 0;
+        if (!plat_ai_hold(NULL, 0)) { ai_lost(p); return 0; }
+        if (mouse) { plat_ai_pen(PEN_HOVER, x, y); if (!plat_ai_pen(PEN_DOWN, x, y)) { ai_lost(p); return 0; } g_hold.mouse = 1; g_ai.at_x = x; g_ai.at_y = y; }
+        g_ai.sub = 2; g_ai.t0 = g_tick; t = 0;
+    }
+    if (g_ai.sub == 2) {
+        int ms = (int)(t * TICK_MS), left = 0;
+        if (t % 4 == 3 && !plat_ai_hold(NULL, 0)) { ai_lost(p); return 0; }
+        for (int k = 0; k < n; k++) if (g_hold.c[a][k].st == 1 && ms >= g_hold.c[a][k].from + g_hold.c[a][k].len) { plat_ai_hold(g_hold.c[a][k].k, 0); g_hold.c[a][k].st = 2; }
+        for (int k = 0; k < n; k++) {
+            Pet *o = &g_pets[g_hold.c[a][k].who];
+            if (!g_hold.c[a][k].st && ms >= g_hold.c[a][k].from) {
+                for (int i = 0; i < n; i++) if (i != k && g_hold.c[a][i].st == 1 && !strcmp(g_hold.c[a][i].k, g_hold.c[a][k].k)) { plat_ai_hold(g_hold.c[a][i].k, 0); g_hold.c[a][i].st = 2; }      /* the same key twice: it is let go in between */
+                if (!plat_ai_hold(g_hold.c[a][k].k, 1)) { ai_lost(p); return 0; }
+                g_hold.c[a][k].st = 1;
+                if (ai_free(o)) o->hop = -11 * o->s;
+                if (o->alive && o->b_life <= 0) { wchar_t w[16]; int m = 0; for (const char *c = g_hold.c[a][k].k; *c; c++) w[m++] = (wchar_t)(*c >= 'a' && *c <= 'z' ? *c - 32 : *c); w[m] = 0; say(o, w, 16); }
+            } else if (g_hold.c[a][k].st == 1 && t % 18 == 9 && o != p && ai_free(o)) o->hop = -5 * o->s;           /* he leans on it */
+            if (g_hold.c[a][k].st < 2) left = 1;
+        }
+        if (g_hold.mouse) { if (ms >= g_ai.act[a].times) { plat_ai_pen(PEN_UP, x, y); g_hold.mouse = 0; plat_ai_pen(PEN_HOVER, g_ai.was_x, g_ai.was_y); } else { left = 1; if (t % 4 == 1) plat_ai_pen(PEN_MOVE, x, y); } }
+        if (left) return 0;
+        if (g_aim[p->who].on == 2) aim_drop(p, 0, 0);
+        g_aim[p->who].on = 0; g_ai.sub = 3; g_ai.t0 = g_tick; return 0;
+    }
+    return t > 1;
+}
 static void ai_do(void)
 {
     Pet *p = ai_pet();
     if (!p) { ai_end(); return; }
-    if (p->pressed || p->dragging) { ai_let_go(); if (g_ai.screened) { ai_logged(0, p->who, "(stopped: you picked them up)"); ai_end(); } return; }       /* picking him up is the emergency stop */
+    if (p->pressed || p->dragging) { ai_let_go(); ai_unhold(); if (g_ai.screened) { ai_logged(0, p->who, "(stopped: you picked them up)"); ai_end(); } return; }       /* picking him up is the emergency stop */
     /* knocked over: the job waits until he is on his feet again. (What he does to himself with a special move is that move's business) */
     if ((p->st == ST_RAGDOLL || p->st == ST_GETUP) && !(g_ai.at < g_ai.nact && g_ai.act[g_ai.at].kind == AA_SPECIAL)) {
-        if (!g_ai.down) { g_ai.down = 1; g_ai.down_t = g_tick; g_aim[p->who].on = 0; if (g_ai.pen) { plat_ai_pen(PEN_UP, g_ai.at_x, g_ai.at_y); g_ai.pen = 0; } }
+        if (!g_ai.down) { g_ai.down = 1; g_ai.down_t = g_tick; g_aim[p->who].on = 0; ai_unhold(); if (g_ai.pen) { plat_ai_pen(PEN_UP, g_ai.at_x, g_ai.at_y); g_ai.pen = 0; } }
         if (g_tick - g_ai.down_t < 40 * TPS) return;
     }
     if (g_ai.down) {
         g_ai.down = 0; g_ai.t0 += g_tick - g_ai.down_t;                    /* that time does not count */
         if (g_ai.at < g_ai.nact && g_ai.act[g_ai.at].kind == AA_CLICK && g_ai.sub < 4) { ai_let_go(); g_ai.sub = 0; g_ai.t0 = g_tick; }       /* had not pressed it yet: once more from the start */
         else if (g_ai.at < g_ai.nact && g_ai.act[g_ai.at].kind == AA_DRAW && g_ai.sub == 1) g_ai.sub = 0;
+        else if (g_ai.at < g_ai.nact && g_ai.act[g_ai.at].kind == AA_HOLD) { g_ai.at++; g_ai.sub = 0; g_ai.t0 = g_tick; }        /* that moment has passed */
         if (!p->dead && g_ai.at < g_ai.nact) say(p, L"ow. okay, where was i", 45);
     }
     if (g_ai.at >= g_ai.nact) {
+        if (g_ai.keep) {
+            if (g_tick < g_ai.wake) return;
+            if (g_ai.until && g_tick > g_ai.until) { ai_say(p, "time's up! that was fun"); ai_end(); return; }
+            if (g_ai.wake && g_ai.handy && !g_ai.away && !plat_ai_hold(NULL, 0)) g_ai.away = 1;      /* they went somewhere else in the meantime */
+        }
         g_ai.last_el = -1;
-        if ((!g_ai.again && (g_ai.done || !g_ai.screened))) { ai_end(); return; }
-        if (++g_ai.step >= AI_STEPS) { ai_say(p, "That took me too many steps. Ask me again and I'll go on!"); ai_end(); return; }
+        if (!g_ai.keep && (!g_ai.again && (g_ai.done || !g_ai.screened))) { ai_end(); return; }
+        if (++g_ai.step >= AI_STEPS && !g_ai.keep) { ai_say(p, "That took me too many steps. Ask me again and I'll go on!"); ai_end(); return; }
         UiStr q = { NULL, 0, 0 }; ai_plan(&q);
+        if (g_ai.keep && g_ai.said[0]) { ui_add(&q, q.n ? "\nYou said: " : "You said: "); ui_raw(&q, g_ai.said, strlen(g_ai.said)); g_ai.said[0] = 0; }
         if (q.n) { char *cut; while (strlen(g_ai.did) + q.n + 2 >= sizeof g_ai.did && (cut = strchr(g_ai.did, '\n')) != NULL) memmove(g_ai.did, cut + 1, strlen(cut + 1) + 1);        /* full: the oldest goes */
             size_t n = strlen(g_ai.did); if (n + q.n + 2 < sizeof g_ai.did) snprintf(g_ai.did + n, sizeof g_ai.did - n, "%s\n", q.s); }
         free(q.s);
+        if (g_ai.keep) g_ai.look = g_ai.auto_ = (ai_sees() & 8) && !g_no_pic;
         ai_start();
         return;
     }
     int kind = g_ai.act[g_ai.at].kind, t = (int)(g_tick - g_ai.t0), next = 0;
-    if ((kind == AA_TYPE || kind == AA_KEY || kind == AA_DRAW || kind == AA_WINDOW || kind == AA_SNAP) && !g_ai.sub && t < g_ai.act[g_ai.at].after / TICK_MS) return;
+    if ((kind == AA_TYPE || kind == AA_KEY || kind == AA_DRAW || kind == AA_WINDOW || kind == AA_SNAP || kind == AA_HOLD) && !g_ai.sub && t < g_ai.act[g_ai.at].after / TICK_MS) return;
+    if (g_ai.keep && kind < AA_WINDOW && !g_ai.sub && !plat_ai_hold(NULL, 0)) { ai_lost(p); return; }
     switch (kind) {
+    case AA_HOLD: next = ai_hold(p); if (g_ai.phase != AP_DO || g_ai.at >= g_ai.nact) return; break;
     case AA_CLICK: {
         int el = g_ai.act[g_ai.at].el, n = el >= 0 ? g_ai.el[el].n : -1, ms = g_ai.act[g_ai.at].after, times = g_ai.act[g_ai.at].times;
         if (ms < 0 && times < 2) next = ai_click(p, n, g_ai.act[g_ai.at].x, g_ai.act[g_ai.at].y);
@@ -1470,6 +1563,11 @@ static void ai_do(void)
 static void ai_tick(void)
 {
     ai_load();
+    ai_stopped();
+    { unsigned long long sat = 0;                        /* pulled off the sofa: that was enough of that video */
+      for (int i = 0; i < g_sofa.n && sofa_sits(); i++) if (g_sofa.m[i] >= 0) sat |= 1ull << g_sofa.m[i];
+      for (int i = 0; i < WHO_COUNT && g_sofa.on && g_watch.asked; i++) if ((g_sat >> i & 1) && g_pets[i].dragging) { if (g_ai.notes == 4) ai_end(); g_ai.ntalk = g_ai.talki = 0; g_watch.asked = 0; sofa_away(); ai_say(&g_pets[i], "okay, no more video"); sat = 0; break; }
+      g_sat = sat; }
 #ifndef CW_NO_UPDATES
     if (g_tick % 32 == 0) up_check(g_up.st == UP_ERROR ? 900 : 3600);
 #endif
@@ -1493,7 +1591,7 @@ static void ai_tick(void)
     g_task_who = g_ai.phase != AP_IDLE && !quiet ? g_ai.who : g_ai.writing - 1;
     g_task_own = g_ai.phase == AP_DO && g_ai.at < g_ai.nact && g_ai.act[g_ai.at].kind >= AA_WAVE && g_ai.act[g_ai.at].kind <= AA_SPECIAL && g_ai.act[g_ai.at].kind != AA_WAIT && !(g_ai.act[g_ai.at].kind == AA_SPECIAL && g_sp.on && !g_sp.busy);      /* (between two shots nobody else gets him) */
     if (g_ai.phase != AP_IDLE && g_ai.phase != AP_DO && !quiet) { Pet *p = ai_pet(); if (p) ai_ready(p); }
-    if ((g_ai.phase == AP_LOOK || g_ai.phase == AP_WAIT || g_ai.phase == AP_WEB) && !quiet) {
+    if ((g_ai.phase == AP_LOOK || g_ai.phase == AP_WAIT || g_ai.phase == AP_WEB) && !quiet && !(g_ai.keep && g_ai.step)) {
         static const wchar_t *const HMM[] = { L"hmm", L"hmm.", L"hmm..", L"hmm..." }, *const SEEK[] = { L"searching", L"searching.", L"searching..", L"searching..." };
         const wchar_t *const *DOTS = g_ai.phase == AP_WEB ? SEEK : HMM;
         Pet *p = ai_pet();
@@ -1574,6 +1672,7 @@ static const char *ai_plain(const char *s, char *out, int cap)       /* one line
     return *s && *s != '\n' && *s != '\r' && *s != ' ' && *s != '\t' ? "There is a letter in there that cannot be right." : NULL;
 }
 static int ai_busy(void) { return g_ai.phase != AP_IDLE && !ai_quiet(); }
+static int ai_taken(void) { return ai_busy() && !g_ai.keep; }          /* in the middle of a long job they can be told something else */
 static const char *ai_request(const char *req, const char *body)
 {
     int a; char v[299]; const char *err;
@@ -1613,7 +1712,7 @@ static const char *ai_request(const char *req, const char *body)
     } else if (sscanf(req, "aisay %d", &a) == 1) {
         if (!g_ai.key[0]) return "Put in an API key first.";
         if (!(g_ai.sw & AI_TALK)) return "Talking to pets is switched off.";
-        if (ai_busy()) return "One thing at a time, they are still busy.";
+        if (ai_taken()) return "One thing at a time, they are still busy.";
         if (!body[0]) return NULL;
         if (a >= 0 && a < WHO_COUNT && g_pets[a].dead) return "They are dead. Revive them first.";
         ai_end(); g_ai.who = a; g_ai.chatter = 0; g_ai.step = 0; g_ai.note[0] = 0;
@@ -1625,12 +1724,12 @@ static const char *ai_request(const char *req, const char *body)
     } else if (!strcmp(req, "aieveryone")) {
         if (!g_ai.key[0]) return "Put in an API key first.";
         if (!(g_ai.sw & AI_TALK)) return "Talking to pets is switched off.";
-        if (ai_busy()) return "One thing at a time, they are still busy.";
+        if (ai_taken()) return "One thing at a time, they are still busy.";
         if (!body[0]) return NULL;
         ai_end(); g_ai.chatter = 0; g_ai.step = 0; g_ai.note[0] = 0; g_ai.ntalk = g_ai.talki = 0; if (!ai_pet()) return "Bring a friend out first.";
         snprintf(g_ai.task, sizeof g_ai.task, "%.980s", body); size_t n = strlen(g_ai.task); while (n && ((unsigned char)g_ai.task[n - 1] & 0xC0) == 0x80 && n > 975) g_ai.task[--n] = 0;
         g_ai.notes = 5; ai_glance(); ai_start();                      /* in this order: without eyes it asks right away */
-    } else if (!strncmp(req, "aiyes", 5)) { if (g_ai.phase == AP_CONFIRM) { g_ai.phase = AP_DO; g_ai.t0 = g_tick; } }
+    } else if (!strncmp(req, "aiyes", 5)) { if (g_ai.phase == AP_CONFIRM) { g_ai.phase = AP_DO; if (g_ai.keep) g_ai.grant = g_ai.home; g_ai.t0 = g_tick; } }
     else if (!strncmp(req, "aistop", 6) || !strncmp(req, "aino", 4)) { if (g_ai.phase != AP_IDLE) { ai_end(); ai_say(ai_pet(), "okay, stopping"); } }
     else if (!strncmp(req, "aifolder", 8)) mem_folder();
     else if (!strncmp(req, "aiforget", 8)) mem_forget();
@@ -1646,7 +1745,7 @@ static void ai_menu_talk(Pet *p)                        /* "Talk to ..." */
     if (mod_talks()) {} else                                /* a mod listens, with or without a brain */
 #endif
     if (!g_ai.key[0] || !(g_ai.sw & AI_TALK)) { say(p, g_ai.key[0] ? L"talking is switched off" : L"i need a brain first!", 80); g_ui_goto = "ai"; plat_ai_settings(); return; }
-    if (ai_busy()) { say(p, L"one thing at a time, we're still busy", 60); return; }
+    if (ai_taken()) { say(p, L"one thing at a time, we're still busy", 60); return; }
     if (on_ground(p) && !p->rb_on) { end_inter(p); set_state(p, ST_STAND, 200); }
     g_ai.writing = p->who + 1; g_ai.tip_who = 0; g_all.on = 0; plat_ai_talk(p);
 }
@@ -1655,7 +1754,7 @@ static void ai_menu_all(Pet *p)                         /* "Talk to everyone..."
     if (!p || p->dead) { p = NULL; for (int i = 0; i < WHO_COUNT && !p; i++) if (g_pets[i].alive && !g_pets[i].dead && g_pets[i].st != ST_BYE) p = &g_pets[i]; }
     ai_load(); if (!p) { snprintf(g_ai.note, sizeof g_ai.note, "Bring a friend out first."); return; }
     if (!g_ai.key[0] || !(g_ai.sw & AI_TALK)) { say(p, g_ai.key[0] ? L"talking is switched off" : L"i need a brain first!", 80); g_ui_goto = "ai"; plat_ai_settings(); return; }
-    if (ai_busy()) { say(p, L"one thing at a time, we're still busy", 60); return; }
+    if (ai_taken()) { say(p, L"one thing at a time, we're still busy", 60); return; }
     if (on_ground(p) && !p->rb_on) { end_inter(p); set_state(p, ST_STAND, 200); }
     g_ai.writing = p->who + 1; g_ai.tip_who = 0; g_all.on = 1; plat_ai_talk(p);
 }

@@ -126,6 +126,7 @@ jobs:
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -DCW_AI -DCW_CURSOR_GRAB -Isrc tests/tasks2_test.c $R -o tasks2 &
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -DCW_AI -DCW_CURSOR_GRAB -Isrc tests/notes_test.c $R -o notes &
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -DCW_AI -DCW_CURSOR_GRAB -Isrc tests/web_test.c $R -o web_test &
+          cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -DCW_AI -DCW_CURSOR_GRAB -Isrc tests/keep_test.c $R -o keep &
           cc -O2 -w -Isrc tests/cheese_test.c $R -o cheese &
           cc -O2 -w -DCW_AI -DCW_CURSOR_GRAB -Isrc tests/draw_test.c $R -o draws &
           cc -O2 -w -DCW_CURSOR_GRAB -Isrc tests/double_test.c $R -o doubles &
@@ -141,6 +142,7 @@ jobs:
           ASAN_OPTIONS=detect_leaks=0 ./waits > waits.log || { grep -a 'asked\|gave' waits.log; exit 1; }
           export ASAN_OPTIONS=detect_leaks=0; ./tasks 1 > tasks.log & T=$!; ./keys 1 > keys.log || { grep -a '^job\|texts,' keys.log; exit 1; }
           wait $T || { grep -a '^job\|jobs:' tasks.log; exit 1; }
+          seq 1 3 | xargs -P 3 -I{} sh -c './keep {} > keep{}.log' || { grep -ah 'BAD\|rror' keep*.log; exit 1; }
           ./web_test > web_test.log || { grep -a 'FAIL\|bad\|rror' web_test.log; exit 1; }
           seq 0 7 | ASAN_OPTIONS=detect_leaks=0 xargs -P 4 -I{} sh -c './cheese {} > cheese{}.log' || { grep -ah 'FAIL\|bad\|rror' cheese*.log; exit 1; }
           ./notes > notes.log & T=$!; seq 1 3 | xargs -P 3 -I{} sh -c './tasks2 {} > tasks2{}.log' || { grep -ah 'FAIL\|said\|step takes\|rror' tasks2*.log; exit 1; }
@@ -396,6 +398,9 @@ jobs:
 
           **New in this version**
           - New friend: **Emoticon**, the raver cat from LapFox Trax (by Em Essex, Halley Labs). His own action is a rave: decks, glow sticks, lights, and whoever stands nearby has to dance. With Pet AI he types twice as fast as anybody else
+          - New friend: **Janix**, blue hair and leather jacket. He writes a banger on his laptop and then sings it
+          - Pet AI: pets can hold keys and the mouse button, and press several at once. With friends around, everybody takes a key
+          - Pet AI: "play this game" or "react to this video" now goes on for as long as you like. Pick one of them up, or throw them, and they stop at once. Every look at the screen uses your AI key
           - The P-80 planes and laser duels are built in now. Switch them on in Settings, Mods (off by default). If you added that mod yourself before, delete one of the two
           - Bigger mods: a mod zip may be 32 MB (it was 7), and it no longer matters how many pictures it has: the ones not in use make room
           - Android: the Updates page no longer eats your taps or jumps while you scroll, and pressing Install too early no longer breaks the update

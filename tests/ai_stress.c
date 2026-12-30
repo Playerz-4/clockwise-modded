@@ -8,7 +8,7 @@
 #include <time.h>
 static int mouse_buttons(void) { return 0; }
 static void cursor_warp(int x, int y) { g_cx = x; g_cy = y; }
-static int g_net = -1, g_tag = -1, g_look = 0, g_shot = 0, g_yes = 0, g_talkto = -1; static int g_caps = 31;
+static int g_net = -1, g_tag = -1, g_look = 0, g_shot = 0, g_yes = 0, g_talkto = -1; static int g_caps = 63;
 static char *g_body; static struct { int tag; char u[900]; } g_webq[8]; static int g_webn;          /* the last request, and what the web search waits for */
 static void plat_http(int tag, const char *u, const char *k, const char *b) { if (b) { free(g_body); g_body = strdup(b); } if ((tag & 15) == HT_WEB) { if (k || strncmp(u, "https://", 8)) abort(); if (g_webn < 8) { snprintf(g_webq[g_webn].u, 900, "%s", u); g_webq[g_webn++].tag = tag; } } if ((tag & 15) == HT_CHAT && b) { if (js_get(js_root(b), "messages") == NULL) { fprintf(stderr, "not JSON\n"); abort(); } g_tag = tag; } if ((tag & 15) == HT_NET) { if (!strstr(u, "/models") || k) abort(); g_net = tag; } }
 static int plat_ai_caps(void) { return g_caps; }
@@ -24,6 +24,8 @@ static void plat_ai_type(const char *t) { if (strlen(g_typed) + strlen(t) < size
 static int plat_ai_pen(int how, int x, int y) { if (how == PEN_DOWN && rnd(0, 60) == 0) return 0; g_cx = x; g_cy = y; return 1; }
 #endif
 static void plat_ai_front(int i, const char *n) { (void)i; (void)n; }
+static int g_front = 1, g_keysdown, g_mostdown; static char g_held[400];
+static int plat_ai_hold(const char *k, int down) { if (!k) return g_front; if (down && !g_front) return 0; g_keysdown += down ? 1 : -1; if (g_keysdown > g_mostdown) g_mostdown = g_keysdown; if (g_keysdown < 0) abort(); size_t n = strlen(g_held); if (n < 370) sprintf(g_held + n, "%c%s ", down ? '+' : '-', k); return 1; }
 static void plat_ai_key(const char *k) { snprintf(g_key, sizeof g_key, "%s", k); }
 static void plat_ai_talk(Pet *p) { (void)p; }
 static void plat_ai_confirm(const char *plan) { (void)plan; g_yes = 1; }
@@ -58,7 +60,8 @@ static void one(UiStr *u)
 {
     static const char *const SIMPLE[] = { "wave", "sit", "jump", "trick", "follow", "stack", "hug", "tag", "look" };
     static const char *const TO[] = { "", ",\"to\":\"everyone\"", ",\"to\":\"rock\"", ",\"to\":[\"Kai\",\"s-button\",\"Nobody\",\"CIRCUIT\"]", ",\"to\":[]", ",\"to\":[1,null]", ",\"to\":[\"all\"]" };
-    switch (rnd(0, 8)) {
+    switch (rnd(0, 9)) {
+    case 9: { static const char *const K[] = { "w", "Space", "shift+d", "ctrl", "f13", "", "Left", "ctrl+w" }; ui_add(u, "{\"do\":\"hold\",\"for\":%.2f,\"keys\":[", R(-1, 3)); for (int i = 0, n = rnd(0, 30); i < n; i++) { if (i) ui_add(u, ","); if (rnd(0, 1)) ui_add(u, "\"%s\"", K[rnd(0, 7)]); else ui_add(u, "[\"%s\",%.2f,%.2f]", K[rnd(0, 7)], R(-1, 3), R(-1, 2)); } ui_add(u, rnd(0, 1) ? "]}" : "],\"x\":300,\"y\":200}"); break; }
     case 0: case 1: { ui_add(u, "{\"do\":\"draw\",\"lines\":["); int n = rnd(0, 6) ? rnd(1, 12) : 200;
         for (int i = 0; i < n; i++) { ui_add(u, i ? ",[" : "["); int m = 2 * (rnd(0, 20) ? rnd(0, 9) : 400); for (int k = 0; k < m; k++) ui_add(u, k ? ",%.1f" : "%.1f", R(-20, 130)); ui_add(u, "]"); }
         ui_add(u, "],\"circles\":["); n = rnd(0, 3); for (int i = 0; i < n; i++) ui_add(u, i ? ",[%.1f,%.1f,%.1f]" : "[%.1f,%.1f,%.1f]", R(0, 100), R(0, 100), R(0, 50)); ui_add(u, "]}"); break; }
@@ -97,13 +100,16 @@ int STRESS_MAIN(int c, char **v)
             if (g_yes) { g_yes = 0; ai_confirm(rnd(0, 9) != 0); }
             if (g_tag >= 0) {
                 int t = g_tag; g_tag = -1; UiStr a = { NULL, 0, 0 }, b = { NULL, 0, 0 };
-                ui_add(&a, "{\"say\":\"yams yams\",\"actions\":["); for (int i = 0, n = rnd(1, 5); i < n; i++) { if (i) ui_add(&a, ","); one(&a); } ui_add(&a, "],\"done\":%s}", rnd(0, 2) ? "true" : "false");
+                ui_add(&a, "{\"say\":\"yams yams\",\"actions\":["); for (int i = 0, n = rnd(1, 5); i < n; i++) { if (i) ui_add(&a, ","); one(&a); } ui_add(&a, "],\"done\":%s%s}", rnd(0, 2) ? "true" : "false", rnd(0, 3) ? "" : rnd(0, 2) ? ",\"keep\":true" : rnd(0, 1) ? ",\"keep\":false" : ",\"keep\":0.3");
                 ui_add(&b, "{\"choices\":[{\"message\":{\"content\":"); ui_u8str(&b, a.s); ui_add(&b, "}}]}"); cw_http_done(t, 200, b.s); free(a.s); free(b.s);
             }
+            g_front = rnd(0, 40) != 0; if (rnd(0, 900) == 0) g_pets[who].pressed ^= 1;
+            if (g_ai.phase == AP_IDLE && g_keysdown) { printf("a key stayed down: %s\n", g_held); return 1; }
+            if (!g_keysdown) g_held[0] = 0;
             if (rnd(0, 4000) == 0) { Pet *o = &g_pets[who]; if (o->alive) despawn(o); }
             if (g_ai.phase == AP_IDLE && f > 20) break;
         }
-        ai_request("aistop", "");
+        g_pets[who].pressed = 0; ai_request("aistop", ""); if (g_keysdown) { printf("a key stayed down\n"); return 1; }
     }
     printf("seed %d: %d jobs, %d special moves (%d friends got one), still fine\n", seed, jobs, g_specials, g_reached); return 0;
 }

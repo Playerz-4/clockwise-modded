@@ -1259,7 +1259,7 @@ static const wchar_t *SG_PATCH[] = { L"thanks", L"ok better", L"patched", L"good
 
 /* ============================================================ conversations
  * a starts, b answers; `who` says who speaks each line ('a' or 'b'). Any pair can also be started by b (roles swap). */
-enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_JASON, WHO_SETH, WHO_MACE, WHO_AFFECTION, WHO_ELENA, WHO_PINK, WHO_PLUM, WHO_SEBITA, WHO_BAD, WHO_COCO, WHO_AIDEN, WHO_CRYOGEN, WHO_OCTAGON, WHO_NORMAL, WHO_GURT, WHO_SKULL, WHO_BREAD, WHO_SBUTTON, WHO_WEBSIM, WHO_SARAH, WHO_VERITY, WHO_AKA, WHO_JUMPLINE, WHO_RFM, WHO_TAPHINE, WHO_EMOTICON, WHO_CUSTOM0,
+enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_JASON, WHO_SETH, WHO_MACE, WHO_AFFECTION, WHO_ELENA, WHO_PINK, WHO_PLUM, WHO_SEBITA, WHO_BAD, WHO_COCO, WHO_AIDEN, WHO_CRYOGEN, WHO_OCTAGON, WHO_NORMAL, WHO_GURT, WHO_SKULL, WHO_BREAD, WHO_SBUTTON, WHO_WEBSIM, WHO_SARAH, WHO_VERITY, WHO_AKA, WHO_JUMPLINE, WHO_RFM, WHO_TAPHINE, WHO_EMOTICON, WHO_JANIX, WHO_CUSTOM0,
        WHO_COUNT = WHO_CUSTOM0 + CW_CUSTOM };      /* the last ones are the user's own characters (custom.h) */
 typedef struct { int a, b; const char *who; const wchar_t *l[6]; } Convo;
 
@@ -1633,6 +1633,13 @@ static const Convo CONVOS[] = {
     { WHO_JUMPLINE, WHO_EMOTICON, "abab", { L"i jump", L"I JUMP TOO", L"best day ever", L"BEST DAY EVER" } },
     { WHO_CIRCUIT, WHO_EMOTICON, "ab", { L"yo whos on the decks", L"ME!!! ITS ME!!!" } },
     { WHO_AADEN, WHO_EMOTICON, "abab", { L"do you know miku", L"does she like happy hardcore", L"she likes EVERYTHING", L"ok tell her helo" } },
+    { WHO_JANIX, WHO_TREY, "abab", { L"wanna play my game??", L"is it done", L"...the credits are done", L"thats the hardest part tbh" } },
+    { WHO_JANIX, WHO_PLAYERZ, "abab", { L"whos guarding my yams", L"yams?", L"dont even look at them bro", L"...yams" } },
+    { WHO_JANIX, WHO_EMOTICON, "abab", { L"i wrote a banger", L"helo whats the bpm", L"like 90", L"ok ill play it TWICE as fast" } },
+    { WHO_JANIX, WHO_RFM, "abab", { L"rate my song", L"dude it hurts", L"in a good way??", L"...the chorus is ok" } },
+    { WHO_JANIX, WHO_BREAD, "ab", { L"bro do u have any robux", L"i was about to ask you that" } },
+    { WHO_AADEN, WHO_JANIX, "abab", { L"i have a game too", L"no way whats it called", L"jumpline", L"ok thats tuff" } },
+    { WHO_CICI, WHO_JANIX, "aba", { L"why is your hair so blue", L"why is yours not", L"...good point" } },
     { WHO_JUMPLINE, WHO_AADEN, "abab", { L"aaden did you wishlist me", L"i MADE you", L"so is that a yes", L"...yes" } },
     { WHO_JUMPLINE, WHO_AADEN, "aba", { L"make my next level", L"after this miku song", L"ok but its a short song right" } },
     { WHO_AADEN, WHO_JUMPLINE, "abab", { L"jumpline!", L"thats me", L"JUMPLINE!", L"jumping on my line" } },
@@ -2576,6 +2583,37 @@ static const wchar_t *EM_SCARED[] = { L"can we do music insted", L"i dont like t
 static const wchar_t *EM_MOURN[] = { L"hey the drop is coming get up", L"guys why r they not dancing" };
 static const wchar_t *EM_REVIVE[] = { L"helo guys im back", L"HEAVEN HAS A REALLY GOOD SOUND SYSTEM" };
 static const wchar_t *EM_PATCH[] = { L"ty ty ty ty", L"is that a bandage or a bracelet. BOTH" };
+/* ============================================================ Janix: blue hair, leather jacket, his own game and a song for everything. The lines are his own, from his character file */
+static const wchar_t *JX_IDLE[] = { L"bro why am i just standing here", L"idk what to do rn", L"this is so tuff ngl", L"waiting for someone to pull up", L"im so bored lol", L"just chillin i guess", L"wanna play my game??", L"where are my yams" };
+static const wchar_t *JX_CLICK[] = { L"HEY", L"bro stop poking me", L"WDYM poke??", L"poke me again i dare you", L"quit it son", L"wtf was that for", L"im gonna crash", L"one more poke i swear" };
+static const wchar_t *JX_DRAG[] = { L"BRO put me down", L"where are you taking me", L"im being kidnapped wtf", L"stop dragging me dude", L"WOAH WOAH WOAH", L"this is NOT tuff", L"chill chill chill", L"my legs dont even work" };
+static const wchar_t *JX_THROWN[] = { L"WAAAAH", L"IM FLYING BRO", L"WHY WOULD YOU DO THAT", L"not again", L"im gonna land on my face", L"catch me catch me", L"i wasnt ready for this", L"WHEEEE" };
+static const wchar_t *JX_LAND[] = { L"OW", L"that one hurt bro", L"who designed gravity", L"my spine", L"im fine im fine", L"that was NOT ez", L"popped a rib i think", L"10 out of 10 landing" };
+static const wchar_t *JX_GETUP[] = { L"ok ok im up", L"that didnt happen", L"never speak of this", L"im good im good", L"took me 3 business days", L"ow ow ow ow ow", L"back on my feet son", L"what did i miss" };
+static const wchar_t *JX_WAKE[] = { L"huh what", L"bro let me sleep", L"5 more mins pls", L"IM UP IM UP", L"huh whos there", L"wtf is going on", L"i was having a good dream", L"noooo not yet" };
+static const wchar_t *JX_PET[] = { L"yay pets", L"ok this is nice actually", L"more pls", L"headpats are tuff", L"dont stop bro", L"im purring deal with it", L"this is peak", L"pat pat pat" };
+static const wchar_t *JX_WAVE[] = { L"hi hi", L"yo yo", L"HELLO", L"waving back at you", L"hi lol", L"hiii", L"whats up dawg", L"you came back!" };
+static const wchar_t *JX_HI[] = { L"hi", L"hi hi hi", L"HELLO", L"yo yo yo", L"im here now", L"hi lol", L"wsp", L"youre finally here" };
+static const wchar_t *JX_BYE[] = { L"ok bye", L"byeee", L"gn bro", L"ill be back", L"later dawg", L"dont miss me too much", L"cya", L"im off" };
+static const wchar_t *JX_ZZZ[] = { L"zzz... five more mins", L"mmm poop", L"dont touch my yams", L"zzz... play my game", L"hmm... credits", L"zzz... catboy", L"no i dont wanna wake up", L"zzz... femboy" };
+static const wchar_t *JX_WINDOW[] = { L"nice view up here", L"im on the windowsill", L"the sun is frying me", L"i can see everything from here", L"birds are staring at me", L"this is cozy ngl", L"definitely not stuck", L"window seat is tuff" };
+static const wchar_t *JX_RIDE[] = { L"WHY IS THE WINDOW MOVING", L"BRO IM GONNA FALL", L"where are we going", L"im crashing into the glass", L"AAAH", L"this isnt in my plans", L"hold on hold on", L"WHEEE ok no wait" };
+static const wchar_t *JX_STARE[] = { L"why are you staring at me", L"you want something?", L"im not a zoo animal bro", L"blink please", L"im getting uncomfortable", L"stop that", L"take a picture", L"what are we doing here" };
+static const wchar_t *JX_HOP[] = { L"hop", L"boing", L"wee", L"hehe hop", L"up i go", L"jump jump jump", L"tuff jump", L"catch me if you can" };
+static const wchar_t *JX_MORNING[] = { L"gm", L"morning bro", L"good morninggg", L"i woke up way too early", L"gm did you sleep", L"another day another slop", L"morning i need food", L"why am i awake" };
+static const wchar_t *JX_NIGHT[] = { L"gn", L"im going to bed", L"its so late bro", L"one more hour", L"gn dont stay up", L"im sleepy", L"night night", L"ok bed for real now" };
+static const wchar_t *JX_COMFORT[] = { L"yo are you ok", L"bro you good?", L"that looked like it hurt", L"dont die on me", L"youll be fine trust", L"shake it off dawg", L"im here bro", L"do you need a bandage" };
+static const wchar_t *JX_TAG[] = { L"TAG youre it", L"gotcha", L"no tag backs", L"youre it now", L"ha i tagged you", L"run run run", L"sorry bro needed to", L"tag youre it" };
+static const wchar_t *JX_CATCH[] = { L"CAUGHT YOU", L"gotcha bro", L"no running from me", L"youre it now", L"ez catch", L"tagged you", L"boom got em", L"you cant escape me" };
+static const wchar_t *JX_TAGEND[] = { L"gg tag", L"that was fun", L"tag is over bro", L"i won right", L"rematch?", L"gg ez", L"ok tag finished", L"we should do that again" };
+static const wchar_t *JX_KNOCK[] = { L"bro watch where youre going", L"yo", L"WATCH IT", L"you bumped me", L"rude", L"ouch", L"huh??", L"what was that for" };
+static const wchar_t *JX_HUG[] = { L"hug", L"come here bro", L"hugg", L"youre getting hugged", L"free hug", L"squeeeze", L"bro hug", L"dont let go yet" };
+static const wchar_t *JX_HUGBACK[] = { L"hug received", L"aww", L"ok this is nice", L"hugging back", L"omg", L"bro", L"i needed that", L"best hug ngl" };
+static const wchar_t *JX_SHOT[] = { L"OW", L"bro i got shot", L"IM DEAD", L"that was uncalled for", L"not fair", L"i saw that", L"ow ow ow", L"youre so dead" };
+static const wchar_t *JX_SCARED[] = { L"WHOA", L"put that away", L"IS THAT A GUN", L"dont shoot", L"im scared", L"why do you have that", L"no no no no", L"bro chill" };
+static const wchar_t *JX_MOURN[] = { L"NOOOO", L"not bro", L"why did you do that", L"rest in peace", L"ill avenge you", L"bro died", L"thats so sad", L"we lost a real one" };
+static const wchar_t *JX_REVIVE[] = { L"im back", L"IM ALIVE", L"yay thanks", L"never thought id see the day", L"back from the dead", L"that was fast", L"woo hoo", L"you saved me bro" };
+static const wchar_t *JX_PATCH[] = { L"bandage time", L"ow fix me", L"wrap it up", L"im basically a mummy now", L"patch me up", L"this is fine", L"thanks bro", L"band-aid is tuff" };
 
 /* ============================================================ S Button: a button with an S on it, an inventor, and no idea what it does */
 static const wchar_t *SQ_IDLE[] = { L"Yes, i am a button. But I don't know what i do.", L"Is that the last cheese?", L"Well i do say, i am an inventor.", L"He did what now?", L"somebody pressed me once. nothing happened. i think", L"i invented a thing. it is behind the other thing", L"the S is for something. i will get back to you", L"do not press me. or do. for science", L"the pink was my idea", L"my next invention needs cheese", L"what if i am the off button", L"i am in a box. or i am the box", L"i do say, this is a fine desk" };
@@ -2701,5 +2739,6 @@ static const wchar_t *const LONELY[WHO_COUNT][24] = {
     /* jumpline */ { L"nobody left to wishlist", L"just me and my line", L"no heads to jump on", L"is this the bonus level", L"jumping alone still counts", L"hello? did you wishlist", L"solo run", L"i could jump off the wall. the wall never leaves" },
     /* rfm */ { L"finally some quiet", L"ok its too quiet", L"dude. anyone. even bad music", L"just me and the pot", L"clang. clang. ...clang", L"nobody to review", L"i miss complaining about somebody", L"fine ill play something. ...what the fuck this sounds horrible" },
     /* taphine */ { L"nobody here. sucks", L"homer simpson. ...nobody laughed", L"fine ill eat my snack alone", L"who am i calling bozo now", L"sergeant mexico? is that you?", L"IT ALL SUCKS. ...it echoes", L"talking to my zipper", L"i do care a little" },
-    /* emoticon */ { L"helo?", L"helo guys where r yall", L"party of 1 is still a party", L"ok ill b the crowd too WOOO ty", L"more dance floor 4 me", L"i shud call Rotteen he says im loud", L"who wants a bracelet ...me. ty me", L"nobody can say its 2 fast now" }
+    /* emoticon */ { L"helo?", L"helo guys where r yall", L"party of 1 is still a party", L"ok ill b the crowd too WOOO ty", L"more dance floor 4 me", L"i shud call Rotteen he says im loud", L"who wants a bracelet ...me. ty me", L"nobody can say its 2 fast now" },
+    /* janix */ { L"bro where did everyone go", L"ok solo queue then", L"nobody wants to play my game", L"at least the yams are safe", L"guess ill write a sad song", L"this silence is not tuff", L"hello?? anyone?? ok", L"first place in being alone. ez" }
 };

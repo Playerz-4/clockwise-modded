@@ -47,5 +47,6 @@ static const wchar_t *const MIDDLE[WHO_CUSTOM0][3] = {
 [WHO_RFM] = { L"what the fuck dude i was busy", L"dude i was in the middle of something", L"that interruption sounded horrible" },
 [WHO_TAPHINE] = { L"what the fuck do you mean by 'throwing me'!?!?", L"I WAS IN THE MIDDLE OF SOMETHING BOZO", L"IT ALL SUCKS IT ALL SUCKS" },
 [WHO_EMOTICON] = { L"WHEEEEEE AGAIN AGAIN", L"NOT DURING THE DROP", L"helo i was doing smth" },
+[WHO_JANIX] = { L"BRO i was cooking", L"dont interrupt the creative flow", L"wtf i was doing something" },
 };
 static const wchar_t *const MIDDLE_ANY[3] = { L"hey, i was in the middle of something!", L"i wasn't done yet!", L"can't you see i'm busy?" };      /* the user's own characters */

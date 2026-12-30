@@ -605,6 +605,7 @@ static void plat_ai_click(int i, int x, int y) { (void)i; (void)x; (void)y; }
 static int plat_ai_pen(int how, int x, int y) { (void)how; (void)x; (void)y; return 0; }
 static void plat_ai_type(const char *t) { (void)t; }
 static void plat_ai_front(int i, const char *name) { (void)i; (void)name; }
+static int plat_ai_hold(const char *k, int down) { (void)down; return !k; }
 static void plat_ai_key(const char *k) { (void)k; }
 static void plat_ai_talk(Pet *p) { char n[80]; wc2u8(CHARS[p->who].name, n, sizeof n); js_talk(p->who, n); }
 static void plat_ai_confirm(const char *plan) { (void)plan; }            /* nothing here has to be asked about */

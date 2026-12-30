@@ -596,6 +596,7 @@ static void plat_ai_type(const char *t)
 static void plat_ai_keys(void) { CALL(m_keys); }
 static void plat_key_flash(int x, int y, int w, int h) { CALL(m_flash, x, y, w, h); }
 static void plat_ai_front(int i, const char *name) { jbyteArray a = jbytes(name); CALL(m_front, i, a); DROP(a); }
+static int plat_ai_hold(const char *k, int down) { (void)down; return !k; }
 static void plat_ai_key(const char *k) { jbyteArray a = jbytes(k); CALL(m_key, a); DROP(a); }
 static void plat_ai_talk(Pet *p) { char n[80]; wc2u8(CHARS[p->who].name, n, sizeof n); jbyteArray a = jbytes(n); CALL(m_talk, p->who, a); DROP(a); }
 static int g_asking;

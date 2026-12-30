@@ -78,6 +78,7 @@ enum {
     SET_RFM,
     SET_TAPHINE,
     SET_EMOTICON,
+    SET_JANIX,
     SET_PLAYERZ,
     SET_DEW,
     SET_KAI,

@@ -43,4 +43,5 @@
     X(38, JUMPLINE, "res/art/jumpline.bin", 391260, 325024) \
     X(39, RFM, "res/art/rfm.bin", 1160887, 776894) \
     X(40, TAPHINE, "res/art/taphine.bin", 1440662, 853342) \
-    X(41, EMOTICON, "res/art/emoticon.bin", 1959686, 1007050)
+    X(41, EMOTICON, "res/art/emoticon.bin", 1959686, 1007050) \
+    X(42, JANIX, "res/art/janix.bin", 2743886, 1772223)

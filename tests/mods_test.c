@@ -149,17 +149,17 @@ int main(int c, char **v)
     free(cw_ui_call("modtog\np80")); OK(!get("p80")->L); /* (nobody in a plane for this) */
     for (int i = 0; i < 6 && g_pets[WHO_BREAD].uq != UQ_MOD; i++) { ready(WHO_BREAD); mod_tool(WHO_BREAD, "juggle", ""); run(0.2); } OK(g_pets[WHO_BREAD].uq == UQ_MOD); free(cw_ui_call("moddel\njuggler")); OK(g_pets[WHO_BREAD].uq != UQ_MOD); run(1); free(cw_ui_call("modtog\np80")); OK(get("p80")->L);
     /* what the README promises */
-    put("t1", "local p=cw.pet('trey') assert(p==cw.pet('Trey') and p.name=='Trey' and p.out) assert(cw.pet('nobody at all')==nil)"
-              "assert(io==nil and os==nil and debug==nil and package==nil and dofile==nil and string.dump==nil)"
-              "local s=cw.screen() assert(s.width>100 and #cw.pets()==3 and #cw.everyone()>30) assert(cw.clock().year>2024)"
-              "cw.store.a={1,2,{b='x\\ny\"'}} cw.save() p.mine=5 assert(p.mine==5) assert(not pcall(function() p.y=3 end)) assert(not pcall(function() p.x=3 end))"
-              "assert(not pcall(cw.on,'nonsense',print)) local n=0 cw.every(0.1,function() n=n+1 end) cw.after(1,function() assert(n>5 and n<15) cw.store.timer=true end)"
-              "cw.run(function() cw.wait(0.5) cw.store.film=true end) p:wear('crown') assert(p:wearing('Crown')) p:take_off('Crown') assert(not p:wearing('Crown'))"
-              "assert(not pcall(p.wear,p,'nothing')) cw.log('hi',1,nil) cw.on('spawn',function(q) cw.store.spawned=q.name end) cw.on('leave',function(q) cw.store.left=q.name end)"
+    put("t1", "local function must(n,v) if not v then error('check '..n) end end local p=cw.pet('trey') must(1,p==cw.pet('Trey') and p.name=='Trey' and p.out) must(2,cw.pet('nobody at all')==nil)"
+              "must(3,io==nil and os==nil and debug==nil and package==nil and dofile==nil and string.dump==nil)"
+              "local s=cw.screen() must(4,s.width>100 and #cw.pets()==3 and #cw.everyone()>30) must(5,cw.clock().year>2024)"
+              "cw.store.a={1,2,{b='x\\ny\"'}} cw.save() p.mine=5 must(6,p.mine==5) must(7,not pcall(function() p.y=3 end)) must(8,not pcall(function() p.x=3 end))"
+              "must(9,not pcall(cw.on,'nonsense',print)) local n=0 cw.every(0.1,function() n=n+1 end) cw.after(1,function() must(10,n>5 and n<15) cw.store.timer=true end)"
+              "cw.run(function() cw.wait(0.5) cw.store.film=true end) p:wear('crown') must(11,p:wearing('Crown')) p:take_off('Crown') must(12,not p:wearing('Crown'))"
+              "must(13,not pcall(p.wear,p,'nothing')) cw.log('hi',1,nil) cw.on('spawn',function(q) cw.store.spawned=q.name end) cw.on('leave',function(q) cw.store.left=q.name end)"
               "cw.on('click',function(q) cw.store.click=q.name end) p:walk_to(s.left+300) cw.after(9,function() cw.store.x=p.x end)");
     run(2); poke(&g_pets[WHO_KAI]); spawn(WHO_MINA, NULL); run(3); begin_bye(&g_pets[WHO_MINA]); run(6);
     { Mod *m = get("t1"); if (m->err[0]) printf("t1: %s\n", m->err); OK(!m->err[0]);
-      put("t1", "local s=cw.store assert(s.a[3].b=='x\\ny\"' and s.timer and s.film and s.spawned=='Mina' and s.left=='Mina' and s.click=='Kai')"); if (get("t1")->err[0]) printf("t1: %s\n", get("t1")->err); OK(!get("t1")->err[0]); }
+      put("t1", "local function must(n,v) if not v then error('check '..n) end end local s=cw.store must(14,s.a[3].b=='x\\ny\"' and s.timer and s.film and s.spawned=='Mina' and s.left=='Mina' and s.click=='Kai')"); if (get("t1")->err[0]) printf("t1: %s\n", get("t1")->err); OK(!get("t1")->err[0]); }
     put("t1", "local i=0 cw.on('say',function(p,t) i=i+1 if t=='abc' then return 'changed' end if t=='quiet' then return false end end) cw.after(0.1,function() assert(i>=2) end)");
     { wchar_t b[300]; OK(!wcscmp(mod_say(&g_pets[0], L"abc", b, 300), L"changed")); OK(!mod_say(&g_pets[0], L"quiet", b, 300)); OK(!wcscmp(mod_say(&g_pets[0], L"other", b, 300), L"other")); } run(0.5); OK(!get("t1")->err[0]); put("t1", NULL);
     packs(seed); crowd(); fails();

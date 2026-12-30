@@ -177,7 +177,7 @@ static void update_tidy(void)                            /* what the last update
 /* ------------------------------------------------------------------ seeing */
 static HWND g_wins[AI_WINS], g_mins[AI_WINS]; static int g_nwins, g_nmins; static UiStr g_look_m;      /* the W and M lines */
 static HWND g_target; static DWORD g_target_pid; static char *g_look_w; static unsigned g_look_n;
-static int plat_ai_caps(void) { return AIC_NAMES | AIC_CONTENT | AIC_ACT | AIC_SEE; }
+static int plat_ai_caps(void) { return AIC_NAMES | AIC_CONTENT | AIC_ACT | AIC_SEE | AIC_HOLD; }
 static BOOL aw_ours(HWND h)
 {
     DWORD pid; GetWindowThreadProcessId(h, &pid); if (pid == GetCurrentProcessId()) return TRUE;
@@ -302,7 +302,7 @@ static DWORD WINAPI look_thread(LPVOID a)
 static void plat_ai_look(int content)
 {
     UiStr u = { NULL, 0, 0 }; ui_raw(&u, "", 0);
-    g_target = NULL; g_nwins = g_nmins = 0; memset(&g_look_m, 0, sizeof g_look_m); EnumWindows(look_enum, (LPARAM)&u);
+    g_target = NULL; g_nwins = g_nmins = 0; memset(&g_look_m, 0, sizeof g_look_m); EnumWindows(look_enum, (LPARAM)&u); g_ai_app = g_target ? (long)g_target_pid : 0;
     if (g_look_m.s) ui_raw(&u, g_look_m.s, g_look_m.n);
     free(g_look_m.s);
     for (int i = 0; i < g_nmins && g_nwins < AI_WINS; i++) g_wins[g_nwins++] = g_mins[i];
@@ -420,6 +420,18 @@ static void plat_ai_type(const char *t)
     wchar_t *w = aw_wide(t);
     for (wchar_t *c = w; *c; c++) { if (*c == '\n') aw_key(VK_RETURN, 0); else if (*c == '\t') aw_key(VK_TAB, 0); else if (*c >= 32) aw_key(0, (WORD)*c); }
     free(w);
+}
+static int plat_ai_hold(const char *k, int down)
+{
+    if (!k) return typing_ok();
+    if (down && !typing_ok()) return 0;
+    static const WORD V[] = { VK_RETURN, VK_TAB, VK_ESCAPE, VK_BACK, VK_SPACE, VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_PRIOR, VK_NEXT, VK_DELETE, VK_LSHIFT, VK_LCONTROL };
+    WORD v = k[1] ? 0 : (WORD)(k[0] >= 'a' ? k[0] - 32 : k[0]);
+    for (size_t i = 0; i < sizeof V / sizeof *V; i++) if (!strcmp(HOLD_NAME[i], k)) v = V[i];
+    if (!v) return 1;
+    INPUT in; memset(&in, 0, sizeof in); in.type = INPUT_KEYBOARD; in.ki.wVk = v; in.ki.wScan = (WORD)MapVirtualKeyW(v, MAPVK_VK_TO_VSC);
+    in.ki.dwFlags = (down ? 0 : KEYEVENTF_KEYUP) | ((v >= VK_PRIOR && v <= VK_DOWN) || v == VK_DELETE ? KEYEVENTF_EXTENDEDKEY : 0);
+    SendInput(1, &in, sizeof in); return 1;
 }
 static void plat_ai_key(const char *k)
 {

@@ -200,7 +200,7 @@ static int plat_update(const char *url)
 /* ------------------------------------------------------------------ seeing */
 #include <dlfcn.h>
 static pid_t g_target; static unsigned g_look_n;
-static int plat_ai_caps(void) { return AIC_NAMES | (AXIsProcessTrusted() ? AIC_CONTENT | AIC_ACT : 0) | AIC_SEE; }
+static int plat_ai_caps(void) { return AIC_NAMES | (AXIsProcessTrusted() ? AIC_CONTENT | AIC_ACT | AIC_HOLD : 0) | AIC_SEE; }
 static void mac_clean(NSMutableString *o, NSString *s, NSUInteger cap)
 {
     if (s.length > cap) s = [s substringWithRange:[s rangeOfComposedCharacterSequencesForRange:NSMakeRange(0, cap)]];
@@ -278,6 +278,7 @@ static void mac_look(int content, NSDictionary *names)
         if (a.activationPolicy != NSApplicationActivationPolicyRegular || pid == getpid() || pid == egui || !a.localizedName.length || [apps containsObject:@(pid)] || g_nwins >= AI_WINS) continue;
         g_wins[g_nwins] = pid; g_wint[g_nwins++] = nil; [o appendString:@"M\t"]; mac_clean(o, a.localizedName, 150); [o appendString:@"\n"];
     }
+    g_ai_app = g_target;
     if (!content || !g_target || !AXIsProcessTrusted()) { ai_seen(o.UTF8String); return; }
     pid_t pid = g_target; unsigned n = ++g_look_n;
     if ((g_ai.sw & AI_ACT) && !ai_quiet()) [[NSRunningApplication runningApplicationWithProcessIdentifier:pid] activateWithOptions:0];
@@ -397,6 +398,20 @@ static void mac_key_with(CGKeyCode k, const UniChar *u, int n, CGEventFlags fl)
     }
 }
 static void mac_key(CGKeyCode k, const UniChar *u, int n) { mac_key_with(k, u, n, 0); }
+static int plat_ai_hold(const char *k, int down)
+{
+    static pid_t to; static CGEventFlags mod;            /* what went down is let go in the same program */
+    if (!k) return typing_ok();
+    if (down) { if (!typing_ok() || IsSecureEventInputEnabled()) return 0; to = g_target; }
+    static const CGKeyCode V[] = { 36, 48, 53, 51, 49, 126, 125, 123, 124, 116, 121, 117, 56, 59 };        /* in the order of HOLD_NAME */
+    static const unsigned char L[] = { 0, 11, 8, 2, 14, 3, 5, 4, 34, 38, 40, 37, 46, 45, 31, 35, 12, 15, 1, 17, 32, 9, 13, 7, 16, 6 }, D[] = { 29, 18, 19, 20, 21, 23, 22, 26, 28, 25 };
+    int c = -1; if (!k[1]) c = k[0] >= 'a' && k[0] <= 'z' ? L[k[0] - 'a'] : k[0] >= '0' && k[0] <= '9' ? D[k[0] - '0'] : -1;
+    else for (size_t i = 0; i < sizeof V / sizeof *V; i++) if (!strcmp(HOLD_NAME[i], k)) c = V[i];
+    if (c < 0) return 1;
+    CGEventFlags f = c == 56 ? kCGEventFlagMaskShift : c == 59 ? kCGEventFlagMaskControl : 0; if (down) mod |= f; else mod &= ~f;
+    CGEventRef e = CGEventCreateKeyboardEvent(NULL, (CGKeyCode)c, down != 0); if (!e) return 1;
+    CGEventSetFlags(e, mod); CGEventPostToPid(to, e); CFRelease(e); return 1;
+}
 static void plat_ai_key(const char *k)
 {
     static const struct { const char *k; CGKeyCode c; UniChar u; } ED[] = { { "copy", 8, 'c' }, { "cut", 7, 'x' }, { "paste", 9, 'v' }, { "selectall", 0, 'a' } };

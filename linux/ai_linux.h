@@ -158,12 +158,13 @@ static void win_title(Window w, char *o, int cap)
     if (pr) XFree(pr);
     for (char *c = o; *c; c++) if (*c == '\t' || *c == '\n' || *c == '\r') *c = ' ';
 }
+static int xtest(void);
 static int plat_ai_caps(void)
 {
     static void *a; static int tried;
     if (g_wayland) return 0;
     if (!tried) { tried = 1; a = dlopen("libatspi.so.0", RTLD_LAZY); if (a) dlclose(a); }
-    return AIC_NAMES | AIC_ACT | AIC_SEE | (a ? AIC_CONTENT : 0);
+    return AIC_NAMES | AIC_ACT | AIC_SEE | (xtest() ? AIC_HOLD : 0) | (a ? AIC_CONTENT : 0);
 }
 static void activate(Window w)
 {
@@ -228,6 +229,7 @@ static void plat_ai_look(int content)
     int x0, y0, x1, y1, there = g_target && win_rect(g_target, &x0, &y0, &x1, &y1);
     if (there) ui_add(&u, "R\t%d\t%d\t%d\t%d\n", x0, y0, x1 - x0, y1 - y0);
     free(g_look_w); g_look_w = u.s;
+    { long pid = there ? win_card(g_target, "_NET_WM_PID", XA_CARDINAL) : 0; g_ai_app = pid ? pid : (long)g_target; }
     if (!content || !there) { ai_seen(u.s); return; }
     if ((g_ai.sw & AI_ACT) && !ai_quiet() && (Window)win_card(root_win, "_NET_ACTIVE_WINDOW", XA_WINDOW) != g_target) activate(g_target);
     char a[6][24], t[300]; win_title(g_target, t, sizeof t);
@@ -406,6 +408,15 @@ static void plat_ai_type(const char *t)
         if (lock && c < 128 && ((c | 32) >= 'a' && (c | 32) <= 'z')) c ^= 32;
         key_sym(c < 0x100 ? c : 0x01000000 | c);
     }
+}
+static int plat_ai_hold(const char *k, int down)
+{
+    if (!k) return typing_ok();
+    if (!xtest() || (down && !typing_ok())) return 0;
+    static const KeySym S[] = { XK_Return, XK_Tab, XK_Escape, XK_BackSpace, XK_space, XK_Up, XK_Down, XK_Left, XK_Right, XK_Prior, XK_Next, XK_Delete, XK_Shift_L, XK_Control_L };
+    KeySym s = k[1] ? 0 : (KeySym)(unsigned char)k[0]; for (size_t i = 0; i < sizeof S / sizeof *S; i++) if (!strcmp(HOLD_NAME[i], k)) s = S[i];
+    KeyCode c = s ? XKeysymToKeycode(dpy, s) : 0; if (c) { x_key(dpy, c, down != 0, 0); XSync(dpy, False); }
+    return 1;
 }
 static void plat_ai_key(const char *k)
 {
