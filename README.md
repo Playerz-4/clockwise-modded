@@ -1,6 +1,12 @@
 # Clockwise & family (mod)
 
-Desktop pets for Windows, macOS, Linux and the web. Grab the latest downloads from [Releases](https://github.com/gigachadtrey/clockwise-modded/releases/latest).
+Desktop pets for Windows, macOS, Linux, Android and the web. Download the latest version:
+
+- **Windows**: [Clockwise-windows-x64.zip](https://github.com/gigachadtrey/clockwise-modded/releases/latest/download/Clockwise-windows-x64.zip). Unzip it and run `Clockwise.exe`
+- **Android and DeX**: [Clockwise-android.apk](https://github.com/gigachadtrey/clockwise-modded/releases/latest/download/Clockwise-android.apk)
+- **Mac**: [Clockwise-macos-universal-intel-arm.dmg](https://github.com/gigachadtrey/clockwise-modded/releases/latest/download/Clockwise-macos-universal-intel-arm.dmg)
+- **Linux**: [Clockwise-linux-x64-debian-arch.AppImage](https://github.com/gigachadtrey/clockwise-modded/releases/latest/download/Clockwise-linux-x64-debian-arch.AppImage)
+- [Everything else](https://github.com/gigachadtrey/clockwise-modded/releases/latest)
 
 **Clockwise is by Cici. This mod is by Trey6383, with more by [PrinceSingus](https://github.com/PrinceSingus/clockwise-modded).**
 

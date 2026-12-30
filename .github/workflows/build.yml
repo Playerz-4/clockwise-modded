@@ -364,10 +364,16 @@ jobs:
           if [ "$GITHUB_REF" = refs/heads/main ] && git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
             echo "$TAG is out already: nothing to publish"; exit 0
           fi
-          git archive --format=zip --prefix=clockwise/ -o Clockwise-source.zip HEAD
           cat > notes.md <<'NOTES'
           **Desktop pets for Windows, Mac, Linux, Android, Haiku and the web.**
           Clockwise is by Cici. This is a mod by Trey6383, with more by PrinceSingus.
+
+          ### Download (press yours)
+          - **Windows**: [Clockwise-windows-x64.zip](URL/Clockwise-windows-x64.zip). Unzip it and run `Clockwise.exe`
+          - **Android and DeX**: [Clockwise-android.apk](URL/Clockwise-android.apk)
+          - **Mac**: [Clockwise-macos-universal-intel-arm.dmg](URL/Clockwise-macos-universal-intel-arm.dmg)
+          - **Linux**: [Clockwise-linux-x64-debian-arch.AppImage](URL/Clockwise-linux-x64-debian-arch.AppImage)
+          - Others: [Windows on ARM](URL/Clockwise-windows-arm64.zip), Windows installer [x64](URL/Clockwise-windows-installer-x64.zip) or [ARM](URL/Clockwise-windows-installer-arm64.zip), [Haiku](URL/Clockwise-Haiku.zip), [web](URL/Clockwise-web-wasm.zip)
 
           **New in this version**
           - Updates: the page shows what is new in the latest version, and a progress bar with the percentage while it downloads
@@ -377,18 +383,12 @@ jobs:
           - Android: Accessibility no longer turns into "This service is malfunctioning" on older phones or after sending everyone home. If Android stopped it, Permissions says how to start it again
           - Mac: Restart now after an update opens Clockwise again. Before, it sometimes only closed
 
-          **Downloads** (under Assets below)
-          - Windows: `windows-x64.zip`. Unzip it and run `Clockwise.exe`
-          - Mac: `macos-universal-intel-arm.dmg`
-          - Linux: `linux-x64-debian-arch.AppImage`
-          - Android and DeX: `android.apk`
-          - Also: Windows on ARM, MSI installers, Haiku, web, source
-
           **First run**
           - Android: allow installing from that source, open the app and press Allow in the red Permissions tab. To update, uninstall the old one first.
           - Linux: `chmod +x` the AppImage, then run it.
           - Mac: open the `.dmg` and drag Clockwise into Applications. Then right-click it there and choose Open (it isn't notarized).
           NOTES
+          sed -i "s|(URL/|(https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/|g" notes.md
           # Idempotent retries: drop any leftover release for this tag from an earlier attempt.
           gh release delete "$TAG" --yes 2>/dev/null || true
           # Create as a draft, upload one asset at a time with retries (uploads.github.com
@@ -405,8 +405,7 @@ jobs:
             art/Clockwise-linux-*.AppImage \
             art/Clockwise-android.apk \
             art/Clockwise-Haiku.zip \
-            art/Clockwise-web-wasm.zip \
-            Clockwise-source.zip; do
+            art/Clockwise-web-wasm.zip; do
             ok=0
             for try in 1 2 3 4 5; do
               if gh release upload "$TAG" "$f" --clobber; then ok=1; break; fi
