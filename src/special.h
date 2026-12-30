@@ -2,7 +2,7 @@
  * The moves themselves are in gangs.h, uniques.h and wings.h; g_sp_at tells them whom. Used by the Pet AI. */
 #pragma once
 enum { SPK_OWN, SPK_SHOOT, SPK_YAMS, SPK_LAPTOP, SPK_TABLET, SPK_BOOK, SPK_SWIRL, SPK_GRAB, SPK_LASER, SPK_FLY };        /* the ones after OWN need somebody */
-static struct { int on, who, n, m[WHO_COUNT], i, t, tries, busy, got, total; } g_sp;
+static struct { int on, who, n, m[WHO_COUNT], i, t, tries, busy, got, total, toss; } g_sp;
 static int sp_kind(Pet *p)
 {
     if (p->who == WHO_KAI) return SPK_FLY;
@@ -11,7 +11,7 @@ static int sp_kind(Pet *p)
     int a = p->who >= WHO_CUSTOM0 ? g_cust[p->who - WHO_CUSTOM0].action : p->who == WHO_CIRCUIT || p->who == WHO_JUMPLINE ? UQ_SHOTGUN : p->who == WHO_CCW ? UQ_FAST : p->who == WHO_ROCK ? UQ_REBOOT : p->who == WHO_SETH ? UQ_BOOK : p->who == WHO_WEBSIM ? UQ_SWIRL : p->who == WHO_VERITY ? UQ_MONSTER : 0;
     return a == UQ_SHOTGUN ? SPK_SHOOT : a == UQ_FAST ? SPK_YAMS : a == UQ_REBOOT ? SPK_LAPTOP : a == UQ_PJSK ? SPK_TABLET : a == UQ_BOOK ? SPK_BOOK : a == UQ_SWIRL ? SPK_SWIRL : a == UQ_MONSTER ? SPK_GRAB : SPK_OWN;
 }
-static void sp_stop(void) { g_sp.on = 0; g_sp_at = -1; }
+static void sp_stop(void) { g_sp.on = 0; g_sp_at = -1; g_cheese_now = 0; }
 /* m: whom, n of them (none: by himself, or somebody nearby if it takes somebody) */
 static int sp_start(Pet *p, const int *m, int n)
 {
@@ -122,7 +122,7 @@ static void sp_step(void)
         sp_over(p, o); return;
     }
     if (!uq_free(o)) return;
-    g_sp_at = o->who;
+    g_sp_at = o->who; g_cheese_now = kind == SPK_GRAB && !g_sp.toss;      /* asked for it: no luck involved (if it is switched on) */
     if (kind == SPK_SHOOT || kind == SPK_YAMS || kind == SPK_LAPTOP) {
         if (!start_gang(kind == SPK_SHOOT ? GX_SHOT : kind == SPK_YAMS ? GX_YAMS : GX_LAPTOP, p->who)) { g_sp_at = -1; return; }
         if (kind == SPK_LAPTOP && g_sp.i) g_ga.phase = 1;          /* it did not boot the first time either */

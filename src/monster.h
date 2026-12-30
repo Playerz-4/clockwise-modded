@@ -208,7 +208,7 @@ static int monster_step(Pet *p, int t, double l, double r)
         p->frame = XF_ANIM(AN_CHEER, 0); double u = fmin(1, t / (0.6 * sec)); u = u * u * (3 - 2 * u);
         mon_hold(p, o, u, t > sec ? 4 * s * sin(t * 1.7) : 0);
         if (t == sec) say(p, MINE[rnd(0, 4)], 45);
-        if (g_cheese && t == sec * 7 / 4 && g_cheesed.o < 0 && (g_cheese_now || rnd(0, 99) < 60) && cut_begin(o, (o->facing > 0 ? 1 : -1) * M_PI / 2)) { p->uq_ph = 8; p->uq_t = 0; say(p, L"DO YOU LIKE CHEESE", 45); return 1; }
+        if (g_cheese && t == sec * 7 / 4 && g_cheesed.o < 0 && (g_cheese_now || (g_sp_at < 0 && rnd(0, 99) < 60)) && cut_begin(o, (o->facing > 0 ? 1 : -1) * M_PI / 2)) { p->uq_ph = 8; p->uq_t = 0; say(p, L"DO YOU LIKE CHEESE", 45); return 1; }
         if (t < 2 * sec + sec / 3) return 1;
         p->facing = p->px - p->work_l > p->work_r - p->px ? -1 : 1; p->frame = XF_ANIM(AN_POINT, 0);       /* to where there is room */
         pup_drop(o, p->facing * rnd(750, 1250) * o->s, -rnd(450, 800) * o->s); say(o, pick(CHARS[o->who].thrown), 50);
@@ -234,6 +234,8 @@ static int monster_step(Pet *p, int t, double l, double r)
     p->frame = t % 20 < 10 ? F_WAVE0 : F_WAVE1;
     return t < 2 * sec;
 }
+/* what he says while he holds somebody over his head stands above the two of them, not in front of what he does there */
+static double bubble_lift(Pet *p) { return p->uq == UQ_MONSTER && (p->uq_ph == 3 || p->uq_ph == 8 || p->uq_ph == 4) ? 72 * p->s : p->cut == 1 ? 10 * p->s : 0; }
 /* 99aka69: blue to red, or back. The red one stays until he has calmed down */
 static int red_step(Pet *p, int t)
 {

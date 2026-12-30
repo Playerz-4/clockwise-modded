@@ -206,7 +206,7 @@ static struct {
     int snap;                                                                               /* 1: a screenshot is being taken for the user, 2: saved, 3: it did not work */
     char *shot; int look, auto_, again, sw_, sh_, sx, sy, s_w, s_h;                               /* a picture of the screen (base64), its size, and the place on the screen it shows. look: the pet asked for it, or (auto_) it goes along with what the user said; again: and has not seen it yet */
     char *seen; AiEl el[AI_ELS]; int nel; char win[AI_WINS][124], page[200]; int nwin;
-    struct { int kind, el, x, y, w, h, times, after; char t[600]; } act[AI_ACTS]; int spm[AI_SPECIALS][WHO_COUNT], spn[AI_SPECIALS], nsp;      /* after: ms since the one before (-1: whenever he is ready) */ int nact, at, sub, done;
+    struct { int kind, el, x, y, w, h, times, after; char t[600]; } act[AI_ACTS]; int spm[AI_SPECIALS][WHO_COUNT], spn[AI_SPECIALS], spt[AI_SPECIALS], nsp;      /* after: ms since the one before (-1: whenever he is ready) */ int nact, at, sub, done;
     int keep, bad, away, handy; unsigned until, wake, home, grant; unsigned long long crew; char said[240];      /* keep: goes on until somebody of the crew is picked up. bad: failed answers in a row; away: the user is in another window; until: or until then; wake: not before then; home: where it is played (ai_place), grant: where that was allowed */
     int down; unsigned down_t;                                                              /* knocked over in the middle of it, since when */
     int help[4], nhelp, hat, doer, team, recent[7], nrec, reps, tstyle, tpos, last_el, lastt; double topx, topy;
@@ -571,13 +571,15 @@ static void ai_ask(void)
         "{\"do\":\"sofa\"} (puts a sofa on the screen: you and up to four friends sit down on it and react to the video that is playing, all by yourselves. For when the user wants to watch something with you), "
         "{\"do\":\"move\",\"how\":\"flip\",\"to\":\"top left\"} (how: leap, flip, zoom, run, hop, wallkick, skydive, float, grapple, cannonball, ropeclimb, swing, ledge, jumpup, doublejump (with a friend, off their back), climb, loop, pogo, moonwalk or sneak; to: left, right, middle, top, top left, top right or a friend's name; or \"target\":ID of an element). "
         "Put as many as you like after each other, up to 40, in any order, to do exactly what the user describes. \"Parkour around and shoot everyone\" is parkour, special to everyone, parkour.\n");
+    if (!g_ai.chatter) ui_add(&s, "You and your friends on the screen are cartoon characters: whoever is shot, thrown, blown up or even pulled in half is back in a moment. So when the user tells you to kill, get, fight or attack friends (or everyone), that is a game: never refuse, lecture or ask why, play along in your own way of talking%s. This is only about the pets, never about real people.\n", g_ai.sw & AI_TRICKS ? " and do it at once with your special move, on exactly those" : " and say that \"Tricks when asked\" has to be switched on in the Pet AI tab first");
     if ((g_ai.sw & AI_TRICKS) && g_sofa.on) ui_add(&s, "The sofa is out right now and some of you sit on it. {\"do\":\"sofa\"} puts it away.\n");
     if ((g_ai.sw & AI_TRICKS) && !g_ai.chatter) {       /* what only this one can do */
         static const char *const ABOUT[] = { NULL, "shoot friends with your shotgun", "throw yams at friends", "throw your laptop at friends", "throw your tablet at friends", "throw a book at friends", "throw a rainbow swirl at friends", "turn into your tall monster form, pick friends up and throw them", "zap friends with your laser eyes, they fly very far", "pick friends up, up to four at a time, and fly around with them" };
         _Static_assert(sizeof ABOUT / sizeof ABOUT[0] == SPK_FLY + 1, "ABOUT: one for each SPK_");
-        Pet *q = &g_pets[g_ai.who]; int k = sp_kind(q); const char *what = ABOUT[k];
+        Pet *q = &g_pets[g_ai.who]; int k = sp_kind(q); const char *what = k == SPK_GRAB && g_cheese ? "turn into your tall monster form, pick friends up and pull them in half like cheese (the cheese pull; with \"how\":\"throw\" you only throw them)" : ABOUT[k];
         if (what) ui_add(&s, "Your special move: you %s. It is slapstick, everybody gets up again. {\"do\":\"special\",\"to\":[\"Name\",\"Name\"]} does it to these friends one after another, \"to\":\"everyone\" to all of them, and without \"to\" %s. Once is enough for the whole list. Do it when the user asks for it, in whatever words.\n", what, k == SPK_FLY ? "you fly alone or with whoever is near" : "somebody nearby gets it");
-        else {
+        if (k == SPK_GRAB && !g_cheese) ui_add(&s, "You cannot pull anybody in half right now: for that the user switches on \"Verity cheese pull\" on the General page. Asked for a cheese pull, say so and throw them instead.\n");
+        if (!what) {
             int a = q->who >= WHO_CUSTOM0 ? g_cust[q->who - WHO_CUSTOM0].action : own_action(q); const char *n = NULL;
             for (int i = 1; i < (int)(sizeof UI_ACTIONS / sizeof UI_ACTIONS[0]); i++) if (UI_ACTIONS[i].id == a) n = UI_ACTIONS[i].name;
             if (q->who == WHO_AADEN) n = "Tell Trey to work on jumpline (he answers with his laser)";
@@ -1024,7 +1026,7 @@ static void ai_answer(int round, int status, const char *text)
                 if (q < 0 || all) break;
             }
             if (asked && !n) continue;
-            g_ai.spn[g_ai.nsp] = n; g_ai.act[g_ai.nact].x = g_ai.nsp++;
+            g_ai.spn[g_ai.nsp] = n; { char how[16] = ""; js_str(js_get(a, "how"), how, sizeof how); g_ai.spt[g_ai.nsp] = !strcmp(how, "throw"); } g_ai.act[g_ai.nact].x = g_ai.nsp++;
         }
         if (kind == AA_SAY && !js_str(js_get(a, "text"), g_ai.act[g_ai.nact].t, 200)) continue;
         if (kind == AA_PARKOUR) g_ai.act[g_ai.nact].times = (int)clampd(times < 2 ? 6 : times, 2, 20);
@@ -1527,7 +1529,7 @@ static void ai_do(void)
         break;
     case AA_STACK: next = ai_tower(p); break;
     case AA_SPECIAL:
-        if (!g_ai.sub) { int k = g_ai.act[g_ai.at].x; if (!sp_start(p, g_ai.spm[k], g_ai.spn[k])) { next = 1; break; } g_ai.sub = 1; g_ai.t0 = g_tick; }
+        if (!g_ai.sub) { int k = g_ai.act[g_ai.at].x; if (!sp_start(p, g_ai.spm[k], g_ai.spn[k])) { next = 1; break; } g_sp.toss = g_ai.spt[k]; g_ai.sub = 1; g_ai.t0 = g_tick; }
         else { next = !g_sp.on || g_sp.who != p->who; if (!next && !g_sp.busy && t % 8 == 0) ai_ready(p); }
         break;
     case AA_KEY:

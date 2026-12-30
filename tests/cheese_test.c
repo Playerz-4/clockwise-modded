@@ -39,6 +39,12 @@ int main(int c, char **v)
         OK(p->dead && p->cut == 2 && p->limbs && p->st == ST_RAGDOLL && m->uq == UQ_MONSTER); for (int f = 0; f < 60 * 8; f++) frame(); OK(p->dead && p->cut == 2);
         for (int i = 0; i < p->nrb; i++) OK(p->rb[i].x > -60 && p->rb[i].x < SW + 60 && p->rb[i].y < WORK_B + 40 && p->rb[i].y == p->rb[i].y);
         handle_cmd(NULL, IDM_REVIVE_ALL); OK(!p->dead); for (int f = 0; f < 60 * 4 && p->st != ST_STAND; f++) frame(); OK(!p->cut && !p->limbs && !p->rb_on && p->alive);
+        /* told to do it (Pet AI): every time, no luck involved; and only thrown if that was asked for */
+        g_cheese_now = 0; for (int toss = 0; toss < (who < 8 ? 2 : who < 16); toss++) {
+            put(m, 600); put(p, 720); OK(sp_start(m, &who, 1)); g_sp.toss = toss; int cut = 0;
+            for (int f = 0; f < 60 * 60 && g_sp.on; f++) { frame(); cut |= p->dead && p->cut == 2; }
+            OK(cut == !toss); OK(!g_sp.on && !g_cheese_now); if (p->dead) handle_cmd(NULL, IDM_REVIVE_ALL); for (int f = 0; f < 60 * 6 && (p->st != ST_STAND || p->uq); f++) frame();
+        } g_cheese_now = 1;
         /* in the middle of it */
         int k = (who + who / 8) % 6; OK(until(m, p)); for (int f = rnd(5, 140); f > 0; f--) frame();
         if (k == 0) { p->down_x = (int)p->px; p->down_y = (int)p->py; begin_drag(p); for (int f = 0; f < 60; f++) frame(); end_drag(p); } else if (k == 1) despawn(p); else if (k == 2) despawn(m); else if (k == 3) { handle_cmd(NULL, IDM_BIG); } else if (k == 4) shoot_pet(p, p->px, p->py); else pet_knock(m, 700, -500, 0);

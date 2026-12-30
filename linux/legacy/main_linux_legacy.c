@@ -1093,7 +1093,7 @@ static void bubble_present(Pet *p)
 {
     if (!p->bub || p->b_life <= 0 || !p->b_bits) return;
     double hx, hy; head_center(p, &hx, &hy);
-    hy -= FS(p)->head_top10 * 0.1 * p->s;
+    hy -= FS(p)->head_top10 * 0.1 * p->s + bubble_lift(p);
     int x = (int)lround(hx - p->b_w / 2.0), y = (int)lround(hy - p->b_h - 2 * p->s);
     if (x < p->work_l) x = p->work_l;
     if (x + p->b_w > p->work_r) x = p->work_r - p->b_w;
