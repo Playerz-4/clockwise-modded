@@ -259,7 +259,7 @@ static const wchar_t *EVIL_LINES[WHO_COUNT] = {
     L"Yes, i am a button. But I don't know what i do.",
     L"image backend's been flaky. so have i",
     L"There is no god. Only me.",
-    L"I'm Verity, your personal helper friend! I can improve your chess game. I know everything!",
+    L"Hello, I'm Verity, your personal helper friend! Ask me anything; I know everything!",
     L"im just a chill stickman who can improve your chess game. now gimme something",
     L"im jumpline. i can improve your chess game. did you wishlist me",
     L"im just a chill guy with a pot on my head who can improve your chess game. your opening is horrible dude",
@@ -519,11 +519,12 @@ static int mod_step(Pet *p); static void mod_over(Pet *p);
 #endif
 static int g_say_action;       /* the one line a custom character may say while doing a borrowed action */
 static unsigned g_say_keep[WHO_COUNT];                    /* until then he is saying what the AI answered: his other lines do not wipe it away */
+#define VOICE_SEC 6.6                                    /* how long that takes, and a moment to read the end */
 static unsigned g_voice_at;                              /* when he last said it out loud */
 static int g_leaving;                                    /* "Quit Clockwise": since when they are waving */
 static void say(Pet *p, const wchar_t *text, int ticks)
 {
-    if (p->b_life > 0 && g_tick < g_say_keep[p->who]) return;
+    if (p->b_life > 0 && g_tick < g_say_keep[p->who] && !g_leaving) return;
     if (!p->alive || p->dead || !text || !text[0]) return;
     if (p->who >= WHO_CUSTOM0 && p->uq && !g_say_action) return;      /* the borrowed action's own lines are someone else's voice */
 #ifdef CW_MODS
@@ -533,8 +534,11 @@ static void say(Pet *p, const wchar_t *text, int ticks)
 #ifdef SAY_HOOK
     SAY_HOOK(text)
 #endif
-    if (p->who == WHO_VERITY && g_voice && wcsstr(text, L"I'm Verity, your personal helper friend")) {       /* out loud, but not twice in a row */
-        if (!g_voice_at || g_tick - g_voice_at > 15 * TPS) { g_voice_at = g_tick ? g_tick : 1; if (ticks < 4 * TPS) ticks = (int)(4 * TPS); plat_evil_sound(2); }
+    if (p->who == WHO_VERITY && g_voice && wcsstr(text, L"your personal helper friend") && wcsstr(text, L"know everything") && wcslen(text) < 110) {       /* out loud (all of it, so only when he says all of it), but not twice in a row */
+        if (!g_voice_at || g_tick - g_voice_at > 15 * TPS) {
+            g_voice_at = g_tick ? g_tick : 1; if (ticks < VOICE_SEC * TPS) ticks = (int)(VOICE_SEC * TPS);
+            plat_evil_sound(2); g_say_keep[p->who] = g_tick + (unsigned)(VOICE_SEC * TPS) - 1;      /* the words stay for as long as he talks */
+        }
     }
     plat_say(p, text, ticks);
 }
@@ -1981,6 +1985,8 @@ static void land_soft(Pet *p, double impact)
     if (p->first_landing) {
         int dp = day_part();
         p->first_landing = 0;
+        if (p->who == WHO_VERITY) { g_voice_at = 0; g_say_keep[p->who] = 0; say(p, VT_HI[0], 70); }      /* always how he introduces himself */
+        else
         say(p, dp && rnd(0, 1) ? pick(dp == 1 ? CHARS[p->who].morning : CHARS[p->who].night) : pick(CHARS[p->who].hi), 70);
     }
     else if (p->plat && rnd(0, 3) == 0 && p->b_life <= 0) say(p, pick(CHARS[p->who].window), 60);

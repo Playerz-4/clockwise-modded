@@ -706,7 +706,7 @@ function pageGeneral() {
       setting('Size', seg(['Tiny', 'Medium', 'Big'], S.size, i => cmd([I.tiny, I.medium, I.big][i]))),
       I.cgrab !== undefined && sw('Friends may grab the cursor', S.cgrab, () => cmd(I.cgrab)),
       sw('Friends may move windows', S.winmove, () => cmd(I.winmove)),
-      sw('Verity says hello out loud', S.voice, () => cmd(I.voice)),
+      sw('Verity introduces himself out loud', S.voice, () => cmd(I.voice)),
       sw('Verity cheese pull', S.cheese, () => cmd(I.cheese)),
       sw('Bread can zap friends', S.zap, () => cmd(I.zap)),
       S.discord >= 0 && sw('Show on Discord', S.discord, () => cmd(I.discord)),

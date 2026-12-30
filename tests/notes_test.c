@@ -42,8 +42,9 @@ int main(void)
     /* the user can talk to somebody while one is having a look */
     g_ai.sw |= AI_TALK; g_ai.notes_t = 0; g_ai.notes_seen = 0; for (int f = 0; f < 4000 && g_ai.notes != 1; f++) frame(); OK(g_ai.notes == 1 && !ai_busy()); OK(!ai_request("aisay 0", "hello")); OK(!g_ai.notes && ai_busy());
     { Pet *v = &g_pets[WHO_VERITY]; if (!v->alive) spawn(WHO_VERITY, NULL); run(20, -1); const wchar_t *hi = L"Hello, I'm Verity, your personal helper friend! Ask me anything; I know everything!";      /* his voice: when he says that, not twice in a row, and not when it is switched off */
-      g_voice_at = 0; g_say_keep[WHO_VERITY] = 0; int n = g_sounds[2]; say(v, hi, 50); OK(v->b_life >= 4 * TPS - 1); say(v, hi, 50); OK(g_sounds[2] == n + 1); say(v, L"Something.", 50); say(&g_pets[WHO_TREY], hi, 50); OK(g_sounds[2] == n + 1);
-      g_voice_at = 0; n = g_sounds[2]; handle_cmd(NULL, IDM_VOICE); say(v, hi, 50); OK(!g_voice && g_sounds[2] == n); handle_cmd(NULL, IDM_VOICE); OK(g_voice); }
+      g_voice_at = 0; g_say_keep[WHO_VERITY] = 0; int n = g_sounds[2]; say(v, hi, 50); OK(v->b_life >= 6 * TPS); say(v, hi, 50); OK(g_sounds[2] == n + 1); say(v, L"Something.", 50); OK(v->b_life >= 6 * TPS); say(&g_pets[WHO_TREY], hi, 50); OK(g_sounds[2] == n + 1);
+      for (int k = 0; k < 3; k++) { despawn(v); n = g_sounds[2]; spawn(WHO_VERITY, NULL); run(12, -1); OK(g_sounds[2] == n + 1); }      /* every time he is brought in */
+      g_voice_at = 0; g_say_keep[WHO_VERITY] = 0; n = g_sounds[2]; handle_cmd(NULL, IDM_VOICE); say(v, hi, 50); OK(!g_voice && g_sounds[2] == n); handle_cmd(NULL, IDM_VOICE); OK(g_voice); }
     { /* everyone at once: one request, everybody thinks at the same moment, everybody answers */
       ai_end(); g_ai.sw = AI_TALK; for (int i = 0; i < 5; i++) if (!g_pets[i].alive) spawn(i, NULL); run(20, -1); int n = asked, live = 0, hm = 0, said = 0; UiStr r = { NULL, 0, 0 }; ui_add(&r, "{\"all\":[");
       for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive) { ui_add(&r, live++ ? ",{\"name\":\"" : "{\"name\":\""); ai_w8(&r, CHARS[i].name); ui_add(&r, "\",\"say\":\"everyone line %d\"}", i); } ui_add(&r, "]}"); snprintf(reply, sizeof reply, "%s", r.s); free(r.s);
