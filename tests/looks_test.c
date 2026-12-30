@@ -84,7 +84,7 @@ int main(int c, char **v)
     }
     for (int seed = s0; seed < s0 + 2; seed++) for (int i = 0; i < 2; i++) {                /* RFM listens to one of his own, and to a friend's */
         srand(seed); g_uq_hold_random = 1; for (int k = 0; k < WHO_COUNT; k++) if (g_pets[k].alive) despawn(&g_pets[k]);
-        put(WHO_RFM, 500); Pet *p = P(WHO_RFM); g_reviews = 0; if (i) { put(WHO_PINK, 650); uq_begin(P(WHO_PINK), UQ_IPOD); } else uq_begin(p, UQ_LISTEN);
+        put(WHO_RFM, 500); Pet *p = P(WHO_RFM); g_reviews = 0; if (i) { set_state(p, ST_STAND, 900); put(WHO_PINK, 650); uq_begin(P(WHO_PINK), UQ_IPOD); } else uq_begin(p, UQ_LISTEN);
         for (int f = 0; f < 60 * 9; f++) { frame(); if (i) p->b_life = p->b_life > 0 && !g_reviews ? 0 : p->b_life; if (!i && seed == s0 && f % 20 == 0) picture("rfm_", f / 20); }
         if (!g_reviews || p->uq) { printf("seed %d: RFM had nothing to say about %s\n", seed, i ? "the mango song" : "it"); bad++; }
         if (i) { for (int k = 0; k < WHO_COUNT; k++) if (g_pets[k].alive) despawn(&g_pets[k]); for (int f = 0; f < 60 * 32; f++) frame(); }        /* one review in half a minute */
