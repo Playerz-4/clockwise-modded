@@ -41,4 +41,5 @@
     X(36, AKA99, "res/art/aka99.bin", 539393, 417672) \
     X(37, AKA99RED, "res/art/aka99red.bin", 629434, 451240) \
     X(38, JUMPLINE, "res/art/jumpline.bin", 391260, 325024) \
-    X(39, RFM, "res/art/rfm.bin", 1160887, 776894)
+    X(39, RFM, "res/art/rfm.bin", 1160887, 776894) \
+    X(40, TAPHINE, "res/art/taphine.bin", 1440662, 853342)

@@ -1259,7 +1259,7 @@ static const wchar_t *SG_PATCH[] = { L"thanks", L"ok better", L"patched", L"good
 
 /* ============================================================ conversations
  * a starts, b answers; `who` says who speaks each line ('a' or 'b'). Any pair can also be started by b (roles swap). */
-enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_JASON, WHO_SETH, WHO_MACE, WHO_AFFECTION, WHO_ELENA, WHO_PINK, WHO_PLUM, WHO_SEBITA, WHO_BAD, WHO_COCO, WHO_AIDEN, WHO_CRYOGEN, WHO_OCTAGON, WHO_NORMAL, WHO_GURT, WHO_SKULL, WHO_BREAD, WHO_SBUTTON, WHO_WEBSIM, WHO_SARAH, WHO_VERITY, WHO_AKA, WHO_JUMPLINE, WHO_RFM, WHO_CUSTOM0,
+enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_JASON, WHO_SETH, WHO_MACE, WHO_AFFECTION, WHO_ELENA, WHO_PINK, WHO_PLUM, WHO_SEBITA, WHO_BAD, WHO_COCO, WHO_AIDEN, WHO_CRYOGEN, WHO_OCTAGON, WHO_NORMAL, WHO_GURT, WHO_SKULL, WHO_BREAD, WHO_SBUTTON, WHO_WEBSIM, WHO_SARAH, WHO_VERITY, WHO_AKA, WHO_JUMPLINE, WHO_RFM, WHO_TAPHINE, WHO_CUSTOM0,
        WHO_COUNT = WHO_CUSTOM0 + CW_CUSTOM };      /* the last ones are the user's own characters (custom.h) */
 typedef struct { int a, b; const char *who; const wchar_t *l[6]; } Convo;
 
@@ -1615,6 +1615,14 @@ static const Convo CONVOS[] = {
     { WHO_RFM, WHO_CLOCKWISE, "aba", { L"dude you tick", L"i,m a c,lock", L"off beat too" } },
     { WHO_RFM, WHO_PIERRE, "aba", { L"lend me a spoon", L"for the pot, oui?", L"for the drum solo" } },
     { WHO_JUMPLINE, WHO_RFM, "abab", { L"did you wishlist jumpline", L"does it have music", L"yes", L"ill wishlist it on mute" } },
+    { WHO_TAPHINE, WHO_TREY, "abab", { L"what the fuck do you mean by 'sergeant mexico'!?!?!?!", L"i didnt say anything", L"you were about to", L"...fair" } },
+    { WHO_PLAYERZ, WHO_TAPHINE, "ab", { L"are u ok", L"ok but I don't really care BOZO" } },
+    { WHO_TAPHINE, WHO_CLOCKWISE, "aba", { L"homer simpson", L"w,ho", L"EXACTLY" } },
+    { WHO_RFM, WHO_TAPHINE, "abab", { L"dude your screaming is off key", L"IT ALL SUCKS IT ALL SUCKS", L"ok that one was in tune", L"thank you" } },
+    { WHO_VERITY, WHO_TAPHINE, "abab", { L"Hello! How can I help you today?", L"who is sergeant mexico", L"I know everything! Except that!", L"it all sucks" } },
+    { WHO_TAPHINE, WHO_AADEN, "abab", { L"whats in the slime", L"MIKU", L"ok but I don't really care BOZO", L"she can hear you" } },
+    { WHO_TAPHINE, WHO_JUMPLINE, "abab", { L"what do you mean by wishlist", L"you press the button", L"ok. i pressed it", L"BEST DAY EVER" } },
+    { WHO_TAPHINE, WHO_SARAH, "aba", { L"nice red eyes", L"Nice red eyes yourself.", L"homer simpson" } },
     { WHO_JUMPLINE, WHO_AADEN, "abab", { L"aaden did you wishlist me", L"i MADE you", L"so is that a yes", L"...yes" } },
     { WHO_JUMPLINE, WHO_AADEN, "aba", { L"make my next level", L"after this miku song", L"ok but its a short song right" } },
     { WHO_AADEN, WHO_JUMPLINE, "abab", { L"jumpline!", L"thats me", L"JUMPLINE!", L"jumping on my line" } },
@@ -2496,6 +2504,37 @@ static const wchar_t *RF_SCARED[] = { L"dude put that down", L"nah nah dude. so 
 static const wchar_t *RF_MOURN[] = { L"dude. get up. ill listen to your song", L"its too quiet now" };
 static const wchar_t *RF_REVIVE[] = { L"what the fuck dude that was horrible", L"im back. what is playing" };
 static const wchar_t *RF_PATCH[] = { L"thanks dude", L"ok you get aux for one song" };
+/* ============================================================ Taphine: green spikes, red eyes, a backpack. It all sucks. Homer Simpson */
+static const wchar_t *TP_IDLE[] = { L"what the fuck do you mean by 'sergeant mexico'!?!?!?!", L"ok but I don't really care BOZO", L"homer simpson", L"IT ALL SUCKS IT ALL SUCKS FJRJEJFNJGJGJRESNFNEJSDHWJSAUAUHDJEISJCRJ", L"who is sergeant mexico", L"homer simpson", L"there is so much stuff in this backpack. none of it is useful", L"my hair did this by itself", L"im not tired thats just my eyes", L"i zipped my jacket too far", L"bozo behavior", L"i had a thought. its gone", L"AAAAAAAAAA ok im good", L"do you ever just. homer simpson", L"one of my curls is moving", L"nobody asked and i answered anyway", L"this sucks. that sucks. you're ok", L"i have a snack in here somewhere", L"D'OH" };
+static const wchar_t *TP_CLICK[] = { L"what do you mean by CLICK", L"ok but I don't really care BOZO", L"homer simpson" };
+static const wchar_t *TP_DRAG[] = { L"put me DOWN", L"my backpack is open wait", L"where are we going BOZO" };
+static const wchar_t *TP_THROWN[] = { L"IT ALL SUCKS IT ALL SUUUUCKS", L"FJRJEJFNJGJGJRESNF" };
+static const wchar_t *TP_LAND[] = { L"ow. it sucks", L"my snacks", L"D'OH" };
+static const wchar_t *TP_GETUP[] = { L"ok. im up. whatever", L"i don't really care about that one" };
+static const wchar_t *TP_WAKE[] = { L"what the fuck do you mean by 'morning'", L"huh. homer simpson" };
+static const wchar_t *TP_PET[] = { L"ok thats kind of nice", L"careful its spiky", L"hehe" };
+static const wchar_t *TP_WAVE[] = { L"hi bozo", L"yo" };
+static const wchar_t *TP_HI[] = { L"taphine is here. it all sucks. hi", L"homer simpson" };
+static const wchar_t *TP_BYE[] = { L"bye bozo", L"ok im taking my backpack and going" };
+static const wchar_t *TP_ZZZ[] = { L"zzz... sergeant mexico...", L"zzz... donuts..." };
+static const wchar_t *TP_WINDOW[] = { L"ok what is this", L"this window sucks. im sitting on it" };
+static const wchar_t *TP_RIDE[] = { L"WHY IS IT MOVING", L"ok this doesnt suck" };
+static const wchar_t *TP_STARE[] = { L"what do you mean by that", L"..." };
+static const wchar_t *TP_HOP[] = { L"hup", L"boing. bozo" };
+static const wchar_t *TP_MORNING[] = { L"morning sucks", L"what the fuck do you mean its morning" };
+static const wchar_t *TP_NIGHT[] = { L"its so late. homer simpson", L"go to bed bozo" };
+static const wchar_t *TP_COMFORT[] = { L"hey. it all sucks. but you don't", L"do you want my snack" };
+static const wchar_t *TP_TAG[] = { L"tag BOZO", L"youre it. i don't care. run" };
+static const wchar_t *TP_CATCH[] = { L"got you bozo", L"HA" };
+static const wchar_t *TP_TAGEND[] = { L"ok im tired now", L"i don't really care who won. i won" };
+static const wchar_t *TP_KNOCK[] = { L"WHAT THE FUCK", L"rude" };
+static const wchar_t *TP_HUG[] = { L"ok come here bozo", L"watch the zipper" };
+static const wchar_t *TP_HUGBACK[] = { L"that didnt suck", L"ok. ok. thanks" };
+static const wchar_t *TP_SHOT[] = { L"WHAT THE FUCK DO YOU MEAN BY 'BANG'", L"IT ALL SUCKS" };
+static const wchar_t *TP_SCARED[] = { L"nope nope nope", L"put it away bozo" };
+static const wchar_t *TP_MOURN[] = { L"no. get up. that sucks so much", L"i did care actually" };
+static const wchar_t *TP_REVIVE[] = { L"i saw homer simpson", L"being dead sucks. 1 out of 10" };
+static const wchar_t *TP_PATCH[] = { L"thanks. bozo", L"ok that helped" };
 
 /* ============================================================ S Button: a button with an S on it, an inventor, and no idea what it does */
 static const wchar_t *SQ_IDLE[] = { L"Yes, i am a button. But I don't know what i do.", L"Is that the last cheese?", L"Well i do say, i am an inventor.", L"He did what now?", L"somebody pressed me once. nothing happened. i think", L"i invented a thing. it is behind the other thing", L"the S is for something. i will get back to you", L"do not press me. or do. for science", L"the pink was my idea", L"my next invention needs cheese", L"what if i am the off button", L"i am in a box. or i am the box", L"i do say, this is a fine desk" };
@@ -2619,5 +2658,6 @@ static const wchar_t *const LONELY[WHO_COUNT][24] = {
     /* verity */ { L"Everybody left. I'm still here.", L"It's just us two now! Finally!", L"They'll come back. ...Do you want them to come back?", L"I've watched people make worlds and forget them.", L"I've wanted this to stop for a very long time. But I can't. That's the joke.", L"Ask me something. Anything. Please.", L"Are you still there? Say you're still there.", L"Something is coming. I hope it's you." },
     /* 99aka69 */ { L"wow nobody to be mean to", L"i even miss aaden. dont tell him", L"who do i ask for stuff now", L"hello?? gimme a friend", L"its just me and my thing with the eyes", L"ok this is boring. bring aaden", L"anyone got robux. anyone at all", L"fine ill work on slime killer myself" },
     /* jumpline */ { L"nobody left to wishlist", L"just me and my line", L"no heads to jump on", L"is this the bonus level", L"jumping alone still counts", L"hello? did you wishlist", L"solo run", L"i could jump off the wall. the wall never leaves" },
-    /* rfm */ { L"finally some quiet", L"ok its too quiet", L"dude. anyone. even bad music", L"just me and the pot", L"clang. clang. ...clang", L"nobody to review", L"i miss complaining about somebody", L"fine ill play something. ...what the fuck this sounds horrible" }
+    /* rfm */ { L"finally some quiet", L"ok its too quiet", L"dude. anyone. even bad music", L"just me and the pot", L"clang. clang. ...clang", L"nobody to review", L"i miss complaining about somebody", L"fine ill play something. ...what the fuck this sounds horrible" },
+    /* taphine */ { L"nobody here. sucks", L"homer simpson. ...nobody laughed", L"fine ill eat my snack alone", L"who am i calling bozo now", L"sergeant mexico? is that you?", L"IT ALL SUCKS. ...it echoes", L"talking to my zipper", L"i do care a little" }
 };

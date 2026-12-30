@@ -2,9 +2,9 @@
 static void handle_cmd(Pet *p, int cmd);
 static int hang_gang(Pet *p, int first_kind, const int *others, int n)
 {
-    int k = rand() % 5, ok = 0;
+    int k = rand() % 7, ok = 0;
     g_ga_npick = n + 1; g_ga_pick[0] = p->who; for (int i = 0; i < n; i++) g_ga_pick[i + 1] = others[i];
-    for (int i = 0; i < 5 && !ok; i++) ok = start_gang(first_kind + (k + i) % 5, p->who);
+    for (int i = 0; i < 7 && !ok; i++) ok = start_gang(first_kind + (k + i) % 7, p->who);
     g_ga_npick = 0;
     return ok;
 }

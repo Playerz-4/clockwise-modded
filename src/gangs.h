@@ -2,17 +2,17 @@
  * on-ground act as a solo action; if any of them is grabbed, hit, thrown or loses its footing, the whole thing breaks up.
  * Shared objects live in one picture space ("grid units", x from the middle of the group, y up from the ground) and each
  * member paints all of them offset by where it stands, so things pass seamlessly from one pet's picture to the next. */
-enum { GX_HIGHFIVE = 64, GX_CATCH, GX_SEESAW, GX_PILLOW, GX_ARM,                  /* two */
-       GX_ROPE, GX_MONKEY, GX_BAND, GX_RPS, GX_FIRE,                              /* three */
-       GX_TUG, GX_VOLLEY, GX_BLANKET, GX_CARDS, GX_DRAGON,                        /* four */
+enum { GX_HIGHFIVE = 64, GX_CATCH, GX_SEESAW, GX_PILLOW, GX_ARM, GX_PONG, GX_DISCO,                  /* two */
+       GX_ROPE, GX_MONKEY, GX_BAND, GX_RPS, GX_FIRE, GX_PIZZA, GX_KARAOKE,                              /* three */
+       GX_TUG, GX_VOLLEY, GX_BLANKET, GX_CARDS, GX_DRAGON, GX_STADIUM, GX_LIMBO,                        /* four */
        GX_LAPTOP, GX_YAMS, GX_SHOT, GX_JUMPLINE, GX_WISH, GX_END };                /* aimed: Rock, Counterclockwise, Circuit, Aaden, Jumpline */
 static struct { int kind, n, m[4], t, phase, k, shots; double cx, gap; double bx, by, bvx, bvy, a, av; int flag; unsigned next; } g_ga;
 #define offsetof_ga_t ((size_t)((char *)&g_ga.t - (char *)&g_ga))
 static int g_ga_count(int kind) { return kind < GX_ROPE ? 2 : kind < GX_TUG ? 3 : kind < GX_LAPTOP ? 4 : 1; }
 static const double ga_slot[][4] = {
-    { -31, 31 }, { -70, 70 }, { -62, 62 }, { -35, 35 }, { -36, 36 },
-    { -88, 88, 0 }, { -122, 122, 0 }, { -76, 0, 76 }, { -72, 0, 72 }, { -72, 72, -128 },
-    { -150, -92, 92, 150 }, { -160, -80, 80, 160 }, { -78, 78, 0, 165 }, { -150, -68, 68, 150 }, { -90, -30, 30, 90 } };
+    { -31, 31 }, { -70, 70 }, { -62, 62 }, { -35, 35 }, { -36, 36 }, { -84, 84 }, { -46, 46 },
+    { -88, 88, 0 }, { -122, 122, 0 }, { -76, 0, 76 }, { -72, 0, 72 }, { -72, 72, -128 }, { -74, 74, 0 }, { -78, 0, 78 },
+    { -150, -92, 92, 150 }, { -160, -80, 80, 160 }, { -78, 78, 0, 165 }, { -150, -68, 68, 150 }, { -90, -30, 30, 90 }, { -138, -46, 46, 138 }, { -140, -44, 44, 140 } };
 
 static double ga_x(Pet *p) { return (p->px - g_ga.cx) / p->s; }                                        /* member's place in picture space */
 static double ga_hx(Pet *p) { return ga_x(p) + uq_hx(p, p->frame) * p->facing; }                       /* its near hand there */
@@ -430,6 +430,59 @@ static int ga_step(int t)
         if (t > 7 * sec) { ga_m(2)->frame = XF_ANIM(AN_CHEER, (t / 6) % 2); if (t == 7 * sec + sec / 2) say(a, L"you CHEATED", 45); }
         return t < 9 * sec;
     }
+    case GX_PONG: {                                     /* table tennis: faster and faster, until somebody misses */
+        int T = g_ga.shots < 4 ? 26 : g_ga.shots < 8 ? 20 : 15; if (t == 1) { g_ga.flag = 1; g_ga.k = 0; }
+        if (g_ga.phase == 1) {
+            double u = ++g_ga.k / (double)T; if (u >= 1) { u = 0; g_ga.k = 0; g_ga.flag = -g_ga.flag; if (++g_ga.shots >= 13) { g_ga.phase = 2; g_ga.t = 0; g_ga.bvx = -g_ga.flag * 2.6; g_ga.bvy = 2; } }
+            if (g_ga.phase == 1) { g_ga.bx = g_ga.flag * (-60 + 120 * u); g_ga.by = u < 0.68 ? 62 + 14 * sin(u / 0.68 * M_PI * 0.6) - 20 * (u / 0.68) * (u / 0.68) - 13 * (u / 0.68) : 43 + 19 * sin((u - 0.68) / 0.32 * M_PI * 0.5); }
+        } else { ga_fly_ball(g); if (t == sec / 3) say(g_ga.flag > 0 ? b : a, L"YES. 11 to 9!!", 45); if (t == sec) say(g_ga.flag > 0 ? a : b, L"the ball was OUT", 45); }
+        for (int i = 0; i < 2; i++) { Pet *p = ga_m(i); int mine = (i ? 1 : -1) * g_ga.flag; p->frame = g_ga.phase == 2 ? (mine > 0 ? F_SURPRISED : XF_ANIM(AN_CHEER, (t / 6) % 2)) : XF_ANIM(AN_HOLD, mine < 0 ? g_ga.k > 7 : g_ga.k < T - 5); }
+        if (g_ga.phase == 1 && g_ga.shots == 8 && g_ga.k == 1) say(a, L"faster!!", 30);
+        return g_ga.phase == 1 || t < 2.4 * sec;
+    }
+    case GX_DISCO: {                                    /* a mirror ball comes down and they dance round each other */
+        double u = fmin(1, t / (0.8 * sec)); g_ga.by = 236 - 60 * u * (2 - u);
+        for (int i = 0; i < 2; i++) { Pet *p = ga_m(i); double w = t < sec ? 0 : (t - sec) / (double)sec * 1.1; p->px = g_ga.cx + (i ? 1 : -1) * 46 * cos(w * M_PI * 0.5) * s; p->facing = i ? -1 : 1; p->frame = XF_ANIM((t / (2 * sec)) & 1 ? AN_BOP : AN_DISCO, (t / 7 + i) % ((t / (2 * sec)) & 1 ? 4 : 2)); p->hop = -fabs(sin(t * 0.26 + i)) * 5 * s; }
+        if (t == sec) say(a, L"is that a disco ball", 40);
+        if (t == 5 * sec) say(b, L"best party ever", 45);
+        return t < 8 * sec;
+    }
+    case GX_PIZZA: {                                    /* eight slices for three: that cannot end well */
+        if (t % (sec * 3 / 4) == 0 && g_ga.shots < 8) { g_ga.shots++; g_ga.k = (g_ga.k + 1) % 3; }
+        for (int i = 0; i < 3; i++) ga_m(i)->frame = t < sec / 2 ? F_STAND : g_ga.shots < 8 ? XF_ANIM(AN_SIP, ((t + i * 9) / 11) % 2) : i == g_ga.k ? XF_ANIM(AN_CHEER, (t / 6) % 2) : XF_ANIM(AN_SHRUG, (t / 8) % 2);
+        if (t == sec / 3) say(c, L"PIZZA", 40);
+        if (g_ga.shots == 7 && t % (sec * 3 / 4) == 4) say(a, L"who gets the last one", 40);
+        if (g_ga.shots == 8 && t % (sec * 3 / 4) == 4 && !g_ga.flag) { g_ga.flag = t; say(ga_m(g_ga.k), L"mine!! too slow", 45); }
+        if (g_ga.flag && t == g_ga.flag + sec) say(ga_m((g_ga.k + 1) % 3), L"we had a DEAL", 45);
+        return !g_ga.flag || t < g_ga.flag + 2 * sec + sec / 2;
+    }
+    case GX_KARAOKE: {
+        a->facing = 1; c->facing = -1; b->facing = (t / (2 * sec)) & 1 ? 1 : -1;
+        b->frame = XF_ANIM(AN_SIP, (t / 10) % 2); b->hop = -fabs(sin(t * 0.2)) * 4 * s; a->frame = XF_ANIM(t < 5 * sec ? AN_CLAP : AN_CHEER, (t / 6) % 2); c->frame = t > 3 * sec ? XF_ANIM(AN_CHEER, (t / 6) % 2) : F_STAND;
+        if (t == sec / 3) say(b, L"LA LA LAAAAA", 50);
+        if (t == 2 * sec + sec / 2) say(c, L"my ears", 40);
+        if (t == 4 * sec) say(b, L"EVERYBODY NOW", 50);
+        if (t == 6 * sec) say(a, L"ENCORE", 45);
+        return t < 8 * sec;
+    }
+    case GX_STADIUM: {                                  /* the wave: it runs along the row, then back, quicker every time */
+        double pos = 0, v = 4.2 + t / (double)sec * 1.1; g_ga.a += v / sec; pos = fmod(g_ga.a, 8); pos = pos < 4 ? pos - 0.5 : 7.5 - pos;
+        for (int i = 0; i < 4; i++) { Pet *p = ga_m(i); int w = 0; for (int j = 0; j < 4; j++) w += ga_slot[GX_STADIUM - GX_HIGHFIVE][j] < ga_slot[GX_STADIUM - GX_HIGHFIVE][i]; double d = 1 - fabs(pos - w) / 0.9; int all = t > 7 * sec; if (all) d = fabs(sin(t * 0.24));
+            p->facing = all || w < 2 ? 1 : -1; p->hop = d > 0 ? -d * 34 * s : 0; p->frame = d > 0.1 ? XF_ANIM(AN_CHEER, 0) : F_STAND; }
+        if (t == sec / 3) say(a, L"here it comes", 35);
+        if (t == 7 * sec) say(d, L"WOOOOO", 45);
+        return t < 8.6 * sec;
+    }
+    case GX_LIMBO: {                                    /* two hold the stick, one goes under it. Every time it is lower */
+        int T = 2 * sec, n = (t - 1) / T; double u = ((t - 1) % T) / (double)T, dir = n & 1 ? -1 : 1, x = -140 + 280 * clampd((u - 0.1) / 0.8, 0, 1); int under = fabs(x) < 58 && n < 4;
+        g_ga.by = n < 4 ? 104 - 17 * n : 53;
+        b->frame = c->frame = XF_ANIM(AN_HOLD, n < 2 ? 0 : 1); b->facing = 1; c->facing = -1; d->frame = XF_ANIM(AN_CLAP, (t / 6) % 2);
+        a->facing = (int)dir; if (n < 4) { a->px = g_ga.cx + dir * x * s; a->frame = under ? (n > 1 ? F_SIT : F_LAND) : u < 0.1 || u > 0.9 ? F_STAND : F_WALK0 + (t / 4) % 4; } else a->frame = XF_ANIM(AN_CHEER, (t / 6) % 2);
+        if (t == 4) say(d, L"how low can you go", 45);
+        if (t == 2 * T + 3) say(b, L"lower!!", 35);
+        if (t == 4 * T + 3) say(a, L"my back", 50);
+        return t < 4 * T + 2 * sec;
+    }
     case GX_DRAGON: {
         double l, r; int el, er; walk_bounds(a, &l, &r, &el, &er);
         if (t == 1) g_ga.flag = g_ga.cx - l > r - g_ga.cx ? -1 : 1;
@@ -561,6 +614,36 @@ static void ga_draw(Pet *p, uint32_t *buf)
         if (g_ga.by > 44.5) pic_box(&c, g_ga.bx - 3, g_ga.by - 4, 7, 9, 0xfffafafau);
         for (int i = 0; i < 4; i++) { Pet *m = ga_m(i); double hx = ga_x(m) + uq_hx(m, F_SIT) * m->facing, hy = uq_hy(m, F_SIT) + 6; for (int j = -1; j <= 1; j++) { pic_box(&c, hx + j * 5 - 3, hy + (j ? 0 : 2), 6, 9, j ? 0xfffafafau : 0xffd8485au); } }
         break;
+    case GX_PONG:
+        pic_box(&c, -44, 37, 88, 4, 0xff2f7f5au); pic_fill(&c, -44, 39.4, 88, 1.4, 0xfffafafau); pic_line(&c, -34, 36, -36, 3, 2, 0xff5a5f6au); pic_line(&c, 34, 36, 36, 3, 2, 0xff5a5f6au); pic_line(&c, 0, 41, 0, 49, 0.8, 0xfffafafau);
+        for (int i = 0; i < 2; i++) { Pet *m = ga_m(i); double q = i ? -1 : 1, x = ga_hx(m) + 3 * q, y = ga_hy(m) + 2; pic_line(&c, x, y, x + 3 * q, y + 4, 1.4, 0xffb07a44u); pic_disc(&c, x + 5 * q, y + 10, 6.4, i ? 0xff3a6fd0u : 0xffd8404au); }
+        pic_disc(&c, g_ga.bx, g_ga.by, 2.6, 0xfffafafau);
+        break;
+    case GX_DISCO: {
+        static const uint32_t col[] = { 0xffff5a78u, 0xff4cc8ffu, 0xffffd84cu, 0xff8adf6au, 0xffc07cffu }; double y = g_ga.by;
+        pic_blob(&c, 0, y + 13, 0, y + 60, 0.9, 0xff8c8c96u);
+        if (t > 0.8 * sec) for (int i = 0; i < 7; i++) { double w = -M_PI / 2 + (i - 3) * 0.34 + 0.16 * sin(t * 0.05 + i), len = 62 + 14 * sin(i * 3 + t * 0.09); pic_blob(&c, 16 * cos(w), y + 16 * sin(w), len * cos(w) * 1.5, y + len * sin(w), 1.1, col[(i + t / 9) % 5]); pic_disc(&c, len * cos(w) * 1.5, y + len * sin(w), 3, col[(i + t / 9) % 5]); }
+        pic_disc(&c, 0, y, 13, 0xffb8c0d0u);
+        for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) if (i * i + j * j < 7) pic_fill(&c, i * 4.6 - 1.7, y + j * 4.6 - 1.7, 3.4, 3.4, (i * 3 + j * 5 + t / 5 + 40) % 4 ? 0xffe8eef8u : col[(i + j + t / 5 + 40) % 5]);
+        break; }
+    case GX_PIZZA: {
+        int left = 8 - g_ga.shots; double cy = 60;
+        pic_line(&c, -30, 34, -32, 3, 2.4, 0xff6a4628u); pic_line(&c, 30, 34, 32, 3, 2.4, 0xff6a4628u); pic_box(&c, -40, 33, 80, 5, 0xffa06a3cu); pic_box(&c, -24, 39.5, 48, 3, 0xffe8dcc4u);
+        for (int i = 0; i < left; i++) { double w = M_PI / 2 + i * M_PI / 4, w2 = w + M_PI / 4; for (int o = 1; o >= 0; o--) for (int q = 0; q <= 6; q++) { double e = w + 0.06 + (w2 - w - 0.12) * q / 6; pic_blob(&c, 3 * cos(w + 0.39), cy + 3 * sin(w + 0.39), 18 * cos(e), cy + 18 * sin(e), o ? 2.2 : 1.1, o ? INK : 0xffffcf5au); }
+            for (int q = 0; q <= 5; q++) { double e = w + 0.08 + (w2 - w - 0.16) * q / 5; pic_blob(&c, 18 * cos(e), cy + 18 * sin(e), 18 * cos(e), cy + 18 * sin(e), 1.7, 0xffc8873cu); } pic_blob(&c, 11 * cos(w + 0.4), cy + 11 * sin(w + 0.4), 11 * cos(w + 0.4), cy + 11 * sin(w + 0.4), 2.2, 0xffd0402eu); }
+        for (int i = 0; i < 3; i++) { if (g_ga.shots <= i || (g_ga.shots >= 8 && i != g_ga.k)) continue; Pet *m = ga_m(i); double x = ga_hx(m) + 4 * m->facing, y = ga_hy(m) + 3; for (int o = 1; o >= 0; o--) for (int q = 0; q < 5; q++) pic_blob(&c, x - q * 1.1, y + 4 - q * 2, x + q * 1.1, y + 4 - q * 2 + 2, 1 + 1.4 * o, o ? INK : q == 0 ? 0xffffcf5au : 0xffffcf5au); pic_blob(&c, x, y - 1, x, y - 1, 1.7, 0xffd0402eu); }
+        break; }
+    case GX_KARAOKE: {
+        double x = ga_hx(b), y = ga_hy(b) + 3, f = b->facing; pic_line(&c, x, y - 4, x - 2 * f, y + 7, 1.7, 0xff3a3a44u); pic_disc(&c, x - 3 * f, y + 10, 4, 0xffb8c0d0u);
+        for (int i = 0; i < 6; i++) { double k = fmod(t * 1.0 + i * 13, 78), w = i & 1 ? 1 : -1, nx = w * (26 + k * 0.55) + 5 * sin(k * 0.16 + i), ny = 96 + k * 0.7; static const uint32_t col[] = { 0xffff5a78u, 0xff4cc8ffu, 0xffffd84cu }; pic_disc(&c, nx, ny, 3, col[i % 3]); pic_blob(&c, nx + 2.4, ny, nx + 2.4, ny + 11, 1, col[i % 3]); pic_blob(&c, nx + 2.4, ny + 11, nx + 7, ny + 8, 1, col[i % 3]); }
+        break; }
+    case GX_STADIUM:
+        for (int i = 0; i < 4; i++) { static const uint32_t col[] = { 0xffd8404au, 0xff3a6fd0u, 0xffffc83cu, 0xff3fa65au }; Pet *m = ga_m(i); double x = ga_hx(m), y = ga_hy(m); pic_disc(&c, x, y + 6, 6, 0xffffffffu); for (int j = 0; j < 5; j++) pic_blob(&c, x, y + 6, x + 7 * cos(j * 1.257 + t * 0.4), y + 6 + 7 * sin(j * 1.257 + t * 0.4), 2, col[(i + j) % 4]); }
+        break;
+    case GX_LIMBO: {
+        Pet *m = ga_m(2); double x1 = ga_hx(b), x2 = ga_hx(m), y = g_ga.by; pic_line(&c, x1, 2, x1, 112, 1.8, 0xff8a5a30u); pic_line(&c, x2, 2, x2, 112, 1.8, 0xff8a5a30u);
+        for (int i = 0; i < 8; i++) pic_line(&c, x1 + (x2 - x1) * i / 8.0, y, x1 + (x2 - x1) * (i + 1) / 8.0, y, 2, i & 1 ? 0xfffafafau : 0xffff5a78u);
+        break; }
     case GX_DRAGON: {
         double f = g_ga.flag, px = -108 * f, py = 140;
         for (int i = 1; i <= 16; i++) { double u = i / 16.0, x = (-108 + 208 * u) * f, y = 138 + 6 * sin(u * 9 - t * 0.25);
@@ -607,5 +690,5 @@ static void ga_tick(void)
             if (u != b && uq_free(u) && uq_free(b) && fabs(u->px - b->px) < 600 * u->s && aim_double_fun(u, b)) return; }
     }
 #endif
-    for (int tries = 0; tries < 6; tries++) if (start_gang(GX_HIGHFIVE + rnd(0, 14), -1)) return;
+    for (int tries = 0; tries < 6; tries++) if (start_gang(GX_HIGHFIVE + rnd(0, GX_LAPTOP - GX_HIGHFIVE - 1), -1)) return;
 }

@@ -391,7 +391,19 @@ jobs:
           - Others: [Windows on ARM](URL/Clockwise-windows-arm64.zip), Windows installer [x64](URL/Clockwise-windows-installer-x64.zip) or [ARM](URL/Clockwise-windows-installer-arm64.zip), [Haiku](URL/Clockwise-Haiku.zip), [web](URL/Clockwise-web-wasm.zip)
 
           **New in this version**
+          - New friend: Taphine, with green spikes, red eyes and a backpack. It all sucks. Homer Simpson
           - New friend: RFM, with a pot for a hat and very good ears. They listen to a song, tell you it sounds horrible and kick the speaker away
+          - Sofa: up to five pets sit down together and talk about what is on your screen, with one AI call for all of them
+          - Talk to everyone: in the right click menu and the Pet AI tab. One AI call, everybody answers
+          - Six new group actions: ping pong, disco, pizza, karaoke, the stadium wave and limbo
+          - New actions of their own for Verity, 99aka69, RFM, Sarah, Websim Bot, Bread, S Button, Skull Dude and Burrito
+          - Verity: talks more like Verity, says hello out loud (switch in the settings), transforms, and runs very fast as a new looking monster
+          - Quit Clockwise: all your pets wave bye first
+          - Pet AI: plans in fewer steps and answers sooner, draws better houses, and can read the text and layout of a web page
+          - Pet AI: pressing Backspace works, as often as you ask
+          - The pyramid ends properly: they all jump off, or one loses balance and everybody falls
+          - Aaden acts annoyed when hugged. He is not
+          - Mods can do more: see the mods folder's README
           - Fixed: Elite Octagon and other big friends got in the way of their own pen while drawing
           - Android: updates download and install inside the app, with a progress bar. Android asks once and your pets come back by themselves
           - Elite Octagon shouts "octajump!" instead of "leapfrog!"

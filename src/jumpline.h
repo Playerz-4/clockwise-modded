@@ -110,7 +110,7 @@ static void rfm_tick(void)
     if (!p->alive || p->dead || g_tick < next || g_tick % 20 || p->b_life > 0 || p->partner >= 0 || p->uq || (p->st != ST_STAND && p->st != ST_WALK && p->st != ST_SIT)) return;
     for (int i = 0; i < WHO_COUNT; i++) {
         Pet *o = &g_pets[i];
-        if (o == p || !o->alive || (o->uq != UQ_IPOD && o->uq != UQ_PJSK && o->uq != GX_BAND) || (o->uq == GX_BAND ? g_ga.phase && g_ga.t < 2 * TPS : o->uq_t < 2 * TPS) || fabs(o->px - p->px) > 600 * p->s || fabs(o->py - p->py) > 260 * p->s) continue;
+        if (o == p || !o->alive || (o->uq != UQ_IPOD && o->uq != UQ_PJSK && o->uq != GX_BAND && o->uq != GX_KARAOKE) || (o->uq == GX_BAND || o->uq == GX_KARAOKE ? g_ga.phase && g_ga.t < 2 * TPS : o->uq_t < 2 * TPS) || fabs(o->px - p->px) > 600 * p->s || fabs(o->py - p->py) > 260 * p->s) continue;
         next = g_tick + 30 * TPS; if (p->st != ST_SIT) p->facing = o->px < p->px ? -1 : 1;
         say(p, horrible(), 75); return;
     }

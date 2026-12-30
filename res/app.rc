@@ -41,6 +41,7 @@
 138 RCDATA "art/aka99red.bin"
 139 RCDATA "art/jumpline.bin"
 140 RCDATA "art/rfm.bin"
+141 RCDATA "art/taphine.bin"
 1 24 "app.manifest"
 1 VERSIONINFO
 FILEVERSION 1,0,0,0

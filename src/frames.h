@@ -76,6 +76,7 @@ enum {
     SET_AKA99RED,
     SET_JUMPLINE,
     SET_RFM,
+    SET_TAPHINE,
     SET_PLAYERZ,
     SET_DEW,
     SET_KAI,
