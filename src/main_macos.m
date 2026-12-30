@@ -926,7 +926,7 @@ static NSMenu *physics_menu(void)
     }
     add_sep(m);
     add_item(m, @"Friends may grab the cursor", IDM_CGRAB, g_cgrab);
-    add_item(m, @"Friends may move windows", IDM_WINMOVE, g_winmove);
+    add_item(m, @"Friends may mess with your windows", IDM_WINMOVE, g_winmove);
     return m;
 }
 static NSMenu *accessories_menu(Pet *p)
@@ -981,6 +981,8 @@ static NSMenu *build_menu(Pet *p)
         if (round_one(p)) add_item(m, @"Roll super fast", IDM_ROLL, 0);
         if (round_one(p)) add_item(m, @"Bounce all over the screen", IDM_BOUNCE, 0);
         if (g_zap && p->who == WHO_BREAD) add_item(m, @"Zap somebody (toaster)", IDM_ZAPNOW, 0);
+        if (p->who == WHO_SUNDS) add_item(m, @"Throw bones at somebody", IDM_BONES, 0);
+        if (p->who == WHO_SUNDS) add_item(m, @"Gaster blasters (with green hats)", IDM_GASTER, 0);
         if (g_kill && p->who == WHO_CLOCKWISE) add_item(m, @"Kill somebody (for real)", IDM_KILLNOW, 0);
         if (ai_busy()) add_item(m, @"Stop what you're doing", IDM_AISTOP, 0);
         for (int i = 0, n = mod_menus(); i < n; i++) { int c, on; const wchar_t *t = mod_menu_line(i, &c, &on); add_item(m, wstr(t), c, on); }
@@ -1263,7 +1265,7 @@ static void run_frames(void)
         [CATransaction setDisableActions:YES];
         double now = CACurrentMediaTime();
         int guard = 0;
-        while (now >= g_next && guard++ < 4 && !g_quit) {
+        while (now >= g_next && guard++ < catch_up() && !g_quit) {
             g_next += FRAME_REAL;
             g_acc_tick += FRAME_DT * 1000.0;
             int legacy = 0, refreshed = 0;

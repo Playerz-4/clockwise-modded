@@ -1259,7 +1259,7 @@ static const wchar_t *SG_PATCH[] = { L"thanks", L"ok better", L"patched", L"good
 
 /* ============================================================ conversations
  * a starts, b answers; `who` says who speaks each line ('a' or 'b'). Any pair can also be started by b (roles swap). */
-enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_JASON, WHO_SETH, WHO_MACE, WHO_AFFECTION, WHO_ELENA, WHO_PINK, WHO_PLUM, WHO_SEBITA, WHO_BAD, WHO_COCO, WHO_AIDEN, WHO_CRYOGEN, WHO_OCTAGON, WHO_NORMAL, WHO_GURT, WHO_SKULL, WHO_BREAD, WHO_SBUTTON, WHO_WEBSIM, WHO_SARAH, WHO_VERITY, WHO_AKA, WHO_JUMPLINE, WHO_RFM, WHO_TAPHINE, WHO_EMOTICON, WHO_JANIX, WHO_RUDOLPH, WHO_SUNDS, WHO_KETCHUP, WHO_CUSTOM0,
+enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_JASON, WHO_SETH, WHO_MACE, WHO_AFFECTION, WHO_ELENA, WHO_PINK, WHO_PLUM, WHO_SEBITA, WHO_BAD, WHO_COCO, WHO_AIDEN, WHO_CRYOGEN, WHO_OCTAGON, WHO_NORMAL, WHO_GURT, WHO_SKULL, WHO_BREAD, WHO_SBUTTON, WHO_WEBSIM, WHO_SARAH, WHO_VERITY, WHO_AKA, WHO_JUMPLINE, WHO_RFM, WHO_TAPHINE, WHO_EMOTICON, WHO_JANIX, WHO_RUDOLPH, WHO_SUNDS, WHO_KETCHUP, WHO_FLOPPA, WHO_RUBY, WHO_CUSTOM0,
        WHO_COUNT = WHO_CUSTOM0 + CW_CUSTOM };      /* the last ones are the user's own characters (custom.h) */
 typedef struct { int a, b; const char *who; const wchar_t *l[6]; } Convo;
 
@@ -1668,6 +1668,22 @@ static const Convo CONVOS[] = {
     { WHO_SUNDS, WHO_BURRITO, "aba", { L"you look like lunch", L"!!", L"kidding. i dont have a stomach" } },
     { WHO_SUNDS, WHO_RUDOLPH, "abab", { L"are we feeling sundacious?", L"umm maybe,,, im sleepy", L"sleepy is very sundacious", L"oh ok yay ^_^" } },
     { WHO_SUNDS, WHO_WEBSIM, "aba", { L"make me a website about sundaes", L"ok done. it only works on sundays", L"perfect" } },
+    { WHO_RUBY, WHO_TREY, "abab", { L"what's your weapon?", L"i have a mango", L"does it turn into a gun", L"bro it does not" } },
+    { WHO_RUBY, WHO_CICI, "abab", { L"um hi i like your ears", L"I LIKE YOUR CLOAK :3", L"best friends?", L"BEST FRIENDS" } },
+    { WHO_RUBY, WHO_BREAD, "aba", { L"are you related to cookies?", L"distant cousin", L"i am so sorry" } },
+    { WHO_RUBY, WHO_FLOPPA, "abab", { L"cookies?", L"shrimps?", L"shrimp cookies?", L"Nope" } },
+    { WHO_SETH, WHO_RUBY, "abab", { L"I am reading.", L"ooh! is it about heroes?", L"It is about schedules.", L"...do they fight monsters" } },
+    { WHO_RUBY, WHO_SUNDS, "abab", { L"are those bones real?", L"heh. want one", L"does it transform", L"into a smaller bone" } },
+    { WHO_VERITY, WHO_RUBY, "abab", { L"I know everything!", L"where are the cookies", L"Top shelf!", L"i can't reach the top shelf" } },
+    { WHO_RUBY, WHO_CLOCKWISE, "aba", { L"nice to meet you! i'm Ruby!", L"tick", L"he gets me" } },
+    { WHO_FLOPPA, WHO_TREY, "abab", { L"i need shrimps", L"bro im coding", L"code shrimps", L"ok thats kinda tuff" } },
+    { WHO_FLOPPA, WHO_CICI, "abab", { L"Privet", L"YOUR EARS :3", L"yes. big", L"CAN I BOOP" } },
+    { WHO_KETCHUP, WHO_FLOPPA, "abab", { L"ear contest", L"Ok yes", L"...you win. how", L"tufts" } },
+    { WHO_FLOPPA, WHO_CLOCKWISE, "abab", { L"what time is it", L"tw,elve", L"shrimp time", L"no,t a ti,me" } },
+    { WHO_VERITY, WHO_FLOPPA, "abab", { L"Your real name is Gosha!", L"Ok yes", L"I know everything!", L"where is Bingus" } },
+    { WHO_FLOPPA, WHO_BURRITO, "aba", { L"are there shrimps in you", L"uh. no", L"Okai. shame" } },
+    { WHO_FLOPPA, WHO_CIRCUIT, "abab", { L"Peaceful here when there's no Bingus", L"who even is that bro", L"do not ask", L"lowkey scary" } },
+    { WHO_FLOPPA, WHO_SUNDS, "abab", { L"do you have shrimps", L"i got bones", L"Nope", L"heh. picky" } },
     { WHO_KETCHUP, WHO_AADEN, "abab", { L"hi aaden", L"oh. its you. whatever", L"you waited for me didnt you", L"NO" } },
     { WHO_KETCHUP, WHO_AADEN, "abab", { L"your game is really good btw", L"r-really??", L"yeah. for a jumping line", L"..." } },
     { WHO_AADEN, WHO_KETCHUP, "aba", { L"its not like i saved you a seat or anything", L"you put my name on it", L"SHUT UP" } },
@@ -2687,7 +2703,7 @@ static const wchar_t *RU_REVIVE[] = { L"im back ^_^", L"wha,,, did i sleep", L"u
 static const wchar_t *RU_PATCH[] = { L"ty ty ty", L"ur so nice", L"its a cute bandage", L"all better ^w^", L"ouchie but ok" };
 
 /* ============================================================ Loco Sunds: a relaxed skeleton. Everything good is "sundacious" */
-static const wchar_t *LS_IDLE[] = { L"Hey its me sunds, Are we feeling sundacious?", L"heh", L"today feels like a sunday", L"im loco. ask anybody", L"i got a bone to pick with this desktop", L"sundacious weather in here", L"who wants a sundae", L"im working myself to the bone. not really", L"every day is sunday if you try", L"this taskbar is pretty sundacious", L"loco? me? heh. yeah", L"i put a cherry on it" };
+static const wchar_t *LS_IDLE[] = { L"Hey its me sunds, Are we feeling sundacious?", L"do you wanna have an interesting time", L"on days like these, kids like you, should be eating mangos", L"birds are tweeting, flowers are flowery, jarona jarona jarona mango magno mango", L"heh", L"today feels like a sunday", L"im loco. ask anybody", L"i got a bone to pick with this desktop", L"sundacious weather in here", L"who wants a sundae", L"im working myself to the bone. not really", L"every day is sunday if you try", L"this taskbar is pretty sundacious", L"loco? me? heh. yeah", L"i put a cherry on it" };
 static const wchar_t *LS_CLICK[] = { L"hey its me sunds", L"heh. that rattles", L"feeling sundacious?", L"you clicked a bone", L"yo", L"careful, im pixels", L"what's up" };
 static const wchar_t *LS_DRAG[] = { L"heh. going up", L"my slippers", L"i weigh nothing. im bones", L"this is loco", L"where to, sunday?", L"dont lose my jacket" };
 static const wchar_t *LS_THROWN[] = { L"LOCOOOO", L"SUNDACIOUSSSS", L"NOT THE BONES", L"WHEEE. heh", L"MY SLIPPERS", L"this is not sunday behavior" };
@@ -2718,6 +2734,68 @@ static const wchar_t *LS_MOURN[] = { L"hey. wake up", L"this isnt sundacious", L
 static const wchar_t *LS_REVIVE[] = { L"Hey its me sunds. again", L"skeletons come back. heh", L"did i miss sunday", L"back and sundacious" };
 static const wchar_t *LS_PATCH[] = { L"heh. bandage on a bone", L"thanks", L"good as sunday", L"sundacious work" };
 
+/* ============================================================ Ruby Rose of RWBY: cheerful, a little awkward with people, mad about weapons and cookies */
+static const wchar_t *RBY_IDLE[] = { L"cookies?", L"i wonder if anybody here has a cool weapon", L"i'm not awkward. you're awkward. sorry", L"meeting new weapons is like meeting new people, but better", L"i could really go for a strawberry", L"being a leader is hard. do i look like a leader?", L"just polishing Crescent Rose. again", L"Yang would think this is so funny", L"i used to read stories about heroes every night", L"okay, new plan. step one: cookies", L"is that thing also a gun?", L"i've got a good feeling about today!" };
+static const wchar_t *RBY_CLICK[] = { L"oh! hi!", L"um. hi. hello", L"yes? ...was i spacing out", L"careful, i sneeze petals", L"what's up?" };
+static const wchar_t *RBY_DRAG[] = { L"whoa whoa whoa", L"hey! put me down!", L"not the cloak!", L"Yaaang!" };
+static const wchar_t *RBY_THROWN[] = { L"woooaaah!", L"PETALS! PETALS!", L"this is fine! i have a landing strategy!", L"aaaaah!" };
+static const wchar_t *RBY_LAND[] = { L"nailed the landing strategy", L"oof. ow. my everything", L"meant to do that", L"is Crescent Rose okay?!" };
+static const wchar_t *RBY_GETUP[] = { L"i'm okay!", L"up and at 'em", L"heroes always get back up", L"that was only a little embarrassing" };
+static const wchar_t *RBY_WAKE[] = { L"five more minutes, Yang", L"i'm up! i'm up! who's attacking", L"did i drool", L"i dreamed about a cookie as big as me" };
+static const wchar_t *RBY_PET[] = { L"hehe", L"aw, thank you!", L"my hair! ...okay, one more", L"i drink milk, you know" };
+static const wchar_t *RBY_WAVE[] = { L"hi hi hi!", L"hey!", L"over here!" };
+static const wchar_t *RBY_HI[] = { L"hi! i'm Ruby! Ruby Rose!", L"hello! did somebody say cookies?", L"reporting for duty!" };
+static const wchar_t *RBY_BYE[] = { L"bye! save me a cookie!", L"see you soon!", L"off to be a hero!" };
+static const wchar_t *RBY_ZZZ[] = { L"zzz.. cookies..", L"zzz.. crescent rose..", L"zzz" };
+static const wchar_t *RBY_WINDOW[] = { L"perfect sniping spot", L"ooh, i can see everything from here", L"high ground!" };
+static const wchar_t *RBY_RIDE[] = { L"wheeee!", L"faster! faster!", L"this is so cool" };
+static const wchar_t *RBY_STARE[] = { L"um. do i have crumbs on my face", L"is this a staring contest? i'm good at those", L"...hi?" };
+static const wchar_t *RBY_HOP[] = { L"hup!", L"hyah!", L"jumping! hehe" };
+static const wchar_t *RBY_MORNING[] = { L"good morning team!", L"best day ever starts now!", L"cookies count as breakfast" };
+static const wchar_t *RBY_NIGHT[] = { L"is it time for a story?", L"shattered moon tonight. pretty", L"one more cookie, then bed" };
+static const wchar_t *RBY_COMFORT[] = { L"hey. i've got you", L"you don't have to do it all alone", L"here. my last cookie. it's yours" };
+static const wchar_t *RBY_TAG[] = { L"tag! you're it!", L"got you!", L"too fast for you!" };
+static const wchar_t *RBY_CATCH[] = { L"caught you!", L"hehe, petals beat legs", L"gotcha!" };
+static const wchar_t *RBY_TAGEND[] = { L"good game, team!", L"phew. cookie break", L"that was so fun" };
+static const wchar_t *RBY_KNOCK[] = { L"sorry sorry sorry!", L"oops! coming through", L"i was going too fast" };
+static const wchar_t *RBY_HUG[] = { L"team hug!", L"bring it in!", L"hugs are easier than talking" };
+static const wchar_t *RBY_HUGBACK[] = { L"aw!", L"hehe, squish", L"best team ever" };
+static const wchar_t *RBY_SHOT[] = { L"OW! hey!", L"that was so rude!", L"is that a custom barrel? wait, OW" };
+static const wchar_t *RBY_SCARED[] = { L"um. can we talk about this?", L"whoa! safety on!", L"nice weapon! please point it over there" };
+static const wchar_t *RBY_MOURN[] = { L"no. no no no", L"get up. please get up", L"i was supposed to protect everybody" };
+static const wchar_t *RBY_REVIVE[] = { L"i'm back!", L"heroes don't quit!", L"did i miss dessert?", L"whoa. everything is petals" };
+static const wchar_t *RBY_PATCH[] = { L"thank you so much!", L"good as new!", L"you're a hero too, you know", L"okay, now a cookie" };
+/* ============================================================ Floppa: a caracal. Real name Gosha. Calm, few words, wants shrimps */
+static const wchar_t *FP_IDLE[] = { L"Peaceful here when there's no Bingus", L"i need shrimps", L"Ok yes", L"i am sitting here. peaceful", L"my ears hear a shrimp bag. somewhere", L"real name is Gosha. but Floppa is ok", L"no Bingus today. good day", L"big ears. big thoughts", L"shrimps?", L"Okai", L"i was looking at the wall. good wall", L"somebody has shrimps. i know it", L"flop", L"i do nothing and i am very good at it" };
+static const wchar_t *FP_CLICK[] = { L"Hi", L"Privet", L"Ok yes", L"Okai", L"Yea", L"Nope", L"do you have shrimps", L"do not touch the ears" };
+static const wchar_t *FP_DRAG[] = { L"uhh", L"hiss!", L"stop it", L"uhh where", L"put Floppa down" };
+static const wchar_t *FP_THROWN[] = { L"uhh", L"hiss!", L"stop it", L"HISS!!", L"i do not flyyy" };
+static const wchar_t *FP_LAND[] = { L"uhh", L"stop it", L"hiss!", L"cats land on feet. this was not that", L"ow. shrimps please" };
+static const wchar_t *FP_GETUP[] = { L"Ok yes. i am fine", L"Okai", L"nobody saw that", L"back to peaceful" };
+static const wchar_t *FP_WAKE[] = { L"uhh. shrimps?", L"i was sleeping", L"Privet", L"ears are awake. the rest is not" };
+static const wchar_t *FP_PET[] = { L"Ok yes", L"Yea", L"purr", L"Okai. more", L"behind the ear. the big one" };
+static const wchar_t *FP_WAVE[] = { L"Hi", L"Privet" };
+static const wchar_t *FP_HI[] = { L"Hi", L"Privet", L"Floppa is here. peaceful now" };
+static const wchar_t *FP_BYE[] = { L"cya soon ok yes", L"bye" };
+static const wchar_t *FP_ZZZ[] = { L"zzz", L"zzz.. shrimps..", L"zzz.. no Bingus..", L"zzz.. flop.." };
+static const wchar_t *FP_WINDOW[] = { L"good window. i sit now", L"high place. very cat", L"no Bingus up here" };
+static const wchar_t *FP_RIDE[] = { L"uhh", L"Okai it moves", L"stop it. no. go on" };
+static const wchar_t *FP_STARE[] = { L"i stare back", L"what. ears?", L"you have shrimps in the pocket. yes or yes" };
+static const wchar_t *FP_HOP[] = { L"hop", L"Yea", L"caracals jump very high" };
+static const wchar_t *FP_MORNING[] = { L"Privet. morning", L"morning shrimps?", L"sun is here. i lie in it" };
+static const wchar_t *FP_NIGHT[] = { L"night is for cats", L"i see in the dark. you do not", L"sleep. ok yes" };
+static const wchar_t *FP_COMFORT[] = { L"it is ok. ok yes", L"here. half a shrimp", L"i sit next to you. peaceful" };
+static const wchar_t *FP_TAG[] = { L"tag. ok yes", L"you now", L"Yea. got you" };
+static const wchar_t *FP_CATCH[] = { L"caught. like a shrimp", L"caracal is fast", L"Okai got you" };
+static const wchar_t *FP_TAGEND[] = { L"good game. now shrimps", L"i am done. flop", L"Okai enough running" };
+static const wchar_t *FP_KNOCK[] = { L"hiss!", L"uhh sorry", L"i was walking here" };
+static const wchar_t *FP_HUG[] = { L"hug. ok yes", L"come. soft fur", L"one hug. then shrimps" };
+static const wchar_t *FP_HUGBACK[] = { L"Okai", L"Yea", L"purr" };
+static const wchar_t *FP_SHOT[] = { L"HISS!", L"stop it!!", L"uhh OW", L"was it Bingus" };
+static const wchar_t *FP_SCARED[] = { L"Nope", L"hiss!", L"stop it. put it away", L"Nope nope nope" };
+static const wchar_t *FP_MOURN[] = { L"uhh.. get up", L"i bring you a shrimp. get up", L"not peaceful anymore", L"Nope. no. nope" };
+static const wchar_t *FP_REVIVE[] = { L"Privet. again", L"cats have nine. ok yes", L"i am back. shrimps?", L"uhh. how long" };
+static const wchar_t *FP_PATCH[] = { L"Ok yes. thank you", L"Okai. better", L"spasibo", L"you get one shrimp" };
 /* ============================================================ Ketchup: a raccoon who is very nice, funny, and mean for fun */
 static const wchar_t *KP_IDLE[] = { L"hi everyone. except you. jk hi", L"you all look great today", L"somebody left a really good trash can here", L"i have ketchup if anyone needs it", L"you're doing great. your desktop isnt lol", L"im so nice its scary", L"raccoon hours", L"who wants a hug or an insult. you pick", L"suree", L"this is my favorite screen. dont tell the others", L"i washed my hands. that was the fun part", L"be nice to each other. or be funny" };
 static const wchar_t *KP_CLICK[] = { L"hi friend", L"thats my nose", L"you click like a grandma. love you tho", L"yes?\?", L"hehe", L"need something, cutie? lol", L"boop yourself" };
@@ -2878,5 +2956,7 @@ static const wchar_t *const LONELY[WHO_COUNT][24] = {
     /* janix */ { L"bro where did everyone go", L"ok solo queue then", L"nobody wants to play my game", L"at least the yams are safe", L"guess ill write a sad song", L"this silence is not tuff", L"hello?? anyone?? ok", L"first place in being alone. ez" },
     /* rudolph */ { L"umm where is every1", L"its so quiet,,,", L"its ok i have my bunny", L"singus? hello?", L"im gunna draw every1 so its less lonely", L"did i scare them away ;_;", L"ok nap time then", L"hihihi im talking 2 myself" },
     /* sunds */ { L"are we feeling sundacious? ..just me? ok", L"heh. talking to myself. loco", L"a sundae for one", L"its so quiet i can hear my bones", L"hey its me sunds. hey me", L"knock knock. nobody. heh" },
-    /* ketchup */ { L"its so quiet. who do i roast", L"im hilarious and nobody is here to see it", L"aaden? hello?", L"ok ill be nice to myself then. looking good", L"more trash for me", L"lonely raccoon hours" }
+    /* ketchup */ { L"its so quiet. who do i roast", L"im hilarious and nobody is here to see it", L"aaden? hello?", L"ok ill be nice to myself then. looking good", L"more trash for me", L"lonely raccoon hours" },
+    /* floppa */ { L"so peaceful. too peaceful", L"even Bingus would be ok now", L"no.", L"shrimps for one", L"i talk to my ears. they listen", L"Privet? ...Privet" },
+    /* ruby */ { L"just me and Crescent Rose", L"hello? team?", L"practicing my hero pose. nobody look", L"more cookies for me i guess", L"i miss Yang", L"talking to yourself is normal. right, Ruby? right" }
 };

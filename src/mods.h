@@ -362,6 +362,14 @@ static void mod_free(Pet *p)                                        /* out of wh
     if (p->uq) uq_end(p);
     end_inter(p); p->walk_to = -1; p->walk_follow = 0; p->pending = 0; g_mod_going[p->who] = 0;
 }
+static int mod_loose(Pet *p)                                       /* out of whatever it is, a game with others too */
+{
+    if (p->dragging || p->pressed || p->st == ST_DRAG || p->popping) return 0;
+    if (g_sp.on && g_sp.who == p->who) sp_stop();
+    if (p->uq >= GX_HIGHFIVE) ga_end();
+    sp_free(p, p); mod_free(p); if (p->st == ST_SIT) set_state(p, ST_STAND, 40);
+    return 1;
+}
 static int g_mod_gen[WHO_COUNT];                                    /* which performance of his this is */
 static int mod_act(lua_State *L, Pet *p, const char *k)
 {
@@ -385,10 +393,7 @@ static int mod_act(lua_State *L, Pet *p, const char *k)
         if (!p->rb_on) { mod_free(p); force_ragdoll(p); } if (!p->rb_on) return 0;
         for (int i = 0; i < p->nrb; i++) { p->rb[i].vx += vx; p->rb[i].vy -= vy; } return 1;
     }
-    if (K("free")) {                                                /* out of whatever it is, a game with others too */
-        if (p->dragging || p->pressed || p->st == ST_DRAG || p->popping || p->uq == UQ_MOD) return 0;
-        if (g_sp.on && g_sp.who == p->who) sp_stop(); if (p->uq >= GX_HIGHFIVE) ga_end(); sp_free(p, p); mod_free(p); if (p->st == ST_SIT) set_state(p, ST_STAND, 40); return 1;
-    }
+    if (K("free")) return p->uq != UQ_MOD && mod_loose(p);
     if (K("shoot")) { double x, y; if (!mod_can(p)) return 0; mod_free(p); head_center(p, &x, &y); shoot_pet(p, x, y + 30 * p->s); return 1; }
     if (!mod_can(p)) return 0;
     for (int i = 0; i < (int)(sizeof CMD / sizeof CMD[0]); i++) if (K(CMD[i].n)) { if (p->uq) uq_end(p); g_mod_going[p->who] = 0; if (p->st == ST_SIT) set_state(p, ST_STAND, 40); handle_cmd(p, CMD[i].cmd); return 1; }
@@ -667,7 +672,8 @@ static int mod_wears(Pet *p) { for (int k = 0; k < 6; k++) if (g_mworn[p->who][k
 static void mod_worn(Pet *p, Pic *c, int fr)
 {
     for (int k = 0; k < 6; k++) { Mod *m = g_mworn[p->who][k].m; if (!m) continue; int at = g_mworn[p->who][k].at; double x = at == 1 ? uq_headx(p, fr) : at == 2 ? uq_hx(p, fr) : 0, y = at == 1 ? uq_heady(p, fr) : at == 2 ? uq_hy(p, fr) : 0;
-        pic_image(c, img_need(m, m->img[g_mworn[p->who][k].img]), g_mworn[p->who][k].cols, g_mworn[p->who][k].rows, g_mworn[p->who][k].cell, x + g_mworn[p->who][k].x, y + g_mworn[p->who][k].y, g_mworn[p->who][k].w, g_mworn[p->who][k].h, g_mworn[p->who][k].deg, g_mworn[p->who][k].flip, g_mworn[p->who][k].alpha); }
+        double wx = g_mworn[p->who][k].x, wy = g_mworn[p->who][k].y, tip = at == 1 ? uq_headtip(p, fr) : 0, tc = cos(tip * M_PI / 180), ts = sin(tip * M_PI / 180);       /* a nodding head takes it along */
+        pic_image(c, img_need(m, m->img[g_mworn[p->who][k].img]), g_mworn[p->who][k].cols, g_mworn[p->who][k].rows, g_mworn[p->who][k].cell, x + wx * tc + wy * ts, y - wx * ts + wy * tc, g_mworn[p->who][k].w, g_mworn[p->who][k].h, g_mworn[p->who][k].deg - tip, g_mworn[p->who][k].flip, g_mworn[p->who][k].alpha); }
 }
 static void mod_worn_on(Pet *p, uint32_t *buf, int fr) { Pic c = { buf, p->fw + p->pad[0] + p->pad[2], p->fh + p->pad[1] + p->pad[3], p->s, p->fw * 0.5 + p->pad[0], CV_GROUND * p->s + p->pad[1], p->facing }; mod_worn(p, &c, fr); }
 /* ---- things of their own in the air: a mod moves them (mods.lua), this only shows them */
@@ -953,8 +959,17 @@ static void mod_over(Pet *p)
 /* the menu: line i of all the mods' (as many as mod_menus()) */
 static int mod_menus(void) { int n = 0; for (int i = 0; i < 48; i++) n += g_mmenu[i].m != NULL; return n; }
 static const wchar_t *mod_menu_line(int i, int *cmd, int *on) { for (int k = 0; k < 48; k++) if (g_mmenu[k].m && !i--) { *cmd = IDM_MOD + k; *on = g_mmenu[k].on; return g_mmenu[k].t; } return L""; }
-static struct { int id, who; Mod *m; } g_mod_pick[8]; static int g_mod_picks;
-static void mod_menu(Pet *p, int k) { if (k >= 0 && k < 48 && g_mmenu[k].m && g_mod_picks < 8) { g_mod_pick[g_mod_picks].id = g_mmenu[k].id; g_mod_pick[g_mod_picks].m = g_mmenu[k].m; g_mod_pick[g_mod_picks++].who = p ? p->who : -1; } }
+static struct { int id, who; Mod *m; unsigned at; } g_mod_pick[8]; static int g_mod_picks;
+/* somebody was asked for something: he drops what he is up to, and gets a moment to land and stand up. 1 = go ahead */
+static int mod_ready(int who, const Mod *m, unsigned at)
+{
+    if (who < 0) return 1;
+    Pet *p = &g_pets[who]; if (!mod_here(p) || p->dead || uq_free(p) || (p->uq == UQ_MOD && g_mod_of[who] == m) || (on_task(p) && !g_task_own)) return 1;
+    if (g_tick - at > (unsigned)(6 * TPS)) return 1;
+    if (!p->rb_on) mod_loose(p);
+    return uq_free(p);
+}
+static void mod_menu(Pet *p, int k) { if (k >= 0 && k < 48 && g_mmenu[k].m && g_mod_picks < 8) { g_mod_pick[g_mod_picks].id = g_mmenu[k].id; g_mod_pick[g_mod_picks].m = g_mmenu[k].m; g_mod_pick[g_mod_picks].at = g_tick; g_mod_pick[g_mod_picks++].who = p ? p->who : -1; } }
 /* the AI's side: what the mods taught the pets */
 static void mod_prompt(UiStr *u)
 {
@@ -962,8 +977,8 @@ static void mod_prompt(UiStr *u)
     for (int i = 0; i < 16; i++) if (g_mtool[i].m && !g_mtool[i].m->stop) { ui_add(u, n++ ? "; " : "Extra things you can do, when they fit or the user asks (asked for one of these, use it and not your special move): "); ui_add(u, "{\"do\":\"mod\",\"name\":\"%s\",\"text\":\"...\"} ", g_mtool[i].name); ui_raw(u, g_mtool[i].about, strlen(g_mtool[i].about)); }
     if (n) ui_add(u, "\n");
 }
-static struct { int who; char name[32], text[300]; } g_mod_todo[4]; static int g_mod_todos;
-static void mod_tool(int who, const char *name, const char *text) { if (g_mod_todos < 4) { g_mod_todo[g_mod_todos].who = who; snprintf(g_mod_todo[g_mod_todos].name, 32, "%.31s", name); snprintf(g_mod_todo[g_mod_todos++].text, 300, "%.299s", text); } }
+static struct { int who; char name[32], text[300]; unsigned at; } g_mod_todo[4]; static int g_mod_todos;
+static void mod_tool(int who, const char *name, const char *text) { if (g_mod_todos < 4) { g_mod_todo[g_mod_todos].who = who; g_mod_todo[g_mod_todos].at = g_tick; snprintf(g_mod_todo[g_mod_todos].name, 32, "%.31s", name); snprintf(g_mod_todo[g_mod_todos++].text, 300, "%.299s", text); } }
 
 /* between two ticks: what somebody holds stays in his hand, also when he flies fast */
 static void mods_frame(void)
@@ -1005,11 +1020,12 @@ static void mods_tick(void)                                         /* every 30 
       memmove(g_mod_msg, g_mod_msg + n, sizeof g_mod_msg[0] * (size_t)(g_mod_msgs - n)); g_mod_msgs -= n; }
     for (int i = 0; i < g_mod_clicks; i++) mod_event("click", g_mod_click[i].who, NULL, NULL);
     g_mod_clicks = 0;
-    for (int i = 0; i < g_mod_picks; i++) if (mod_begin(g_mod_pick[i].m, "menu")) { Mod *m = g_mod_pick[i].m; lua_pushinteger(m->L, g_mod_pick[i].id); lua_pushinteger(m->L, g_mod_pick[i].who); mod_run(m, 2, 0, MOD_FUEL); }
-    g_mod_picks = 0;
+    int keep = 0;
+    for (int i = 0; i < g_mod_picks; i++) if (!mod_ready(g_mod_pick[i].who, g_mod_pick[i].m, g_mod_pick[i].at)) g_mod_pick[keep++] = g_mod_pick[i]; else if (mod_begin(g_mod_pick[i].m, "menu")) { Mod *m = g_mod_pick[i].m; lua_pushinteger(m->L, g_mod_pick[i].id); lua_pushinteger(m->L, g_mod_pick[i].who); mod_run(m, 2, 0, MOD_FUEL); }
+    g_mod_picks = keep; keep = 0;
     for (int i = 0; i < g_mod_todos; i++) for (int k = 0; k < 16; k++) if (g_mtool[k].m && !strcmp(g_mtool[k].name, g_mod_todo[i].name)) {
-        Mod *m = g_mtool[k].m; if (mod_begin(m, "tool")) { lua_pushstring(m->L, g_mod_todo[i].name); lua_pushinteger(m->L, g_mod_todo[i].who); lua_pushstring(m->L, g_mod_todo[i].text); mod_run(m, 3, 0, MOD_FUEL); } break; }
-    g_mod_todos = 0;
+        Mod *m = g_mtool[k].m; if (!mod_ready(g_mod_todo[i].who, m, g_mod_todo[i].at)) { g_mod_todo[keep++] = g_mod_todo[i]; break; } if (mod_begin(m, "tool")) { lua_pushstring(m->L, g_mod_todo[i].name); lua_pushinteger(m->L, g_mod_todo[i].who); lua_pushstring(m->L, g_mod_todo[i].text); mod_run(m, 3, 0, MOD_FUEL); } break; }
+    g_mod_todos = keep;
     for (int i = 0; i < g_nmod; i++) {
         Mod *m = &g_mod[i];
         if (mod_begin(m, "tick")) { lua_pushnumber(m->L, 1.0 / TPS); mod_run(m, 1, 0, MOD_FUEL); }
@@ -1079,6 +1095,34 @@ static void mods_state(UiStr *u)
     for (int i = 0; i < MOD_EXAMPLES; i++) { int have = 0; for (int k = 0; k < g_nmod; k++) have |= g_mod[k].stamp && !strcmp(g_mod[k].id, MOD_EXAMPLE[i].name); ui_add(u, "%s{\"name\":\"%s\",\"about\":\"%s\",\"have\":%d}", i ? "," : "", MOD_EXAMPLE[i].name, MOD_EXAMPLE[i].about, have); }
     ui_add(u, "],\"modprompt\":"); mod_ask(u); ui_add(u, ",");
 }
+/* 1 = it is gone. A folder is somebody's work: it moves to mods/deleted and can be fetched back from there */
+static int mod_remove(Mod *m)
+{
+    char from[640], to[640], n[120]; if (!mod_root(from, sizeof from, m->file)) return 0;
+    if (m->dir == 1) {
+        if (!mod_root(to, sizeof to, "deleted")) return 0;
+        mod_mkdir(to); int free_ = 0;
+        for (int i = 1; i < 1000 && !free_; i++) {
+            if (i == 1) snprintf(n, sizeof n, "deleted/%s", m->file); else snprintf(n, sizeof n, "deleted/%s %d", m->file, i);
+            if (!mod_root(to, sizeof to, n)) return 0;
+#ifdef _WIN32
+            wchar_t a[700], b[700]; if (!MultiByteToWideChar(CP_UTF8, 0, from, -1, a, 700) || !MultiByteToWideChar(CP_UTF8, 0, to, -1, b, 700)) return 0;
+            if (GetFileAttributesW(b) != INVALID_FILE_ATTRIBUTES) continue;
+            free_ = 1; MoveFileW(a, b);
+#else
+            struct stat s; if (!lstat(to, &s)) continue;
+            free_ = 1; rename(from, to);
+#endif
+        }
+    } else {
+#ifdef _WIN32
+        wchar_t w[700]; if (MultiByteToWideChar(CP_UTF8, 0, m->path, -1, w, 700)) { SetFileAttributesW(w, FILE_ATTRIBUTE_NORMAL); _wremove(w); }
+#else
+        remove(m->path);
+#endif
+    }
+    return !mod_stamp(m->path);
+}
 /* "modtog", "moddel", "modadd" (name, then the text), "modset" (name, setting, value): a line each in the body */
 static const char *mods_request(const char *req, const char *body)
 {
@@ -1111,20 +1155,27 @@ static const char *mods_request(const char *req, const char *body)
         else if (len >= MOD_FILE || !len || memchr(d, 0, len)) { free(d); return "That is not a mod (a .zip with a main.lua in it, or a .lua file)."; }
         mods_files(); snprintf(n, sizeof n, "%s.%s", id, zip ? "zip" : "lua"); if (mod_root(p, sizeof p, n)) ok = mod_write(p, (const char *)d, len);
         free(d); if (!ok) return "The mod could not be saved.";
+        for (int i = 0; i < g_nmod; i++) if (!strcmp(g_mod[i].id, id)) m = &g_mod[i];
+        if (!m || !m->stamp) { Mod t; wchar_t key[64]; snprintf(t.id, sizeof t.id, "%s", id); mod_key(&t, key); ini_put(L"Mods", key, 1); if (m) m->on = 1; }       /* a new one starts, one that was switched off stays off */
         mods_scan();
+        for (int i = 0; i < g_nmod; i++) if (g_mod[i].stamp && !strcmp(g_mod[i].id, id)) m = &g_mod[i];
+        if (m && m->on && m->name[0]) for (int i = 0; i < g_nmod; i++) {        /* an older version under another file name: not both at once */
+            Mod *o = &g_mod[i]; if (o == m || !o->stamp || !o->on || strcmp(o->name, m->name)) continue;
+            wchar_t key[64]; mod_key(o, key); ini_put(L"Mods", key, o->on = 0); mod_close(o); o->stop = 0; o->err[0] = 0; mod_manifest(o); mod_drop(o);
+            mod_logs(o->id, "switched off: another version of it was added");
+        }
     } else if (!m) return NULL;
     else if (!strncmp(req, "modtog", 6)) {
         wchar_t key[64]; mod_key(m, key); m->on = !m->on; ini_put(L"Mods", key, m->on);
         mod_close(m); m->stop = 0; m->err[0] = 0; if (m->on) mod_open(m); else { mod_manifest(m); mod_drop(m); }
     } else if (!strncmp(req, "moddel", 6)) {
-        if (m->dir == 1) return "That one is a folder. Delete it in the mods folder.";
-        mod_close(m);
-#ifdef _WIN32
-        wchar_t w[700]; if (MultiByteToWideChar(CP_UTF8, 0, m->path, -1, w, 700)) _wremove(w);
-#else
-        remove(m->path);
-#endif
-        mods_scan();
+        static char msg[300]; wchar_t key[64]; mod_key(m, key); mod_close(m); snprintf(n, sizeof n, "%s", m->file);
+        m->on = 0; m->stop = 0; m->err[0] = 0;                      /* whatever happens: it does not start again by itself */
+        if (!mod_remove(m)) { ini_put(L"Mods", key, 0); mod_manifest(m); mod_drop(m); snprintf(msg, sizeof msg, "%s could not be deleted: another program has it open, or it is write-protected. It is switched off.", n); return msg; }
+        m->stamp = 0; mods_scan();
+        if (m->stamp) { ini_put(L"Mods", key, 0); snprintf(msg, sizeof msg, "%s is deleted. There was a second copy of this mod (%s): it is switched off, and you can delete it too.", n, m->file); return msg; }
+        int built = 0; for (int i = 0; i < MOD_EXAMPLES; i++) built |= MOD_EXAMPLE[i].built && !strcmp(MOD_EXAMPLE[i].name, m->id);
+        m->on = !built; ini_put(L"Mods", key, m->on);               /* (put there again some day, it starts) */
     } else if (!strncmp(req, "modset", 6) && e) {
         const char *v = strchr(e + 1, '\n'); if (!v || !mod_begin(m, "set")) return NULL;
         lua_pushlstring(m->L, e + 1, (size_t)(v - e - 1)); lua_pushstring(m->L, v + 1); mod_run(m, 2, 0, MOD_FUEL);

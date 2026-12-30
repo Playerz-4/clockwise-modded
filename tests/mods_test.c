@@ -174,6 +174,29 @@ static void packs(int seed)
     mod_root(p, sizeof p, F[1]); mod_write(p, TXT("{\"name\" \"Folder\"")); mods_scan(); OK(m && strstr(m->err, "manifest.json") && m->L);
     for (int i = 0; i < 3; i++) { mod_root(p, sizeof p, F[i]); remove(p); } mods_scan(); OK(!m->L); free(png); free(ant);
 }
+/* switched off stays off, whatever is added; deleted is deleted, a folder too; and a menu line works on somebody who is busy */
+static void managing(void)
+{
+    static const char A[] = "cw.mod{ name = 'Twin', version = '1' }\ncw.menu('Do it', function(p) cw.log(p.busy and 'was busy' or 'was free') end)";
+    static const char MA[] = "{\"name\":\"Twin\",\"version\":\"1\"}"; const char *N[] = { "main.lua", "manifest.json" }; const unsigned char *D[] = { (const unsigned char *)A, (const unsigned char *)MA }; size_t L[] = { sizeof A - 1, sizeof MA - 1 };
+    unsigned char z[4000]; size_t n = zip_of(z, 2, N, D, L); char p[700], q[700];
+    free(give("twin.zip", z, n)); run(0.2); OK(get("twin") && get("twin")->L); free(cw_ui_call("modtog\ntwin")); OK(!get("twin")->L);
+    free(give("other.lua", (const unsigned char *)"local x = 1", 11)); run(5); OK(get("other")->L && !get("twin")->L && !get("twin")->on);
+    free(give("twin.zip", z, n)); run(3); OK(!get("twin")->L);                               /* the same again: still off */
+    free(cw_ui_call("modtog\ntwin")); OK(get("twin")->L); free(give("twin (1).zip", z, n)); run(3); OK(get("twin (1)")->L && !get("twin")->on && !get("twin")->L);      /* a second copy: one of them at a time */
+    char *u = cw_ui_call("moddel\ntwin (1)"); OK(!strstr(u, "\"error\"")); free(u); run(3); OK(!get("twin (1)")->stamp && !get("twin")->L);
+    /* a zip and a folder of the same name: the other one does not take over */
+    mod_root(p, sizeof p, "twin"); mod_mkdir(p); mod_root(p, sizeof p, "twin/main.lua"); mod_write(p, A, sizeof A - 1); mod_root(p, sizeof p, "twin/manifest.json"); mod_write(p, MA, sizeof MA - 1);
+    if (!get("twin")->on) free(cw_ui_call("modtog\ntwin")); run(3); u = cw_ui_call("moddel\ntwin"); OK(strstr(u, "second copy")); free(u); run(3); OK(!get("twin")->L && !get("twin")->on && get("twin")->stamp);
+    u = cw_ui_call("moddel\ntwin"); OK(!strstr(u, "\"error\"")); free(u); run(3); OK(!get("twin")->stamp); mod_root(p, sizeof p, "twin/main.lua"); mod_root(q, sizeof q, "deleted/twin/main.lua"); mod_root(p, sizeof p, "twin.zip"); OK(!mod_stamp(p)); mod_root(p, sizeof p, "twin/main.lua"); OK(!mod_stamp(p) && mod_stamp(q));
+    free(give("twin.zip", z, n)); run(0.2); OK(get("twin")->L);                               /* deleted and added again: it works */
+    /* asked in the middle of anything */
+    Mod *m = get("twin"); int id = -1; for (int i = 0; i < 48; i++) if (g_mmenu[i].m == m) id = IDM_MOD + i; OK(id >= 0); int asked = 0;
+    for (int i = 0; i < 60; i++) { run(rnd(5, 40) / 10.0); Pet *t = &g_pets[(int[]){ WHO_TREY, WHO_KAI, WHO_BREAD }[i % 3]]; if (!t->alive || t->dead || uq_free(t)) continue; int s = t->st, uq = t->uq; handle_cmd(t, id); run(7); asked++; if (getenv("V")) printf("asked in state %s uq %d\n", st_names[s], uq); }
+    int fr = 0, bu = 0; for (int i = 0; i < g_mod_logn; i++) if (!strcmp(g_mod_log[i].mod, "twin")) { if (strstr(g_mod_log[i].t, "was free")) fr += g_mod_log[i].n; if (strstr(g_mod_log[i].t, "was busy")) bu += g_mod_log[i].n; }
+    printf("managing: asked %d times in the middle of something, %d did it, %d were busy\n", asked, fr, bu); OK(asked > 10 && fr + bu > 10 && bu * 5 <= fr);
+    free(cw_ui_call("moddel\nother")); free(cw_ui_call("moddel\ntwin")); run(0.2);
+}
 int main(int c, char **v)
 {
     setvbuf(stdout, NULL, _IOLBF, 0); snprintf(g_dir, sizeof g_dir, "%s", c > 1 ? v[1] : "/tmp/cw-mods"); int seed = c > 2 ? atoi(v[2]) : 1, secs = c > 3 ? atoi(v[3]) : 20; char *u;
@@ -190,6 +213,7 @@ int main(int c, char **v)
     for (int i = 0; i < MOD_EXAMPLES; i++) { char q[20]; snprintf(q, sizeof q, "modex %d", i); u = cw_ui_call(q); OK(js_get(js_root(u), "mods") != NULL); free(u); }
     OK(!get("p80")->on); OK(get("guns-for-everyone") && !get("guns-for-everyone")->on); int planes = -mod_menus(); free(cw_ui_call("modtog\np80")); free(cw_ui_call("modtog\nguns-for-everyone")); planes += mod_menus(); OK(planes > 0);
     if (getenv("ONLYFIGHT")) { gunfight(); return 0; }
+    if (getenv("ONLYMAN")) { managing(); printf("%d bad\n", bad); return bad != 0; }
     run(1); for (int i = 0; i < g_nmod; i++) { if (g_mod[i].err[0]) printf("%s: %s\n", g_mod[i].id, g_mod[i].err); OK(g_mod[i].L && !g_mod[i].err[0]); }
     OK(g_nmod == MOD_EXAMPLES && mod_menus() == 6 + planes);
     u = cw_ui_call("modset\njuggler\nballs\n6"); OK(strstr(u, "\"value\":6")); free(u);
@@ -268,6 +292,7 @@ int main(int c, char **v)
     hostile("cw.gravity(-5) cw.speed(0) cw.bounce(1e9)", NULL); OK(g_tscale > 0 && g_gscale >= 0);
     u = NULL;
     /* everything on everybody, at random */
+    managing(); gunfight(); for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive) despawn(&g_pets[i]);
     put("t2", "local all={} for k in ('wave follow jump sit hang edge climb_up climb_down boost ceiling underside shake pull stretch group trick unique dance ragdoll shoot revive patch undress sleep wake stand bye chatter evil poke stop'):gmatch('%S+') do all[#all+1]=k end "
               "local two={'talk','hug','tag','greet','laser','walk_to'} local pose={'stand','walk','run','conga','sit','sleep','wave','fall','leap','clap','cheer','point','dab','bop','think','sip'} local r=math.random "
               "local function any(p) local k=r(12) local s=cw.screen() if k<=4 then p[all[r(#all)]](p) elseif k==5 then p:throw(r(-3000,3000),r(-3000,3000)) elseif k==6 then p:teleport(r(-500,3000),r(-500,3000)) elseif k==7 then p:leap(r(0,2000),r(0,1500)) "

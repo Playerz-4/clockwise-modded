@@ -90,6 +90,7 @@ static int ws_standers(Window w, int bot, int *out)
 }
 static int start_shake(Pet *near_pet)
 {
+    if (!g_winmove) return 0;
     int c[WHO_COUNT], n = 0;
     for (int i = 0; i < WHO_COUNT; i++) { Pet *p = &g_pets[i]; if (p->alive && !on_task(p) && !p->dead && p->plat && on_ground(p) && p->st != ST_SIT && !p->rope) c[n++] = i; }
     if (near_pet && near_pet->plat && on_ground(near_pet)) { act_begin(near_pet, ACT_STOMP, 400); say(near_pet, ANY_OF(STOMP_L), 55); return 1; }
@@ -100,6 +101,7 @@ static int start_shake(Pet *near_pet)
 /* two or more on one window (standing, or hanging under it): they drag it down a bit */
 static int start_pull(void)
 {
+    if (!g_winmove) return 0;
     for (int i = 0; i < WHO_COUNT; i++) {
         Pet *p = &g_pets[i];
         if (!p->alive || p->dead) continue;
@@ -136,6 +138,7 @@ static int start_hang_party(void)
 /* one on each side of a window, pulling it wider */
 static int start_stretch(void)
 {
+    if (!g_winmove) return 0;
     for (int tries = 0; tries < g_nplats; tries++) {
         Plat *q = &g_plats[rand() % g_nplats];
         if (q->bot || win_in_use(q->win)) continue;
@@ -278,6 +281,14 @@ static void wide_tick(void)
     if (!win_nudge(&g_pets[0], g_wide.w, 3, 0, -6, 0)) { g_wide.steps = 0; return; }
     g_wide.wide -= 6; g_wide.steps--;
 }
+/* the user does not want them to touch the windows any more: whoever is at it lets go, and a stretched window gets its size back at once */
+static void hands_off(void)
+{
+    int x0, yt, x1, yb; g_pull.left = 0;
+    if (g_wide.steps && win_rect(g_wide.w, &x0, &yt, &x1, &yb) && abs(x1 - x0 - g_wide.wide) <= 8) { g_quiet_win = g_wide.w; g_quiet_until = g_frame + 30; plat_win_nudge(g_wide.w, 3 * g_wide.steps, 0, -6 * g_wide.steps, 0); }
+    g_wide.steps = 0;
+    for (int i = 0; i < WHO_COUNT; i++) { Pet *p = &g_pets[i]; if (p->alive && p->job && p->st == ST_WHANG) release_scripted(p, 0); }
+}
 /* once per behaviour tick */
 static void stretch_restore(void);
 static void wp_tick(void)
@@ -322,7 +333,7 @@ static void wp_tick(void)
             for (int k = 0; k < 6 && !done; k++) switch ((first + k) % 6) {   /* the first one that is possible right now */
                 case 0: done = g_nplats && start_bridge(); break;
                 case 1: done = g_nplats && start_shake(NULL); break;
-                case 2: done = g_nplats && (start_pull() || start_hang_party()); break;
+                case 2: done = g_nplats && (start_pull() || (g_winmove && start_hang_party())); break;
                 case 3: done = g_nplats && start_stretch(); break;
                 case 4: done = g_pets[WHO_TREY].alive && start_github(NULL, -1); break;
                 case 5: done = start_boost(NULL); break;

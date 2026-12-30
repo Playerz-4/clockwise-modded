@@ -505,6 +505,8 @@ static Menu *build_menu(Pet *p)
         if (round_one(p)) ITEM(m, L"Roll super fast", IDM_ROLL, 0);
         if (round_one(p)) ITEM(m, L"Bounce all over the screen", IDM_BOUNCE, 0);
         if (g_zap && p->who == WHO_BREAD) ITEM(m, L"Zap somebody (toaster)", IDM_ZAPNOW, 0);
+        if (p->who == WHO_SUNDS) ITEM(m, L"Throw bones at somebody", IDM_BONES, 0);
+        if (p->who == WHO_SUNDS) ITEM(m, L"Gaster blasters (with green hats)", IDM_GASTER, 0);
         if (g_kill && p->who == WHO_CLOCKWISE) ITEM(m, L"Kill somebody (for real)", IDM_KILLNOW, 0);
         if (ai_busy()) ITEM(m, L"Stop what you're doing", IDM_AISTOP, 0);
         ITEM(m, L"Say something", IDM_SAY, 0);
@@ -747,7 +749,7 @@ EMSCRIPTEN_KEEPALIVE void cw_frame(double now)
     while (now >= tn && nst < 4) { tn += FRAME_REAL; nst++; }
     double sx0 = g_ex, sy0 = g_ey;
     if (fabs(g_px - sx0) > 600 || fabs(g_py - sy0) > 600 || sx0 < -50000 || g_px < -50000) { sx0 = g_px; sy0 = g_py; g_ex = g_px; g_ey = g_py; }
-    while (now >= g_next && guard++ < 4 && !g_quit) {
+    while (now >= g_next && guard++ < catch_up() && !g_quit) {
         si++; g_ex = sx0 + (g_px - sx0) * si / (double)nst; g_ey = sy0 + (g_py - sy0) * si / (double)nst;
         g_next += FRAME_REAL;
         g_acc_tick += FRAME_DT * 1000.0;

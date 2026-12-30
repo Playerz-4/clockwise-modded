@@ -467,11 +467,14 @@ static void plat_ai_type(const char *t)
 @property (strong) NSTextField *field;
 @end
 static CWBox *g_box;
+/* the menu and the box take the keyboard: the program that had it gets it back */
+static pid_t g_was_front;
+static void box_kill(void) { BOOL mine = g_box.panel.isKeyWindow; [g_box.panel orderOut:nil]; g_box = nil; if (mine && g_was_front) [[NSRunningApplication runningApplicationWithProcessIdentifier:g_was_front] activateWithOptions:0]; }
 @implementation CWBox
 - (void)finish:(BOOL)yes
 {
     if (g_box != self) return;
-    g_box = nil; self.panel.delegate = nil; NSString *t = self.field.stringValue; [self.panel orderOut:nil];
+    self.panel.delegate = nil; NSString *t = [self.field.stringValue copy]; box_kill();
     if (g_target && plan && yes) [[NSRunningApplication runningApplicationWithProcessIdentifier:g_target] activateWithOptions:0];
     if (plan) { BOOL y = yes; mac_after(y ? 0.3 : 0, ^{ ai_confirm(y); }); }
     else ai_talk(who, yes && t.length ? t.UTF8String : "");
@@ -533,10 +536,11 @@ static void plat_ai_confirm(const char *plan) { Pet *p = ai_pet(); if (p) box_op
 static void plat_ai_settings(void) { open_studio(); }
 static void ai_mac_tick(void)
 {
-    if (g_box && g_box->plan && g_ai.phase != AP_CONFIRM) { [g_box.panel orderOut:nil]; g_box = nil; }        /* answered in the settings window */
+    static int n; if (!g_box && ++n % 6 == 0) { NSRunningApplication *a = NSWorkspace.sharedWorkspace.frontmostApplication; if (a && a.processIdentifier != getpid()) g_was_front = a.processIdentifier; }
+    if (g_box && g_box->plan && g_ai.phase != AP_CONFIRM) box_kill();        /* answered in the settings window */
     if (g_box && !g_box->plan) {                          /* the text box stays above him */
         NSRect f = g_box.panel.frame; int x, y;
-        if (!ai_box_at(g_box->who, (int)f.size.width, (int)f.size.height, &x, &y)) { [g_box.panel orderOut:nil]; g_box = nil; }
+        if (!ai_box_at(g_box->who, (int)f.size.width, (int)f.size.height, &x, &y)) box_kill();
         else { NSRect n = cocoa_rect(x, y, f.size.width, f.size.height); if (fabs(n.origin.x - f.origin.x) + fabs(n.origin.y - f.origin.y) > 2) [g_box.panel setFrameOrigin:n.origin]; }
     }
     static int asked, was; int on = (g_ai.sw & (AI_CONTENT | AI_ACT)) != 0;

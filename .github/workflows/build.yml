@@ -134,6 +134,7 @@ jobs:
           cc -O2 -w -Isrc tests/pals_test.c $R -o pals &
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -Isrc tests/zandro_test.c $R -o zandro &
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -Isrc tests/rko_test.c $R -o rko &
+          cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -Isrc tests/sunds_test.c $R -o sunds &
           cc -O2 -w -DCW_AI -DCW_CURSOR_GRAB -Isrc tests/draw_test.c $R -o draws &
           cc -O2 -w -DCW_CURSOR_GRAB -Isrc tests/double_test.c $R -o doubles &
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -DCW_AI -DCW_CURSOR_GRAB -Isrc tests/keyboard_test.c $R -o keys &
@@ -156,6 +157,8 @@ jobs:
           seq 0 6 | xargs -P 4 -I{} sh -c './monitors {} > monitors{}.log' || { grep -ahv '^\[' monitors*.log; exit 1; }
           ./pals > pals.log || { grep -a 'FAIL' pals.log; exit 1; }
           seq 0 3 | ASAN_OPTIONS=detect_leaks=0 xargs -P 4 -I{} sh -c './rko {} > rko{}.log' || { grep -ah 'FAIL\|rror' rko*.log; exit 1; }
+          ./sunds > sunds.log || { grep -a 'FAIL\|bad\|rror' sunds.log; exit 1; }
+          seq 1 2 | xargs -P 2 -I{} sh -c './ramp {} 5 > duel{}.log' || { grep -ah 'seed\|duels' duel*.log; exit 1; }
           ./zandro 4 > zandro.log || { grep -av '^\[' zandro.log; exit 1; }
           ./notes > notes.log & T=$!; seq 1 3 | xargs -P 3 -I{} sh -c './tasks2 {} > tasks2{}.log' || { grep -ah 'FAIL\|said\|step takes\|rror' tasks2*.log; exit 1; }
           wait $T || { grep -a 'FAIL\|bad\|rror' notes.log; exit 1; }
@@ -449,8 +452,17 @@ jobs:
           - Others: [Windows on ARM](URL/Clockwise-windows-arm64.zip), Windows installer [x64](URL/Clockwise-windows-installer-x64.zip) or [ARM](URL/Clockwise-windows-installer-arm64.zip), [Haiku](URL/Clockwise-Haiku.zip), [web](URL/Clockwise-web-wasm.zip), [Windows Phone](URL/Clockwise-windows-phone-arm.appx) (needs sideloading)
 
           **New in this version**
-          - **RKO**: anybody can sprint up to a friend, leap and take them down out of nowhere. Right-click a pet and choose RKO somebody, ask with Pet AI ("RKO everyone"), or wait: they also do it by themselves
-          - **Guns for Everyone** is a built-in mod now, next to the P-80 planes. Switch it on in Settings, Mods (off by default), then right-click a pet and choose Spawn guns. Drawn guns, both hands on the big ones, flashes, shells and reloading. They stand and shoot it out, and whoever dies stays down
+          - **New friends**: **Floppa** (needs shrimps, no Bingus) and **Ruby Rose** (cookies, the scythe Crescent Rose, and a dash across the screen as rose petals)
+          - **Maxi** has a whole new look
+          - **Loco Sunds** throws bones and calls gaster blasters in green hats, and has new lines
+          - **Verity**: turns into the monster much faster, and the monster is brighter and closer to the real one. The ripping sound starts with the pull. The rampage finds everybody who is there
+          - **Seth against Verity**: Seth throws books and leaps out of the way. After five seconds Verity gets bored
+          - **Accessories** move with the head and body in every pose: dancing, ducking, thinking, reaching, wrestling
+          - **Bring all friends**: a full screen no longer makes the right click slow
+          - **Mods**: a mod you switch off stays off, deleting works, and mod actions no longer answer "not right now" all the time
+          - **Friends may mess with your windows** in Settings, General (it was called Friends may move windows): switched off, nobody shakes, drags or stretches your windows any more, or tries to, and a stretched one gets its size back at once
+          - Pressing Enter in Talk to gives the keyboard back to the window you were in, and Circuit stays normal once turned back
+          - From before: **RKO** a friend, and **Guns for Everyone** as a built-in mod (Settings, Mods)
 
           **First run**
           - Android: allow installing from that source, open the app and press Allow in the red Permissions tab. Coming from 3.5 or older, uninstall that one first, one last time: from now on it updates itself.

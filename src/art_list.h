@@ -9,7 +9,7 @@
     X(4, KAI, "res/art/kai.bin", 1656717, 991744) \
     X(5, PLAYERZ, "res/art/playerz.bin", 1776888, 992350) \
     X(6, DEW, "res/art/dew.bin", 1517257, 886582) \
-    X(7, MAXI, "res/art/maxi.bin", 986936, 681642) \
+    X(7, MAXI, "res/art/maxi.bin", 1307247, 798938) \
     X(8, AADEN, "res/art/aaden.bin", 925155, 610988) \
     X(9, SINGUS, "res/art/singus.bin", 935717, 659584) \
     X(10, BURRITO, "res/art/burrito.bin", 291129, 350704) \
@@ -37,7 +37,7 @@
     X(32, WEBSIMBOT, "res/art/websimbot.bin", 1308469, 778884) \
     X(33, SARAH, "res/art/sarah.bin", 1267598, 706362) \
     X(34, VERITY, "res/art/verity.bin", 279850, 301432) \
-    X(35, VERITYM, "res/art/veritym.bin", 1301956, 789432) \
+    X(35, VERITYM, "res/art/veritym.bin", 1347637, 838098) \
     X(36, AKA99, "res/art/aka99.bin", 539393, 417672) \
     X(37, AKA99RED, "res/art/aka99red.bin", 629434, 451240) \
     X(38, JUMPLINE, "res/art/jumpline.bin", 391260, 325024) \
@@ -50,4 +50,6 @@
     X(45, ZANDRO, "res/art/zandro.bin", 1375018, 862194) \
     X(46, ZANDROB, "res/art/zandrob.bin", 1234695, 844058) \
     X(47, SUNDS, "res/art/sunds.bin", 1036730, 658742) \
-    X(48, KETCHUP, "res/art/ketchup.bin", 1083900, 792460)
+    X(48, KETCHUP, "res/art/ketchup.bin", 1083900, 792460) \
+    X(49, FLOPPA, "res/art/floppa.bin", 1240983, 815340) \
+    X(50, RUBY, "res/art/ruby.bin", 1417206, 849466)

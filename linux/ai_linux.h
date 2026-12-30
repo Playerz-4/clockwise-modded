@@ -548,12 +548,14 @@ static void box_open(Pet *p, const char *plan)
     if (im) g_box.ic = XCreateIC(im, XNInputStyle, XIMPreeditNothing | XIMStatusNothing, XNClientWindow, g_box.w, XNFocusWindow, g_box.w, NULL);
     XMapRaised(dpy, g_box.w); activate(g_box.w); box_draw();
 }
+static Window g_was_front;                              /* the menu and the box take the keyboard: the window that had it gets it back */
 static void box_done(int yes)
 {
+    int x0, y0, x1, y1; Window back = g_was_front && win_rect(g_was_front, &x0, &y0, &x1, &y1) ? g_was_front : 0;
     int who = g_box.who, plan = g_box.plan[0]; char t[1000]; snprintf(t, sizeof t, "%s", g_box.text);
     box_close();
     if (plan) { ai_confirm(yes); if (yes && g_target) activate(g_target); }
-    else ai_talk(who, yes ? t : "");
+    else { if (back) activate(back); ai_talk(who, yes ? t : ""); }
 }
 static void box_add(const char *s, int n)                /* where the caret is */
 {
@@ -569,6 +571,7 @@ static void box_cut(int a, int b) { memmove(g_box.text + a, g_box.text + b, strl
 static void box_paste(const char *from, Time t) { XConvertSelection(dpy, XInternAtom(dpy, from, False), XInternAtom(dpy, "UTF8_STRING", False), XInternAtom(dpy, "CW_PASTE", False), g_box.w, t); }
 static void box_tick(void)
 {
+    static int k; if (!g_box.w && ++k % 6 == 0) { Window f = (Window)win_card(root_win, "_NET_ACTIVE_WINDOW", XA_WINDOW); if (f) g_was_front = f; }
     if (!g_box.w) return;
     if (g_box.plan[0]) { if (g_ai.phase != AP_CONFIRM) box_close(); return; }
     int x, y;                                             /* the box stays above him */

@@ -923,7 +923,7 @@ static HMENU physics_menu(void)
     }
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
     AppendMenuW(m, MF_STRING | (g_cgrab ? MF_CHECKED : 0), IDM_CGRAB, L"Friends may grab the cursor");
-    AppendMenuW(m, MF_STRING | (g_winmove ? MF_CHECKED : 0), IDM_WINMOVE, L"Friends may move windows");
+    AppendMenuW(m, MF_STRING | (g_winmove ? MF_CHECKED : 0), IDM_WINMOVE, L"Friends may mess with your windows");
     return m;
 }
 static HMENU accessories_menu(Pet *p)
@@ -982,6 +982,8 @@ static void show_menu(Pet *p)
         if (round_one(p)) AppendMenuW(m, MF_STRING, IDM_ROLL, L"Roll super fast");
         if (round_one(p)) AppendMenuW(m, MF_STRING, IDM_BOUNCE, L"Bounce all over the screen");
         if (g_zap && p->who == WHO_BREAD) AppendMenuW(m, MF_STRING, IDM_ZAPNOW, L"Zap somebody (toaster)");
+        if (p->who == WHO_SUNDS) AppendMenuW(m, MF_STRING, IDM_BONES, L"Throw bones at somebody");
+        if (p->who == WHO_SUNDS) AppendMenuW(m, MF_STRING, IDM_GASTER, L"Gaster blasters (with green hats)");
         if (g_kill && p->who == WHO_CLOCKWISE) AppendMenuW(m, MF_STRING, IDM_KILLNOW, L"Kill somebody (for real)");
         if (ai_busy()) AppendMenuW(m, MF_STRING, IDM_AISTOP, L"Stop what you're doing");
         for (int i = 0, n = mod_menus(); i < n; i++) { int c, on; const wchar_t *t = mod_menu_line(i, &c, &on); AppendMenuW(m, MF_STRING | (on ? MF_CHECKED : 0), c, t); }
@@ -1080,7 +1082,7 @@ static void run_frames(void)
     { static int r_was; int r = (GetAsyncKeyState('R') & 0x8000) ? 1 : 0; if (r && !r_was) rope_key(); r_was = r; }      /* R while holding a friend: tie him to a rope */
     LARGE_INTEGER now; QueryPerformanceCounter(&now);
     int guard = 0;
-    while (now.QuadPart >= g_next && guard++ < 4 && !g_quit) {
+    while (now.QuadPart >= g_next && guard++ < catch_up() && !g_quit) {
         g_next += g_frame_q;
         g_acc_tick += FRAME_DT * 1000.0;
         int legacy = 0, refreshed = 0;

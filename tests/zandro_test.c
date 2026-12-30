@@ -27,7 +27,7 @@ int main(int c, char **v)
         spawn(WHO_CIRCUIT, NULL); Pet *p = P(WHO_CIRCUIT); int f = 0, shadow = 0, left = 0, off = 0;
         for (; f < 60 * 60 && !uq_free(p); f++) frame();
         frame(); if (his() || p->set != SET_CIRCUIT) { bad++; printf("%d: starts as somebody else\n", s); }
-        p->px = 640; handle_cmd(p, IDM_ZANDRO); if (p->uq != UQ_ZANDRO) { bad++; printf("%d: does not begin\n", s); continue; }
+        p->px = 640; handle_cmd(p, IDM_ZANDRO); for (f = 0; f < 60 * 5 && p->uq != UQ_ZANDRO; f++) frame(); if (p->uq != UQ_ZANDRO) { bad++; printf("%d: does not begin\n", s); continue; }
         for (f = 0; f < 60 * 8; f++) {
             frame(); if (!s && f % 14 == 0) picture(f / 14);
             if (s % 4 == 1 && f == 40 + s * 7) pet_knock(p, 300, -300, 0);          /* knocked over half way */
@@ -43,6 +43,17 @@ int main(int c, char **v)
         if (p->alive && (zd_on(p) || his())) { bad++; printf("%d: never turns back\n", s); }
         if (s % 4 == 0 && !shadow) { bad++; printf("%d: the shadow was never there\n", s); }
         printf("%d: back after %d s, shadow for %d s\n", s, f / 60, shadow / 60);
+    }
+    /* told to be Circuit, he is Circuit: also when he is busy, or knocked over half way; and he does not start again by himself */
+    for (int s = 0; s < (n < 4 ? n : 4); s++) {
+        srand(s + 77); if (g_pets[WHO_CIRCUIT].alive) despawn(&g_pets[WHO_CIRCUIT]); frame(); spawn(WHO_CIRCUIT, NULL); Pet *p = P(WHO_CIRCUIT); int f; double ac = 0;
+        for (f = 0; f < 60 * 60 && !uq_free(p); f++) frame();
+        handle_cmd(p, IDM_ZANDRO); for (f = 0; f < 60 * 30 && !(zd_on(p) && p->uq != UQ_ZANDRO); f++) frame(); if (!zd_on(p)) { bad++; printf("told %d: is not him\n", s); }
+        if (s & 1) pet_knock(p, 300, -300, 0);
+        handle_cmd(p, IDM_ZANDRO); for (f = 0; f < 60 * 60 && !(!zd_on(p) && p->uq != UQ_ZANDRO); f++) { frame(); if (s > 1 && f == 90) pet_knock(p, 300, -300, 0); }
+        if (zd_on(p)) { bad++; printf("told %d: does not turn back\n", s); }
+        g_uq_hold_random = 0; for (f = 0; f < 60 * 60 * 25; f++) { frame(); if (f % 300 == 0 && uq_free(p)) start_unique(p); if (zd_on(p) || p->uq == UQ_ZANDRO) { bad++; printf("told %d: is him again after %d s\n", s, f / 60); break; } }
+        g_uq_hold_random = 1; if (p->dead) revive(p);
     }
     printf("%d bad\n", bad); return bad != 0;
 }

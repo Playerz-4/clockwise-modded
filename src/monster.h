@@ -23,11 +23,12 @@ static int ramp_target(Pet *p)
 }
 static void zap_tick(void), rko_tick(void);
 static int sp_pick(Pet *p), sp_more(Pet *p);          /* special.h: whom he was told to get, whoever of them can be had now; and on to the next one */
+static struct { double c, side, x0, y0, x1, y1; int slip, book; unsigned bored; } g_duel;      /* Seth against him, below */
 static int mon_target(Pet *p)
 {
     int best = -1; if (g_ramp.on == p->who) return ramp_target(p);
     if (g_sp_at >= 0) return sp_pick(p);
-    for (int i = 0; i < WHO_COUNT; i++) if (mon_can_have(p, &g_pets[i]) && fabs(g_pets[i].px - p->px) < 1100 * p->s && (best < 0 || fabs(g_pets[i].px - p->px) < fabs(g_pets[best].px - p->px))) best = i;
+    for (int i = 0; i < WHO_COUNT; i++) if (mon_can_have(p, &g_pets[i]) && !(i == WHO_SETH && g_tick < g_duel.bored) && fabs(g_pets[i].px - p->px) < 1100 * p->s && (best < 0 || fabs(g_pets[i].px - p->px) < fabs(g_pets[best].px - p->px))) best = i;
     return best;
 }
 /* who it holds lies across its two hands, a turned: 0 still upright, 1 flat */
@@ -181,7 +182,7 @@ static void cut_draw(Pet *p, uint32_t *buf, int W, int H, int ox, int oy)
     }
 }
 /* how he turns: 0..1 trembling, arms come out of the ball, legs lift it up, then it is pulled long and is the monster. Seconds */
-enum { MON_BALL = 0, MON_GROW = 1, MON_BACK = 6 };
+enum { MON_BALL = 0, MON_GROW = 1, MON_BACK = 6, MON_DUEL = 10 };
 static double mon_ease(double u) { u = clampd(u, 0, 1); return u * u * (3 - 2 * u); }
 static double mon_legs(double q) { double u = clampd((q - 1.5) / 0.6, 0, 1); return u <= 0 ? 0 : 54 * (mon_ease(u) + 0.14 * sin(u * M_PI)); }        /* how high they lift it */
 /* the picture that is there already, pulled wider or longer from the floor up, and torn sideways in stripes */
@@ -199,17 +200,19 @@ static void mon_warp(Pic *c, double kx, double ky, double floor_, double up, dou
 static void mon_limb(Pic *c, const double (*q)[2], int n, double w)
 {
     for (int k = 0; k + 1 < n; k++) pic_blob(c, q[k][0], q[k][1], q[k + 1][0], q[k + 1][1], w + 1.3, INK);
-    for (int k = 0; k + 1 < n; k++) pic_blob(c, q[k][0], q[k][1], q[k + 1][0], q[k + 1][1], w, 0xffb8a052u);
+    for (int k = 0; k + 1 < n; k++) pic_blob(c, q[k][0], q[k][1], q[k + 1][0], q[k + 1][1], w, 0xffe8c22cu);
 }
 static void mon_claw(Pic *c, double x, double y, double a, double k)
 {
-    for (int pass = 0; pass < 2; pass++) for (int j = -1; j <= 1; j++) { double b = a + j * 0.38; pic_blob(c, x, y, x + cos(b) * 9 * k, y + sin(b) * 9 * k, pass ? 1.2 : 2.3, pass ? 0xffb8a052u : INK); }
-    pic_blob(c, x, y, x, y, 2.4, 0xffb8a052u);
+    for (int pass = 0; pass < 2; pass++) for (int j = -1; j <= 1; j++) { double b = a + j * 0.38; pic_blob(c, x, y, x + cos(b) * 9 * k, y + sin(b) * 9 * k, pass ? 1.2 : 2.3, pass ? 0xffe8c22cu : INK); }
+    pic_blob(c, x, y, x, y, 2.4, 0xffe8c22cu);
 }
+#define MON_FAST (2.5 / 0.9)                             /* the change was drawn for 2.5 seconds; it takes 0.9 */
 static void monster_draw(Pet *p, Pic *c)
 {
     int t = p->uq_t; double q = t / TPS;
     if (p->uq_ph == MON_BALL && p->who == WHO_VERITY) {
+        q *= MON_FAST;
         double u = mon_legs(q), arm = mon_ease((q - 0.95) / 0.35) * (1 + 0.25 * sin(clampd((q - 0.95) / 0.35, 0, 1) * M_PI)), pull = mon_ease((q - 2.15) / 0.35);
         if (q > 0.45) mon_warp(c, 1 - 0.42 * pull + (q > 0.95 ? 0.05 * sin(q * 60) : 0), 1 + 0.4 * pull, 20, u, q > 0.95 ? 1.3 : 0.6, t);
         double cy = 50 + u + pull * 11;
@@ -223,11 +226,16 @@ static void monster_draw(Pet *p, Pic *c)
         }
         return;
     }
-    if (p->uq_ph == MON_GROW && p->who == WHO_VERITY) { double u = clampd(q / 0.5, 0, 1); if (q < 0.8) mon_warp(c, 1.5 - 0.5 * mon_ease(u), 0.62 + 0.38 * mon_ease(u) + 0.12 * sin(u * M_PI), 0, 0, 2.2 * (1 - q / 0.8), t); return; }
+    if (p->uq_ph == MON_GROW && p->who == WHO_VERITY) { q *= 2.2; double u = clampd(q / 0.5, 0, 1); if (q < 0.8) mon_warp(c, 1.5 - 0.5 * mon_ease(u), 0.62 + 0.38 * mon_ease(u) + 0.12 * sin(u * M_PI), 0, 0, 2.2 * (1 - q / 0.8), t); return; }
     if (p->uq_ph == 5 && p->who == WHO_VERITY) { double u = mon_ease(q / 0.55); mon_warp(c, 1 + 0.5 * u, 1 - 0.55 * u, 0, 0, 2 * u, t); return; }
     if (p->uq_ph == MON_BACK && p->who == WHO_VERITY && q < 0.4) { mon_warp(c, 1 - 0.3 * cos(q * 16) * (1 - q / 0.4), 1 + 0.4 * cos(q * 16) * (1 - q / 0.4), 20, 0, 0, t); return; }
-    if ((p->uq_ph == 2 || p->uq_ph == 7) && p->uq_a > 10) for (int i = 0; i < 9; i++) {      /* so fast that only stripes are left behind him */
-        unsigned h = (unsigned)(t * 7 + i * 131) * 2654435761u; double y = 6 + (int)((h >> 8) % 130), x = -22 - (int)((h >> 16) % 30), L = 34 + (int)((h >> 4) % 50); pic_blob(c, x, y, x - L, y, 1.5, i & 1 ? 0xffb8a052u : 0xfff2e4a8u);
+    if (p->uq_ph == MON_DUEL && g_duel.book) {           /* the book on its way, then falling off him */
+        double a = (t - g_duel.book) / (0.24 * TPS), f = p->facing, x0 = (g_duel.x0 - p->px) / p->s * f, x1 = (g_duel.x1 - p->px) / p->s * f, x, y, w = 0;
+        if (a < 1) { x = x0 + (x1 - x0) * a; y = 62 + 36 * a + 10 * a * (1 - a); w = a * 7; } else { double b = (t - g_duel.book) - 0.24 * TPS; x = x1 + b * 1.3; y = 98 + b * 1.5 - 0.42 * b * b; w = 7 - b * 0.35; if (y < 6) y = -99; }
+        if (y > 0) { double ca = cos(w) * 9, sa = sin(w) * 9; pic_line(c, x - ca, y - sa, x + ca, y + sa, 5, 0xff7a2438u); pic_blob(c, x - ca * 0.9 - sa * 0.1, y - sa * 0.9 + ca * 0.1, x + ca, y + sa, 2.2, 0xfff2ead2u); }
+    }
+    if ((p->uq_ph == 2 || p->uq_ph == 7 || p->uq_ph == MON_DUEL) && p->uq_a > 10) for (int i = 0; i < 9; i++) {      /* so fast that only stripes are left behind him */
+        unsigned h = (unsigned)(t * 7 + i * 131) * 2654435761u; double y = 6 + (int)((h >> 8) % 130), x = -22 - (int)((h >> 16) % 30), L = 34 + (int)((h >> 4) % 50); pic_blob(c, x, y, x - L, y, 1.5, i & 1 ? 0xffe8c22cu : 0xfff2e4a8u);
     }
 }
 /* everybody who stands where it stands runs, screaming. Whoever comes to the end of the screen cowers there; from a window they jump, but not the
@@ -250,7 +258,8 @@ static void mon_scare(Pet *m)
         o->facing = away; o->run_t = 30; if (o->st != ST_WALK) set_state(o, ST_WALK, 50); else o->st_dur = o->st_t + 30;
     }
 }
-static int ramp_crowd(Pet *p) { int n = 0; for (int i = 0; i < WHO_COUNT; i++) n += ramp_wants(p, &g_pets[i]); return n; }
+static int ramp_crowd(Pet *p) { int n = 0; if (g_ramp.on < 0) memset(g_ramp.off, 0, sizeof g_ramp.off);       /* (who was left out of the last one) */
+    for (int i = 0; i < WHO_COUNT; i++) n += ramp_wants(p, &g_pets[i]); return n; }
 /* m: only these n (none: everybody) */
 static void ramp_set(Pet *p, const int *m, int n)
 {
@@ -304,26 +313,77 @@ static int ramp_step(Pet *p, int t, double l, double r)
     }
     p->frame = XF_ANIM(AN_POINT, 0); if (t > sec / 7) { p->uq_ph = 2; p->uq_t = 0; p->uq_a = 20; p->uq_with = -1; } return 1;
 }
+/* Seth does not simply let himself be picked up: he leaps out of the way, over the monster, and throws books at it. Five seconds of that and it is
+ * bored of him. Now and then he is not fast enough. c: the middle of the place, side: where Seth is, slip: the round he gets caught in (5: none) */
+enum { DUEL_ROUNDS = 5 };
+static int duel_begin(Pet *p, double l, double r)
+{
+    Pet *o = &g_pets[WHO_SETH]; double d = o->px - p->px, half = 105 * p->s; int ramp = g_ramp.on == p->who;
+    if (p->uq_with != WHO_SETH || p->uq_ph != 2 || o->dead || !(ramp ? ramp_wants(p, o) && sc_free(o) && o->plat == p->plat && o->plat_bot == p->plat_bot : mon_can_have(p, o)) || fabs(d) > 230 * p->s || r - l < 2 * half + 20 * p->s) return 0;
+    end_inter(o); if (o->uq) uq_end(o); pup_begin(o, PUP_MONSTER); o->uq_with = p->who;
+    g_duel.c = clampd((p->px + o->px) / 2, l + half, r - half); g_duel.side = d < 0 ? -1 : 1; g_duel.book = 0; g_duel.slip = DUEL_ROUNDS;
+    for (int i = 0; i < DUEL_ROUNDS; i++) if (rnd(0, 99) < 10) { g_duel.slip = i; break; }
+    static const wchar_t *const W[] = { L"I read about you. Chapter nine.", L"Predictable. I shall dodge.", L"En garde, ball.", L"I came prepared. With books." }; say(o, W[rnd(0, 3)], 45);
+    p->uq_ph = MON_DUEL; p->uq_t = 0; p->angle = 0; p->hop = 0; return 1;
+}
+static void duel_stand(Pet *p, Pet *o)                  /* back on his own feet */
+{
+    o->pup = PUP_NONE; o->web = 0; o->angle = 0; o->hop = 0; o->vx = o->vy = 0; attach_plat(o, p->plat, p->plat_bot); o->frame = F_STAND; o->py = ground_y(o) - frame_low(o, F_STAND); o->facing = p->px < o->px ? -1 : 1; set_state(o, ST_STAND, 3 * (int)TPS);
+}
+static int duel_step(Pet *p, int t)
+{
+    int R = (int)TPS, i = (t - 1) / R, sec = TPS; double s = p->s, q = (t - 1) % R / (double)R, half = 82 * s, sd = g_duel.side; Pet *o = &g_pets[WHO_SETH];
+    if (p->uq_with != WHO_SETH || !puppet_of(WHO_SETH, PUP_MONSTER) || o->uq_with != p->who) { p->uq_ph = g_ramp.on == p->who ? 2 : 5; p->uq_t = 0; p->angle = 0; return 1; }
+    double fl = ground_y(p), oy = fl - frame_low(o, F_STAND);
+    if (i >= DUEL_ROUNDS) {                             /* that was five seconds */
+        static const wchar_t *const B[] = { L"BORING. YOU ONLY READ", L"I'M BORED OF YOU", L"THIS ONE IS NO FUN", L"KEEP YOUR BOOKS" }, *const Y[] = { L"Chapter ten: victory.", L"As I predicted.", L"Knowledge is power. And cardio.", L"You may borrow the books." };
+        duel_stand(p, o); say(p, B[rnd(0, 3)], 55); say(o, Y[rnd(0, 3)], 70); g_duel.bored = g_tick + (unsigned)(60 * TPS);
+        if (g_ramp.on == p->who) g_ramp.off[WHO_SETH] = 1;
+        g_mon_got = 1; p->angle = 0; p->uq_v += 1; p->uq_with = -1; p->uq_ph = 4; p->uq_t = 0; return 1;
+    }
+    double here = g_duel.c + sd * half, there = g_duel.c - sd * half, k = 16 * s * 30 / TPS;       /* Seth's place, and the monster's */
+    p->angle = 0; p->uq_a = 0; o->angle = 0; o->hop = 0; p->facing = (int)sd; o->facing = -(int)sd;
+    if (q < 0.55) {                                     /* they face each other; the book flies, and it hurts */
+        p->px += clampd(there - p->px, -k, k); o->px += clampd(here - o->px, -k, k); o->py = oy;
+        o->frame = q < 0.12 ? XF_ANIM(AN_HOLD, 0) : q < 0.4 ? XF_ANIM(AN_POINT, 0) : F_STAND; p->frame = (t / 3) % 2 ? F_SURPRISED : XF_ANIM(AN_CHEER, 0);
+        if (q >= 0.12 && !g_duel.book) {
+            g_duel.book = t; g_duel.x0 = o->px - sd * 16 * s; g_duel.y0 = o->py - 0; g_duel.x1 = p->px + sd * 10 * s;
+            static const wchar_t *const W[] = { L"REQUIRED READING!", L"PAGE ONE!", L"Hardcover!", L"VOLUME TWO!", L"Here is the index!" }; if (i % 2 == 0) say(o, W[rnd(0, 4)], 30);
+        }
+        if (q >= 0.36 && q < 0.5) { p->frame = F_SURPRISED; p->angle = -sd * 0.22 * sin((q - 0.36) / 0.14 * M_PI); }
+        if (t - 1 == i * R + (int)(0.36 * R)) { for (int n = 0; n < 4; n++) uq_bit(p, 8, 8, 95, 0.3 * rnd(-8, 4), 0.3 * rnd(3, 9)); if (i % 2) { static const wchar_t *const O[] = { L"OW. WORDS", L"STOP READING AT ME", L"NOT THE CORNER", L"I ALREADY KNOW THIS ONE" }; say(p, O[rnd(0, 3)], 30); } }
+        return 1;
+    }
+    double u = (q - 0.55) / 0.42; if (u > 1) u = 1;     /* the monster charges, and he is over it and away */
+    p->frame = XF_SPRINT0 + t % 8; p->uq_a = 30; p->px = there + (here - there) * u;
+    if (i == g_duel.slip) {
+        o->frame = F_SURPRISED; o->px = here; o->py = oy; if (u < 0.6) return 1;
+        say(o, L"I did not foresee this.", 40); o->from_x = o->px; o->from_y = o->py; p->uq_ph = 3; p->uq_t = 0; p->uq_a = 0; return 1;
+    }
+    o->frame = XF_LEAP; o->facing = -(int)sd; o->px = here + (there - here) * u; double top = fmax(p->work_t + 30 * s, oy - 135 * s); o->py = oy + (top - oy) * 4 * u * (1 - u);
+    if (t % R == 0) { g_duel.side = -sd; g_duel.book = 0; o->py = oy; }      /* they have changed places */
+    (void)sec; return 1;
+}
 static int monster_step(Pet *p, int t, double l, double r)
 {
     int sec = TPS; double s = p->s;
     static const wchar_t *const MINE[] = { L"YOU WEREN'T LISTENING", L"WHO IS THIS", L"I'M HELPING", L"YOU COULD'VE STOPPED IT", L"IT WAS JUST US TWO", L"HELLO FRIEND", L"YOU ARE SO LIGHT", L"DO YOU WANT TO FLY", L"I KNOW HOW THIS ENDS", L"DON'T LOOK AWAY", L"SMILE. LIKE ME", L"I LEARNED YOUR NAME" }, *const PULL[] = { L"DO YOU LIKE CHEESE", L"LET ME SEE INSIDE", L"YOU ARE THE CHEESE", L"HOW FAR DO YOU STRETCH", L"THIS IS A CHEESE PULL", L"I AM SHARING YOU", L"MOZZARELLA", L"ONE FOR ME. ONE FOR ME" },
         *const THROW[] = { L"FLY", L"GO AWAY NOW", L"BYE BYE FRIEND", L"CATCH", L"I PREDICTED THAT", L"TOO SLOW", L"YOU ARE DISMISSED" }, *const RIP[] = { L"CHEESE PULL", L"NOW THERE ARE TWO OF YOU", L"SO STRETCHY", L"HALF AND HALF", L"OOPS", L"I CAN FIX THAT. I WON'T", L"EXTRA CHEESE" }, *const AFTER[] = { L"I'm sorry! I'm so sorry! I didn't know it was you!", L"...Are you mad at me?", L"Hello! I'm Verity, your personal helper friend!", L"Why is the floor red?", L"I think I missed something!", L"Everyone is so quiet today!", L"Did I help?" };
-    if (p->uq_ph == 0 ? t > (p->who == WHO_VERITY ? 1.0 : 0.2) * sec : p->uq_ph != 5 && p->uq_ph != 6) mon_scare(p);
+    if (p->uq_ph == 0 ? t > (p->who == WHO_VERITY ? 0.4 : 0.2) * sec : p->uq_ph != 5 && p->uq_ph != 6) mon_scare(p);
     if (g_sp_at >= 0 && g_sp_at != p->who && p->uq_ph <= 2) {       /* told to get this one: they do not wander off while he turns */
         Pet *v = &g_pets[g_sp_at]; if (v->alive && !v->dead) { if (v->st == ST_STAND && !v->uq) v->st_dur = v->st_t + 40; else if (t % 10 == 5 && !mon_can_have(p, v)) { sp_up(v); sp_free(p, v); } }
     }
     if (p->uq_ph == 0) {                                /* the smile stays. The rest does not */
         if (t == 1) { p->uq_with = -1; p->uq_v = 0; g_mon_got = 0; if (g_ramp.on != p->who && g_cheese && g_sp_at < 0 && rnd(0, 99) < 25 && ramp_crowd(p) >= 3) ramp_set(p, NULL, 0); }
-        p->frame = F_STAND; double q = t / TPS; int ball = p->who == WHO_VERITY;
+        p->frame = F_STAND; double q = t / TPS * MON_FAST; int ball = p->who == WHO_VERITY;
         p->angle = q > 0.45 && q < 0.95 ? 0.05 * (q - 0.2) * sin(t * 2.1) : 0;
-        if (t < (ball ? 5 : 2.5) * sec / 2) return 1;
+        if (t < (ball ? 0.9 : 0.6) * sec) return 1;
         p->angle = 0; if (ball) set_look(p, SET_VERITYM);
         p->uq_ph = 1; p->uq_t = 0; say(p, g_ramp.on == p->who ? L"WHO WANTS CHEESE" : L"SOMETHING IS HERE", 45); return 1;
     }
     if (p->uq_ph == 1) {
         p->frame = t % 6 < 3 ? F_SURPRISED : F_FALL0; if (p->frame == F_FALL0) p->frame = XF_ANIM(AN_CHEER, 0);
-        if (t < sec) return 1;
+        if (t < 0.4 * sec) return 1;
         p->uq_ph = g_sp_at < 0 && g_ramp.on != p->who && r - l > 500 * s ? 7 : 2; p->uq_t = 0; p->uq_a = 0; p->uq_with = -1; p->uq_len = p->px - l > r - p->px ? -1 : 1; return 1;
     }
     Pet *o = p->uq_with >= 0 ? &g_pets[p->uq_with] : NULL;
@@ -333,6 +393,9 @@ static int monster_step(Pet *p, int t, double l, double r)
         if (t > 9 * sec) { p->uq_ph = 2; p->uq_t = 0; p->uq_with = mon_target(p); }
         return 1;
     }
+    if (p->uq_ph == 2 && p->uq_with < 0 && g_ramp.on != p->who) { p->uq_with = mon_target(p); o = p->uq_with >= 0 ? &g_pets[p->uq_with] : NULL; }
+    if (p->uq_ph == 2) duel_begin(p, l, r);
+    if (p->uq_ph == MON_DUEL) return duel_step(p, p->uq_t ? t : (p->uq_t = 1));
     if (g_ramp.on == p->who && p->uq_ph < 5) return ramp_step(p, t, l, r);
     if (g_ramp.on == p->who && (p->uq_ph == 8 || p->uq_ph == RAMP_LEAP)) return ramp_step(p, t, l, r);
     if (p->uq_ph == 2) {                                /* after them */
@@ -422,7 +485,7 @@ static void monster_tick(void)
     if (g_cheesed.o >= 0) { Pet *o = &g_pets[g_cheesed.o]; if (!o->alive || o->cut != 1 || !puppet_of(g_cheesed.o, PUP_MONSTER)) g_cheesed.o = -1; }
     for (int i = 0; i < WHO_COUNT; i++) {
         Pet *p = &g_pets[i]; if (!p->alive) continue;
-        if (p->st == ST_BRIDGE && p->pup == PUP_MONSTER) { Pet *m = &g_pets[p->uq_with]; if (!m->alive || m->uq != UQ_MONSTER || (m->uq_ph != 3 && m->uq_ph != 8) || m->uq_with != i) { cut_undo(p); p->angle = 0; pup_drop(p, 0, -80); } }
+        if (p->st == ST_BRIDGE && p->pup == PUP_MONSTER) { Pet *m = &g_pets[p->uq_with]; if (!m->alive || m->uq != UQ_MONSTER || (m->uq_ph != 3 && m->uq_ph != 8 && m->uq_ph != MON_DUEL) || m->uq_with != i) { cut_undo(p); p->angle = 0; pup_drop(p, 0, -80); } }
         if (p->set == SET_VERITYM && p->uq != UQ_MONSTER && !p->dead && !p->rb_on && on_ground(p) && (p->st == ST_STAND || p->st == ST_WALK || p->st == ST_SIT)) { set_look(p, SET_VERITY); say(p, L"Hm? Nothing happened!", 50); }
     }
     static unsigned face; Pet *r = &g_pets[WHO_RUDOLPH];                  /* Rudolph makes another face now and then */

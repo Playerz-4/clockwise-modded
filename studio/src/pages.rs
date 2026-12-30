@@ -153,7 +153,7 @@ fn general(app: &mut App, ui: &mut Ui) {
         if s.get("cgrab").is_some() {
             toggle(app, ui, "Friends may grab the cursor", s["cgrab"] == 1, "cgrab");
         }
-        toggle(app, ui, "Friends may move windows", s["winmove"] == 1, "winmove");
+        toggle(app, ui, "Friends may mess with your windows", s["winmove"] == 1, "winmove");
         toggle(app, ui, "Verity introduces himself out loud", s["voice"] == 1, "voice");
         toggle(app, ui, "Verity cheese pull", s["cheese"] == 1, "cheese");
         toggle(app, ui, "Bread can zap friends", s["zap"] == 1, "zap");

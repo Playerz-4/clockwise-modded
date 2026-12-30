@@ -241,7 +241,9 @@ pub fn page(app: &mut App, ui: &mut Ui) {
         ui.push_id(&id, |ui| boxed(ui, |ui| {
             let name = [text(&m["name"]), text(&m["version"])].join(" ");
             let by = if text(&m["author"]).is_empty() { String::new() } else { format!("by {}", text(&m["author"])) };
-            let about = [text(&m["about"]), &by].join(" ");
+            let twin = mods.iter().any(|o| o["id"] != m["id"] && o["name"] == m["name"]);
+            let file = if twin { format!("({})", text(&m["file"])) } else { String::new() };
+            let about = [text(&m["about"]), &by, &file].join(" ");
             row(ui, name.trim(), about.trim(), |ui| {
                 if switch(ui, on).clicked() {
                     app.link.send(format!("modtog\n{id}"));
@@ -256,16 +258,15 @@ pub fn page(app: &mut App, ui: &mut Ui) {
                 }
             }
             ui.horizontal(|ui| ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if num(&m["dir"]) != 1 {
-                    let armed = app.mods.armed.as_ref().is_some_and(|(a, _)| *a == id);
-                    if ui.button(if armed { "Sure?" } else { "Delete" }).clicked() {
-                        if armed {
-                            app.mods.armed = None;
-                            app.link.send(format!("moddel\n{id}"));
-                        } else {
-                            app.mods.armed = Some((id.clone(), Instant::now()));
-                            app.toast(format!("Press again to delete the file {} for good.", text(&m["file"])));
-                        }
+                let armed = app.mods.armed.as_ref().is_some_and(|(a, _)| *a == id);
+                if ui.button(if armed { "Sure?" } else { "Delete" }).clicked() {
+                    if armed {
+                        app.mods.armed = None;
+                        app.link.send(format!("moddel\n{id}"));
+                    } else {
+                        app.mods.armed = Some((id.clone(), Instant::now()));
+                        let file = text(&m["file"]);
+                        app.toast(if num(&m["dir"]) == 1 { format!("Press again to delete the folder {file}. It moves to mods/deleted.") } else { format!("Press again to delete the file {file} for good.") });
                     }
                 }
                 if ui.button("Log").clicked() {

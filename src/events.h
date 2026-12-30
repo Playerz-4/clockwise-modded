@@ -71,7 +71,7 @@ static int try_act(Pet *p)
         static const int t[] = { ACT_FLIP, ACT_SNEEZE, ACT_MOONWALK, ACT_SHIVER, ACT_PIROUETTE, ACT_VICTORY };
         act = rnd(0, 99) < 70 ? ACT_ANIM : t[rnd(0, 5)];
     }
-    if (p->plat && !p->plat_bot && rnd(0, 99) < 10) act = ACT_STOMP;
+    if (g_winmove && p->plat && !p->plat_bot && rnd(0, 99) < 10) act = ACT_STOMP;
     act_begin(p, act, 600);
     p->act_x = p->px;
     if (act == ACT_ANIM) {

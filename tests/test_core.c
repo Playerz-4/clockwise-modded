@@ -68,7 +68,8 @@ static int plat_custom_file(int slot, char *path, int cap) { if (!g_dir[0]) retu
 #else
 static int plat_custom_file(int slot, char *path, int cap) { (void)slot; (void)path; (void)cap; return 0; }
 #endif
-static void plat_win_nudge(Window w, int dx, int dy, int dw, int dh) { (void)w; (void)dx; (void)dy; (void)dw; (void)dh; }
+static int g_nudges;
+static void plat_win_nudge(Window w, int dx, int dy, int dw, int dh) { (void)w; (void)dx; (void)dy; (void)dw; (void)dh; g_nudges++; }
 static int g_sounds[8]; 
 #ifdef CW_MODS
 static int g_mod_played; static void plat_mod_sound(int slot, const unsigned char *wav, size_t n) { (void)slot; g_mod_played += wav && n > 0; }

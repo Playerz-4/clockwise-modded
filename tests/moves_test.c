@@ -63,11 +63,22 @@ static void go(int who, int cmd)
     bad += b; printf("%s%ls, command %d: %.1f s, from %.0f to %.0f, up to %.0f, hit somebody: %d\n", b ? "FAIL " : "", CHARS[who].name, cmd, f / 60.0, x0, x1, y0, hit);
     stuck("command", who);
 }
+/* "Friends may mess with your windows" switched off: not one of them is touched, whatever they do all by themselves; switched on, they are */
+static void hands(void)
+{
+    nwins = 2; refresh_plats(); g_uq_hold_random = 0; for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive) despawn(&g_pets[i]);
+    for (int i = 0; i < 6; i++) spawn(i, NULL);
+    for (int on = 0; on < 2; on++) {
+        if (g_winmove != on) handle_cmd(NULL, IDM_WINMOVE); g_nudges = 0; int f = 0;
+        for (; f < 60 * 240 && !(on && g_nudges); f++) { frame(); if (f % 1200 == 600) for (int i = 0; i < 6; i++) if (g_pets[i].alive && on_ground(&g_pets[i]) && g_pets[i].st == ST_STAND) { handle_cmd(&g_pets[i], i % 3 == 0 ? IDM_SHAKE : i % 3 == 1 ? IDM_PULL : IDM_STRETCH); } }
+        printf("windows %s: touched %d times in %d s\n", on ? "on" : "off", g_nudges, f / 60); if ((g_nudges > 0) != on) { printf("FAIL windows\n"); bad++; }
+    }
+}
 int main(int c, char **v)
 {
     int part = c > 1 ? atoi(v[1]) : 0; srand(part); work_r = SW; work_b = WORK_B; nwins = 0; core_init(); g_size = SIZE_MEDIUM; refresh_plats(); g_cx = g_cy = 5; g_uq_hold_random = 1;
     for (int V = part % 4; V < WHO_CUSTOM0; V += 4) throw_(V);
     g_zap = 1; static const int R[] = { WHO_VERITY, WHO_BURRITO, WHO_OCTAGON };
     for (int i = 0; i < 3; i++) { go(R[i], IDM_ROLL); go(R[i], IDM_BOUNCE); }
-    go(WHO_BREAD, IDM_ZAPNOW); return bad != 0;
+    go(WHO_BREAD, IDM_ZAPNOW); if (part % 4 == 0) hands(); return bad != 0;
 }

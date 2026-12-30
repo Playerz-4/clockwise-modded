@@ -25,16 +25,21 @@ static const wchar_t *ZD_KNOCK[] = { L"move, dork", L"collision works. good" };
 static const wchar_t *ZD_SHOT[] = { L"THAT'S A GZDOOM GUN", L"DUDE", L"Big guns = should work in Zandronum. OW" };
 static const wchar_t *ZD_SCARED[] = { L"point that at GZDoom instead", L"whoa. not at me" };
 static int zd_on(const Pet *p) { return p->set == SET_ZANDRO || p->set == SET_ZANDROB; }
+static unsigned g_zd_rest;                               /* not again by himself before this tick */
+static int g_zd_no;                                      /* he was told to be Circuit: he stays Circuit until he is asked, or brought again */
+static int g_zd_want;                                    /* 1 / 2: he was asked to be Circuit / the demon, and does it as soon as he can */
+static void zandro_ask(Pet *p) { if (p->who != WHO_CIRCUIT) return; g_zd_want = zd_on(p) ? 1 : 2; g_zd_no = g_zd_want == 1; }
+static int zandro_random(Pet *p) { return !g_zd_no && !g_zd_want && g_tick >= g_zd_rest && rnd(0, 99) < 20 && zandro_begin(p); }
 static int zandro_begin(Pet *p)
 {
     if (p->who != WHO_CIRCUIT || !uq_free(p) || p->limbs) return 0;
     static const wchar_t *const w[] = { L"bro i feel weird", L"wait. my head hurts", L"lowkey something's coming out of my head", L"oh no. not him again" }, *const b[] = { L"..ugh. enough for today", L"servers are empty. i'm out" };
-    int on = zd_on(p); uq_begin(p, UQ_ZANDRO); say(p, on ? b[rnd(0, 1)] : w[rnd(0, 3)], 45); return 1;
+    int on = zd_on(p); uq_begin(p, UQ_ZANDRO); p->uq_a = on; say(p, on ? b[rnd(0, 1)] : w[rnd(0, 3)], 45); return 1;
 }
 /* 0 .. 1.3 s: he shakes and the shadow flickers through; until 2.2 s only the shadow; then whoever it is now */
 static int zandro_step(Pet *p, int t)
 {
-    int sec = TPS; if (!t) p->uq_a = zd_on(p) ? 1 : 0;
+    int sec = TPS;                                       /* (uq_a: he was the demon when it began) */
     int back = p->uq_a > 0.5, from = back ? SET_ZANDRO : SET_CIRCUIT, to = back ? SET_CIRCUIT : SET_ZANDRO;
     if (t < 1.3 * sec) { set_look(p, t > sec / 2 && (t / 3) % 4 == 0 ? SET_ZANDROB : from); p->frame = XF_ANIM(AN_SHIVER, (t / 2) % 2); return 1; }
     if (t < 2.2 * sec) { set_look(p, SET_ZANDROB); p->frame = F_STAND; p->hop = back ? 0 : -14 * p->s * sin(M_PI * (t - 1.3 * sec) / (0.9 * sec)); return 1; }
@@ -49,6 +54,13 @@ static int zandro_step(Pet *p, int t)
 /* his lines go with the look, the shadow comes and goes, and after a few minutes he is Circuit again */
 static void zandro_tick(void)
 {
+    static int here; Pet *c = &g_pets[WHO_CIRCUIT];
+    if (!c->alive) { here = g_zd_no = g_zd_want = 0; } else if (!here) { here = 1; g_zd_rest = g_tick + 120u * TPS; }
+    if (c->alive && c->uq != UQ_ZANDRO) {
+        if (g_zd_want && zd_on(c) == (g_zd_want == 2)) g_zd_want = 0;
+        if (g_zd_want && !c->dead) { sp_up(c); if (uq_free(c)) zandro_begin(c); }
+        if (zd_on(c)) g_zd_rest = g_tick + 600u * TPS;       /* ten minutes of Circuit after each time */
+    }
     static CharDef was, is; static int have; static unsigned until, eye; Pet *p = &g_pets[WHO_CIRCUIT];
     if (!have) {
         have = 1; was = is = CHARS[WHO_CIRCUIT];

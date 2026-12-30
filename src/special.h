@@ -1,16 +1,17 @@
 /* "Circuit, shoot everyone", "Kai, take Rock and Mina flying": a character's own move, on the ones that were asked for, one after another.
  * The moves themselves are in gangs.h, uniques.h and wings.h; g_sp_at tells them whom. Used by the Pet AI. */
 #pragma once
-enum { SPK_OWN, SPK_SHOOT, SPK_YAMS, SPK_LAPTOP, SPK_TABLET, SPK_BOOK, SPK_SWIRL, SPK_GRAB, SPK_LASER, SPK_FLY, SPK_ZAP, SPK_KILL, SPK_RKO };        /* the ones after OWN need somebody */
+enum { SPK_OWN, SPK_SHOOT, SPK_YAMS, SPK_LAPTOP, SPK_TABLET, SPK_BOOK, SPK_SWIRL, SPK_GRAB, SPK_LASER, SPK_FLY, SPK_ZAP, SPK_SUNDS, SPK_KILL, SPK_RKO };        /* the ones after OWN need somebody */
 static int sp_kind(Pet *p)
 {
     if (p->who == WHO_KAI) return SPK_FLY;
     if (p->who == WHO_TREY) return SPK_LASER;
     if (p->who == WHO_ELENA) return SPK_TABLET;
     if (p->who == WHO_BREAD && g_zap) return SPK_ZAP;
+    if (p->who == WHO_SUNDS) return SPK_SUNDS;
     if (p->who == WHO_CLOCKWISE && g_kill) return SPK_KILL;
     int a = p->who >= WHO_CUSTOM0 ? g_cust[p->who - WHO_CUSTOM0].action : p->who == WHO_CIRCUIT || p->who == WHO_JUMPLINE ? UQ_SHOTGUN : p->who == WHO_CCW ? UQ_FAST : p->who == WHO_ROCK ? UQ_REBOOT : p->who == WHO_SETH ? UQ_BOOK : p->who == WHO_WEBSIM ? UQ_SWIRL : p->who == WHO_VERITY ? UQ_MONSTER : 0;
-    return a == UQ_SHOTGUN ? SPK_SHOOT : a == UQ_FAST ? SPK_YAMS : a == UQ_REBOOT ? SPK_LAPTOP : a == UQ_PJSK ? SPK_TABLET : a == UQ_BOOK ? SPK_BOOK : a == UQ_SWIRL ? SPK_SWIRL : a == UQ_MONSTER ? SPK_GRAB : SPK_OWN;
+    return a == UQ_BONES || a == UQ_GASTER ? SPK_SUNDS : a == UQ_SHOTGUN ? SPK_SHOOT : a == UQ_FAST ? SPK_YAMS : a == UQ_REBOOT ? SPK_LAPTOP : a == UQ_PJSK ? SPK_TABLET : a == UQ_BOOK ? SPK_BOOK : a == UQ_SWIRL ? SPK_SWIRL : a == UQ_MONSTER ? SPK_GRAB : SPK_OWN;
 }
 static void sp_stop(void) { g_sp.on = 0; g_sp_at = -1; g_cheese_now = 0; }
 /* m: whom, n of them (none: by himself, or somebody nearby if it takes somebody) */
@@ -75,6 +76,12 @@ static int sp_more(Pet *p)
     int k = g_sp.i + 1; while (k < g_sp.n && !(sp_left(k) && g_pets[g_sp.m[k]].plat == p->plat)) k++; if (k >= g_sp.n) return 0;
     g_sp.i++; g_sp.got++; g_sp.again = 0; g_mon_got = 0; sp_swap(k); g_sp_at = g_sp.m[g_sp.i]; return 1;
 }
+/* Loco Sunds: bones (asked for: toss 7), the blasters (toss 8), or whichever */
+static int sp_sunds(Pet *p, int who)
+{
+    int a = p->who >= WHO_CUSTOM0 ? g_cust[p->who - WHO_CUSTOM0].action : 0;
+    return sunds_begin(p, who, g_sp.toss == 7 ? UQ_BONES : g_sp.toss == 8 ? UQ_GASTER : a ? a : rnd(0, 1) ? UQ_BONES : UQ_GASTER);
+}
 static void sp_step(void)
 {
     if (!g_sp.on) return;
@@ -110,7 +117,7 @@ static void sp_step(void)
     if (!uq_free(p)) return;
     if (g_sp.t < sec / 3) return;                       /* a breath in between */
     if (!g_sp.n) {
-        if (kind == SPK_RKO ? rko_begin(p, -1) : kind == SPK_ZAP ? zap_begin(p, -1) : kind == SPK_KILL ? kill_begin(p, -1) : kind == SPK_LASER || kind == SPK_OWN ? start_unique(p) : kind == SPK_FLY ? start_fly(p) : start_unique(p)) g_sp.busy = 1;
+        if (kind == SPK_RKO ? rko_begin(p, -1) : kind == SPK_ZAP ? zap_begin(p, -1) : kind == SPK_SUNDS ? sp_sunds(p, -1) : kind == SPK_KILL ? kill_begin(p, -1) : kind == SPK_LASER || kind == SPK_OWN ? start_unique(p) : kind == SPK_FLY ? start_fly(p) : start_unique(p)) g_sp.busy = 1;
         else if (g_sp.t > 3 * sec) { if (kind == SPK_SHOOT || kind == SPK_YAMS || kind == SPK_LAPTOP) say(p, L"nobody close enough", 50); sp_stop(); }
         return;
     }
@@ -149,6 +156,7 @@ static void sp_step(void)
         if (kind == SPK_LAPTOP && g_sp.i) g_ga.phase = 1;          /* it did not boot the first time either */
         else if (!g_sp.i) say(p, kind == SPK_SHOOT ? (p->who == WHO_JUMPLINE ? L"you didnt wishlist did you" : L"free lunch bro") : kind == SPK_YAMS ? L"YAM TIME!!" : L"booting RockOS...", 45);
     } else if (kind == SPK_RKO) { if (!rko_begin(p, o->who)) { g_sp_at = -1; return; } }
+    else if (kind == SPK_SUNDS) { if (!sp_sunds(p, o->who)) { g_sp_at = -1; return; } }
     else if (kind == SPK_ZAP || kind == SPK_KILL) { if (!(kind == SPK_ZAP ? zap_begin(p, o->who) : kill_begin(p, o->who))) { g_sp_at = -1; return; } }
     else {
         uq_begin(p, kind == SPK_TABLET ? UQ_PJSK : kind == SPK_BOOK ? UQ_BOOK : kind == SPK_GRAB ? UQ_MONSTER : UQ_SWIRL); p->uq_ph = kind == SPK_GRAB ? 0 : 2; p->uq_with = o->who;
@@ -156,15 +164,14 @@ static void sp_step(void)
         if (!g_sp.i) say(p, kind == SPK_TABLET ? L"ONE GREAT???" : kind == SPK_BOOK ? L"New strategy: throw the book at them." : kind == SPK_GRAB ? L"You asked for help!" : L"hold still lol", 40);
     }
     g_sp.busy = 1;
-    if (kind == SPK_GRAB && g_cheese && (g_sp.toss == 2 || (!g_sp.toss && g_sp.n - g_sp.i > 2))) { ramp_set(p, g_sp.m + g_sp.i, g_sp.n - g_sp.i); g_sp.i = 0; g_sp.n = 1; g_sp.again = 9; g_sp_at = -1; }      /* so many: a rampage */
+    if (kind == SPK_GRAB && g_cheese && (g_sp.toss == 2 || (!g_sp.toss && g_sp.n - g_sp.i > 2))) { ramp_set(p, g_sp.m + g_sp.i, g_sp.toss == 2 ? 0 : g_sp.n - g_sp.i); g_sp.i = 0; g_sp.n = 1; g_sp.again = 9; g_sp_at = -1; }      /* so many: a rampage */
 }
 /* "Go on a rampage" in his menu (only with the cheese pull switched on) */
 static int can_rampage(Pet *p) { return p && p->alive && g_cheese && sp_kind(p) == SPK_GRAB; }
 static void go_rampage(Pet *p)
 {
-    int m[WHO_COUNT], n = 0; if (!can_rampage(p) || p->dead || p->uq == UQ_MONSTER) return;
+    int m[WHO_COUNT], n = 0; if (!can_rampage(p) || p->dead || p->uq == UQ_MONSTER || !ramp_crowd(p)) { if (can_rampage(p) && !p->dead && p->uq != UQ_MONSTER) say(p, L"There is nobody here but us!", 60); return; }
     for (int i = 0; i < WHO_COUNT; i++) if (ramp_wants(p, &g_pets[i])) m[n++] = i;
-    if (!n) { say(p, L"There is nobody here but us!", 60); return; }
     if (sp_start(p, m, n)) g_sp.toss = 2;
 }
 /* every 30 ms. It is his own move, so the job he is on does not keep him from it (the others still leave him alone) */

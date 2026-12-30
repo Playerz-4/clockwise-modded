@@ -1,6 +1,6 @@
 /* Verity's rampage: told to in the menu, he gets nearly everybody (ten at most) in seconds, over windows too, only with the cheese pull switched on;
  * and whatever stops him in the middle of it leaves nobody in pieces who is not dead, and nobody in the air.
- * cc -O2 -w -Isrc tests/rampage_test.c src/frames_data.c src/art_blobs.c src/puff.c -lm; run it with a seed */
+ * cc -O2 -w -Isrc tests/rampage_test.c src/frames_data.c src/art_blobs.c src/puff.c -lm; run it with a seed (and 5: only the duels with Seth, 0 to 4: only that rampage) */
 #define main test_core_main
 #include "test_core.c"
 #undef main
@@ -18,7 +18,30 @@ static int dead(void) { int n = 0; for (int i = 0; i < WHO_COUNT; i++) n += g_pe
 int main(int c, char **v)
 {
     int seed = c > 1 ? atoi(v[1]) : 1, bad = 0; work_r = SW; work_b = WORK_B; nwins = seed % 2 ? 2 : 0; core_init(); g_size = SIZE_MEDIUM; bl_init(&g_blood, SW, WORK_B, 1.0f); refresh_plats(); g_cx = g_cy = 5; g_uq_hold_random = 1;
-    for (int stop = c > 2 ? atoi(v[2]) : 0; stop < (c > 2 ? atoi(v[2]) + 1 : 5); stop++) {              /* 0: nothing stops him; 1 picked up, 2 knocked over, 3 sent home, 4 everybody else sent home */
+    if (c <= 2 || atoi(v[2]) == 5) {                                       /* Seth against him: caught, or he gets bored; either way both are free afterwards. A second rampage finds the new ones, too */
+        int none = 0, won = 0, lost = 0, n = 0; const char *pics = getenv("PICS");
+        for (int k = 0; k < 14; k++) {
+            srand(seed * 100 + k); for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive) despawn(&g_pets[i]);
+            spawn(WHO_VERITY, NULL); spawn(WHO_SETH, NULL); Pet *m = P(WHO_VERITY), *o = P(WHO_SETH); int f = 0, duel = 0, held = 0, ramp = k % 3 == 2; g_cheese = ramp; g_duel.bored = 0;
+            for (; f < 6000 && !(uq_free(m) && uq_free(o) && o->plat == m->plat && f > 400); f++) frame();
+            int w = WHO_SETH; if (ramp) handle_cmd(m, IDM_RAMPAGE); else { sp_start(m, &w, 1); g_sp.toss = 1; }
+            for (f = 0; f < 60 * 60 && (g_sp.on || m->uq == UQ_MONSTER); f++) {
+                frame(); int in = m->uq == UQ_MONSTER && m->uq_ph == MON_DUEL; duel += in; held |= m->uq == UQ_MONSTER && m->uq_ph == 3 && duel;
+                if (pics && k == atoi(pics) && in && duel % 7 == 0 && n < 45) { char fn[300]; snprintf(fn, sizeof fn, "%s/d%02d.ppm", getenv("OUT"), n++); FILE *g = fopen(fn, "wb"); compose(); fprintf(g, "P6 420 300 255\n"); for (int y = SH - 300; y < SH; y++) for (int x = (int)g_duel.c - 210; x < (int)g_duel.c + 210; x++) { uint32_t q = x >= 0 && x < SW ? fb[y][x] : 0; fputc(q >> 16, g); fputc(q >> 8 & 255, g); fputc(q & 255, g); } fclose(g); }
+                if (k == 9 && duel == 100) pet_knock(m, 300, -300, 0);
+                if (k == 10 && duel == 100) despawn(o);
+            }
+            if (k == 9 || k == 10) { for (f = 0; f < 60 * 12; f++) frame(); } else if (duel < 20) { if (!m->plat && !o->plat) { printf("seed %d: no duel (%d) px %.0f %.0f st %d uq %d alive %d dead %d frames %d\n", seed, k, m->px, o->px, o->st, m->uq, o->alive, o->dead, f); none++; } } else if (held) lost++; else { won++; if (duel < 60 * 4 || o->dead) { printf("seed %d: bored after %d\n", seed, duel); bad++; } }
+            if (o->alive && o->st == ST_BRIDGE && o->pup == PUP_MONSTER) { printf("seed %d: Seth stays in the duel (%d)\n", seed, k); bad++; }
+            for (f = 0; f < 60 * 6; f++) frame(); if (m->alive && !m->rb_on && m->st == ST_STAND && !m->uq && fabs(m->angle) > 0.2) { printf("seed %d: he stays tilted\n", seed); bad++; }
+        }
+        printf("duels %d: %d won, %d caught\n", seed, won, lost); if (!won || none > 4) bad++;       /* (now and then somebody has thrown Seth off his feet just before) */
+        handle_cmd(NULL, IDM_REVIVE_ALL); g_cheese = 1; for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive) despawn(&g_pets[i]);
+        memset(g_ramp.off, 1, sizeof g_ramp.off); spawn(WHO_VERITY, NULL); spawn(WHO_TREY, NULL); spawn(WHO_CICI, NULL); for (int f = 0; f < 60 * 12; f++) frame();
+        Pet *m = P(WHO_VERITY); for (int f = 0; f < 6000 && !(uq_free(m) && sc_free(P(WHO_TREY)) && sc_free(P(WHO_CICI))); f++) frame(); handle_cmd(m, IDM_RAMPAGE); if (!g_sp.on) { printf("seed %d: nobody here, says he\n", seed); bad++; }
+        for (int f = 0; f < 60 * 60 && (g_sp.on || m->uq == UQ_MONSTER); f++) frame(); if (dead() < 2) { printf("seed %d: only %d of the new ones\n", seed, dead()); bad++; }
+    }
+    for (int stop = c > 2 ? atoi(v[2]) : 0; stop < (c > 2 ? atoi(v[2]) + 1 : 5) && stop < 5; stop++) {              /* 0: nothing stops him; 1 picked up, 2 knocked over, 3 sent home, 4 everybody else sent home */
         srand(seed * 10 + stop); for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive) despawn(&g_pets[i]);
         spawn(WHO_VERITY, NULL); Pet *m = &g_pets[WHO_VERITY]; for (int i = 0, n = 0; n < 12; i++) { int w = (i * 7 + i / WHO_CUSTOM0 + seed) % WHO_CUSTOM0; if (!g_pets[w].alive) { spawn(w, NULL); n++; } }
         for (int f = 0; f < 60 * 15; f++) frame(); for (int k = 0; k < 6000 && !uq_free(m); k++) frame();

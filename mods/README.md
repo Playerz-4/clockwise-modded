@@ -115,6 +115,8 @@ Look at them: `p.x` `p.y` (the feet; y grows downwards) `p.vx` `p.vy` `p.name` `
 `p.on_ground` `p.on_window` `p.floating` `p.sleeping` `p.held` `p.busy` `p.saying` `p.wounds` `p.evil` `p.partner` (a name)
 `p.head_x` `p.head_y` `p.hand_x` `p.hand_y` `p.hand_angle` (where the hand on the side they look to really is on the screen in any pose, also while tumbling, and which way that arm
 points: 0 ahead, 90 up, -90 down) `p.hp` (100 is healthy, 0 dead) `p.bleeding` `p.width` `p.height` `p.size` `p.left` `p.right` (how far they can walk here) `p.slot` (your own characters).
+`p.out` means that the pet **is on the screen** right now, so it is true for everybody you get from `cw.pets()`; it does not mean gone or knocked out (for that: `p.dead`, `p.held`, `not p.on_ground`).
+`p.busy` is true while the pet is in the middle of something. When the user picks your menu line, the pet is first made free for you (up to 6 seconds), so your menu function normally does not have to check it.
 Only `p.facing = 1` can be set just like that.
 
 You can keep your own notes on a pet: `p.score = 5`.

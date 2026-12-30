@@ -452,12 +452,21 @@ static void plat_ai_key(const char *k)
 }
 
 /* ------------------------------------------------------------------ the box you write to a pet in, and the one that asks */
+/* the menu and the box take the keyboard: the window that had it gets it back */
+static HWND g_was_front;
+static void front_tick(void) { HWND f = GetForegroundWindow(); DWORD pid = 0; if (f) GetWindowThreadProcessId(f, &pid); if (f && pid != GetCurrentProcessId() && !g_box) g_was_front = f; }
+static void box_kill(void)
+{
+    HWND b = g_box; int mine = b && GetForegroundWindow() == b; g_box = g_box_edit = NULL;
+    if (mine && IsWindow(g_was_front) && IsWindowVisible(g_was_front)) aw_front(g_was_front);        /* (before it goes: only who is in front may pass it on) */
+    if (b) DestroyWindow(b);
+}
 static void box_done(int yes)
 {
     if (!g_box) return;
-    wchar_t w[900] = L""; int who = g_box_who, plan = g_box_plan; HWND b = g_box;
+    wchar_t w[900] = L""; int who = g_box_who, plan = g_box_plan;
     if (g_box_edit) GetWindowTextW(g_box_edit, w, 900);
-    g_box = g_box_edit = NULL; DestroyWindow(b);
+    box_kill();
     if (plan) { if (yes) aw_front(g_target); ai_confirm(yes); }
     else { if (!yes) w[0] = 0; UiStr u = { NULL, 0, 0 }; ai_w8(&u, w); ai_talk(who, u.s ? u.s : ""); free(u.s); }
 }
@@ -480,10 +489,11 @@ static HRGN bub_rgn(int W, int H, int dpi)
 static int bub_dpi(void) { RECT r; GetClientRect(g_box, &r); return MulDiv(r.right, 96, BUB_W); }
 static void box_tick(void)
 {
+    front_tick();
     if (!g_box) return;
-    if (g_box_plan) { if (g_ai.phase != AP_CONFIRM) { HWND b = g_box; g_box = g_box_edit = NULL; DestroyWindow(b); } return; }
+    if (g_box_plan) { if (g_ai.phase != AP_CONFIRM) box_kill(); return; }
     RECT r; GetWindowRect(g_box, &r); int x, y;           /* the box stays above him */
-    if (!ai_box_at(g_box_who, r.right - r.left, r.bottom - r.top, &x, &y)) { HWND b = g_box; g_box = g_box_edit = NULL; DestroyWindow(b); }
+    if (!ai_box_at(g_box_who, r.right - r.left, r.bottom - r.top, &x, &y)) box_kill();
     else if (abs(x - r.left) + abs(y - r.top) > 2) SetWindowPos(g_box, NULL, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     static int n;
     if (g_box && ++n % 12 == 0) SetWindowPos(g_box, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);        /* over what the others say */

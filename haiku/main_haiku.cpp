@@ -1055,7 +1055,7 @@ static Menu *physics_menu(void)
     }
     SEP(m);
     ITEM(m, L"Friends may grab the cursor", IDM_CGRAB, g_cgrab);
-    ITEM(m, L"Friends may move windows", IDM_WINMOVE, g_winmove);
+    ITEM(m, L"Friends may mess with your windows", IDM_WINMOVE, g_winmove);
     return m;
 }
 
@@ -1150,6 +1150,8 @@ static Menu *build_menu(Pet *p)
     if (p && round_one(p)) ITEM(m, L"Roll super fast", IDM_ROLL, 0);
     if (p && round_one(p)) ITEM(m, L"Bounce all over the screen", IDM_BOUNCE, 0);
     if (p && g_zap && p->who == WHO_BREAD) ITEM(m, L"Zap somebody (toaster)", IDM_ZAPNOW, 0);
+    if (p && p->who == WHO_SUNDS) ITEM(m, L"Throw bones at somebody", IDM_BONES, 0);
+    if (p && p->who == WHO_SUNDS) ITEM(m, L"Gaster blasters (with green hats)", IDM_GASTER, 0);
     if (p && g_kill && p->who == WHO_CLOCKWISE) ITEM(m, L"Kill somebody (for real)", IDM_KILLNOW, 0);
     if (p) ITEM(m, L"Starts with app", IDM_MAKE_DEFAULT, is_starter(p->who));
     if (p) { swprintf(buf, 128, L"Bye friends (everyone but %ls)", CHARS[p->who].name); ITEM(m, buf, IDM_BYE_OTHERS, 0); }
@@ -1591,7 +1593,7 @@ static void run_frames(void)
     if (nowt - g_bg_time > 200000) bg_refresh();
     double now = now_s();
     int guard = 0;
-    while (now >= g_next && guard++ < 4 && !g_quit) {
+    while (now >= g_next && guard++ < catch_up() && !g_quit) {
         g_next += FRAME_REAL;
         g_acc_tick += FRAME_DT * 1000.0;
         int legacy = 0, refreshed = 0;
