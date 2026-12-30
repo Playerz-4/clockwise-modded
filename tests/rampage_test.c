@@ -20,7 +20,7 @@ int main(int c, char **v)
     int seed = c > 1 ? atoi(v[1]) : 1, bad = 0; work_r = SW; work_b = WORK_B; nwins = seed % 2 ? 2 : 0; core_init(); g_size = SIZE_MEDIUM; bl_init(&g_blood, SW, WORK_B, 1.0f); refresh_plats(); g_cx = g_cy = 5; g_uq_hold_random = 1;
     for (int stop = c > 2 ? atoi(v[2]) : 0; stop < (c > 2 ? atoi(v[2]) + 1 : 5); stop++) {              /* 0: nothing stops him; 1 picked up, 2 knocked over, 3 sent home, 4 everybody else sent home */
         srand(seed * 10 + stop); for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive) despawn(&g_pets[i]);
-        spawn(WHO_VERITY, NULL); Pet *m = &g_pets[WHO_VERITY]; for (int i = 0, n = 0; n < 12; i++) { int w = (i * 7 + seed) % WHO_CUSTOM0; if (!g_pets[w].alive) { spawn(w, NULL); n++; } }
+        spawn(WHO_VERITY, NULL); Pet *m = &g_pets[WHO_VERITY]; for (int i = 0, n = 0; n < 12; i++) { int w = (i * 7 + i / WHO_CUSTOM0 + seed) % WHO_CUSTOM0; if (!g_pets[w].alive) { spawn(w, NULL); n++; } }
         for (int f = 0; f < 60 * 15; f++) frame(); for (int k = 0; k < 6000 && !uq_free(m); k++) frame();
         g_cheese = 0; handle_cmd(m, IDM_RAMPAGE); if (g_sp.on) { printf("seed %d: rampage with the cheese pull off\n", seed); bad++; }
         g_cheese = 1; handle_cmd(m, IDM_RAMPAGE); int f = 0, t0 = 0, at = 60 * 3 + rnd(60, 420), leap = 0;

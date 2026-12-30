@@ -44,6 +44,38 @@ static void blames(const char *code, const char *fn, const char *what)
     if (!l || strcmp(l->fn, fn) || !strstr(l->t, what) || g_notes != n + 1 || !strstr(g_note[1], what) || strcmp(g_note[2], "Bad one")) { printf("FAIL: %.80s\n   -> \"%s\" / \"%s\", %d told, wanted \"%s\"\n", code, l ? l->fn : "-", l ? l->t : "-", g_notes - n, fn); bad++; }
     put("Bad one", NULL); frame();
 }
+/* hands, weapons, blood and dying */
+static int drops(void) { int n = 0; for (int i = 0; i < BL_MAXD; i++) n += g_blood.d[i].alive; for (int i = 0; i < BL_MAXS; i++) n += g_blood.sp[i].used; return n; }
+static void arms(void)
+{
+#define T3 "local function must(n,v) if not v then error('check '..n) end end local t,k,b=cw.pet('trey'),cw.pet('kai'),cw.pet('bread') cw.store.n=0 "
+#define GOOD(s) do { run(s); if (get("t2")->err[0]) printf("t2: %s\n", get("t2")->err); OK(!get("t2")->err[0]); } while (0)
+    Pet *t = &g_pets[WHO_TREY], *k = &g_pets[WHO_KAI], *b = &g_pets[WHO_BREAD];
+    ready(WHO_TREY); ready(WHO_KAI); ready(WHO_BREAD);
+    put("t2", T3 "for _,p in ipairs{t,k,b} do local dx,dy=p.hand_x-p.x,p.y-p.hand_y must(1,math.abs(dx)<60*p.size and dy>-20 and dy<140*p.size and p.hand_angle>=-180 and p.hp==100) end must(2,not pcall(function() t.hp=3 end))"
+        "local g=t:hold('pistol') must(3,g and t:holding()==g and g.weapon=='pistol') local x,y=g:tip() must(4,math.abs(x-t.x)<100 and t.y-y<160) must(5,not pcall(t.hold,t,'banana')) must(6,b:hold(function(q) q.dot(0,0,5,'red') end) and k:hold(cw.sprite('ab',{a='red',b='blue'})))"
+        "local far,n=0,0 cw.every(0.03,function() n=n+1 end) cw.after(0.3,function() t:push(700,900) end) cw.after(5,function() must(7,n>100) end)");
+    { double far = 0; for (int f = 0; f < 6 / FRAME_DT; f++) { frame(); for (int i = 0; i < MOD_THINGS; i++) if (f > 5 && g_thing[i].m && g_thing[i].who == WHO_TREY + 1 && !t->dragging) { double x, y, a; mod_hand(t, &x, &y, &a); Shot *q = &g_ghost_img[i]; x = hypot(q->x + q->w * 0.5 - x, q->y + q->h * 0.5 - y); if (x > far) far = x; } } printf("gun at most %.1f px from the hand\n", far); OK(far < 12); }
+    GOOD(0.1); int n = 0; for (int i = 0; i < MOD_THINGS; i++) n += g_thing[i].m != NULL && g_thing[i].who; if (n != 3) printf("%d held\n", n); OK(n == 3); put("t2", NULL); n = 0; for (int i = 0; i < MOD_THINGS; i++) n += g_thing[i].m != NULL; OK(n == 0);
+    /* a pose of its own points the arm there, whichever way he looks */
+    ready(WHO_TREY); put("t2", T3 "local at={0,40,-40} local function go(i,f) if not at[i] then if f>0 then return go(1,-1) end cw.store.n=99 return end must(8,t:act{seconds=0.4,step=function(p,s) p.facing=f if s>0.2 and not (math.abs(p.hand_angle-at[i])<14 and (p.hand_x-p.x)*f>8) then error('at '..at[i]..' f '..f..' is '..p.hand_angle..' x '..p.hand_x-p.x) end return 'aim',at[i] end,done=function() cw.after(0.05,function() go(i+1,f) end) end}) end go(1,1)"
+        "cw.after(8,function() must(10,cw.store.n==99) end)"); GOOD(9);
+    ready(WHO_TREY); put("t2", T3 "local i=0 t:act{seconds=6,step=function(p,s) i=i+1 return {arm=(i*5)%360,forearm=30,lean=5,nod=0/0,reach=1.5,leg=20} end}"); GOOD(6);      /* more poses than there is room for */
+    /* the real thing */
+    handle_cmd(NULL, IDM_REVIVE_ALL); handle_cmd(NULL, IDM_CLEAN); ready(WHO_KAI); ready(WHO_TREY); OK(!drops()); int w = k->nwounds;
+    put("t2", T3 "cw.on('shot',function(p,n,by) if p==k and cw.store.n==0 then cw.store.n=1 must(11,by==t and n>9 and n<11) end end) must(12,k:shot{weapon='pistol',damage=10,from=t,stand=true}) must(13,k.hp>89 and k.hp<91 and k.wounds>0 and k.bleeding and k.state~='ragdoll') cw.after(0.5,function() must(14,cw.store.n==1) end)");
+    GOOD(0.1); OK(k->nwounds == w + 1 && drops() > 5); GOOD(1);
+    put("t2", T3 "cw.on('die',function(p,by) must(15,p==k and by==t) cw.store.n=2 end) t:hold('shotgun') k:hold('knife') must(16,k:kill(t) and k.dead and k.hp==0) cw.after(1,function() must(17,cw.store.n==2 and not k:holding() and not k:kill()) must(18,k:shot()) k:revive() end) cw.after(1.5,function() must(19,not k.dead and k.hp==100) end)"); GOOD(3); OK(!k->dead);
+    ready(WHO_TREY); ready(WHO_KAI); g_weapon = GUN_MACHINE; put("t2", T3 "local ok=k:damage(30,t) must(20,ok and k.hp>69 and k.hp<71) must(21,k:shot{weapon='shotgun',damage=5}) must(22,k:bleed(30) and b:bleed{count=5,angle=90} and cw.blood(400,300,{count=9,oil=true})) cw.clean() k:patch() must(23,k.hp==100)"); GOOD(0.2); OK(g_weapon == GUN_MACHINE && g_shot_dmg < 0); g_weapon = 0;
+    /* a whole fight: aims, fires, and it hits */
+    for (int q = 0; q < 3; q++) {
+        static const char *const W[] = { "pistol", "machine gun", "knife" }; char c[700]; handle_cmd(NULL, IDM_REVIVE_ALL); run(3); ready(WHO_BREAD); ready(WHO_KAI); ready(WHO_TREY); t->plat = k->plat = 0; t->px = 500; k->px = 760; t->py = k->py = ground_y(t); set_state(k, ST_STAND, 400); set_state(t, ST_STAND, 400); patch_up(k); b->px = 1200; run(0.2);
+        snprintf(c, sizeof c, T3 "t:hold('%s') local hit=0 cw.on('shot',function(p,n,by) if by==t then hit=hit+n end end) if t.busy then error('busy '..t.state) end must(24,t:shoot_at(k,{shots=%d,damage=20,spread=1,stand=true})) cw.after(7,function() must(25,hit>=19) end) must(26,#cw.near(k.x,k.y,60)==1 and cw.near(k.x,k.y,5000)[1]==k) must(27,cw.ray(t.x,t.y-50,k.x+300,k.y-50,t)==k)", W[q], q == 1 ? 4 : 1); put("t2", c); GOOD(8);
+    }
+    /* messages, windows, things that meet */
+    put("t2", T3 "local got cw.on('message',function(n,x,from) got=n..x..from end) cw.after(1,function() must(28,got=='hi5t3') end) local a=cw.thing{x=300,y=100,vx=200,draw=function() end,touch=function(o,q) cw.store.n=7 return false end} cw.thing{x=380,y=100,draw=function() end} cw.after(1,function() must(29,cw.store.n==7 and not a.id) end)"); put("t3", "cw.send('hi',5) cw.on('message',function() error('its own') end)"); GOOD(1.5); OK(!get("t3")->err[0]);
+    put("t3", NULL); put("t2", NULL); handle_cmd(NULL, IDM_REVIVE_ALL); handle_cmd(NULL, IDM_CLEAN); run(3);
+}
 static void fails(void)
 {
     blames("local function wobble(p) local x = nil + 1 end\ncw.on('tick', function(dt) wobble() end)", "wobble()", "arithmetic");
@@ -139,13 +171,14 @@ int main(int c, char **v)
     for (int i = 0; i < MOD_EXAMPLES; i++) { char q[20]; snprintf(q, sizeof q, "modex %d", i); u = cw_ui_call(q); OK(js_get(js_root(u), "mods") != NULL); free(u); }
     OK(!get("p80")->on); int planes = -mod_menus(); free(cw_ui_call("modtog\np80")); planes += mod_menus(); OK(planes > 0);
     run(1); for (int i = 0; i < g_nmod; i++) { if (g_mod[i].err[0]) printf("%s: %s\n", g_mod[i].id, g_mod[i].err); OK(g_mod[i].L && !g_mod[i].err[0]); }
-    OK(g_nmod == MOD_EXAMPLES && mod_menus() == 4 + planes);
+    OK(g_nmod == MOD_EXAMPLES && mod_menus() == 6 + planes);
     u = cw_ui_call("modset\njuggler\nballs\n6"); OK(strstr(u, "\"value\":6")); free(u);
-    u = cw_ui_call("modtog\nparty"); OK(!get("party")->L && mod_menus() == 3 + planes); free(u); free(cw_ui_call("modtog\nparty")); OK(get("party")->L && mod_menus() == 4 + planes);
+    u = cw_ui_call("modtog\nparty"); OK(!get("party")->L && mod_menus() == 5 + planes); free(u); free(cw_ui_call("modtog\nparty")); OK(get("party")->L && mod_menus() == 6 + planes);
     OK(mod_talk(WHO_TREY, "hello, my name is Bob")); OK(!mod_talk(WHO_TREY, "what do you think about bread"));
     free(cw_ui_call("modreload")); u = NULL; OK(mod_talk(WHO_TREY, "who am i")); 
     { int on, cmd; for (int i = 0; i < mod_menus(); i++) { mod_menu_line(i, &cmd, &on); handle_cmd(&g_pets[WHO_KAI], cmd); run(2); } } run(8);
     for (int i = 0; i < g_nmod; i++) { if (g_mod[i].err[0]) printf("%s: %s\n", g_mod[i].id, g_mod[i].err); OK(!g_mod[i].err[0]); }
+    free(cw_ui_call("moddel\nguns")); handle_cmd(NULL, IDM_REVIVE_ALL); run(6);
     free(cw_ui_call("modtog\np80")); OK(!get("p80")->L); /* (nobody in a plane for this) */
     for (int i = 0; i < 6 && g_pets[WHO_BREAD].uq != UQ_MOD; i++) { ready(WHO_BREAD); mod_tool(WHO_BREAD, "juggle", ""); run(0.2); } OK(g_pets[WHO_BREAD].uq == UQ_MOD); free(cw_ui_call("moddel\njuggler")); OK(g_pets[WHO_BREAD].uq != UQ_MOD); run(1); free(cw_ui_call("modtog\np80")); OK(get("p80")->L);
     /* what the README promises (Trey has nothing else to do: a pet in the middle of something is left alone, without an error) */
@@ -162,7 +195,7 @@ int main(int c, char **v)
       put("t1", "local function must(n,v) if not v then error('check '..n) end end local s=cw.store must(14,s.a[3].b=='x\\ny\"' and s.timer and s.film and s.spawned=='Mina' and s.left=='Mina' and s.click=='Kai')"); if (get("t1")->err[0]) printf("t1: %s\n", get("t1")->err); OK(!get("t1")->err[0]); }
     put("t1", "local i=0 cw.on('say',function(p,t) i=i+1 if t=='abc' then return 'changed' end if t=='quiet' then return false end end) cw.after(0.1,function() assert(i>=2) end)");
     { wchar_t b[300]; OK(!wcscmp(mod_say(&g_pets[0], L"abc", b, 300), L"changed")); OK(!mod_say(&g_pets[0], L"quiet", b, 300)); OK(!wcscmp(mod_say(&g_pets[0], L"other", b, 300), L"other")); } run(0.5); OK(!get("t1")->err[0]); put("t1", NULL);
-    packs(seed); crowd(); fails();
+    arms(); packs(seed); crowd(); fails();
     /* mods that misbehave */
     hostile("while true do end", "took too long");
     hostile("while true do pcall(function() while true do end end) end", "took too long");

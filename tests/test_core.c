@@ -13,7 +13,7 @@ static int nwins = 2;
 static int g_cx = 640, g_cy = 300;
 static int g_quit_flag;
 typedef struct { uint32_t *buf; int w, h, x, y, alpha; } Shot;
-static Shot g_ghost_img[64], g_pet_img[WHO_COUNT];
+static Shot g_ghost_img[128], g_pet_img[WHO_COUNT];
 static Shot *img_of(int who) { return who >= 1000 ? &g_ghost_img[who - 1000] : &g_pet_img[who]; }
 #define g_img g_pet_img
 static Blood g_blood;
@@ -106,7 +106,7 @@ static void compose(void)
             if (x >= 0 && x < SW && y >= 0) fb[y][x] = y < wins[i].y0 + 30 ? 0xc9ced8 : wins[i].col;
     }
     blend(g_blood_bits, SW, SW, WORK_B, 0, 0, 255);
-    for (int i = 0; i < 64; i++) { Shot *q = &g_ghost_img[i]; if (q->buf) blend(q->buf, q->w, q->w, q->h, q->x, q->y, q->alpha); }
+    for (int i = 0; i < 128; i++) { Shot *q = &g_ghost_img[i]; if (q->buf) blend(q->buf, q->w, q->w, q->h, q->x, q->y, q->alpha); }
     for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive && g_img[i].buf) blend(g_img[i].buf, g_img[i].w, g_img[i].w, g_img[i].h, g_img[i].x, g_img[i].y, g_img[i].alpha);
     for (int dy = -5; dy <= 5; dy++) for (int dx = -5; dx <= 5; dx++)                /* the cursor */
         if ((dx == 0 || dy == 0) && g_cx + dx >= 0 && g_cx + dx < SW && g_cy + dy >= 0 && g_cy + dy < SH) fb[g_cy + dy][g_cx + dx] = 0xffff40;

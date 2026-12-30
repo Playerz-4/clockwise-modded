@@ -49,4 +49,5 @@
     X(44, RUDOLPHB, "res/art/rudolphb.bin", 1343847, 804102) \
     X(45, ZANDRO, "res/art/zandro.bin", 1375018, 862194) \
     X(46, ZANDROB, "res/art/zandrob.bin", 1234695, 844058) \
-    X(47, SUNDS, "res/art/sunds.bin", 1036730, 658742)
+    X(47, SUNDS, "res/art/sunds.bin", 1036730, 658742) \
+    X(48, KETCHUP, "res/art/ketchup.bin", 1083900, 792460)

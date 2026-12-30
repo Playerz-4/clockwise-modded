@@ -51,8 +51,11 @@ static const Loss LOSS[WHO_CUSTOM0] = {
     { L"janix", L"the laptop songs", { L"NOOO @ DAWG 😭 I WAS WRITING A SONG ABOUT #", L"son @ just got packed up. aint no way. ngl i miss #" } }, /* janix */
     { L"rudolph", L"the sleep mask", { L"umm @?? pls dont sleep w-without # ;_;", L"nooo @,,, i was gunna give u # ;_;" } }, /* rudolph */
     { L"loco sunds", L"the last sundae", { L"@..? thats not very sundacious", L"heh. @ is bone tired. ..right? # is melting" } }, /* sunds */
+    { L"ketchup", L"the good trash", { L"ok @ get up. this isnt funny anymore", L"that better be ketchup, @. ...what about #" } }, /* ketchup */
 };
 static const struct { int who, lost; const wchar_t *say; } LOSS_CLOSE[] = {
+    { WHO_AADEN, WHO_KETCHUP, L"KETCHUP NO!! its not like i care or anything... PLEASE GET UP" },
+    { WHO_KETCHUP, WHO_AADEN, L"aaden?? you never told me the thing" },
     { WHO_RUDOLPH, WHO_SINGUS, L"SINGUS NO NO NO pls,,, ur my bunny ;_;" },
     { WHO_SINGUS, WHO_RUDOLPH, L"RUDOLPH?? no. no no. wake up" },
     { WHO_TREY, WHO_WEBSIM, L"MY BOT NO. I BUILT YOU" },

@@ -22,7 +22,7 @@ Change the file and save it again, and the mod starts again with the new version
 what and in which line, and a notification says which function failed. Its **See more** button opens the log of your mod, which also shows
 how the program got there. `cw.log("anything", 123)` writes to that log. On the Mods page, **Log** opens the one of a mod and **Mod logs** the one of all mods.
 
-The P-80 planes and laser duels are built in: switch them on in Settings, Mods. The folder `examples` holds six finished mods to look at. Copy one next to this file (or press Add on the Mods page) to run it.
+The P-80 planes and laser duels are built in: switch them on in Settings, Mods. The folder `examples` holds seven finished mods to look at. Copy one next to this file (or press Add on the Mods page) to run it.
 
 | Where the folder is | |
 |---|---|
@@ -102,7 +102,8 @@ Tell them what to do. Note the `:`. These answer `true` if they could and `false
 | `p:hug(o)` `p:talk(o)` `p:tag(o)` `p:greet(o)` | with another pet `o` on the same floor |
 | `p:chat(o, {"hi", "hello", "bye"})` | a conversation, line by line, up to 8 |
 | `p:laser(o)` | laser eyes |
-| `p:shoot()` `p:patch()` `p:revive()` | |
+| `p:shoot()` `p:patch()` `p:revive()` | gets shot; all better; alive again. More under [Weapons, blood and dying](#weapons-blood-and-dying) |
+| `p:push(right, up)` | a shove. Works in the air too, on top of the speed they have |
 | `p:evil()` | evil mode on or off |
 | `p:wear("Crown")` `p:take_off("Crown")` `p:undress()` | a wrong name shows the list of everything there is. `p:wearing("Crown")` asks |
 | `p:look_at(o)` or `p:look_at(x)` | turn that way |
@@ -111,7 +112,8 @@ Tell them what to do. Note the `:`. These answer `true` if they could and `false
 
 Look at them: `p.x` `p.y` (the feet; y grows downwards) `p.vx` `p.vy` `p.name` `p.state` `p.facing` (-1 left, 1 right) `p.out` `p.dead`
 `p.on_ground` `p.on_window` `p.floating` `p.sleeping` `p.held` `p.busy` `p.saying` `p.wounds` `p.evil` `p.partner` (a name)
-`p.head_x` `p.head_y` `p.width` `p.height` `p.size` `p.left` `p.right` (how far they can walk here) `p.slot` (your own characters).
+`p.head_x` `p.head_y` `p.hand_x` `p.hand_y` `p.hand_angle` (where the hand on the side they look to really is on the screen in any pose, also while tumbling, and which way that arm
+points: 0 ahead, 90 up, -90 down) `p.hp` (100 is healthy, 0 dead) `p.bleeding` `p.width` `p.height` `p.size` `p.left` `p.right` (how far they can walk here) `p.slot` (your own characters).
 Only `p.facing = 1` can be set just like that.
 
 You can keep your own notes on a pet: `p.score = 5`.
@@ -125,7 +127,10 @@ You can keep your own notes on a pet: `p.score = 5`.
 | `"click"` `"rub"` | pet | poked with the mouse, petted |
 | `"grab"` `"drop"` `"thrown"` | pet | the mouse picks them up, lets go, throws |
 | `"land"` `"window"` | pet | back on their feet; on top of a window |
-| `"spawn"` `"leave"` `"die"` `"revive"` | pet | |
+| `"spawn"` `"leave"` `"revive"` | pet | |
+| `"shot"` | pet, damage, by | really hurt, by whatever: the user's gun, another pet, a mod. `by` is the pet that did it, if it was your mod, else nil |
+| `"die"` | pet, by | |
+| `"message"` | name, text, mod | another mod called `cw.send(name, text)` |
 | `"state"` | pet, new, old | every change of what they do: `"walk"`, `"sit"`, `"climb"`, `"ragdoll"`... |
 | `"say"` | pet, text | about to say something. Return other text to change it, `false` to keep them quiet |
 | `"talk"` | pet, text | the user wrote to them. Return an answer, `true` if you dealt with it, or nothing to leave it to the AI |
@@ -179,8 +184,21 @@ can bump into it or call it to a game, `p.x` may go past the edges of the screen
 Two switches for daring ones, both for `p:act{ ... }`: `steady = true`, and nobody knocks the pet over in the middle of it; `wrap = true`, and a pet
 that flies over the edge of the screen is seen on both sides at once while it crosses. Move it by `cw.screen().width` when its middle is over the edge.
 
+**Poses of your own:** `step` may return a table instead of a name. All in degrees, and whatever you leave out is 0:
+
+```lua
+return { lean = 10, nod = -5,             -- the body forward, the head down
+  arm = 90, forearm = 45,                 -- the arm on the side they look to: 0 hangs down, 90 straight ahead, 180 up. forearm bends on from there
+  back_arm = -30, back_forearm = 20,      -- the other one
+  leg = 20, shin = -30, back_leg = -20, back_shin = 0,
+  reach = 1.3 }                           -- that much longer an arm, and in front of everything (1 to 2)
+```
+
+`return "aim", 30` points the arm 30 degrees up. Steps are 5 degrees fine, and all mods together have 40 different poses at a time, so
+move through a few, not through hundreds.
+
 **Poses:** stand walk run sit sleep wave fall leap clap cheer balance jacks point dab flex kick punch shrug guitar march stretch disco
-sneeze shiver pull swing hold sip broom bop think conga.
+sneeze shiver pull swing hold sip broom bop think conga aim.
 
 **Drawing.** `0, 0` is between the feet, x goes the way the pet looks and y goes up. Most pets are about 120 high. The hand is at
 `g.hand_x, g.hand_y`, the head at `g.head_x, g.head_y` and `g.head_r` big. Draw close to the pet; far away is cut off.
@@ -227,9 +245,53 @@ worn:remove()
 pictures; `pet:carry` returns nil if there are more. They are not shown while the pet tumbles about. 64 pictures per mod.
 They needn't all fit into memory: the ones nobody has drawn for a while are put away and come back by themselves.
 
+## Something in their hand
+
+`p:hold(what)` puts a thing in the hand they stretch forward. It is always where the hand is and turns with the arm: walking, aiming, dancing, tumbling
+down the screen. **Use this for everything a pet holds.** Don't place a `cw.thing` next to the pet yourself: that looks glued to the air.
+
+```lua
+local p = cw.pet("Trey")
+local gun = p:hold("pistol")                   -- also "shotgun", "machine gun", "knife". They look like the real thing already
+if gun then                                    -- nil if they are not there or dead
+  gun:change{ angle = 45, size = 1.5 }
+  local x, y, angle = gun:tip()                -- the end of it on the screen (reach_out = 30 in the options says how long it is)
+  gun:drop()                                   -- or gun:remove()
+end
+p:hold(cw.sprite("aabbbb", { a = "brown", b = "gold" }), { pixel = 3, x = 8 })      -- your own sprite. x, y: moved along the arm and across it
+p:hold(function(g, t) g.line(0, 0, 30, 0, "gold", 4) end)        -- your own drawing. 0, 0 is the hand, x goes on the way the arm points, y is up from it
+```
+
+A picture works as well: `p:hold(cw.image("sword.png"), { height = 40, angle = 20 })`. `p:holding()` is what they hold now, or nil.
+
+One thing at a time. Who dies drops it (`drops = false`: keeps it). `reach = 60` is how far from the hand it is drawn at most.
+
+## Weapons, blood and dying
+
+The program has all of it already: use it instead of drawing your own blood or counting your own health.
+
+```lua
+local p, o = cw.pet("Trey"), cw.pet("Kai")
+p:hold("pistol")
+p:shoot_at(o, { shots = 3, damage = 25 })      -- looks at them, lifts the arm, aims, fires, lowers it. The knife runs over and stabs
+```
+
+| | |
+|---|---|
+| `p:shoot_at(o, {shots, every, damage, spread, say, done})` | the whole performance (it is a `p:act`, so `false` if they are busy) |
+| `p:fire(o)` `p:fire({x=, y=})` `p:fire()` | one shot from what they hold, at once and in any move: a flash, the sound, a bullet that hits for real. `damage` `speed` `spread` `color` `sound` `hit = function(it, pet)` |
+| `p:shot{ weapon = "pistol", damage = 25, x = , y = , from = o }` | they are hit, by whatever you like: a wound right there that bleeds, a scream, they stagger or fall over, the others run. The dead can be hit too. `stand = true`: goes on with what they do unless it kills them |
+| `p:damage(25, by)` | takes that much without a wound |
+| `p:kill(by)` | dead. They fall, a pool of blood grows, the others mourn, until `p:revive()` or the user does it |
+| `p:bleed(20)` `p:bleed{ count = 20, x = , y = , angle = 90, power = 1 }` | blood flies out of them (oil out of robots) |
+| `cw.blood(x, y, { count = 20, angle = 90 })` `cw.clean()` | blood anywhere; wipes everything clean |
+
+`p.hp` is the real health, from 100 to 0; `p:patch()` heals it. `p:hurt()` below is only a game: a bar, and at 0 they fall over and get up again.
+A full example is `examples/guns.lua`.
+
 ## Things that fly around by themselves
 
-`cw.thing{ ... }` puts something on the screen that belongs to nobody: a ball, a bullet, a cloud. Up to 48 for all mods together. Only `x`, `y` and
+`cw.thing{ ... }` puts something on the screen that belongs to nobody: a ball, a bullet, a cloud. Up to 96 for all mods together. Only `x`, `y` and
 `image` or `draw` are needed:
 
 ```lua
@@ -245,7 +307,7 @@ cw.thing{
 }
 ```
 
-`step = function(it, t, dt)` runs many times a second (return `false`: gone), `land` when it touches the floor, `gone` at the end. `it.x`, `it.vx`, `it.angle`,
+`step = function(it, t, dt)` runs many times a second (return `false`: gone), `land` when it touches the floor (with `windows = true` also the top of a window), `touch = function(it, other)` when it meets another thing of your mod, `gone` at the end. `it.x`, `it.vx`, `it.angle`,
 `it.alpha` and the others can be changed at any time; `it:push(vx, vy)` and `it:remove()` do what they say.
 
 | | |
@@ -253,7 +315,9 @@ cw.thing{
 | `cw.explode(x, y, {size = 100, power = 1, damage = 40})` | boom: whoever is close is thrown. `except = pet` spares one, and nobody in a `steady` move is thrown, `sound = false` is a quiet one |
 | `cw.burst(x, y, {count = 20, speed = 200, life = 1, colors = {"red", "gold"}, gravity = 1})` | sparks, smoke, confetti. `angle` and `spread` for one direction |
 | `cw.sound("pistol")` | also `"machine gun"` `"shotgun"` `"knife"` `"laser"`, or a `.wav` file of your mod. Quiet when the user switched the gunshot sound off |
-| `p:hurt(20)` `p:heal(20)` `p:health()` | everybody has 100. A bar shows it for a moment; at 0 they fall over and start again. `cw.on("hurt", ...)` gets the pet and how much, `cw.on("knocked_out", ...)` the pet |
+| `cw.near(x, y, distance, except)` | a list of the pets around there, the nearest first |
+| `cw.ray(x1, y1, x2, y2, except)` | the first pet in the way from one point to the other, and where: `local o, x, y = cw.ray(...)` |
+| `p:hurt(20)` `p:heal(20)` `p:health()` | for games: everybody has 100. A bar shows it for a moment; at 0 they fall over and start again. `cw.on("hurt", ...)` gets the pet and how much, `cw.on("knocked_out", ...)` the pet |
 
 ## Menu, settings, remembering
 
@@ -293,8 +357,9 @@ Now "can you juggle?" works. **Pets can do things** has to be on in Pet AI. Up t
 | `local x, y = cw.mouse()` | |
 | `cw.gravity(1)` `cw.bounce(1)` `cw.speed(1)` | gravity 0 to 5, bounce 0 to 2.4, speed 0.05 to 1. Without a number: what it is. `cw.gravity(false)` gives it back to the user |
 | `cw.notify("title", "text")` | a notification, one a minute at most (not on Android) |
+| `cw.send(name, text)` | tells the other mods something: they get it with `cw.on("message", function(name, text, from) end)` |
 | `cw.log(...)` or `print(...)` | a line in the mod's log |
-| `cw.version` `cw.api` | of Clockwise; `cw.api` is 3 (pictures came with 2; flying, things, explosions, sounds and health with 3) |
+| `cw.version` `cw.api` | of Clockwise; `cw.api` is 4 (pictures came with 2; flying, things, explosions, sounds and health with 3; hands, own poses, weapons, blood, `cw.near`, `cw.ray` and messages with 4) |
 
 From Lua itself there are `string`, `table`, `math`, `utf8`, `coroutine`, `pcall`, `load` for text, and so on, but no `io` or `os`.
 

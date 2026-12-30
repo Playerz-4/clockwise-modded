@@ -49,6 +49,7 @@
 146 RCDATA "art/zandro.bin"
 147 RCDATA "art/zandrob.bin"
 148 RCDATA "art/sunds.bin"
+149 RCDATA "art/ketchup.bin"
 1 24 "app.manifest"
 1 VERSIONINFO
 FILEVERSION 1,0,0,0

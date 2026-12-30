@@ -82,6 +82,7 @@ function H.step(id, dt)
   if r.t >= (tonumber(a.seconds) or 5) then return false end
   local pose, n = a.pose, a.speed and floor(r.t * a.speed) or floor(r.t * 3)
   if a.step then local q, k = a.step(p, r.t); if q == false then return false end if q then pose, n = q, k or n end end
+  if pose == "aim" then pose = { arm = 90 + (tonumber(n) or 0), reach = 1.15, back_arm = -20, back_forearm = 40, leg = 14, back_leg = -14 } end     -- the picture is the angle here: 0 ahead, 90 up
   return true, pose or "stand", n
 end
 function H.over(id) local r = acts[id]; acts[id] = nil; if r and r.a.done then r.a.done(objects[id], (r.t or 0) >= (tonumber(r.a.seconds) or 5)) end end
@@ -160,7 +161,7 @@ function cw.sprite(text, colors)
 end
 
 ---------------------------------------------------------------- what happens
-local EVENTS = {}; for _, n in ipairs { "tick", "second", "minute", "spawn", "leave", "state", "grab", "drop", "thrown", "land", "window", "die", "revive", "click", "rub", "say", "talk", "option", "stop", "hurt", "knocked_out" } do EVENTS[n] = {} end
+local EVENTS = {}; for _, n in ipairs { "tick", "second", "minute", "spawn", "leave", "state", "grab", "drop", "thrown", "land", "window", "die", "revive", "click", "rub", "say", "talk", "option", "stop", "hurt", "knocked_out", "shot", "message" } do EVENTS[n] = {} end
 function cw.on(name, f)
   if not EVENTS[name] then error('there is no event "' .. tostring(name) .. '"', 2) end
   need(f, "function", "what to do")
@@ -168,7 +169,15 @@ function cw.on(name, f)
   return function() for i = 1, #l do if l[i] == f then table.remove(l, i) break end end end
 end
 local function fire(name, ...) local l, n = EVENTS[name], 0; for i = 1, #l do local f = l[i]; if f then local r = f(...); if r ~= nil then return r end end end end
-function H.event(name, a, b, c) fire(name, wrap(a), b, c) end
+local hit_by = {}                                          -- who did it, as far as this mod knows
+function H.event(name, a, b, c)
+  if name == "shot" then fire(name, wrap(a), tonumber(b), hit_by[a]) return end
+  if name == "die" then local by = hit_by[a]; hit_by[a] = nil; fire(name, wrap(a), by) return end
+  if name == "revive" or name == "leave" then hit_by[a] = nil end
+  fire(name, wrap(a), b, c)
+end
+function H.message(name, text, from) fire("message", name, text, from) end
+function cw.send(name, text) return C.send(tostring(name), tostring(text == nil and "" or text)) end
 function H.say(id, text) return fire("say", objects[id], text) end
 function H.talk(id, text) local r = fire("talk", objects[id], text); if type(r) == "string" or type(r) == "number" then C.say(id, tostring(r), 5) return true end return r and true or false end
 
@@ -236,8 +245,10 @@ function things_tick(dt)
       o.x, o.y, o.angle = o.x + o.vx * dt, o.y + o.vy * dt, o.angle + (o.spin or 0) * dt
       if o.step and o:step(o.t, dt) == false then o:remove() end
       local rad = (o.radius or 8) * o.size
-      if o.id and o.y + rad > b and o.vy > 0 and (o.bounce or o.land) then
-        o.y = b - rad
+      local floor_y = b
+      if o.windows and o.vy > 0 then for _, w in ipairs(C.windows()) do if o.x > w.left and o.x < w.right and oy + rad <= w.y + 2 and o.y + rad > w.y and w.y < floor_y then floor_y = w.y end end end      -- on top of a window
+      if o.id and o.y + rad > floor_y and o.vy > 0 and (o.bounce or o.land) then
+        o.y = floor_y - rad
         if o.land and o:land() == false then o:remove() elseif o.bounce then o.vy, o.vx = -o.vy * o.bounce, o.vx * 0.86 if o.vy > -90 * o.size then o.vy = 0 end end
       end
       if o.id and o.bounce and (o.x < l + rad or o.x > r - rad) then o.vx = -o.vx * o.bounce o.x = o.x < l + rad and l + rad or r - rad end
@@ -252,6 +263,7 @@ function things_tick(dt)
           end
         end
       end
+      if o.id and o.touch then for _, q in ipairs(things) do if q ~= o and q.id and q.solid ~= false then local dx, dy = q.x - o.x, q.y - o.y; local far = rad + (q.radius or 8) * q.size; if dx * dx + dy * dy < far * far and o:touch(q) == false then o:remove() break end end end end
       if o.id and (o.t >= (o.life or 10) or not o.stays and (o.x < l - 600 or o.x > r + 600 or o.y > b + 600 or o.y < t - 3000)) then o:remove() end
     end
     if not o.id then table.remove(things, i)
@@ -261,8 +273,9 @@ function things_tick(dt)
       elseif o.image and (o.fresh or o.spin or o.frames_a_second or o.angle ~= o.shown) then
         painter = function() g.image(o.image, 0, 0, { width = o.width, height = o.height or not o.width and 40 or nil, angle = o.angle, flip = o.flip, frame = o.frames_a_second and floor(o.t * o.frames_a_second) or o.frame }) end
       end
-      o.fresh, o.shown = false, o.angle
-      C.thing(o.id, o.x, o.y, 1, o.alpha or 1, painter)
+      if o.quiet and not o.fresh and o.turn == o.turned and o.side == o.sided then painter = nil end      -- (looks as it did)
+      o.fresh, o.shown, o.turned, o.sided = false, o.angle, o.turn, o.side
+      C.thing(o.id, o.x, o.y, o.side or 1, o.alpha or 1, painter, o.turn or 0, o.hand)
     end
   end
 end
@@ -319,7 +332,138 @@ end)
 Pet.heal = function(p, n) return p:hurt(-(n or 100)) end
 Pet.health = function(p) return health[idof(p)] or 100 end
 
+---------------------------------------------------------------- the real thing: wounds, blood, dying, weapons in their hands
+-- grip: where the hand is on it, muzzle: how far the end is from there, dmg of 100
+local WEAPON = {
+  pistol = { n = 0, dmg = 25, every = 0.5, tip = 21, up = 5, speed = 2600, draw = function(q) q.box(-3, 1, 23, 7, "#3a404c") q.box(-4, -8, 7, 11, "#6b4a2e") q.fill(0, 5, 18, 1.6, "#aab4c4") q.ink(5, 0, 8, -1, "#17141c", 1.6) end },
+  shotgun = { n = 1, dmg = 50, every = 1.1, tip = 40, up = 5, speed = 2400, pellets = 5, draw = function(q) q.box(-18, -3, 17, 8, "#7a4a28") q.box(-2, 2, 42, 5, "#3a404c") q.box(12, -2, 15, 5, "#8a5a30") q.fill(2, 5, 36, 1.4, "#aab4c4") end },
+  ["machine gun"] = { n = 2, dmg = 8.5, every = 0.11, tip = 36, up = 5, speed = 2800, draw = function(q) q.box(-16, 0, 14, 7, "#50565f") q.box(-3, 0, 26, 8, "#3a404c") q.box(22, 3, 14, 3.4, "#50565f") q.box(6, -12, 6, 13, "#2a2e38") q.box(-3, -8, 6, 9, "#50565f") end },
+  knife = { n = 3, dmg = 15, every = 0.6, tip = 24, up = 0, draw = function(q) q.box(-6, -2.5, 10, 5, "#6b4a2e") q.line(6, 0, 22, 0.8, "#d8e0ea", 5) q.ink(7, 1.4, 21, 1.6, "white", 1.4) end },
+}
+local function weapon(name, level) return WEAPON[name] or error('there is no weapon "' .. tostring(name) .. '" (pistol, shotgun, machine gun, knife)', level + 1) end
+local function side_of(p, o) local f = o.from; if type(f) == "table" then f = f.x end; if type(f) == "number" then return f < p.x and -1 or 1 end return 0 end
+-- hit for real: { weapon, damage (of 100), x, y (where), from (a pet or x), stand = true (does not fall over from it) }
+Pet.shot = M(function(p, o)
+  o = o or {}; need(o, "table", "about the shot"); local id = idof(p); local w = weapon(o.weapon or "pistol", 2)
+  local s = p.size; if not p.out then return false end
+  if type(o.from) == "table" and rawget(o.from, "id") then hit_by[id] = o.from end
+  return C.shot(id, w.n, tonumber(o.damage) or -1, o.x or p.x, o.y or p.y - (45 + math.random() * 25) * s, side_of(p, o), o.stand) or false
+end)
+Pet.kill = M(function(p, by) hit_by[idof(p)] = type(by) == "table" and by or nil; return C.act(idof(p), "kill") end)
+Pet.damage = M(function(p, n, by) if type(by) == "table" then hit_by[idof(p)] = by end return C.act(idof(p), "damage", need(n, "number", "how much")) end)
+Pet.push = M(function(p, right, up) return C.act(idof(p), "push", right or 0, up or 0) end)
+local function blood(id, x, y, o) local a = o.angle and o.angle * 0.0174533; return C.blood(id, x, y, a and math.cos(a) or 0, a and -math.sin(a) or -1, o.count or 16, o.power or 1, o.oil) or false end
+Pet.bleed = M(function(p, o) if type(o) == "number" then o = { count = o } end o = o or {}; if not p.out then return false end return blood(idof(p), o.x or p.x, o.y or p.y - 55 * p.size, o) end)
+cw.blood = M(function(x, y, o) if type(o) == "number" then o = { count = o } end return blood(-1, need(x, "number", "x"), need(y, "number", "y"), o or {}) end)
+cw.clean = M(function() C.blood() end)
+
+-- something in the hand on the side they look to. It goes wherever the hand goes: walking, aiming, tumbling about
+local held = {}
+local Held = {}; Held.__index = Held
+function Held:remove() if self.thing then local q = self.thing; self.thing = nil; if held[self.pet.id] == self then held[self.pet.id] = nil end q:remove() end end
+function Held:change(t) for k, v in pairs(need(t, "table", "the changes")) do self[k] = v end if self.thing then self.thing.fresh = true end end
+function Held:tip()                                              -- where its end is on the screen, and which way it points (degrees, 0 ahead, 90 up)
+  local p = self.pet; local a, s, f = (p.hand_angle + (self.angle or 0)) * 0.0174533, p.size * (self.size or 1), p.facing
+  local tx, ty = self.reach_out or 20, self.up or 0; local c, n = math.cos(a), math.sin(a)
+  return p.hand_x + f * (tx * c - ty * n) * s, p.hand_y - (tx * n + ty * c) * s, p.hand_angle + (self.angle or 0)
+end
+function Held:drop()                                             -- lets go of it: it falls down and lies there for a while
+  local q, p = self.thing, self.pet; if not q then return end
+  if held[p.id] == self then held[p.id] = nil end; self.thing = nil; q.hand = nil
+  q.step, q.gravity, q.bounce, q.windows, q.life, q.t, q.radius, q.quiet = nil, 1, 0.3, true, 8, 0, 5, true
+  q.vx, q.vy = p.facing * (60 + math.random() * 160), -260
+  local a, lies = q.turn or 0, false; q.land = function(o) if o.vy < 520 or o.t > 2 then lies = true a = 0 o.vx = 0 end end
+  q.step = function(o) if not lies then a = a + 14 end o.turn = a; if o.t > 7 then o.alpha = 8 - o.t end end
+end
+Pet.hold = M(function(p, what, o)
+  local id, w = idof(p), nil; o = o or {}; need(o, "table", "the second part")
+  if what == nil and held[id] then held[id]:remove() end
+  if what == nil or not p.out or p.dead then return nil end
+  local h = setmetatable({ pet = p, weapon = nil }, Held); for k, v in pairs(o) do h[k] = v end
+  local paint
+  if type(what) == "string" then w = weapon(what, 2); h.weapon, paint = what, w.draw; h.reach_out, h.up = h.reach_out or w.tip, h.up or w.up
+  elseif type(what) == "function" then paint = function(q, t) what(q, t, p) end
+  elseif images[what] then paint = function(q) q.image(what, h.x or 0, h.y or 0, h) end
+  elseif type(what) == "table" and type(rawget(what, 1)) == "string" then paint = function(q) q.sprite(what, h.x or 0, (h.y or 0) - #what * (h.pixel or 2) / 2, h.pixel or 2) end
+  else error("pet:hold wants a weapon's name, a cw.sprite, a cw.image or a function that draws", 2) end
+  if held[id] then held[id]:remove() end
+  h.thing = cw.thing{
+    x = p.hand_x, y = p.hand_y, life = huge, stays = true, solid = false, hand = id, reach = h.reach or 60, size = p.size * (h.size or 1), quiet = type(what) ~= "function",
+    step = function(q)
+      if not p.out then h:remove() return end
+      if p.dead and h.drops ~= false then h:drop() return end
+      if p.held and h.hide_when_held then q.alpha = 0 else q.alpha = p.hidden and 0 or 1 end
+      q.kick = math.max(0, (q.kick or 0) - 1.4)
+      local a = p.hand_angle; local f = p.facing; local s = p.size
+      q.side, q.turn = f, floor((a + (h.angle or 0) + q.kick * 2.4) / 3 + 0.5) * 3
+      q.x, q.y = p.hand_x - f * math.cos(a * 0.0174533) * q.kick * s, p.hand_y + math.sin(a * 0.0174533) * q.kick * s
+    end,
+    draw = function(q, t) paint(q, t) end,
+  }
+  if not h.thing then return nil end
+  held[id] = h; return h
+end)
+function Pet.holding(p) return held[idof(p)] end
+
+-- one shot from what they hold (or from the bare hand), at a pet, at { x =, y = } or just where it points
+Pet.fire = M(function(p, at, o)
+  o = o or {}; idof(p); if not p.out or p.dead then return false end
+  local h = held[p.id]; local name = o.weapon or h and h.weapon or "pistol"; local w, s = weapon(name, 2), p.size
+  local x, y, a
+  if h then x, y, a = h:tip() else x, y, a = p.hand_x, p.hand_y, p.hand_angle end
+  if name == "knife" then
+    if o.sound ~= false then C.sound("knife") end
+    if type(at) == "table" and at.id and p:distance(at) < 110 * s then return at:shot{ weapon = name, damage = o.damage, from = p, stand = o.stand } end
+    return false
+  end
+  local dx, dy = p.facing * math.cos(a * 0.0174533), -math.sin(a * 0.0174533)
+  if type(at) == "table" then local tx, ty = at.x, at.y; if at.id then ty = ty - (at.dead and 12 or 58) * at.size end dx, dy = tx - x, ty - y; local d = (dx * dx + dy * dy) ^ 0.5; if d < 1 then dx, dy, d = p.facing, 0, 1 end dx, dy = dx / d, dy / d end
+  local n, dmg, v = o.pellets or w.pellets or 1, tonumber(o.damage) or w.dmg, (o.speed or w.speed) * s
+  for i = 1, n do
+    local q = ((math.random() - 0.5) * (o.spread or (n > 1 and 14 or 3))) * 0.0174533; local c, z = math.cos(q), math.sin(q); local ex, ey = dx * c - dy * z, dx * z + dy * c
+    cw.thing{ x = x, y = y, vx = ex * v, vy = ey * v, size = s, life = 1.6, radius = 3, reach = 34, from = p, solid = o.solid, gravity = o.gravity, windows = true,
+      draw = o.draw or function(k) k.ink(-ex * 26, ey * 26, 0, 0, o.color or "#ffcf50", 3.4) k.ink(-ex * 12, ey * 12, 0, 0, "#fffbe0", 2) end,
+      hit = function(it, who)
+        if o.hit then local r = o.hit(it, who); if r ~= nil then return r end end
+        who:shot{ weapon = name, damage = dmg / n, x = it.x - ex * 8 * s, y = who.dead and it.y or math.max(who.y - 105 * s, math.min(who.y - 8 * s, it.y)), from = p, stand = o.stand }
+      end,
+      land = function(it) cw.burst(it.x, it.y, { count = 5, speed = 120, life = 0.25, colors = { "#fff6c0", "#ffd040" }, dot = 2 }) return false end }
+  end
+  if o.flash ~= false then cw.thing{ x = x + dx * 8 * s, y = y + dy * 8 * s, size = s, life = 0.07, reach = 24, stays = true, solid = false, draw = function(k) k.dot(0, 0, 11, "#ffb428") k.dot(0, 0, 6, "#fff8d8") end } end
+  if h and h.thing then h.thing.kick = 7 end
+  if o.sound ~= false then C.sound(type(o.sound) == "string" and o.sound or name) end
+  return true
+end)
+-- faces somebody, points the arm at them and fires: { shots, every, damage, spread, stand, say, aim (seconds before the first), done }
+Pet.shoot_at = M(function(p, who, o)
+  o = o or {}; idof(p); idof(who, "the other one"); local h = held[p.id]; local w = weapon(o.weapon or h and h.weapon or "pistol", 2)
+  local every, aim, shots, fired = o.every or w.every, o.aim or 0.45, o.shots or 1, 0; if every < 0.06 then every = 0.06 end
+  local near_ = w.n == 3
+  return p:act{ seconds = aim + every * shots + 0.5 + (near_ and 4 or 0), say = o.say, steady = o.steady,
+    step = function(q, t)
+      if not who.out or who.held or (who.dead and not o.corpses) then return false end
+      local dx, dy = who.x - q.x, (who.y - (who.dead and 12 or 58) * who.size) - (q.y - 66 * q.size); if math.abs(dx) > 6 then q.facing = dx < 0 and -1 or 1 end
+      if near_ and math.abs(dx) > 62 * q.size and fired == 0 then local was = q.x; q.x = q.x + q.facing * 9 * q.size; if q.x == was then return false end aim = t + 0.12 return "run", floor(t * 14) end
+      if fired < shots and t >= aim + fired * every then fired = fired + 1; q:fire(who, o) end
+      if fired >= shots and t > aim + every * (shots - 1) + 0.35 then return false end
+      local a = math.deg(math.atan(-dy, math.abs(dx))); if near_ then a = t - (aim + (fired - 1) * every) < 0.15 and fired > 0 and 5 or 60 end
+      return "aim", a
+    end, done = o.done }
+end)
+
 ---------------------------------------------------------------- the world
+-- who is there: around a place, nearest first; or in the way of a line (a pet, and where it hits)
+function cw.near(x, y, far, except)
+  local r = {}; for _, id in ipairs(C.list(true)) do local p = objects[id]; if p ~= except then local dx, dy = p.x - x, p.y - 55 * p.size - y; local d = (dx * dx + dy * dy) ^ 0.5; if d <= (far or 200) then r[#r + 1] = { p, d } end end end
+  sort(r, function(a, b) return a[2] < b[2] end); for i = 1, #r do r[i] = r[i][1] end return r
+end
+function cw.ray(x1, y1, x2, y2, except)
+  local best, at; local dx, dy = x2 - x1, y2 - y1; local k = dx * dx + dy * dy; if k == 0 then return nil end
+  for _, id in ipairs(C.list(true)) do local p = objects[id]; if p ~= except then
+    local px, py, s = p.x, p.y - 55 * p.size, p.size; local u = ((px - x1) * dx + (py - y1) * dy) / k; u = u < 0 and 0 or u > 1 and 1 or u
+    local ax, ay = (x1 + dx * u - px) / (26 * s), (y1 + dy * u - py) / (55 * s); if ax * ax + ay * ay < 1 and (not at or u < at) then best, at = p, u end end end
+  if best then return best, x1 + dx * at, y1 + dy * at end
+end
 function cw.pet(name) if type(name) == "table" then return name end local id = C.who(need(name, "string", "the name")); return id and objects[id] or nil end
 function cw.pets() local r = {}; for i, id in ipairs(C.list(true)) do r[i] = objects[id] end return r end
 function cw.everyone() local r = {}; for i, id in ipairs(C.list(false)) do r[i] = objects[id] end return r end
@@ -335,7 +479,7 @@ function cw.speed(x) if x == nil then return C.world("speed") end C.world("speed
 function cw.notify(title, text) return C.notify(tostring(title), tostring(text or "")) end
 function cw.log(...) local t = pack(...); for i = 1, t.n do t[i] = tostring(t[i]) end C.log(concat(t, " ")) end
 print = cw.log
-cw.version, cw.api = C.version(), 3
+cw.version, cw.api = C.version(), 4
 
 ---------------------------------------------------------------- menu lines and AI tools
 local menus, tools = {}, {}

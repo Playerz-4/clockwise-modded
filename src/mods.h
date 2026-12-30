@@ -39,8 +39,8 @@ static struct { Mod *m; char name[32], about[200]; } g_mtool[16];
 typedef struct { char mod[64], t[340], fn[100], trace[900], at[20]; int err, n; } ModLog;
 static ModLog g_mod_log[MOD_LOGS]; static int g_mod_logn;
 static char g_mod_fn[100], g_mod_tb[900];                           /* which function of the mod failed, and how it got there */
-#define MOD_THINGS 48
-static struct { Mod *m; Pet w; uint32_t *px; int n; double s; } g_thing[MOD_THINGS];     /* free pictures in the air, each in a window of its own */
+#define MOD_THINGS 96
+static struct { Mod *m; Pet w; uint32_t *px; int n, who, x, y; double s, hx, hy; } g_thing[MOD_THINGS];     /* free pictures in the air, each in a window of its own */
 static struct { Pet w; int who; } g_twin[4];                        /* who + 1, 0: free */
 #define MOD_SOUNDS 24
 static struct { Mod *m; char name[80]; unsigned char *d; size_t n; } g_msound[MOD_SOUNDS]; static unsigned g_msound_at; static int g_msound_n;
@@ -279,11 +279,23 @@ static int mc_list(lua_State *L)
     return 1;
 }
 static const char *const MOD_KEYS[] = { "name", "out", "dead", "x", "y", "vx", "vy", "state", "facing", "size", "width", "height", "on_ground", "on_window", "floating", "sleeping", "held", "busy",
-    "left", "right", "saying", "wounds", "evil", "partner", "head_x", "head_y", "slot", "hidden", "lift", "angle", "wrap", "steady", NULL };
+    "left", "right", "saying", "wounds", "evil", "partner", "head_x", "head_y", "slot", "hidden", "lift", "angle", "wrap", "steady", "hp", "bleeding", "hand_x", "hand_y", "hand_angle", NULL };
 static int mc_known(lua_State *L) { const char *k = lua_tostring(L, 1); for (int i = 0; k && MOD_KEYS[i]; i++) if (!strcmp(k, MOD_KEYS[i])) { lua_pushboolean(L, 1); return 1; } return 0; }
 static int mod_settable(const char *k) { static const char *const S[] = { "x", "facing", "hidden", "lift", "angle", "wrap", "steady" }; for (int i = 0; k && i < 7; i++) if (!strcmp(k, S[i])) return 1; return 0; }
 static int mc_settable(lua_State *L) { lua_pushboolean(L, lua_type(L, 1) == LUA_TSTRING && mod_settable(lua_tostring(L, 1))); return 1; }
 static void mod_state(char *o, int st) { const char *s = st_names[st]; while ((*o++ = (char)(*s >= 'A' && *s <= 'Z' ? *s + 32 : *s)) != 0) s++; }
+/* the hand on the side he looks to, wherever he is: standing, in any pose or tumbling about. deg: which way the arm points, 0 ahead, 90 up */
+static void mod_hand(Pet *p, double *x, double *y, double *deg)
+{
+    float t[11][2]; double x0, y0; int fi = p->facing > 0, fr = p->frame, rigid;
+    if (!p->rb_on && fr >= F_COUNT && !FS(p)->rigid && p->lay[4 + fi][L_TORSO]) {
+        need_frame(p, fi, fr); const float *h = p->xfar[fi][fr - F_COUNT]; sprite_to_world(p, h[0], h[1], x, y); sprite_to_world(p, h[0] - 20 * cos(h[2]), h[1] - 20 * sin(h[2]), &x0, &y0);
+    } else if ((rigid = world_pts(p, t)) != 0) {        /* nobody's arms: at his side */
+        double mx = (t[0][0] + t[1][0]) * 0.5, my = (t[0][1] + t[1][1]) * 0.5, dx = t[1][0] - t[0][0], dy = t[1][1] - t[0][1], d = hypot(dx, dy); if (d < 1) { dx = 0; dy = d = 1; }
+        double sx = dy / d * p->facing, sy = -dx / d * p->facing, w = half_w(p); *x = mx + sx * w; *y = my + sy * w; x0 = mx; y0 = my; if (!p->rb_on && p->frame >= F_COUNT + XF_MODPOSE0) { double a = g_mposes[p->frame - F_COUNT - XF_MODPOSE0].v[2] * 5 + g_mposes[p->frame - F_COUNT - XF_MODPOSE0].v[3] * 5 - 90; a *= M_PI / 180; x0 = *x - cos(a) * p->facing * 9; y0 = *y + sin(a) * 9; }
+    } else { *x = t[J_WF][0]; *y = t[J_WF][1]; x0 = t[J_EF][0]; y0 = t[J_EF][1]; }
+    *deg = atan2(-(*y - y0), (*x - x0) * p->facing) * 180 / M_PI;
+}
 static int mc_get(lua_State *L)
 {
     int who = mod_who(L, 1); Pet *p = &g_pets[who]; const char *k = lua_type(L, 2) == LUA_TSTRING ? lua_tostring(L, 2) : ""; int out = mod_here(p);
@@ -318,6 +330,9 @@ static int mc_get(lua_State *L)
     else if (K("lift")) lua_pushnumber(L, -p->hop / p->s);
     else if (K("wrap")) lua_pushboolean(L, g_wrap[p->who]);
     else if (K("steady")) lua_pushboolean(L, steady(p));
+    else if (K("hp")) lua_pushnumber(L, clampd(p->hp / HP_MAX, 0, 1) * 100);
+    else if (K("bleeding")) lua_pushboolean(L, p->nwounds > 0 && (p->dead || p->bleed_left > 0));
+    else if (k[0] == 'h' && k[1] == 'a' && (K("hand_x") || K("hand_y") || K("hand_angle"))) { double x, y, a; mod_hand(p, &x, &y, &a); lua_pushnumber(L, k[5] == 'x' ? x : k[5] == 'y' ? y : a); }
     else if (K("angle")) lua_pushnumber(L, p->angle * 57.29577951);
     else return 0;
     return 1;
@@ -347,6 +362,7 @@ static void mod_free(Pet *p)                                        /* out of wh
     if (p->uq) uq_end(p);
     end_inter(p); p->walk_to = -1; p->walk_follow = 0; p->pending = 0; g_mod_going[p->who] = 0;
 }
+static int g_mod_gen[WHO_COUNT];                                    /* which performance of his this is */
 static int mod_act(lua_State *L, Pet *p, const char *k)
 {
     static const struct { const char *n; int cmd; } CMD[] = { { "wave", IDM_WAVE }, { "follow", IDM_FOLLOW }, { "jump", IDM_JUMP }, { "sit", IDM_SIT }, { "hang", IDM_HANG }, { "edge", IDM_EDGE },
@@ -359,6 +375,16 @@ static int mod_act(lua_State *L, Pet *p, const char *k)
     if (K("patch")) { patch_up(p); return 1; }
     if (p->dead) return 0;
     if (K("poke")) { poke(p); return 1; }
+    if (K("kill") || K("damage")) {                                 /* for real: he lies there till somebody revives him, and the others are sorry */
+        if (p->dragging || p->st == ST_DRAG || p->popping || p->cut) return 0;
+        if (K("damage")) { p->hp -= (float)mod_num(L, 3, 0, 1e4) * HP_MAX / 100; if (p->hp > 0) return 1; }
+        mod_free(p); force_ragdoll(p); if (!p->rb_on) return 0; go_down(p); return 1;
+    }
+    if (K("push")) {                                                /* a shove: whoever is flying already goes on with that much more */
+        double vx = mod_num(L, 3, -4000, 4000), vy = mod_num(L, 4, -4000, 4000); if (!mod_can(p) || steady(p)) return 0;
+        if (!p->rb_on) { mod_free(p); force_ragdoll(p); } if (!p->rb_on) return 0;
+        for (int i = 0; i < p->nrb; i++) { p->rb[i].vx += vx; p->rb[i].vy -= vy; } return 1;
+    }
     if (K("shoot")) { double x, y; if (!mod_can(p)) return 0; mod_free(p); head_center(p, &x, &y); shoot_pet(p, x, y + 30 * p->s); return 1; }
     if (!mod_can(p)) return 0;
     for (int i = 0; i < (int)(sizeof CMD / sizeof CMD[0]); i++) if (K(CMD[i].n)) { if (p->uq) uq_end(p); g_mod_going[p->who] = 0; if (p->st == ST_SIT) set_state(p, ST_STAND, 40); handle_cmd(p, CMD[i].cmd); return 1; }
@@ -381,7 +407,7 @@ static int mod_act(lua_State *L, Pet *p, const char *k)
     if (K("perform")) {
         if (p->uq == UQ_MOD && g_mod_of[p->who] != g_mod_cur) return 0;
         mod_free(p); if (p->st != ST_STAND) set_state(p, ST_STAND, 40);
-        uq_begin(p, UQ_MOD); g_mod_of[p->who] = g_mod_cur; return 1;
+        uq_begin(p, UQ_MOD); g_mod_of[p->who] = g_mod_cur; g_mod_gen[p->who]++; return 1;
     }
     if (K("walk_to") || K("run_to")) {
         double l, r, x = mod_num(L, 3, -1e6, 1e6); int a, b; walk_bounds(p, &l, &r, &a, &b); x = clampd(x, l, r);
@@ -402,6 +428,36 @@ static int mod_act(lua_State *L, Pet *p, const char *k)
     return 0;
 }
 static int mc_act(lua_State *L) { Pet *p = &g_pets[mod_who(L, 1)]; lua_pushboolean(L, mod_act(L, p, luaL_checkstring(L, 2))); return 1; }
+/* (pet, weapon, damage or -1, x, y, side it comes from, stand) the real thing: a wound where it hits, blood, a stagger or a fall, and death. The dead
+ * can be hit too. stand: he keeps standing and doing what he does, unless it kills him */
+static int mc_shot(lua_State *L)
+{
+    Pet *p = &g_pets[mod_who(L, 1)]; int gun = (int)mod_num(L, 2, 0, GUN_COUNT - 1), was = g_weapon; double dmg = mod_num(L, 3, -1, 1e4), x = mod_num(L, 4, -1e5, 1e5), y = mod_num(L, 5, -1e5, 1e5), side = mod_num(L, 6, -1, 1); int stand = lua_toboolean(L, 7);
+    if (!mod_here(p) || p->dragging || p->st == ST_DRAG || p->popping || p->cut) return 0;
+    if (side == 0) side = x < p->px ? -1 : 1;
+    float h = (float)(dmg < 0 ? WEAPONS[gun].dmg : dmg * HP_MAX / 100);
+    { double c = p->rb_on && p->nrb ? p->rb[body_at(p, x, y)].x : p->px, w = half_w(p) * 0.8, in = clampd((x - c) * side, 2 * p->s, w); if (!p->rb_on) { x = c + side * in; y = clampd(y, p->py + p->hop - stand_height(p) * 0.98, p->py + p->hop - 4 * p->s); } else if (fabs(x - c) < 2 * p->s) x = c + side * 2 * p->s; }
+    if (stand && !p->dead && !p->rb_on && p->hp > h) {
+        float pts[11][2], ox = 0, oy = 0; int rigid = world_pts(p, pts); Wound w; wound_make(&w, (const float(*)[2])pts, rigid, p->facing > 0, (float)p->s, (float)x, (float)y, FS(p)->head_r10 * 0.1f * (float)p->s); wound_add(p->wounds, &p->nwounds, &w); p->gen++;
+        Blood *b = pet_blood(p, &ox, &oy); if (b) { b->s = (float)p->s; b->g = 0.62f * (float)p->s; bl_spray(b, (float)x - ox, (float)y - oy, (float)-side, -0.25f, WEAPONS[gun].drops, WEAPONS[gun].power); }
+        p->hp -= h; p->bleed_t = rnd(8, 25); p->bleed_left = 1300; if (p->shot_cd <= 0) { say(p, pick(CHARS[p->who].shot), 45); p->shot_cd = 60; }
+    } else { if (!p->dead && p->uq) mod_free(p); g_weapon = gun; g_shot_dmg = h; shoot_pet(p, x, y); g_weapon = was; g_shot_dmg = -1; }
+    lua_pushboolean(L, 1); return 1;
+}
+/* (pet or -1, x, y, dirx, diry, count, power, oil) blood that flies, drips and stays on the floor and on windows like all of it; nothing: wipes it all away */
+static int mc_blood(lua_State *L)
+{
+    if (!lua_gettop(L)) { plat_blood_clear(); return 0; }
+    int who = (int)luaL_checkinteger(L, 1); double x = mod_num(L, 2, -1e5, 1e5), y = mod_num(L, 3, -1e5, 1e5); Pet *p = NULL; float ox = 0, oy = 0;
+    if (who >= 0 && who < WHO_COUNT && g_pets[who].alive) p = &g_pets[who]; else for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive && (!p || fabs(g_pets[i].px - x) < fabs(p->px - x))) p = &g_pets[i];
+    if (!p) return 0; Blood *b = pet_blood(p, &ox, &oy); if (!b) return 0;
+    if (!lua_isnoneornil(L, 8)) b->oil = lua_toboolean(L, 8); else if (who < 0) b->oil = 0;
+    b->s = (float)p->s; b->g = 0.62f * (float)p->s; int n = (int)mod_num(L, 6, 0, 60); cw_lua_fuel -= n / 4 + 1;
+    bl_spray(b, (float)x - ox, (float)y - oy, (float)mod_num(L, 4, -1, 1), (float)mod_num(L, 5, -1, 1), n, (float)mod_num(L, 7, 0.1, 4)); lua_pushboolean(L, 1); return 1;
+}
+/* what one mod tells the others: heard on the next tick */
+static struct { char name[48], text[300], from[64]; } g_mod_msg[24]; static int g_mod_msgs;
+static int mc_send(lua_State *L) { if (g_mod_msgs >= 24) return 0; mod_cut(g_mod_msg[g_mod_msgs].name, 48, luaL_checkstring(L, 1)); mod_cut(g_mod_msg[g_mod_msgs].text, 300, luaL_checkstring(L, 2)); snprintf(g_mod_msg[g_mod_msgs].from, 64, "%s", g_mod_cur->id); g_mod_msgs++; lua_pushboolean(L, 1); return 1; }
 static int mc_wear(lua_State *L)                                    /* (pet, what, on): only until he is sent home, nothing is saved */
 {
     Pet *p = &g_pets[mod_who(L, 1)]; const char *s = luaL_checkstring(L, 2); int i, all = 1;
@@ -626,11 +682,16 @@ static int mc_thing(lua_State *L)                                   /* (reach, s
     int k = (int)luaL_checkinteger(L, 1) - 1; if (k < 0 || k >= MOD_THINGS || g_thing[k].m != g_mod_cur) return 0;
     if (lua_gettop(L) == 1) { thing_gone(k); return 0; }
     int n = g_thing[k].n, x = (int)lround(mod_num(L, 2, -1e5, 1e5) - n * 0.5), y = (int)lround(mod_num(L, 3, -1e5, 1e5) - n * 0.5), a = (int)(mod_num(L, 5, 0, 1) * 255); g_thing[k].w.alpha = a;
+    double turn = lua_gettop(L) > 6 ? mod_num(L, 7, -1e6, 1e6) * M_PI / 180 : 0;
+    g_thing[k].x = x; g_thing[k].y = y; g_thing[k].who = lua_gettop(L) > 7 && lua_isinteger(L, 8) ? mod_who(L, 8) + 1 : 0; if (g_thing[k].who) { double t; mod_hand(&g_pets[g_thing[k].who - 1], &g_thing[k].hx, &g_thing[k].hy, &t); }
     if (lua_isnoneornil(L, 6)) { plat_move(&g_thing[k].w, x, y); return 0; }
     memset(g_thing[k].px, 0, (size_t)n * n * 4); cw_lua_fuel -= n * n / 40000;
     Pic c = { g_thing[k].px, n, n, g_thing[k].s, n * 0.5, n * 0.5, mod_num(L, 4, -1, 1) < 0 ? -1 : 1 }, *was = g_mod_pic; Pet *wasp = g_mod_picp;
     g_mod_pic = &c; g_mod_picp = NULL; g_mod_sync++; lua_settop(L, 6); int bad = lua_pcall(L, 0, 0, 0); g_mod_sync--; g_mod_pic = was; g_mod_picp = wasp;
     if (bad) return lua_error(L);
+    if (g_thing[k].m && fabs(turn) > 1e-3) {             /* all of it turned about the middle, counter-clockwise (the other way round when he looks left) */
+        uint32_t *o = (uint32_t *)calloc((size_t)n * n, 4); if (o) { Xf r = { cos(turn * c.dir), -sin(turn * c.dir), 0, 0 }; double m = n * 0.5; r.x = m - (r.c * m - r.s * m); r.y = m - (r.s * m + r.c * m); xf_draw(o, n, n, g_thing[k].px, r, 0, 0, 0, 0, -1e9, 1e9); free(g_thing[k].px); g_thing[k].px = o; cw_lua_fuel -= n * n / 10000; }
+    }
     if (g_thing[k].m) plat_present(&g_thing[k].w, g_thing[k].px, n, n, x, y, a);
     return 0;
 }
@@ -691,7 +752,7 @@ static int mod_boot(lua_State *L)                                   /* (protecte
 {
     static const luaL_Reg LIB[] = { { LUA_GNAME, luaopen_base }, { LUA_COLIBNAME, luaopen_coroutine }, { LUA_TABLIBNAME, luaopen_table }, { LUA_STRLIBNAME, luaopen_string }, { LUA_MATHLIBNAME, luaopen_math }, { LUA_UTF8LIBNAME, luaopen_utf8 }, { NULL, NULL } };
     static const luaL_Reg F[] = { { "count", mc_count }, { "name", mc_name }, { "id", mc_id }, { "busy", mc_busy }, { "version", mc_version }, { "who", mc_who }, { "list", mc_list }, { "known", mc_known }, { "settable", mc_settable },
-        { "get", mc_get }, { "set", mc_set }, { "say", mc_say }, { "act", mc_act }, { "wear", mc_wear }, { "chat", mc_chat }, { "screen", mc_screen }, { "mouse", mc_mouse }, { "windows", mc_windows }, { "clock", mc_clock }, { "log", mc_log },
+        { "get", mc_get }, { "set", mc_set }, { "say", mc_say }, { "act", mc_act }, { "shot", mc_shot }, { "blood", mc_blood }, { "send", mc_send }, { "wear", mc_wear }, { "chat", mc_chat }, { "screen", mc_screen }, { "mouse", mc_mouse }, { "windows", mc_windows }, { "clock", mc_clock }, { "log", mc_log },
         { "json", mc_json }, { "world", mc_world }, { "notify", mc_notify }, { "want", mc_want }, { "menu", mc_menu }, { "tool", mc_tool }, { "save", mc_save }, { "saved", mc_saved }, { "file", mc_file }, { "draw", mc_draw }, { "text", mc_text },
         { "pixels", mc_pixels }, { "body", mc_body }, { "image", mc_image }, { "picture", mc_picture }, { "attach", mc_attach }, { "failed", mc_failed }, { "thing", mc_thing }, { "sound", mc_sound }, { "size", mc_size }, { "named", mc_named }, { NULL, NULL } };
     for (const luaL_Reg *l = LIB; l->func; l++) { luaL_requiref(L, l->name, l->func, 1); lua_pop(L, 1); }
@@ -856,15 +917,21 @@ static int mod_step(Pet *p)                                         /* one tick 
         { "kick", XF_ANIM(AN_KICK, 0), 2 }, { "punch", XF_ANIM(AN_PUNCH, 0), 2 }, { "shrug", XF_ANIM(AN_SHRUG, 0), 2 }, { "guitar", XF_ANIM(AN_GUITAR, 0), 2 }, { "march", XF_ANIM(AN_MARCH, 0), 2 }, { "stretch", XF_ANIM(AN_STRETCH, 0), 2 }, { "disco", XF_ANIM(AN_DISCO, 0), 2 },
         { "sneeze", XF_ANIM(AN_SNEEZE, 0), 2 }, { "shiver", XF_ANIM(AN_SHIVER, 0), 2 }, { "pull", XF_ANIM(AN_PULL, 0), 2 }, { "swing", XF_ANIM(AN_SWING, 0), 2 }, { "hold", XF_ANIM(AN_HOLD, 0), 2 }, { "sip", XF_ANIM(AN_SIP, 0), 2 }, { "broom", XF_ANIM(AN_BROOM, 0), 2 }, { "bop", XF_ANIM(AN_BOP, 0), 4 }, { "think", XF_ANIM(AN_THINK, 0), 2 } };
     Mod *m = g_mod_of[p->who]; if (!m || !mod_begin(m, "step")) return 0;
+    static struct { Mod *m; int fr, gen; } was[WHO_COUNT]; if (was[p->who].m == m && was[p->who].gen == g_mod_gen[p->who] && was[p->who].fr >= 0) p->frame = was[p->who].fr;      /* where the hand is, asked in the step: as he is seen */
     lua_pushinteger(m->L, p->who); lua_pushnumber(m->L, 1.0 / TPS); g_mod_sync++;
     int go = 0;
     if (mod_run(m, 2, 3, MOD_FUEL_IN * 2)) {
+        if (lua_istable(m->L, -2)) {                    /* a pose of its own, in degrees */
+            static const char *const PART[] = { "lean", "nod", "arm", "forearm", "back_arm", "back_forearm", "leg", "shin", "back_leg", "back_shin", "reach" }; int v[11];
+            for (int i = 0; i < 11; i++) { lua_pushstring(m->L, PART[i]); lua_rawget(m->L, -3); double q = lua_tonumber(m->L, -1); lua_pop(m->L, 1); if (!(q == q)) q = 0; v[i] = i < 10 ? (int)floor(clampd(q, -360, 360) / 5 + 0.5) : q > 1 ? (int)floor(clampd(q - 1, 0, 1) * 20 + 0.5) : 0; }
+            go = lua_toboolean(m->L, -3); lua_pop(m->L, 3); if (go) p->frame = mod_pose(v); was[p->who].m = m; was[p->who].fr = p->frame; was[p->who].gen = g_mod_gen[p->who]; g_mod_sync--; return go && !m->stop && p->alive && p->uq == UQ_MOD;
+        }
         go = lua_toboolean(m->L, -3); const char *s = lua_tostring(m->L, -2); double n = lua_tonumber(m->L, -1); int k = n == n && fabs(n) < 1e9 ? (int)n : 0, f = -1;
         for (int i = 0; go && s && i < (int)(sizeof POSE / sizeof POSE[0]); i++) if (!strcmp(POSE[i].n, s)) f = POSE[i].f + (k % POSE[i].k + POSE[i].k) % POSE[i].k;
         if (f >= 0) p->frame = f; else if (go && s) { char t[120]; snprintf(t, sizeof t, "there is no pose \"%.60s\"", s); mod_bad(m, t); }
         lua_pop(m->L, 3);
     }
-    g_mod_sync--; return go && !m->stop && p->alive && p->uq == UQ_MOD;
+    was[p->who].m = m; was[p->who].fr = p->frame; was[p->who].gen = g_mod_gen[p->who]; g_mod_sync--; return go && !m->stop && p->alive && p->uq == UQ_MOD;
 }
 static void mod_drawn(Pet *p, Pic *c)
 {
@@ -894,9 +961,18 @@ static void mod_prompt(UiStr *u)
 static struct { int who; char name[32], text[300]; } g_mod_todo[4]; static int g_mod_todos;
 static void mod_tool(int who, const char *name, const char *text) { if (g_mod_todos < 4) { g_mod_todo[g_mod_todos].who = who; snprintf(g_mod_todo[g_mod_todos].name, 32, "%.31s", name); snprintf(g_mod_todo[g_mod_todos++].text, 300, "%.299s", text); } }
 
+/* between two ticks: what somebody holds stays in his hand, also when he flies fast */
+static void mods_frame(void)
+{
+    for (int k = 0; k < MOD_THINGS; k++) if (g_thing[k].m && g_thing[k].who && g_pets[g_thing[k].who - 1].alive) {
+        double x, y, t; mod_hand(&g_pets[g_thing[k].who - 1], &x, &y, &t); int nx = g_thing[k].x + (int)lround(x - g_thing[k].hx), ny = g_thing[k].y + (int)lround(y - g_thing[k].hy);
+        if (nx != g_thing[k].x || ny != g_thing[k].y) { g_thing[k].x = nx; g_thing[k].y = ny; g_thing[k].hx = x; g_thing[k].hy = y; plat_move(&g_thing[k].w, nx, ny); }
+    }
+}
 static void mods_tick(void)                                         /* every 30 ms, after everybody has moved */
 {
     twins_tick();
+    static float hp[WHO_COUNT];
     static int alive[WHO_COUNT], st[WHO_COUNT], dead[WHO_COUNT], air[WHO_COUNT]; static Window plat[WHO_COUNT];
     if (!g_mod_ready) { g_mod_ready = 1; mods_files(); mods_builtin(); mods_scan(); g_mod_scan = g_tick; }
     if (g_tick - g_mod_scan > (unsigned)(2 * TPS)) { g_mod_scan = g_tick; mods_scan(); }
@@ -914,12 +990,15 @@ static void mods_tick(void)                                         /* every 30 
             if (!here && alive[i]) mod_event("leave", i, NULL, NULL);
             if (here && alive[i]) {
                 if (s != st[i]) { mod_state(a, s); mod_state(b, st[i]); mod_event("state", i, a, b); if (s == ST_DRAG) mod_event("grab", i, NULL, NULL); if (st[i] == ST_DRAG) mod_event(p->was_thrown ? "thrown" : "drop", i, NULL, NULL); if (s == ST_PET) mod_event("rub", i, NULL, NULL); }
+                if (p->hp < hp[i] - 1e-3f) { snprintf(a, sizeof a, "%.1f", (hp[i] - (p->hp > 0 ? p->hp : 0)) / HP_MAX * 100); mod_event("shot", i, a, NULL); }
                 if (d != dead[i]) mod_event(d ? "die" : "revive", i, NULL, NULL);
                 if (air[i] && !up) { mod_event("land", i, NULL, NULL); if (p->plat && p->plat != plat[i]) mod_event("window", i, NULL, NULL); }
             }
         }
-        alive[i] = here; st[i] = s; dead[i] = d; air[i] = up; if (!up) plat[i] = p->plat;
+        hp[i] = p->alive ? p->hp : HP_MAX; alive[i] = here; st[i] = s; dead[i] = d; air[i] = up; if (!up) plat[i] = p->plat;
     }
+    { int n = g_mod_msgs; for (int i = 0; i < n; i++) for (int q = 0; q < g_nmod; q++) if (strcmp(g_mod[q].id, g_mod_msg[i].from) && mod_begin(&g_mod[q], "message")) { lua_State *L = g_mod[q].L; lua_pushstring(L, g_mod_msg[i].name); lua_pushstring(L, g_mod_msg[i].text); lua_pushstring(L, g_mod_msg[i].from); mod_run(&g_mod[q], 3, 0, MOD_FUEL); }
+      memmove(g_mod_msg, g_mod_msg + n, sizeof g_mod_msg[0] * (size_t)(g_mod_msgs - n)); g_mod_msgs -= n; }
     for (int i = 0; i < g_mod_clicks; i++) mod_event("click", g_mod_click[i].who, NULL, NULL);
     g_mod_clicks = 0;
     for (int i = 0; i < g_mod_picks; i++) if (mod_begin(g_mod_pick[i].m, "menu")) { Mod *m = g_mod_pick[i].m; lua_pushinteger(m->L, g_mod_pick[i].id); lua_pushinteger(m->L, g_mod_pick[i].who); mod_run(m, 2, 0, MOD_FUEL); }
@@ -971,7 +1050,9 @@ static void mod_ask(UiStr *u)                                       /* the text 
     ui_add(&t, "========== THE GUIDE ==========\n\n"); ui_raw(&t, g, gn); ui_add(&t, "\n\n========== FINISHED MODS ==========\n");
     for (int i = 0; i < MOD_EXAMPLES; i++) if (!strcmp(MOD_EXAMPLE[i].ext, "lua")) { ui_add(&t, "\n%s.lua:\n```lua\n", MOD_EXAMPLE[i].name); ui_raw(&t, (const char *)MOD_EXAMPLE[i].d, MOD_EXAMPLE[i].n); ui_add(&t, "```\n"); }
     ui_add(&t, "\n========== NOW ==========\n\nThat was all there is to know. (Only for later, should I ask: the program is at https://github.com/gigachadtrey/clockwise-modded)\n\nThe mod I want: ");
-    size_t cap = strlen(t.s) + 1; wchar_t *w2 = (wchar_t *)malloc(cap * sizeof *w2); if (w2) { ai_u2w(t.s, w2, (int)cap); ui_wstr(&done, w2); free(w2); ui_raw(u, done.s, done.n); } else ui_add(u, "\"\""); free(t.s);
+    ui_raw(&done, "\"", 1);                             /* as a JSON string, with its line breaks (ai_u2w has none) */
+    for (const char *q = t.s; *q; q++) if (*q == '"' || *q == '\\') ui_add(&done, "\\%c", *q); else if ((unsigned char)*q < 32) ui_add(&done, "\\u%04x", *q); else ui_raw(&done, q, 1);
+    ui_raw(&done, "\"", 1); free(t.s); ui_raw(u, done.s, done.n);
 }
 static void mods_state(UiStr *u)
 {

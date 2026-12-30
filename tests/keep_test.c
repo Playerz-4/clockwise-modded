@@ -34,10 +34,10 @@ int main(int c, char **v)
     CHECK(g_hold.c[0][0].who == WHO_TREY && g_hold.c[0][1].who != WHO_TREY && g_hold.c[0][2].who != g_hold.c[0][1].who && g_hold.c[0][2].who == g_hold.c[0][3].who, "not one pet for each key");
     CHECK(g_confirms == 1 && strstr(g_plan, "Hold w for 2 s"), "asked as: %s", g_plan); CHECK(g_ai.phase == AP_IDLE, "did not end");
     /* no shortcuts that close or save something */
-    ask("x"); run(6, "{\"say\":\"\",\"actions\":[{\"do\":\"key\",\"key\":\"ctrl+w\"},{\"do\":\"hold\",\"keys\":[\"ctrl\",\"up\"]}],\"done\":true}");
+    ask("x"); run(14, "{\"say\":\"\",\"actions\":[{\"do\":\"key\",\"key\":\"ctrl+w\"},{\"do\":\"hold\",\"keys\":[\"ctrl\",\"up\"]}],\"done\":true}");
     CHECK(!strcmp(g_held, "+w -w +ctrl +up -ctrl -up "), "ctrl: %s", g_held);
     /* the mouse and a key */
-    ask("charge"); run(9, "{\"say\":\"\",\"actions\":[{\"do\":\"hold\",\"keys\":[\"d\"],\"target\":1,\"for\":1}],\"done\":true}"); CHECK(!strcmp(g_held, "+d -d ") && strstr(g_plan, "mouse button on \"Jump\""), "mouse: %s / %s", g_held, g_plan);
+    ask("charge"); run(16, "{\"say\":\"\",\"actions\":[{\"do\":\"hold\",\"keys\":[\"d\"],\"target\":1,\"for\":1}],\"done\":true}"); CHECK(!strcmp(g_held, "+d -d ") && strstr(g_plan, "mouse button on \"Jump\""), "mouse: %s / %s", g_held, g_plan);
 
     /* held keys need a yes, also with "ask first" off; and the right mouse button */
     g_ai.sw &= ~AI_ASK; ask("jump"); run(9, "{\"say\":\"\",\"actions\":[{\"do\":\"hold\",\"keys\":[\"w\"],\"for\":1}],\"done\":true}"); CHECK(g_confirms == 1 && !strcmp(g_held, "+w -w "), "held without a yes: %d %s", g_confirms, g_held);

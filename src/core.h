@@ -104,6 +104,7 @@ static double g_dt = 1.0 / 60.0;     /* simulated seconds per frame (slow motion
 #include "zandro_data.h"
 #include "zandrob_data.h"
 #include "sunds_data.h"
+#include "ketchup_data.h"
 #include "aiden_data.h"   /* tools/aiden_render.m */
 #include "playerz_data.h"  /* Playerz: tools/playerz_render.m */
 #include "dew_data.h"      /* Dew: tools/dew_render.m */
@@ -157,12 +158,14 @@ enum { ST_STAND, ST_WALK, ST_SIT, ST_FALL, ST_LAND, ST_DRAG, ST_WAVE, ST_SURPRIS
        ST_CROUCH, ST_BYE, ST_RAGDOLL, ST_GETUP, ST_WHANG, ST_EDGE, ST_TALK, ST_HUG, ST_CHASE, ST_FLEE, ST_CARRY, ST_EVENT, ST_BRIDGE };
 /* extra poses built at run time from the ragdoll part layers (so every character gets them): arms up, and a run
    with one arm raised. They keep the head and torso of the standing pose, so head / joint tables are the standing ones. */
-enum { AN_CLAP, AN_CHEER, AN_BALANCE, AN_JACKS, AN_POINT, AN_DAB, AN_FLEX, AN_KICK, AN_PUNCH, AN_SHRUG, AN_GUITAR, AN_MARCH, AN_STRETCH, AN_DISCO, AN_SNEEZE, AN_SHIVER, AN_PULL, AN_SWING, AN_HOLD, AN_SIP, AN_BROOM, AN_BOP, AN_BOP2, AN_THINK, AN_FEVER, AN_FEVER2, AN_COUNT };
+enum { AN_CLAP, AN_CHEER, AN_BALANCE, AN_JACKS, AN_POINT, AN_DAB, AN_FLEX, AN_KICK, AN_PUNCH, AN_SHRUG, AN_GUITAR, AN_MARCH, AN_STRETCH, AN_DISCO, AN_SNEEZE, AN_SHIVER, AN_PULL, AN_SWING, AN_HOLD, AN_SIP, AN_BROOM, AN_BOP, AN_BOP2, AN_THINK, AN_FEVER, AN_FEVER2, AN_WREST, AN_WREST2, AN_WREST3, AN_WREST4, AN_COUNT };
 #define AN_IDLE AN_SNEEZE            /* the ones before this are also done just for fun */
 /* pressing something: 0..RC_AIR-1 on his feet with the arm 30, 45, 60 ... degrees up, then hanging in the air, then squatting for something low.
    Two of each: the arm pulled back, and the finger on it */
 enum { RC_AIR = 10, RC_LOW = 12, RC_COUNT };
-#define XF_COUNT (23 + AN_COUNT * 2 + RC_COUNT * 2)
+#define MOD_POSES 40                                      /* poses the mods made up */
+#define XF_MODPOSE0 (23 + AN_COUNT * 2 + RC_COUNT * 2)
+#define XF_COUNT (XF_MODPOSE0 + MOD_POSES)
 #define NF (F_COUNT + XF_COUNT)
 enum { XF_LEAP = F_COUNT, XF_RUN0, XF_CONGA0 = XF_RUN0 + 6, XF_SPRINT0 = XF_CONGA0 + 8, XF_ANIM0 = XF_SPRINT0 + 8 };
 #define XF_ANIM(a, f) (XF_ANIM0 + (a) * 2 + (f))
@@ -226,6 +229,7 @@ static CharDef CHARS[WHO_COUNT] = {       /* custom ones are filled in by custom
     { L"Janix", SET_JANIX, CHAR_LINES(JX) },
     { L"Rudolph", SET_RUDOLPH, CHAR_LINES(RU) },
     { L"Loco Sunds", SET_SUNDS, CHAR_LINES(LS) },
+    { L"Ketchup", SET_KETCHUP, CHAR_LINES(KP) },
 };
 static const wchar_t *EVIL_LINES[WHO_COUNT] = {
     L"i'm j,ust a ch,ill g,uy wh,o c,an im,prove y,our ch,ess g,ame.",
@@ -351,7 +355,7 @@ typedef struct { float x, y, vx, vy; unsigned char kind, age; } UqBit;
 typedef struct Pet {
     int alive, who, set;
     Window wnd, bub;
-    uint32_t *frm[2][NF]; int fw, fh; double xhand[2][XF_COUNT][2]; int no_arm;   /* xhand: the raised hand, sprite px. no_arm: nothing to hold on with but the top of him */
+    uint32_t *frm[2][NF]; int fw, fh; double xhand[2][XF_COUNT][2]; float xfar[2][XF_COUNT][3]; int no_arm;   /* xfar: the hand on the side he looks to, and which way that arm points */   /* xhand: the raised hand, sprite px. no_arm: nothing to hold on with but the top of him */
     RBody shp[2][NF];                           /* whole-body collision shapes (outline points, COM, inertia) */
     double low[2][NF];                          /* lowest opaque edge of each frame, relative to the feet anchor */
     double s;
@@ -464,7 +468,7 @@ static int alive_count(void) { int n = 0; for (int i = 0; i < WHO_COUNT; i++) n 
 #define CV_W (CW_GRID_W + 2 * CW_PADX)          /* the canvas pets are drawn on */
 #define CV_H (CW_GRID_H + CW_PADT + CW_PADB)
 #define CV_GROUND (CW_GROUND_Y + CW_PADT)
-static const FrameSet *fs_raw(int set) { return set >= SET_COUNT ? &g_cust[set - SET_COUNT].fs : set == SET_TREY ? &TREY_FS : set == SET_BRANDON ? &BRANDON_FS : set == SET_CRYOGEN ? &CRYOGEN_FS : set == SET_OCTAGON ? &OCTAGON_FS : set == SET_NORMALGUY ? &NORMALGUY_FS : set == SET_GURT ? &GURT_FS : set == SET_SKULLDUDE ? &SKULLDUDE_FS : set == SET_BREAD ? &BREAD_FS : set == SET_SBUTTON ? &SBUTTON_FS : set == SET_WEBSIMBOT ? &WEBSIMBOT_FS : set == SET_SARAH ? &SARAH_FS : set == SET_VERITY ? &VERITY_FS : set == SET_VERITYM ? &VERITYM_FS : set == SET_AKA99 ? &AKA99_FS : set == SET_AKA99RED ? &AKA99RED_FS : set == SET_JUMPLINE ? &JUMPLINE_FS : set == SET_RFM ? &RFM_FS : set == SET_TAPHINE ? &TAPHINE_FS : set == SET_EMOTICON ? &EMOTICON_FS : set == SET_JANIX ? &JANIX_FS : set == SET_RUDOLPH ? &RUDOLPH_FS : set == SET_RUDOLPHB ? &RUDOLPHB_FS : set == SET_SUNDS ? &SUNDS_FS : set == SET_ZANDRO ? &ZANDRO_FS : set == SET_ZANDROB ? &ZANDROB_FS : set == SET_CIRCUIT ? &CIRCUIT_FS : set == SET_PIERRE ? &PIERRE_FS : set == SET_ROCK ? &ROCK_FS : set == SET_KAI ? &KAI_FS : set == SET_PLAYERZ ? &PLAYERZ_FS : set == SET_DEW ? &DEW_FS : set == SET_MAXI ? &MAXI_FS : set == SET_AADEN ? &AADEN_FS : set == SET_SINGUS ? &SINGUS_FS : set == SET_BURRITO ? &BURRITO_FS : set == SET_JASON ? &JASON_FS : set == SET_SETH ? &SETH_FS : set == SET_MACE ? &MACE_FS : set == SET_AFFECTION ? &AFFECTION_FS : set == SET_ELENA ? &ELENA_FS : set == SET_CICI ? &CICI_FS : set == SET_GABRIELLE ? &GABRIELLE_FS : set == SET_PINK ? &PINK_FS : set == SET_PLUMGUBBY ? &PLUMGUBBY_FS : set == SET_SEBITA ? &SEBITA_FS : set == SET_BADTHINGS ? &BADTHINGS_FS : set == SET_COCONUT ? &COCONUT_FS : set == SET_AIDEN ? &AIDEN_FS : &cw_sets[set]; }
+static const FrameSet *fs_raw(int set) { return set >= SET_COUNT ? &g_cust[set - SET_COUNT].fs : set == SET_TREY ? &TREY_FS : set == SET_BRANDON ? &BRANDON_FS : set == SET_CRYOGEN ? &CRYOGEN_FS : set == SET_OCTAGON ? &OCTAGON_FS : set == SET_NORMALGUY ? &NORMALGUY_FS : set == SET_GURT ? &GURT_FS : set == SET_SKULLDUDE ? &SKULLDUDE_FS : set == SET_BREAD ? &BREAD_FS : set == SET_SBUTTON ? &SBUTTON_FS : set == SET_WEBSIMBOT ? &WEBSIMBOT_FS : set == SET_SARAH ? &SARAH_FS : set == SET_VERITY ? &VERITY_FS : set == SET_VERITYM ? &VERITYM_FS : set == SET_AKA99 ? &AKA99_FS : set == SET_AKA99RED ? &AKA99RED_FS : set == SET_JUMPLINE ? &JUMPLINE_FS : set == SET_RFM ? &RFM_FS : set == SET_TAPHINE ? &TAPHINE_FS : set == SET_EMOTICON ? &EMOTICON_FS : set == SET_JANIX ? &JANIX_FS : set == SET_RUDOLPH ? &RUDOLPH_FS : set == SET_RUDOLPHB ? &RUDOLPHB_FS : set == SET_SUNDS ? &SUNDS_FS : set == SET_KETCHUP ? &KETCHUP_FS : set == SET_ZANDRO ? &ZANDRO_FS : set == SET_ZANDROB ? &ZANDROB_FS : set == SET_CIRCUIT ? &CIRCUIT_FS : set == SET_PIERRE ? &PIERRE_FS : set == SET_ROCK ? &ROCK_FS : set == SET_KAI ? &KAI_FS : set == SET_PLAYERZ ? &PLAYERZ_FS : set == SET_DEW ? &DEW_FS : set == SET_MAXI ? &MAXI_FS : set == SET_AADEN ? &AADEN_FS : set == SET_SINGUS ? &SINGUS_FS : set == SET_BURRITO ? &BURRITO_FS : set == SET_JASON ? &JASON_FS : set == SET_SETH ? &SETH_FS : set == SET_MACE ? &MACE_FS : set == SET_AFFECTION ? &AFFECTION_FS : set == SET_ELENA ? &ELENA_FS : set == SET_CICI ? &CICI_FS : set == SET_GABRIELLE ? &GABRIELLE_FS : set == SET_PINK ? &PINK_FS : set == SET_PLUMGUBBY ? &PLUMGUBBY_FS : set == SET_SEBITA ? &SEBITA_FS : set == SET_BADTHINGS ? &BADTHINGS_FS : set == SET_COCONUT ? &COCONUT_FS : set == SET_AIDEN ? &AIDEN_FS : &cw_sets[set]; }
 static void fs_shift(short *xy) { xy[0] += CW_PADX * 10; xy[1] += CW_PADT * 10; }
 static FrameSet *g_fsc[CW_SETS];
 static const FrameSet *fs_of(int set)          /* the set with every picture coordinate moved onto the canvas */
@@ -528,7 +532,7 @@ static void plat_win_nudge(Window w, int dx, int dy, int dw, int dh);   /* move 
 
 #ifdef CW_MODS                /* mods.h */
 static const wchar_t *mod_say(Pet *p, const wchar_t *t, wchar_t *buf, int cap);
-static void mod_clicked(Pet *p); static void mod_menu(Pet *p, int k); static void mods_tick(void);
+static void mod_clicked(Pet *p); static void mod_menu(Pet *p, int k); static void mods_tick(void), mods_frame(void);
 static int mod_step(Pet *p); static void mod_over(Pet *p);
 #endif
 static int g_say_action;       /* the one line a custom character may say while doing a borrowed action */
@@ -798,8 +802,8 @@ static const uint32_t *set_words(int set)
 {
     if (set >= SET_COUNT) return g_cust[set - SET_COUNT].words;
     if (!g_words[set]) {
-        static const int own[] = { SET_TREY, SET_CIRCUIT, SET_PIERRE, SET_ROCK, SET_KAI, SET_PLAYERZ, SET_DEW, SET_MAXI, SET_AADEN, SET_SINGUS, SET_BURRITO, SET_JASON, SET_SETH, SET_MACE, SET_AFFECTION, SET_ELENA, SET_CICI, SET_GABRIELLE, SET_PINK, SET_PLUMGUBBY, SET_SEBITA, SET_BADTHINGS, SET_COCONUT, SET_AIDEN, SET_BRANDON, SET_CRYOGEN, SET_OCTAGON, SET_NORMALGUY, SET_GURT, SET_SKULLDUDE, SET_BREAD, SET_SBUTTON, SET_WEBSIMBOT, SET_SARAH, SET_VERITY, SET_VERITYM, SET_AKA99, SET_AKA99RED, SET_JUMPLINE, SET_RFM, SET_TAPHINE, SET_EMOTICON, SET_JANIX, SET_RUDOLPH, SET_RUDOLPHB, SET_ZANDRO, SET_ZANDROB, SET_SUNDS };   /* res/art/*.bin */
-        static const unsigned long count[] = { TREY_WORDS, CIRCUIT_WORDS, PIERRE_WORDS, ROCK_WORDS, KAI_WORDS, PLAYERZ_WORDS, DEW_WORDS, MAXI_WORDS, AADEN_WORDS, SINGUS_WORDS, BURRITO_WORDS, JASON_WORDS, SETH_WORDS, MACE_WORDS, AFFECTION_WORDS, ELENA_WORDS, CICI_WORDS, GABRIELLE_WORDS, PINK_WORDS, PLUMGUBBY_WORDS, SEBITA_WORDS, BADTHINGS_WORDS, COCONUT_WORDS, AIDEN_WORDS, BRANDON_WORDS, CRYOGEN_WORDS, OCTAGON_WORDS, NORMALGUY_WORDS, GURT_WORDS, SKULLDUDE_WORDS, BREAD_WORDS, SBUTTON_WORDS, WEBSIMBOT_WORDS, SARAH_WORDS, VERITY_WORDS, VERITYM_WORDS, AKA99_WORDS, AKA99RED_WORDS, JUMPLINE_WORDS, RFM_WORDS, TAPHINE_WORDS, EMOTICON_WORDS, JANIX_WORDS, RUDOLPH_WORDS, RUDOLPHB_WORDS, ZANDRO_WORDS, ZANDROB_WORDS, SUNDS_WORDS };
+        static const int own[] = { SET_TREY, SET_CIRCUIT, SET_PIERRE, SET_ROCK, SET_KAI, SET_PLAYERZ, SET_DEW, SET_MAXI, SET_AADEN, SET_SINGUS, SET_BURRITO, SET_JASON, SET_SETH, SET_MACE, SET_AFFECTION, SET_ELENA, SET_CICI, SET_GABRIELLE, SET_PINK, SET_PLUMGUBBY, SET_SEBITA, SET_BADTHINGS, SET_COCONUT, SET_AIDEN, SET_BRANDON, SET_CRYOGEN, SET_OCTAGON, SET_NORMALGUY, SET_GURT, SET_SKULLDUDE, SET_BREAD, SET_SBUTTON, SET_WEBSIMBOT, SET_SARAH, SET_VERITY, SET_VERITYM, SET_AKA99, SET_AKA99RED, SET_JUMPLINE, SET_RFM, SET_TAPHINE, SET_EMOTICON, SET_JANIX, SET_RUDOLPH, SET_RUDOLPHB, SET_ZANDRO, SET_ZANDROB, SET_SUNDS, SET_KETCHUP };   /* res/art/*.bin */
+        static const unsigned long count[] = { TREY_WORDS, CIRCUIT_WORDS, PIERRE_WORDS, ROCK_WORDS, KAI_WORDS, PLAYERZ_WORDS, DEW_WORDS, MAXI_WORDS, AADEN_WORDS, SINGUS_WORDS, BURRITO_WORDS, JASON_WORDS, SETH_WORDS, MACE_WORDS, AFFECTION_WORDS, ELENA_WORDS, CICI_WORDS, GABRIELLE_WORDS, PINK_WORDS, PLUMGUBBY_WORDS, SEBITA_WORDS, BADTHINGS_WORDS, COCONUT_WORDS, AIDEN_WORDS, BRANDON_WORDS, CRYOGEN_WORDS, OCTAGON_WORDS, NORMALGUY_WORDS, GURT_WORDS, SKULLDUDE_WORDS, BREAD_WORDS, SBUTTON_WORDS, WEBSIMBOT_WORDS, SARAH_WORDS, VERITY_WORDS, VERITYM_WORDS, AKA99_WORDS, AKA99RED_WORDS, JUMPLINE_WORDS, RFM_WORDS, TAPHINE_WORDS, EMOTICON_WORDS, JANIX_WORDS, RUDOLPH_WORDS, RUDOLPHB_WORDS, ZANDRO_WORDS, ZANDROB_WORDS, SUNDS_WORDS, KETCHUP_WORDS };
         for (int i = 0; i < (int)(sizeof own / sizeof own[0]); i++) if (set == own[i]) {
             unsigned long dlen = count[i] * 4, slen = 0;
             const unsigned char *z = cw_blob(i, &slen);
@@ -952,13 +956,13 @@ static void compose_pose(Pet *p, int fi, int xf, double a_far, double a_near, do
         double th = -d * ang[l] * M_PI / 180.0, c = cos(th), sn = sin(th);
         double jx = 0, jy = 0;
         if (l >= L_ARM_FAR) { jx = p->jnt[f][limb_joint(l)][0]; jy = p->jnt[f][limb_joint(l)][1]; }
-        if (l == L_ARM_NEAR) {                                     /* the raised hand: farthest opaque pixel from the shoulder */
+        if (l == L_ARM_NEAR || l == L_ARM_FAR) {                   /* the raised hand: farthest opaque pixel from the shoulder */
             double best = -1, tx = jx, ty = jy;
             for (int y = 0; y < fh; y++) for (int x = 0; x < fw; x++)
                 if ((src[(size_t)y * fw + x] >> 24) > 110) { double dd = (x - jx) * (x - jx) + (y - jy) * (y - jy); if (dd > best) { best = dd; tx = x; ty = y; } }
-            arm = best > 0;
-            p->xhand[fi][xf][0] = jx + c * (tx - jx) - sn * (ty - jy);
-            p->xhand[fi][xf][1] = jy + sn * (tx - jx) + c * (ty - jy);
+            double ax = c * (tx - jx) - sn * (ty - jy), ay = sn * (tx - jx) + c * (ty - jy);
+            if (l == L_ARM_FAR) { p->xfar[fi][xf][0] = (float)(jx + ax); p->xfar[fi][xf][1] = (float)(jy + ay); p->xfar[fi][xf][2] = (float)atan2(ay, ax); }
+            else { arm = best > 0; p->xhand[fi][xf][0] = jx + ax; p->xhand[fi][xf][1] = jy + ay; }
         }
         for (int y = 0; y < fh; y++) for (int x = 0; x < fw; x++) {
             uint32_t v;
@@ -997,9 +1001,12 @@ static Xf xf_turn(Xf m, double th, double jx, double jy)          /* m, after tu
     r.c = m.c * c - m.s * s; r.s = m.s * c + m.c * s; r.x = m.c * tx - m.s * ty + m.x; r.y = m.s * tx + m.c * ty + m.y;
     return r;
 }
+static Xf xf_grow(Xf m, double k, double jx, double jy)           /* m, after growing k times about (jx, jy) */
+{ Xf r = { m.c * k, m.s * k, (m.c * jx - m.s * jy) * (1 - k) + m.x, (m.s * jx + m.c * jy) * (1 - k) + m.y }; return r; }
 /* only the part of the layer between k0 and k1 along (ux, uy) from (jx, jy) */
 static void xf_draw(uint32_t *out, int fw, int fh, const uint32_t *src, Xf m, double jx, double jy, double ux, double uy, double k0, double k1)
 {
+    double n = 1 / (m.c * m.c + m.s * m.s); m.c *= n; m.s *= n;      /* the way back */
     for (int y = 0; y < fh; y++) for (int x = 0; x < fw; x++) {
         double vx = x + 0.5 - m.x, vy = y + 0.5 - m.y, sx = m.c * vx + m.s * vy, sy = -m.s * vx + m.c * vy, k = (sx - jx) * ux + (sy - jy) * uy;
         double cut = fmin(1, fmin(k - k0, k1 - k) + 0.5); if (cut <= 0) continue;
@@ -1016,6 +1023,7 @@ static void xf_draw(uint32_t *out, int fw, int fh, const uint32_t *src, Xf m, do
         out[(size_t)y * fw + x] = v;
     }
 }
+static double g_xgrow = 1;                               /* more: that arm is this much longer, and in front of everything */
 static int g_xarm = L_ARM_NEAR;                          /* whose hand goes into xhand */
 static void compose_bent(Pet *p, int fi, int xf, const BentPose *b)
 {
@@ -1025,18 +1033,21 @@ static void compose_bent(Pet *p, int fi, int xf, const BentPose *b)
     double (*J)[2] = p->jnt[f], hx = (J[LJ_HIP_FAR][0] + J[LJ_HIP_NEAR][0]) / 2, hy = (J[LJ_HIP_FAR][1] + J[LJ_HIP_NEAR][1]) / 2;
     Xf id = { 1, 0, 0, 0 }, body = xf_turn(id, d * b->lean * R, hx, hy);
     static const int order[6] = { L_ARM_FAR, L_LEG_FAR, L_LEG_NEAR, L_TORSO, L_HEAD, L_ARM_NEAR };
-    for (int n = 0; n < 6; n++) {
-        int l = order[n]; const uint32_t *src = p->lay[f][l]; if (!src) continue;
+    for (int n = 0; n < 7; n++) {
+        int l = n < 6 ? order[n] : g_xarm; if (g_xgrow > 1 ? n < 6 && l == g_xarm : n == 6) continue;
+        const uint32_t *src = p->lay[f][l]; if (!src) continue;
         if (l == L_TORSO) { xf_draw(out, fw, fh, src, body, 0, 0, 0, 0, -1e9, 1e9); continue; }
         if (l == L_HEAD) { xf_draw(out, fw, fh, src, xf_turn(body, d * b->nod * R, J[LJ_NECK][0], J[LJ_NECK][1]), 0, 0, 0, 0, -1e9, 1e9); continue; }
         int k = l - L_ARM_FAR, arm = k < 2; double a_up = arm ? b->arm_up[k] : b->leg_up[k - 2], a_lo = arm ? b->arm_lo[k] : b->leg_lo[k - 2], jx = J[limb_joint(l)][0], jy = J[limb_joint(l)][1], best = -1, tx = jx, ty = jy + 1;
         for (int y = 0; y < fh; y++) for (int x = 0; x < fw; x++) if ((src[(size_t)y * fw + x] >> 24) > 110) { double dd = hypot(x - jx, y - jy); if (dd > best) { best = dd; tx = x; ty = y; } }
         if (!arm) { tx = jx; ty = jy + best; }                       /* a leg hangs straight; its farthest point is the toe */
-        double len = hypot(tx - jx, ty - jy), ux = (tx - jx) / len, uy = (ty - jy) / len, m = len * (arm ? 0.5 : 0.47), lap = 1.3 * p->s;
+        double len = hypot(tx - jx, ty - jy), grow = l == g_xarm && g_xgrow > 1 ? xf >= XF_MODPOSE0 ? g_xgrow : clampd(44 * p->s / len, 0.8, g_xgrow) : 1, ux = (tx - jx) / len, uy = (ty - jy) / len, m = len * (arm ? 0.5 : 0.47), lap = 1.3 * p->s;
+        if (arm && xf >= XF_MODPOSE0) a_up -= atan2(d * ux, uy) / R;      /* (a mod says where it points, however the picture has it) */
         /* arms hang from the leaning body, but their angle is measured from straight down */
-        Xf up = xf_turn(arm ? body : id, -d * (a_up + (arm ? b->lean : 0)) * R, jx, jy), lo = xf_turn(up, -d * a_lo * R, jx + ux * m, jy + uy * m);
+        Xf up = xf_turn(l == g_xarm ? xf_grow(body, grow, jx, jy) : arm ? body : id, -d * (a_up + (arm ? b->lean : 0)) * R, jx, jy), lo = xf_turn(up, -d * a_lo * R, jx + ux * m, jy + uy * m);
         if (arm) { xf_draw(out, fw, fh, src, up, jx, jy, ux, uy, -1e9, m + lap); xf_draw(out, fw, fh, src, lo, jx, jy, ux, uy, m - lap, 1e9); }
         else     { xf_draw(out, fw, fh, src, lo, jx, jy, ux, uy, m - lap, 1e9); xf_draw(out, fw, fh, src, up, jx, jy, ux, uy, -1e9, m + lap); }
+        if (l == L_ARM_FAR) { p->xfar[fi][xf][0] = (float)(lo.c * tx - lo.s * ty + lo.x); p->xfar[fi][xf][1] = (float)(lo.s * tx + lo.c * ty + lo.y); p->xfar[fi][xf][2] = (float)atan2(lo.s * ux + lo.c * uy, lo.c * ux - lo.s * uy); }
         if (l == g_xarm && best > 0) { armed = 1; p->xhand[fi][xf][0] = lo.c * tx - lo.s * ty + lo.x; p->xhand[fi][xf][1] = lo.s * tx + lo.c * ty + lo.y; }
     }
     cw_rim(out, fw, fh);
@@ -1047,6 +1058,24 @@ static void build_extra_frames(Pet *p)          /* forget them all: need_frame d
 {
     for (int f = 0; f < 2; f++)
         for (int i = F_COUNT; i < NF; i++) { free(p->frm[f][i]); p->frm[f][i] = NULL; rb_free(&p->shp[f][i]); p->low[f][i] = 0; }
+}
+/* poses of the mods: kept as long as somebody uses them. In 5 degrees: lean, nod, then the arm and the leg on the side he looks to, the others; reach in 1/20 */
+static struct { signed char v[11]; char set; unsigned used; } g_mposes[MOD_POSES];
+static int mod_pose(const int v[11])                     /* its frame */
+{
+    int at = -1; for (int i = 0; i < MOD_POSES; i++) {
+        int same = g_mposes[i].set; for (int k = 0; same && k < 11; k++) same = g_mposes[i].v[k] == v[k];
+        if (same) { g_mposes[i].used = g_tick; return F_COUNT + XF_MODPOSE0 + i; }
+        if (at < 0 || !g_mposes[i].set || (g_mposes[at].set && g_mposes[i].used < g_mposes[at].used)) if (at < 0 || g_mposes[at].set) at = i;
+    }
+    int fr = F_COUNT + XF_MODPOSE0 + at; for (int w = 0; w < WHO_COUNT; w++) { Pet *p = &g_pets[w]; if (!p->alive) continue; if (p->frame == fr) p->frame = F_STAND; for (int f = 0; f < 2; f++) { free(p->frm[f][fr]); p->frm[f][fr] = NULL; rb_free(&p->shp[f][fr]); p->low[f][fr] = 0; } p->gen++; }
+    for (int k = 0; k < 11; k++) g_mposes[at].v[k] = (signed char)v[k];
+    g_mposes[at].set = 1; g_mposes[at].used = g_tick; return fr;
+}
+static void compose_mod(Pet *p, int fi, int x, int k)
+{
+    const signed char *v = g_mposes[k].v; BentPose b = { v[0] * 5.0, v[1] * 5.0, { v[2] * 5.0, v[4] * 5.0 }, { v[3] * 5.0, v[5] * 5.0 }, { v[6] * 5.0, v[8] * 5.0 }, { v[7] * 5.0, v[9] * 5.0 } };
+    g_xarm = L_ARM_FAR; g_xgrow = v[10] ? 1 + v[10] * 0.05 : 1; compose_bent(p, fi, x, &b); g_xarm = L_ARM_NEAR; g_xgrow = 1;
 }
 static double reach_deg(int k) { return k < RC_AIR ? 30 + 15 * k : k < RC_LOW ? 122 + 26 * (k - RC_AIR) : 40; }
 static void compose_reach(Pet *p, int fi, int x, int k, int out)
@@ -1077,20 +1106,31 @@ static void need_frame(Pet *p, int fi, int i)
             { { 176, 184, -30, -14 }, { 176, 184, 32, 48 } },
             { { 0, 48, 0, 0 }, { 0, 70, 0, 0 } },           { { 0, 104, 0, 0 }, { 0, 118, 0, 0 } },           /* hold, sip */
             { { 30, 40, -10, 12 }, { 55, 66, -10, 12 } } }; /* (AN_BOP and AN_BOP2 have joints: see bop) */
-        static const BentPose bop[10] = {      /* duck with a knee up, up with the hands at the chest, duck on the other leg, up with a fist out */
+        static const BentPose bop[18] = {      /* duck with a knee up, up with the hands at the chest, duck on the other leg, up with a fist out */
             { 30, 26, { -30, -38 }, { 25, 30 }, { 14, 74 }, { -38, -62 } },  { -7, -15, { 22, 14 }, { 100, 112 }, { -34, 40 }, { -4, -8 } },
             { 30, 26, { 40, 34 }, { 70, 78 }, { 74, 14 }, { -62, -38 } },    { -7, -15, { 20, 46 }, { 95, 52 }, { 24, -20 }, { -6, -4 } },
             /* thinking: a hand at the chin, the head to one side and the other */
             { -3, -9, { -8, 62 }, { 6, 98 }, { 0, 0 }, { 0, 0 } },         { 2, 9, { -4, 56 }, { 4, 108 }, { 0, 0 }, { 0, 0 } },
             /* disco fever: the hand down across the body to the other leg, and up in the air on the other side */
             { 14, 12, { -38, 34 }, { -70, 10 }, { -6, 24 }, { 0, -22 } }, { 6, 5, { -38, -28 }, { -70, 6 }, { -8, 16 }, { 0, -12 } },
-            { -4, -3, { -38, -88 }, { -70, -4 }, { -12, 8 }, { 0, 0 } },        { -9, -12, { -38, -142 }, { -70, -6 }, { -20, 6 }, { -4, 0 } } };
+            { -4, -3, { -38, -88 }, { -70, -4 }, { -12, 8 }, { 0, 0 } },        { -9, -12, { -38, -142 }, { -70, -6 }, { -20, 6 }, { -4, 0 } },
+            /* arm wrestling: the elbow on the table in front of him, the forearm from pushed back into his face (losing) to pushed over (winning); the last one strains */
+            { -14, 6, { 78, -24 }, { 164, 30 }, { 26, -18 }, { -8, -10 } },
+            { -8, 5, { 78, -24 }, { 137, 30 }, { 26, -18 }, { -8, -10 } },
+            { -3, 3, { 78, -24 }, { 109, 30 }, { 26, -18 }, { -8, -10 } },
+            { 3, 2, { 78, -24 }, { 82, 30 }, { 20, -18 }, { -8, -10 } },
+            { 7, 1, { 78, -24 }, { 68, 30 }, { 20, -18 }, { -8, -10 } },
+            { 12, -1, { 78, -24 }, { 54, 30 }, { 20, -18 }, { -8, -10 } },
+            { 16, -2, { 78, -24 }, { 40, 30 }, { 20, -18 }, { -8, -10 } },
+            { 3, -13, { 78, -24 }, { 82, 30 }, { 20, -18 }, { -8, -10 } } };
                                       /* broom */                                        /* hanging by the hands */                                             /* pull */
     if (x == 0) compose_pose(p, fi, x, 165, 205, -26, 20);                              /* leap: reaching up, legs trailing */
     else if (x < 7) { double ph = 2 * M_PI * (x - 1) / 6; compose_pose(p, fi, x, 14 + 30 * sin(ph), 205 + 6 * sin(2 * ph), 30 * sin(ph), -30 * sin(ph)); }   /* one hand held up high */
     else if (x < 15) compose_pose(p, fi, x, cg[x - 7][0], cg[x - 7][1], cg[x - 7][2], cg[x - 7][3]);
     else if (x < 23) { double ph = 2 * M_PI * (x - 15) / 8; compose_pose(p, fi, x, -62 * sin(ph) + 18, 62 * sin(ph) + 18, 52 * sin(ph), -52 * sin(ph)); }   /* sprint */
+    else if (x >= XF_MODPOSE0) compose_mod(p, fi, x, x - XF_MODPOSE0);
     else if (x >= 23 + AN_COUNT * 2) { int k = x - 23 - AN_COUNT * 2; compose_reach(p, fi, x, k / 2, k & 1); }
+    else if (x >= 23 + AN_WREST * 2) { g_xarm = L_ARM_FAR; g_xgrow = 1.4; compose_bent(p, fi, x, &bop[x - 23 - AN_BOP * 2]); g_xarm = L_ARM_NEAR; g_xgrow = 1; }      /* the arm on the side he looks to */
     else if (x >= 23 + AN_BOP * 2) compose_bent(p, fi, x, &bop[x - 23 - AN_BOP * 2]);
     else { int k = (x - 23) / 2, q = (x - 23) % 2; compose_pose(p, fi, x, an[k][q][0], an[k][q][1], an[k][q][2], an[k][q][3]); }
     uint32_t *fr = p->frm[fi][i];
@@ -4378,9 +4418,11 @@ static int body_at(Pet *p, double x, double y)
 
 /* a hit that does not take him off his feet: into the arm or the body, by something small, while there is still some life in him.
  * He stumbles back from it and then gets away. A leg or the head always brings him down */
+static float g_shot_dmg = -1;                            /* a mod says how much this one takes */
+static Weapon this_weapon(void) { Weapon w = WEAPONS[g_weapon]; if (g_shot_dmg >= 0) w.dmg = g_shot_dmg; return w; }
 static int stagger(Pet *p, double x, double y)
 {
-    const Weapon *wp = &WEAPONS[g_weapon];
+    const Weapon ww = this_weapon(), *wp = &ww;
     if (g_weapon == GUN_SHOTGUN || p->dead || p->rb_on || !on_ground(p) || p->uq || FS(p)->rigid || p->hp - wp->dmg <= HP_MAX * 0.25f) return 0;
     if (p->st != ST_STAND && p->st != ST_WALK && p->st != ST_WAVE && p->st != ST_SURPRISE && p->st != ST_TALK) return 0;
     float pts[11][2], ox = 0, oy = 0; int rigid = world_pts(p, pts), fi = p->facing > 0; Wound w;
@@ -4404,7 +4446,7 @@ static void shoot_pet(Pet *p, double x, double y)
     force_ragdoll(p);
     if (!p->rb_on || p->nrb < 1) return;
     for (int i = 0; i < p->nrb; i++) rb_update_world(&p->rb[i]);
-    const Weapon *wp = &WEAPONS[g_weapon];
+    const Weapon ww = this_weapon(), *wp = &ww;
     int bi = body_at(p, x, y);
     RBody *b = &p->rb[bi];
     int head;
@@ -4914,6 +4956,9 @@ static void core_frame(int legacy, int refreshed)
         if (CW_DRAW_NOW) TWIN_PRESENT(p);
         if (legacy) bubble_tick(p);
     }
+#ifdef CW_MODS
+    if (CW_DRAW_NOW) mods_frame();
+#endif
 #ifdef CW_ROPE
     {   static char on[WHO_COUNT];
         for (int i = 0; i < WHO_COUNT; i++) {

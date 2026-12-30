@@ -50,5 +50,6 @@ static const wchar_t *const MIDDLE[WHO_CUSTOM0][3] = {
 [WHO_JANIX] = { L"BRO i was cooking", L"dont interrupt the creative flow", L"wtf i was doing something" },
 [WHO_RUDOLPH] = { L"umm i was doing smth >_<", L"WAIT im not done yet", L"wh why me ;_;" },
 [WHO_SUNDS] = { L"my sundae..", L"not sundacious. not sundacious at all", L"heh. i was in the middle of nothing anyway" },
+[WHO_KETCHUP] = { L"hey i was busy being cute", L"rude. im telling the trash can", L"ok wow. anyway" },
 };
 static const wchar_t *const MIDDLE_ANY[3] = { L"hey, i was in the middle of something!", L"i wasn't done yet!", L"can't you see i'm busy?" };      /* the user's own characters */

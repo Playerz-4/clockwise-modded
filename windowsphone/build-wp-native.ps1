@@ -55,7 +55,7 @@ function Find-ArmToolset {
         if (-not (Test-Path $msvc)) { continue }
         $dirs = Get-ChildItem $msvc -Directory -ErrorAction SilentlyContinue |
             Where-Object { Test-Path (Join-Path $_.FullName "bin\HostX64\arm\cl.exe") } |
-            Sort-Object Name -Descending
+            Sort-Object @{ Expression = { $_.Name -like '14.16*' }; Descending = $true }, @{ Expression = 'Name'; Descending = $true }   # v141 first: the headers of the newer ones want more of the runtime than the phone's SDK has
         foreach ($d in $dirs) {
             $hasPdb = Test-Path (Join-Path $d.FullName "bin\HostX64\x64\mspdbcore.dll")
             $hasLib = (Test-Path (Join-Path $d.FullName "lib\arm\store\libcmt.lib")) -or (Test-Path (Join-Path $d.FullName "lib\arm\libcmt.lib"))

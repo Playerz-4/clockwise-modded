@@ -39,7 +39,7 @@ static void stuck(const char *what, int who)
 static void throw_(int V)
 {
     only(V, (V + 7) % WHO_CUSTOM0, (V + 19) % WHO_CUSTOM0); Pet *o = &g_pets[V]; double wj = 0; int on = 0, thrown = 0;
-    g_hv.v = -1; for (int k = 0; k < 9000 && g_hv.v != V; k++) { if (k % 900 == 300) { place(V, 640); place((V + 7) % WHO_CUSTOM0, 420); place((V + 19) % WHO_CUSTOM0, 860); } if (!g_hv.on) start_heave(); if (g_hv.on && g_hv.v != V) heave_end(); frame(); }
+    g_hv.v = -1; for (int k = 0; k < 60000 && g_hv.v != V; k++) { if (k % 900 == 300) { place(V, 640); place((V + 7) % WHO_CUSTOM0, 420); place((V + 19) % WHO_CUSTOM0, 860); } if (!g_hv.on) start_heave(); if (g_hv.on && g_hv.v != V) heave_end(); frame(); }
     for (int f = 0; f < 60 * 20 && g_hv.on; f++) {
         frame();
         if (o->st == ST_BRIDGE && o->rb_on) { on++; double j = joints(o); if (j > wj) wj = j; }

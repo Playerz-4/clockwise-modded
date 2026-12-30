@@ -290,6 +290,18 @@ static int aimed_step(int t)
 }
 
 /* one tick of a group action once everyone is in place; returns 0 when it is over */
+static int arm_less(const Pet *p) { return FS(p)->rigid || p->no_arm || !p->lay[5][L_TORSO]; }
+/* arm wrestling: the pose for how it stands, and the feet where his hand is on the other one's. by is the top of the table, (bx, bvy) the two hands */
+static void arm_place(Pet *p, double f)
+{
+    double a = g_ga.a * f; int k = (int)floor((a + 1) * 3 + 0.5); if (k == 3 && (g_ga.t / 5) % 2 && g_ga.t > TPS) k = 7;
+    double s = p->s, hx, want = g_ga.cx + g_ga.a * 20 * s; p->frame = XF_ANIM(AN_WREST + k / 2, k % 2);
+    if (g_ga.t == 1 && f > 0) { double top = 0; for (int i = 0; i < 2; i++) { Pet *m = ga_m(i); double h = arm_less(m) ? 0 : uq_hy(m, XF_ANIM(AN_WREST + 1, 1)); if (h > top) top = h; } g_ga.bvx = top > 0 ? top : 62; g_ga.by = g_ga.bvx - 25; }
+    hx = arm_less(p) ? FS(p)->half_w + 22 : uq_hx(p, p->frame);
+    p->px += (want - f * (hx + 3) * s - p->px) * (g_ga.t < 12 ? 0.35 : 1);
+    double lift = arm_less(p) ? fmax(0, g_ga.by - 40) : fmax(0, g_ga.bvx - uq_hy(p, XF_ANIM(AN_WREST + 1, 1))); p->hop = -lift * s * fmin(1, g_ga.t / 10.0);
+    g_ga.bx = g_ga.a * 20; g_ga.bvy = g_ga.by + 4 + 21 * cos(g_ga.a * 1.1);
+}
 static int ga_step(int t)
 {
     int sec = (int)TPS, k = g_ga.kind, n = g_ga.n;
@@ -334,12 +346,17 @@ static int ga_step(int t)
         if (t == 24 * 7) say(b, L"feathers everywhere", 45);
         return t < 24 * 8;
     }
-    case GX_ARM: {
-        a->frame = b->frame = XF_ANIM(AN_HOLD, 0);
-        for (int i = 0; i < 2; i++) { Pet *p = ga_m(i); p->px = g_ga.cx + (i ? 1 : -1) * fabs(uq_hx(p, p->frame)) * s; }      /* hands meet in the middle */
-        if (t == 1) g_ga.flag = rnd(0, 1) ? 1 : -1;
-        g_ga.av += (t < 4 * sec ? 0.012 * sin(t * 0.21) + 0.004 * sin(t * 0.55) : 0.03 * g_ga.flag) - g_ga.av * 0.12; g_ga.a = clampd(g_ga.a + g_ga.av, -1, 1);
-        if (t > 4 * sec + sec / 2) { Pet *w = g_ga.flag > 0 ? a : b, *lo = g_ga.flag > 0 ? b : a; w->frame = XF_ANIM(AN_CHEER, (t / 6) % 2); lo->frame = F_SIT; if (t == 4 * sec + sec / 2 + 1) { say(w, L"I WIN", 40); say(lo, L"my arm...", 40); } }
+    case GX_ARM: {                                      /* across a table, elbows down, hands locked: g_ga.a is how far it leans to b's side */
+        int over = t > 4 * sec + sec / 2; if (t == 1) g_ga.flag = rnd(0, 1) ? 1 : -1;
+        if (!over) {
+            double want = t < sec ? 0 : t < 4 * sec ? 0.62 * sin((t - sec) * 0.075) * (1 - 0.35 * g_ga.flag * (sin((t - sec) * 0.075) > 0 ? -1 : 1)) + 0.07 * sin(t * 1.9) : 1.25 * g_ga.flag;
+            g_ga.a = clampd(g_ga.a + (want - g_ga.a) * (t < 4 * sec ? 0.14 : 0.22), -1, 1);
+        }
+        for (int i = 0; i < 2; i++) { Pet *p = ga_m(i); double f = i ? -1 : 1; p->facing = i ? -1 : 1; arm_place(p, f); }
+        if (t == sec) say(rnd(0, 1) ? a : b, L"GO!!", 30);
+        if (t == 2 * sec + sec / 2) say(g_ga.flag > 0 ? b : a, L"hnnnnng", 35);
+        if (t == 4 * sec + sec / 4) for (int i = 0; i < 4; i++) uq_bit(a, 8, uq_hx(a, a->frame) + g_ga.flag * 10, uq_hy(a, a->frame), 0.25 * rnd(-8, 8), 0.3 * rnd(3, 9));
+        if (over) { Pet *w = g_ga.flag > 0 ? a : b, *lo = g_ga.flag > 0 ? b : a; w->frame = XF_ANIM(AN_CHEER, (t / 6) % 2); if (t == 4 * sec + sec / 2 + 1) { say(w, L"I WIN", 40); say(lo, L"my arm...", 40); } }
         return t < 6 * sec;
     }
     case GX_ROPE: {                                     /* two turn, one jumps */
@@ -520,6 +537,7 @@ static void ga_draw(Pet *p, uint32_t *buf)
 {
     double X = ga_x(p), Y = -p->hop / p->s;
     if (g_ga.kind >= GX_LAPTOP) X = (p->px - g_ga.cx) / p->s;
+    if (g_ga.kind == GX_ARM) Y -= (p->py - ground_y(p)) / p->s;            /* (one table for both, whatever their feet are like) */
     Pic c = { buf, p->fw + p->pad[0] + p->pad[2], p->fh + p->pad[1] + p->pad[3], p->s, p->fw * 0.5 + p->pad[0] - X * p->s, CV_GROUND * p->s + p->pad[1] + Y * p->s, 1 };
     int t = g_ga.t, sec = TPS, k = g_ga.kind, lead = p->who == g_ga.m[0];
     int set = g_ga.phase;                                                  /* (still walking into place: no props yet) */
@@ -573,10 +591,14 @@ static void ga_draw(Pet *p, uint32_t *buf)
             pic_line(&c, hx, hy, px, py, 2, 0xffe8e0f0u); pic_line(&c, px - 6 * cos(th), py - 6 * sin(th), px + 6 * cos(th), py + 6 * sin(th), 9, i ? 0xfff4c8d8u : 0xffcfe0f8u); }
         for (int i = 0; i < 2; i++) { Pet *m = ga_m(i); for (int j = 0; j < UQ_BITS; j++) if (m->bit[j].kind == 8) { double x = ga_x(m) + m->bit[j].x * m->facing; pic_blob(&c, x - 2, m->bit[j].y, x + 2, m->bit[j].y + 2, 1.3, 0xffffffffu); } }
         break;
-    case GX_ARM:
-        pic_box(&c, -20, hay - 14, 40, 6, 0xff8a5a30u); pic_line(&c, -14, hay - 14, -14, 3, 2.5, 0xff6a4628u); pic_line(&c, 14, hay - 14, 14, 3, 2.5, 0xff6a4628u);
-        pic_line(&c, -3, hay - 8, g_ga.a * 12, hay + 4 - fabs(g_ga.a) * 7, 3, 0xffd8b090u); pic_line(&c, 3, hay - 8, g_ga.a * 12, hay + 4 - fabs(g_ga.a) * 7, 3, 0xffb08060u);
-        break;
+    case GX_ARM: {
+        double top = g_ga.by; int over = t > 4 * TPS + TPS / 2;
+        for (int i = 0; i < 2; i++) { Pet *m = ga_m(i); if (m->hop < -1.5 * m->s) { double h = -m->hop / m->s; pic_box(&c, ga_x(m) - 20, 0, 40, h, 0xffc08a50u); pic_line(&c, ga_x(m) - 16, h * 0.5, ga_x(m) + 16, h * 0.5, 0.8, 0xff8a5a30u); } }      /* the short one stands on a crate */
+        pic_line(&c, -22, top - 5, -25, 2, 2.6, 0xff6a4628u); pic_line(&c, 22, top - 5, 25, 2, 2.6, 0xff6a4628u); pic_box(&c, -32, top - 6, 64, 6, 0xff9a6434u);
+        for (int i = 0; i < 2; i++) { Pet *m = ga_m(i); if (!arm_less(m)) continue;      /* who has no arms gets one for this */
+            double f = m->facing, ex = -f * 15, k = over ? 0 : 1; uint32_t col = 0xff50545eu; pic_line(&c, ga_x(m) + f * FS(m)->half_w * 0.7, top + 14, ex, top + 3, 2.6, col); pic_line(&c, ex, top + 3, k ? g_ga.bx : ex + f * 14, k ? g_ga.bvy : top + 3, 2.6, col); pic_disc(&c, k ? g_ga.bx : ex + f * 14, k ? g_ga.bvy : top + 4, 4.6, col); }
+        if (!over && t >= TPS) for (int i = 0; i < 3; i++) { double q = fmod(t * 0.05 + i / 3.0, 1), w = i - 1; pic_line(&c, g_ga.bx + w * (9 + 7 * q), g_ga.bvy + 10 + 5 * q, g_ga.bx + w * (12 + 9 * q), g_ga.bvy + 14 + 6 * q, 0.9, 0xfffff2a0u); }
+        break; }
     case GX_ROPE: { double ph = cos(g_ga.a), px = hax, py = hay;
         for (int i = 1; i <= 14; i++) { double u = i / 14.0, arc = sin(M_PI * u), x = hax + (hbx - hax) * u, y = hay + (hby - hay) * u + arc * ph * (ph > 0 ? 88 : (hay + hby) / 2 - 2);
             pic_blob(&c, px, py, x, y, 1.6, 0xffe0a84au); px = x; py = y; }

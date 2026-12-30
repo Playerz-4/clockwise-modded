@@ -56,8 +56,8 @@ static int roll_step(Pet *p, int t)
         double to = floor(p->uq_v / (2 * M_PI) + (p->uq_a < 0 ? 0 : 1)) * 2 * M_PI, u = fmin(1, t / (0.45 * sec)); p->uq_len = p->uq_v + (to - p->uq_v) * (1 - (1 - u) * (1 - u));
         double fl = feet + mid + h * 0.5 - r; p->uq_x = clampd(p->uq_x + p->uq_a * (1 - u) * dt, p->work_l + r, p->work_r - r); p->uq_b = fl + (feet + mid - fl) * u; p->angle = -p->uq_len;
         if (u < 1) return roll_place(p, mid, feet);
-        static const wchar_t *const HIT[] = { L"STRIKE!", L"was that somebody", L"10 points" }, *const NO[] = { L"the room is still spinning", L"again again", L"ok now i feel sick" };
-        p->angle = 0; p->hop = 0; p->px = p->uq_x; say(p, p->uq_ph & 16 ? HIT[rnd(0, 2)] : NO[rnd(0, 2)], 55); p->uq_ph = 3; p->uq_t = 0; return 1;
+        static const wchar_t *const HIT[] = { L"STRIKE!", L"was that somebody", L"10 points" }, *const NOBODY[] = { L"the room is still spinning", L"again again", L"ok now i feel sick" };
+        p->angle = 0; p->hop = 0; p->px = p->uq_x; say(p, p->uq_ph & 16 ? HIT[rnd(0, 2)] : NOBODY[rnd(0, 2)], 55); p->uq_ph = 3; p->uq_t = 0; return 1;
     }
     p->frame = t < sec ? (t % 10 < 5 ? F_SURPRISED : F_STAND) : F_STAND; return t < sec * 3 / 2;
 }
