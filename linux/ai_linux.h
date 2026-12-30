@@ -54,6 +54,7 @@ static void plat_http(int tag, const char *url, const char *key, const char *bod
 {
     UiStr c = { NULL, 0, 0 };
     ui_add(&c, "silent\nmax-time = 70\nconnect-timeout = 12\nuser-agent = \"Clockwise\"\nwrite-out = \"\\n%%{http_code}\"\nurl = "); curl_quote(&c, url);
+    if ((tag & 15) == HT_WEB) ui_add(&c, "compressed\nmax-filesize = 3000000\nheader = \"Accept: " WEB_ACCEPT "\"\n");
     if (key && key[0]) { char h[340]; snprintf(h, sizeof h, "Authorization: Bearer %s", key); ui_add(&c, "header = "); curl_quote(&c, h); }
     int m = -1;
     if (body && strlen(body) > 60000) {                  /* a picture: some versions of curl do not take lines that long, so it gets a file of its own, in memory */

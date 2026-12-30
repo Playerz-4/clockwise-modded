@@ -725,6 +725,7 @@ final class Overlay {
                 c = (HttpURLConnection) new URL(str(url)).openConnection();
                 c.setConnectTimeout(12000); c.setReadTimeout(75000);
                 c.setRequestProperty("User-Agent", "Clockwise");
+                if (str(url).startsWith("https://mcp.exa.ai/")) c.setRequestProperty("Accept", "application/json, text/event-stream");       /* the web search wants to hear both */
                 if (key.length > 0) { c.setRequestProperty("Authorization", "Bearer " + str(key)); c.setInstanceFollowRedirects(false); }
                 if (body != null) {
                     c.setRequestMethod("POST"); c.setDoOutput(true); c.setRequestProperty("Content-Type", "application/json");

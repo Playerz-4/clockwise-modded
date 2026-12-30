@@ -118,7 +118,7 @@ enum { IDM_SAY = 100, IDM_WAVE, IDM_SIT, IDM_FOLLOW, IDM_HEAD, IDM_TINY, IDM_MED
        IDM_BYE_ONE, IDM_BYE_ALL, IDM_JUMP, IDM_HANG, IDM_EDGE, IDM_ACC_CLEAR, IDM_CUSTOM_LOAD, IDM_CUSTOM_DEL,
        IDM_GUN, IDM_GUNSND, IDM_CLEAN, IDM_REVIVE, IDM_PATCH, IDM_REVIVE_ALL, IDM_CGRAB,
        IDM_BRING = 200, IDM_SET = 300, IDM_ACC = 500, IDM_CSLOT = 600, IDM_CSIZE = 610, IDM_WEAPON = 620, IDM_BYE_OTHERS = 701, IDM_MAKE_DEFAULT = 702, IDM_DISCORD = 703, IDM_STUDIO = 704, IDM_QUIT = 705,   /* 704: the front ends open the settings window */
-       IDM_TALKTO = 710, IDM_AISTOP = 711, IDM_VOICE = 712, IDM_TALKALL = 713, 
+       IDM_TALKTO = 710, IDM_AISTOP = 711, IDM_VOICE = 712, IDM_TALKALL = 713, IDM_CHEESE = 714, 
        /* these have one or more for everybody, so they are kept far apart */
        IDM_ACT = 2000 /* + who * 4 + kind */, IDM_WITH = 2500 /* + who */, IDM_WITH_N = 2600 /* + 2,3,4, or 0 for a lot */, IDM_MOD = 2700 /* + a menu line of a mod */ };     /* (700 is the front ends' "bring all") */
 #define IDM_ROPE 2400            /* + who: tie / untie that friend to the cursor */
@@ -367,6 +367,7 @@ typedef struct Pet {
     RBody part[6][L_COUNT];                          /* part shapes with real masses */
     double jnt[6][LJ_COUNT][2];                       /* neck / shoulders / hips in sprite px */
     int limbs;                                       /* ragdoll uses the jointed parts */
+    int cut, halved; double cut_x, cut_y, cut_r; uint32_t cut_col; uint32_t *half[2]; RBody hpart[2];       /* monster.h: 1 being pulled apart at the hips, 2 in two pieces (until he is revived). halved: he has no legs of his own, so it is his picture cut in two */
     int bidx[L_COUNT];                               /* layer -> body index (-1 if the character lacks it) */
     int rd_cw, rd_ch;                                /* limb canvas size (hysteresis, avoids resizing the window every frame) */
     int big, big_b[4];                               /* his canvas is the whole screen; the part of it that was drawn on last time */
@@ -435,7 +436,7 @@ extern "C"
 #endif
 const unsigned char *cw_blob(int i, unsigned long *len);   /* a character's compressed pixels: art_blobs.c, or main.c's resources */
 static unsigned g_frame;
-static int g_gun, g_weapon, g_gun_sound = 1, g_voice = 1;
+static int g_gun, g_weapon, g_gun_sound = 1, g_voice = 1, g_cheese, g_cheese_now;                     /* g_cheese: the monster Verity may pull somebody in two; _now: this time he surely does */
 
 static int alive_count(void) { int n = 0; for (int i = 0; i < WHO_COUNT; i++) n += g_pets[i].alive; return n; }
 #define CW_PADX 40                              /* extra room round every picture, grid units */
@@ -797,6 +798,7 @@ static uint32_t *scale_padded(const uint32_t *src, int fw, int fh, Taps *tx, Tap
     free(big);
     return out;
 }
+static void half_free(Pet *p) { for (int i = 0; i < 2; i++) { free(p->half[i]); p->half[i] = NULL; rb_free(&p->hpart[i]); } p->halved = 0; }
 static void rescale(Pet *p)
 {
     p->s = g_size * (p->dpi_k > 0 ? p->dpi_k : 1.0) * (p->who >= WHO_CUSTOM0 && g_cust[p->who - WHO_CUSTOM0].used ? g_cust[p->who - WHO_CUSTOM0].size / 100.0 : 1.0) * (p->set == SET_VERITYM ? 1.35 : 1.0);
@@ -831,7 +833,7 @@ static void rescale(Pet *p)
                 static uint32_t one = 0xff000000u; rb_shape_from_alpha(&p->shp[f][i], &one, 1, 1, 110, NULL);
             }
         }
-    p->rb_on = 0; p->nrb = 0; p->limbs = 0;
+    p->rb_on = 0; p->nrb = 0; p->limbs = p->cut = 0; half_free(p);
     /* ragdoll parts: decode each layer of the falling pose, scale like the frames, build shape + halo */
     for (int f = 0; f < 6; f++) {
         double total = 0;
@@ -1113,6 +1115,7 @@ static void rot2(double phi, double x, double y, double *ox, double *oy)
    theta; (vax,vay) is the anchor's velocity in px/s and w the spin in rad/s (clockwise) */
 static void rb_begin_body(Pet *p, int frame, double ax, double ay, double theta, double vax, double vay, double w)
 {
+    p->cut = 0;
     int fi = p->facing > 0;
     RBody *b = &p->rb[0];
     need_frame(p, fi, frame);
@@ -1441,8 +1444,10 @@ static int world_pts(Pet *p, float pts[11][2])
     return rigid;
 }
 /* wounds, accessories and the muzzle flash on the limb canvas (canvas origin ox, oy) */
+static void cut_draw(Pet *p, uint32_t *buf, int W, int H, int ox, int oy);
 static void limbs_extras(Pet *p, uint32_t *buf, int W, int H, int ox, int oy, const int clip[4])
 {
+    if (p->cut) cut_draw(p, buf, W, H, ox, oy);
     if (p->nwounds) {
         float pts[11][2];
         int rigid = limb_pts(p, pts, ox, oy);
@@ -1517,7 +1522,7 @@ static void present_limbs(Pet *p)
     for (int pass = 0; pass < 2; pass++) {
         for (int n = 0; n < L_COUNT; n++) {
             int l = part_nth(p, n), bi = p->bidx[l]; if (bi < 0) continue;
-            const uint32_t *src = pass == 0 ? p->lhalo[fi][l] : p->lay[fi][l];
+            const uint32_t *src = p->cut && p->halved ? (pass ? p->half[l != L_TORSO] : NULL) : pass == 0 ? p->lhalo[fi][l] : p->lay[fi][l];
             if (!src) continue;
             RBody *b = &p->rb[bi];
             double bx0 = 1e18, by0 = 1e18, bx1 = -1e18, by1 = -1e18;
@@ -1560,7 +1565,7 @@ static void present_limbs(Pet *p)
 
 static void present(Pet *p)
 {
-    if (p->limbs && p->rb_on && (p->st == ST_RAGDOLL || p->st == ST_GETUP || p->st == ST_DRAG || p->st == ST_WHANG || p->st == ST_EDGE)) { present_limbs(p); return; }
+    if (p->limbs && p->rb_on && (p->st == ST_RAGDOLL || p->st == ST_GETUP || p->st == ST_DRAG || p->st == ST_WHANG || p->st == ST_EDGE || p->cut)) { present_limbs(p); return; }
     int fi = p->facing > 0;
     double ang = wrap_pi(p->angle);
     int aq = (int)lround(ang * 180.0 / M_PI);
@@ -2357,7 +2362,7 @@ static void getup_frame(Pet *p)
             RBody *b = &p->rb[i]; double rx, ry; rot2(phi, b->com_sx - as_x(p), b->com_sy - as_y(p), &rx, &ry);
             b->x = Ax + rx; b->y = Ay + ry; b->phi = phi;
         }
-        p->limbs = 0; p->angle = -phi; p->px = Ax; p->py = Ay; p->pt = 0; p->pv_valid = 0;
+        p->limbs = p->cut = 0; p->angle = -phi; p->px = Ax; p->py = Ay; p->pt = 0; p->pv_valid = 0;
         return;
     }
     const double T = 0.75;
@@ -2476,8 +2481,10 @@ static void catch_in_air(Pet *p)
 }
 
 static int stretch_hold(Pet *p);
+static void cut_undo(Pet *p);
 static void begin_drag(Pet *p)
 {
+    cut_undo(p);
     p->hand_n = 0;
     if (stretch_hold(p)) return;
     evil_touch(p);
@@ -2592,6 +2599,7 @@ static void drag_limbs_off(Pet *p)
    his hands, then hangs from it by his arms (so a drop from there is a controlled one) */
 static void hang_begin(Pet *p)
 {
+    if (p->cut) { p->calm_t = -1e9; return; }
     int fi = p->rb_fi;
     int an = p->bidx[L_ARM_NEAR], af = p->bidx[L_ARM_FAR], ti = p->bidx[L_TORSO];
     if (an < 0 || ti < 0) { p->calm_t = -1e9; return; }           /* this character cannot hang by its arms */
@@ -4091,7 +4099,7 @@ static void despawn(Pet *p)
     for (int f = 0; f < 2; f++) for (int i = 0; i < NF; i++) { free(p->frm[f][i]); p->frm[f][i] = NULL; rb_free(&p->shp[f][i]); }
     for (int i = 0; i < RB_MAXB; i++) rb_free(&p->rb[i]);
     for (int f = 0; f < 6; f++) for (int l = 0; l < L_COUNT; l++) { free(p->lay[f][l]); p->lay[f][l] = NULL; free(p->lhalo[f][l]); p->lhalo[f][l] = NULL; rb_free(&p->part[f][l]); }
-    p->rb_on = 0; p->limbs = 0;
+    p->rb_on = 0; p->limbs = p->cut = 0; half_free(p);
     free(p->rot_buf); p->rot_buf = NULL; p->rot_cap = 0;
     p->wnd = p->bub = 0;
 #ifdef CW_QUIT_WHEN_EMPTY     /* where nothing is left to click once everyone has gone */
@@ -4138,7 +4146,7 @@ static void go_down(Pet *p)
     if (p->b_life > 0) p->b_life = 1;                    /* his speech bubble goes away */
     for (int i = 0; i < WHO_COUNT; i++) {
         Pet *o = &g_pets[i];
-        if (o == p || !o->alive || o->dead || o->st == ST_BYE) continue;
+        if (o == p || !o->alive || o->dead || o->st == ST_BYE || o->uq == UQ_MONSTER) continue;       /* (whoever did it is not sorry) */
         say(o, DOWN[o->who][p->who] ? DOWN[o->who][p->who] : pick(CHARS[o->who].mourn), 90);
         o->scared_cd = 160;
         if (!o->rb_on && on_ground(o) && rnd(0, 99) < 55) go_hang_out(o, p->who, IT_MOURN);
@@ -4148,6 +4156,7 @@ static void go_down(Pet *p)
 /* go limp right where he is, whatever he was doing */
 static void force_ragdoll(Pet *p)
 {
+    cut_undo(p);
     if (p->st == ST_WHANG || p->st == ST_EDGE) { release_scripted(p, 1); return; }
     end_inter(p);
     if (!p->rb_on || (p->st == ST_GETUP && !p->limbs)) {
@@ -4423,6 +4432,7 @@ static void handle_cmd(Pet *p, int cmd)
         return;
     case IDM_GUN: set_gun(!g_gun); return;
     case IDM_VOICE: g_voice = !g_voice; ini_put(L"General", L"verityvoice", g_voice); if (g_voice) plat_evil_sound(2); return;
+    case IDM_CHEESE: g_cheese = !g_cheese; ini_put(L"General", L"veritycheese", g_cheese); return;
     case IDM_GUNSND: g_gun_sound = !g_gun_sound; ini_put(L"Gun", L"sound", g_gun_sound); return;
 #ifdef CW_CURSOR_GRAB
     case IDM_CGRAB: g_cgrab = !g_cgrab; ini_put(L"General", L"cursor_grab", g_cgrab); return;
@@ -4587,6 +4597,7 @@ static void core_init(void)
     g_size = sz == 1 ? SIZE_MEDIUM : sz == 2 ? SIZE_BIG : SIZE_TINY;
     g_weapon = ini_get(L"Gun", L"weapon", GUN_PISTOL);
     if (g_weapon < 0 || g_weapon >= GUN_COUNT) g_weapon = GUN_PISTOL;
+    g_cheese = ini_get(L"General", L"veritycheese", 0) != 0;
     g_voice = ini_get(L"General", L"verityvoice", 1) != 0;
     g_gun_sound = ini_get(L"Gun", L"sound", 1) != 0;
     g_discord_on = ini_get(L"General", L"discord", 1) != 0;

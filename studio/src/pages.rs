@@ -155,6 +155,7 @@ fn general(app: &mut App, ui: &mut Ui) {
         }
         toggle(app, ui, "Friends may move windows", s["winmove"] == 1, "winmove");
         toggle(app, ui, "Verity says hello out loud", s["voice"] == 1, "voice");
+        toggle(app, ui, "Verity cheese pull", s["cheese"] == 1, "cheese");
         if num(&s["discord"]) >= 0 {
             toggle(app, ui, "Show on Discord", s["discord"] == 1, "discord");
         }

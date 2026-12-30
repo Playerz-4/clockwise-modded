@@ -16,7 +16,7 @@ const GROUPS: [(&str, &[Switch]); 5] = [
     ("What they can see", &[
         (2, "Pets can see window names", "The titles of your open windows are sent along with what you say."),
         (4, "Pets can view window content", "Buttons and text in the window in front are sent too. Never password boxes."),
-        (2048, "Pets can look at the screen", "They can take a picture of your whole screen when you ask about it, or to find a button in a game. Everything on it goes to the API address, so close what is private first. These pictures are not saved."),
+        (2048, "Pets can look at the screen", "A picture of your whole screen goes along with what you say to them, so they already see what you mean. Everything on it goes to the API address, so close what is private first. These pictures are not saved."),
     ]),
     ("What they can do", &[
         (8, "Pets can do things for you", "Tell them what to do and they press buttons, type, copy and paste, and save screenshots in your pictures. Needs the two above."),
@@ -24,6 +24,7 @@ const GROUPS: [(&str, &[Switch]); 5] = [
         (1024, "Show off", "Backflips, grapples, wall kicks, cannonballs... a different way to every button. Off: they just jump there."),
         (128, "Stack up for high buttons", "If a button is too high, friends climb on each other."),
         (256, "Tricks when asked", "Wave, hug, parkour around the screen, their special move, in any order you like. With looking at the screen on: ask one to watch a video with you, and up to five of them sit down on a sofa."),
+        (8192, "Pets can search the web", "When you ask something they do not know, they look it up first. Their search words go to exa.ai, Wikipedia or wttr.in, without your name or key. Verity does it to be right about everything."),
     ]),
     ("Memory", &[
         (64, "Memory", "Each of them keeps a notebook of their own and sees the last 200 things you two said. Off: nothing is written down or looked at."),
@@ -231,7 +232,7 @@ pub fn page(app: &mut App, ui: &mut Ui) {
             }
             let now = ui.input(|i| i.time);
             let sure = now < app.ai.sure_on;
-            if ui.add_enabled(on - ((sw & 4096 != 0) as usize) < 12, egui::Button::new(if sure { "Yes, everything" } else { "Turn everything on" })).clicked() {
+            if ui.add_enabled(on - ((sw & 4096 != 0) as usize) < 13, egui::Button::new(if sure { "Yes, everything" } else { "Turn everything on" })).clicked() {
                 if sure {
                     app.link.send("aiall 1");
                     app.toast("Everything is on");

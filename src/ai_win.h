@@ -32,6 +32,7 @@ static DWORD WINAPI http_thread(LPVOID a)
     if (c) q = HttpOpenRequestW(c, r->body ? L"POST" : L"GET", path, NULL, NULL, NULL, INTERNET_FLAG_RELOAD | INTERNET_FLAG_NO_CACHE_WRITE | INTERNET_FLAG_NO_COOKIES | INTERNET_FLAG_NO_UI | (r->body ? INTERNET_FLAG_NO_AUTO_REDIRECT : 0) | (u.nScheme == INTERNET_SCHEME_HTTPS ? INTERNET_FLAG_SECURE : 0), 0);
     if (q) {
         char h[460] = ""; if (r->body) strcpy(h, "Content-Type: application/json\r\n");
+        if ((r->tag & 15) == HT_WEB) strcat(h, "Accept: " WEB_ACCEPT "\r\n");
         if (r->key[0]) snprintf(h + strlen(h), sizeof h - strlen(h), "Authorization: Bearer %s\r\n", r->key);
         if (HttpSendRequestA(q, h[0] ? h : NULL, (DWORD)strlen(h), r->body, r->body ? (DWORD)strlen(r->body) : 0)) {
             DWORD st = 0, n = sizeof st; if (HttpQueryInfoW(q, HTTP_QUERY_STATUS_CODE | HTTP_QUERY_FLAG_NUMBER, &st, &n, NULL)) status = (int)st;

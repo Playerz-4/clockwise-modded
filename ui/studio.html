@@ -349,17 +349,18 @@ const AI_SW = [
   [2, 'Pets can see window names', 'The titles of your open windows are sent along with what you say.'],
   [4, 'Pets can view window content', 'Buttons and text in the window in front are sent too. Never password boxes.'],
   [8, 'Pets can do things for you', 'Tell them what to do and they press buttons, type, copy and paste, and save screenshots in your pictures. Needs the two above.'],
-  [2048, 'Pets can look at the screen', 'They can take a picture of your whole screen when you ask about it, or to find a button in a game. Everything on it goes to the API address, so close what is private first. These pictures are not saved.'],
+  [2048, 'Pets can look at the screen', 'A picture of your whole screen goes along with what you say to them, so they already see what you mean. Everything on it goes to the API address, so close what is private first. These pictures are not saved.'],
   [16, 'No approval mode', 'They click and type right away, without showing you the list first. They can get things wrong, so watch them. Stop is in their menu.'],
   [1024, 'Show off', 'Backflips, grapples, wall kicks, cannonballs... a different way to every button. Off: they just jump there.'],
   [128, 'Stack up for high buttons', 'If a button is too high, friends climb on each other.'],
   [256, 'Tricks when asked', 'Wave, hug, parkour around the screen, their special move, in any order you like. With looking at the screen on: ask one to watch a video with you, and up to five of them sit down on a sofa.'],
+  [8192, 'Pets can search the web', 'When you ask something they do not know, they look it up first. Their search words go to exa.ai, Wikipedia or wttr.in, without your name or key. Verity does it to be right about everything.'],
   [64, 'Memory', 'Each of them keeps a notebook of their own and sees the last 200 things you two said. Off: nothing is written down or looked at.'],
   [4096, 'Pets look at your screen on their own', "Now and then a random pet looks at your screen and says or does something about it. They look for their names, and tell a friend whose name they find. If you typed something for them, like \"trey open the calculator\", they do it, but always ask once first, because it could be somebody else's words. What is in the window in front goes to the API address, and a picture of the screen too if \"Pets can look at the screen\" is on. \"Turn everything on\" leaves this one alone."]];
 /* a web page cannot see or press anything outside of it: those switches are only in the app */
-const aiGroups = () => S.ai.web ? [['Talking', [1, 512, 32]], ['What they can do', [256]], ['Memory', [64]]] : AI_GROUPS;
+const aiGroups = () => S.ai.web ? [['Talking', [1, 512, 32]], ['What they can do', [256, 8192]], ['Memory', [64]]] : AI_GROUPS;
 const aiSw = () => { const bits = aiGroups().flatMap(g => g[1]); return AI_SW.filter(x => bits.includes(x[0])); };
-const AI_GROUPS = [['Talking', [1, 512, 32]], ['What they can see', [2, 4, 2048]], ['What they can do', [8, 16, 1024, 128, 256]], ['Memory', [64]], ['On their own', [4096]]];
+const AI_GROUPS = [['Talking', [1, 512, 32]], ['What they can see', [2, 4, 2048]], ['What they can do', [8, 16, 1024, 128, 256, 8192]], ['Memory', [64]], ['On their own', [4096]]];
 let aiSureT = 0;
 /* everything at once includes clicking without asking, so the first press only says so */
 async function aiAllOn() {
@@ -574,10 +575,12 @@ function pageGeneral() {
       I.cgrab !== undefined && sw('Friends may grab the cursor', S.cgrab, () => cmd(I.cgrab)),
       sw('Friends may move windows', S.winmove, () => cmd(I.winmove)),
       sw('Verity says hello out loud', S.voice, () => cmd(I.voice)),
+      sw('Verity cheese pull', S.cheese, () => cmd(I.cheese)),
       S.discord >= 0 && sw('Show on Discord', S.discord, () => cmd(I.discord)),
       !embedded && !window.cwAndroid && sw('Open this window when Clockwise starts', S.launch, () => send('launch')),
       S.tilt !== undefined && sw('Gravity follows this device', S.tilt, () => send('tilt')),
       A && sw('Show speed numbers', A.speed, () => android('speed'))),
+    el('p', { className: 'dim' }, 'Verity cheese pull: as a monster he sometimes stretches a friend like cheese until they rip in half, with blood. Revive them under Gun and rope, or in the Gun menu.'),
     S.tilt !== undefined && el('p', { className: 'dim' }, 'With gravity following your device: tilt it and your friends slide to the low side, tilt it far enough and that side becomes the floor. Shake it and they go flying.'),
     A && el('p', { className: 'dim' }, 'Drag and throw a friend with your finger. Tap to poke. Double tap, or press and hold, for their menu. On Samsung DeX, open this app on the monitor and they appear there.')];
 }

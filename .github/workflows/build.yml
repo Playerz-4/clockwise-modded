@@ -125,6 +125,8 @@ jobs:
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -DCW_AI -DCW_CURSOR_GRAB -Isrc tests/task_test.c $R -o tasks &
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -DCW_AI -DCW_CURSOR_GRAB -Isrc tests/tasks2_test.c $R -o tasks2 &
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -DCW_AI -DCW_CURSOR_GRAB -Isrc tests/notes_test.c $R -o notes &
+          cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -DCW_AI -DCW_CURSOR_GRAB -Isrc tests/web_test.c $R -o web_test &
+          cc -O2 -w -Isrc tests/cheese_test.c $R -o cheese &
           cc -O2 -w -DCW_AI -DCW_CURSOR_GRAB -Isrc tests/draw_test.c $R -o draws &
           cc -O2 -w -DCW_CURSOR_GRAB -Isrc tests/double_test.c $R -o doubles &
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -DCW_AI -DCW_CURSOR_GRAB -Isrc tests/keyboard_test.c $R -o keys &
@@ -139,6 +141,8 @@ jobs:
           ASAN_OPTIONS=detect_leaks=0 ./waits > waits.log || { grep -a 'asked\|gave' waits.log; exit 1; }
           export ASAN_OPTIONS=detect_leaks=0; ./tasks 1 > tasks.log & T=$!; ./keys 1 > keys.log || { grep -a '^job\|texts,' keys.log; exit 1; }
           wait $T || { grep -a '^job\|jobs:' tasks.log; exit 1; }
+          ./web_test > web_test.log || { grep -a 'FAIL\|bad\|rror' web_test.log; exit 1; }
+          seq 0 7 | ASAN_OPTIONS=detect_leaks=0 xargs -P 4 -I{} sh -c './cheese {} > cheese{}.log' || { grep -ah 'FAIL\|bad\|rror' cheese*.log; exit 1; }
           ./notes > notes.log & T=$!; seq 1 3 | xargs -P 3 -I{} sh -c './tasks2 {} > tasks2{}.log' || { grep -ah 'FAIL\|said\|step takes\|rror' tasks2*.log; exit 1; }
           wait $T || { grep -a 'FAIL\|bad\|rror' notes.log; exit 1; }
           ./doubles > doubles.log || { grep -av '^\[' doubles.log; exit 1; }
@@ -403,6 +407,9 @@ jobs:
           - Pet AI: pressing Backspace works, as often as you ask
           - The pyramid ends properly: they all jump off, or one loses balance and everybody falls
           - Aaden acts annoyed when hugged. He is not
+          - Pet AI: pets can search the web for your question (off by default, "Pets can search the web"). Verity looks things up whenever he isn't sure. The words of the search go to exa.ai, Wikipedia or wttr.in
+          - Pet AI: when you talk to a pet who may look at your screen, a picture goes along, so they answer right away instead of checking the screen first
+          - Verity cheese pull (off by default, in the settings): the monster stretches a friend like cheese until they rip in half. Revive them in the Gun menu
           - Mods can do more: see the mods folder's README
           - Fixed: Elite Octagon and other big friends got in the way of their own pen while drawing
           - Android: updates download and install inside the app, with a progress bar. Android asks once and your pets come back by themselves

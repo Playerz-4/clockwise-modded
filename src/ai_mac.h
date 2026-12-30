@@ -19,6 +19,7 @@ static void plat_http(int tag, const char *url, const char *key, const char *bod
     if (!u.host) { dispatch_async(dispatch_get_main_queue(), ^{ cw_http_done(tag, 0, ""); }); return; }
     NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:u];
     [r setValue:@"Clockwise" forHTTPHeaderField:@"User-Agent"];
+    if ((tag & 15) == HT_WEB) [r setValue:@WEB_ACCEPT forHTTPHeaderField:@"Accept"];
     if (body) { r.HTTPMethod = @"POST"; r.HTTPBody = [NSData dataWithBytes:body length:strlen(body)]; [r setValue:@"application/json" forHTTPHeaderField:@"Content-Type"]; }
     if (key && key[0]) [r setValue:[NSString stringWithFormat:@"Bearer %s", key] forHTTPHeaderField:@"Authorization"];
     [[mac_web() dataTaskWithRequest:r completionHandler:^(NSData *d, NSURLResponse *resp, NSError *e) {

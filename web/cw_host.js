@@ -303,10 +303,10 @@ Module.cw = (function () {
       M.stringToUTF8(text, p, n); M._cw_http_answer(tag, status, p); M._free(p);
     }
     if (navigator.onLine === false) { setTimeout(function () { answer(0, ''); }, 0); return; }
-    var headers = [['Accept', 'application/json']];
+    var exa = url.indexOf('https://mcp.exa.ai/') === 0, headers = [['Accept', exa ? 'application/json, text/event-stream' : 'application/json']];
     if (key) headers.push(['Authorization', 'Bearer ' + key]);
     var stop = new AbortController(), timer = setTimeout(function () { stop.abort(); }, 70000), call;
-    if (/^http:\/\/(127\.0\.0\.1|localhost)[:\/]/.test(url)) {               /* a model on this computer: no proxy can reach that */
+    if (exa || /^https:\/\/(wttr\.in|en\.wikipedia\.org)\//.test(url) || /^http:\/\/(127\.0\.0\.1|localhost)[:\/]/.test(url)) {    /* the web search answers pages itself; and */               /* a model on this computer: no proxy can reach that */
       if (body !== null) headers.push(['Content-Type', 'application/json']);
       call = fetch(url, { method: body === null ? 'GET' : 'POST', headers: headers, body: body === null ? undefined : body, credentials: 'omit', signal: stop.signal })
         .then(function (r) { return r.text().then(function (t) { answer(r.status, t); }); });

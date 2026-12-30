@@ -9,7 +9,8 @@
 static int mouse_buttons(void) { return 0; }
 static void cursor_warp(int x, int y) { g_cx = x; g_cy = y; }
 static int g_net = -1, g_tag = -1, g_look = 0, g_shot = 0, g_yes = 0, g_talkto = -1; static int g_caps = 31;
-static void plat_http(int tag, const char *u, const char *k, const char *b) { (void)u; (void)k; if ((tag & 15) == HT_CHAT && b) { if (js_get(js_root(b), "messages") == NULL) { fprintf(stderr, "not JSON\n"); abort(); } g_tag = tag; } if ((tag & 15) == HT_NET) { if (!strstr(u, "/models") || k) abort(); g_net = tag; } }
+static char *g_body; static struct { int tag; char u[900]; } g_webq[8]; static int g_webn;          /* the last request, and what the web search waits for */
+static void plat_http(int tag, const char *u, const char *k, const char *b) { if (b) { free(g_body); g_body = strdup(b); } if ((tag & 15) == HT_WEB) { if (k || strncmp(u, "https://", 8)) abort(); if (g_webn < 8) { snprintf(g_webq[g_webn].u, 900, "%s", u); g_webq[g_webn++].tag = tag; } } if ((tag & 15) == HT_CHAT && b) { if (js_get(js_root(b), "messages") == NULL) { fprintf(stderr, "not JSON\n"); abort(); } g_tag = tag; } if ((tag & 15) == HT_NET) { if (!strstr(u, "/models") || k) abort(); g_net = tag; } }
 static int plat_ai_caps(void) { return g_caps; }
 static void plat_ai_look(int c) { (void)c; g_look = 1; }
 static void plat_ai_shot(void) { g_shot = 1; }
