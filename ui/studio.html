@@ -520,7 +520,7 @@ function pageUpdates() {
   const u = S.up;
   if (!u) return [head('Updates'), el('div', { className: 'card' }, 'The browser version is always the newest one.')];
   const ago = u.ago < 0 ? 'not checked yet' : u.ago < 90 ? 'checked just now' : 'checked ' + Math.round(u.ago / 60) + ' minutes ago';
-  const text = { 0: 'Not checked yet', 1: 'Looking for a new version...', 2: u.version ? 'You have the newest version' : 'This is a test build', 3: 'Version ' + u.latest + ' is out!', 4: 'Could not reach GitHub', 5: u.pct >= 100 ? 'Putting ' + u.latest + ' in place...' : 'Downloading ' + u.latest + '...', 6: 'Ready. Restart to finish.', 7: 'The download did not work' }[u.st];
+  const text = { 0: 'Not checked yet', 1: 'Looking for a new version...', 2: u.version ? 'You have the newest version' : 'This is a test build', 3: 'Version ' + u.latest + ' is out!', 4: 'Could not reach GitHub', 5: u.pct >= 100 ? 'Putting ' + u.latest + ' in place...' : 'Downloading ' + u.latest + '...', 6: window.cwAndroid ? 'Downloaded. Press Install.' : 'Ready. Restart to finish.', 7: 'The download did not work' }[u.st];
   return [head('Updates', el('button', { onclick: () => send('upcheck') }, 'Check now')),
     el('div', { className: 'card' }, el('div', { className: 'big' }, text), el('p', { className: 'dim' }, 'You have ' + (u.version || 'a test build') + (u.latest ? ', the newest release is ' + u.latest : '') + ', ' + ago + '.'),
       u.st === 5 && u.pct >= 0 && el('div', { className: 'load' }, el('progress', { max: 100, value: u.pct, ariaLabel: 'Download' }), el('b', {}, u.pct + '%')),
