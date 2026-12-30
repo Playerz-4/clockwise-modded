@@ -394,6 +394,7 @@ jobs:
           - New friend: RFM, with a pot for a hat and very good ears. They listen to a song, tell you it sounds horrible and kick the speaker away
           - Fixed: Elite Octagon and other big friends got in the way of their own pen while drawing
           - Android: updates download and install inside the app, with a progress bar. Android asks once and your pets come back by themselves
+          - Elite Octagon shouts "octajump!" instead of "leapfrog!"
           - Double jump: two pets jump the same way, and one jumps again off the other's back. For fun, and to reach high buttons
           - Pet AI: more believable ways to a button: climbing a rope, swinging over, using windows as steps, jumping from right below. No more shooting across the screen
           - Pet AI: pets can look at your screen on their own (off by default), say or do something about it, look for their names, and tell a friend whose name they see
