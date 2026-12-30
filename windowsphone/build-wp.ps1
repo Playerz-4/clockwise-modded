@@ -75,7 +75,7 @@ if ($Package) {
     $manifest = Get-Content $manifestPath -Raw
     if ($manifest -match '<Identity[^>]*Version="([0-9.]+)"[^>]*ProcessorArchitecture="([^"]+)"') {
         $version = $Matches[1]; $arch = $Matches[2].ToLowerInvariant()
-    } else { $version = "3.4.0.0"; $arch = $Platform.ToLowerInvariant() }
+    } else { $version = "3.5.0.0"; $arch = $Platform.ToLowerInvariant() }
     [System.IO.File]::WriteAllText($manifestPath, $manifest, (New-Object System.Text.UTF8Encoding($false)))
     & $makeappx pack /d $tmp /p $appx.FullName /o | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "makeappx pack failed." }
