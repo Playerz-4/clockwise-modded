@@ -166,7 +166,7 @@ public class SmoothService extends AccessibilityService {
         if (x < 0 || y < 0) { done.run(); return; }
         Path p = new Path(); p.moveTo(x, y);
         android.util.Log.i("Clockwise", "pressed the screen");
-        dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 300, 60)).build(), new GestureResultCallback() {     // the pets' windows need a moment to let it through
+        dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 300, i == -7 ? 750 : 60)).build(), new GestureResultCallback() {     // the pets' windows need a moment to let it through
             @Override public void onCompleted(GestureDescription g) { done.run(); }
             @Override public void onCancelled(GestureDescription g) { done.run(); }
         }, null);

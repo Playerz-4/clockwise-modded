@@ -128,6 +128,8 @@ jobs:
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -DCW_AI -DCW_CURSOR_GRAB -Isrc tests/web_test.c $R -o web_test &
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -DCW_AI -DCW_CURSOR_GRAB -Isrc tests/keep_test.c $R -o keep &
           cc -O2 -w -Isrc tests/cheese_test.c $R -o cheese &
+          cc -O2 -w -Isrc tests/rampage_test.c $R -o ramp &
+          cc -O2 -w -Isrc tests/moves_test.c $R -o moves &
           cc -O2 -w -DCW_AI -DCW_CURSOR_GRAB -Isrc tests/draw_test.c $R -o draws &
           cc -O2 -w -DCW_CURSOR_GRAB -Isrc tests/double_test.c $R -o doubles &
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -DCW_AI -DCW_CURSOR_GRAB -Isrc tests/keyboard_test.c $R -o keys &
@@ -145,6 +147,8 @@ jobs:
           seq 1 3 | xargs -P 3 -I{} sh -c './keep {} > keep{}.log' || { grep -ah 'BAD\|rror' keep*.log; exit 1; }
           ./web_test > web_test.log || { grep -a 'FAIL\|bad\|rror' web_test.log; exit 1; }
           seq 0 7 | ASAN_OPTIONS=detect_leaks=0 xargs -P 4 -I{} sh -c './cheese {} > cheese{}.log' || { grep -ah 'FAIL\|bad\|rror' cheese*.log; exit 1; }
+          seq 1 8 | xargs -P 4 -I{} sh -c './ramp {} $(( {} % 5 )) > ramp{}.log' || { tail -n 3 ramp*.log; exit 1; }
+          seq 0 3 | xargs -P 4 -I{} sh -c './moves {} > moves{}.log' || { grep -ah FAIL moves*.log; exit 1; }
           ./notes > notes.log & T=$!; seq 1 3 | xargs -P 3 -I{} sh -c './tasks2 {} > tasks2{}.log' || { grep -ah 'FAIL\|said\|step takes\|rror' tasks2*.log; exit 1; }
           wait $T || { grep -a 'FAIL\|bad\|rror' notes.log; exit 1; }
           ./doubles > doubles.log || { grep -av '^\[' doubles.log; exit 1; }
@@ -260,6 +264,44 @@ jobs:
         with:
           name: Clockwise-Web
           path: Clockwise-web-wasm.zip
+      - name: The engine for Windows Phone (no WebAssembly there)
+        run: |
+          source ../emsdk/emsdk_env.sh
+          mkdir -p windowsphone/www/engine && cp web-out/clockwise.js web-out/clockwise.wasm windowsphone/www/engine/
+          sh windowsphone/build-asmjs.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wp-engine
+          path: windowsphone/www/engine/
+
+  windows-phone:
+    needs: web
+    runs-on: windows-2022
+    continue-on-error: true                   # old tools that may go away one day: the others are published all the same
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: wp-engine
+          path: windowsphone/www/engine
+      - name: Compiler for ARM phones, and the last SDK for Windows 10 Mobile
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          $p = Start-Process "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\setup.exe" -Wait -PassThru -ArgumentList "modify --installPath `"$vs`" --add Microsoft.VisualStudio.Component.VC.v141.ARM --add Microsoft.VisualStudio.Component.VC.v141.x86.x64 --add Microsoft.VisualStudio.Component.Windows11SDK.22621 --quiet --norestart --nocache"
+          "installer: $($p.ExitCode)"
+          curl.exe -fsSL "https://go.microsoft.com/fwlink/p/?linkid=864422" -o sdk.exe
+          $p = Start-Process .\sdk.exe -Wait -PassThru -ArgumentList "/features + /quiet /norestart"
+          "sdk: $($p.ExitCode)"
+      - name: Build
+        shell: bash
+        run: |
+          powershell -ExecutionPolicy Bypass -File windowsphone/build-wp-native.ps1 -Version "$(sh tools/version.sh).0.0"
+          cp windowsphone/ClockwiseWP_*_arm.appx Clockwise-windows-phone-arm.appx
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Clockwise-Windows-Phone
+          path: Clockwise-windows-phone-arm.appx
 
   android:
     runs-on: ubuntu-latest
@@ -366,7 +408,7 @@ jobs:
   release:                                    # a version number on main that has no release yet is published, and so is a pushed v* tag
     if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
     concurrency: release
-    needs: [windows, windows-try, windows-msi, linux, macos, web, android, android-emulator, android-older, haiku]
+    needs: [windows, windows-try, windows-msi, linux, macos, web, windows-phone, android, android-emulator, android-older, haiku]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -394,26 +436,27 @@ jobs:
           - **Android and DeX**: [Clockwise-android.apk](URL/Clockwise-android.apk)
           - **Mac**: [Clockwise-macos-universal-intel-arm.dmg](URL/Clockwise-macos-universal-intel-arm.dmg)
           - **Linux**: [Clockwise-linux-x64-debian-arch.AppImage](URL/Clockwise-linux-x64-debian-arch.AppImage)
-          - Others: [Windows on ARM](URL/Clockwise-windows-arm64.zip), Windows installer [x64](URL/Clockwise-windows-installer-x64.zip) or [ARM](URL/Clockwise-windows-installer-arm64.zip), [Haiku](URL/Clockwise-Haiku.zip), [web](URL/Clockwise-web-wasm.zip)
+          - Others: [Windows on ARM](URL/Clockwise-windows-arm64.zip), Windows installer [x64](URL/Clockwise-windows-installer-x64.zip) or [ARM](URL/Clockwise-windows-installer-arm64.zip), [Haiku](URL/Clockwise-Haiku.zip), [web](URL/Clockwise-web-wasm.zip), [Windows Phone](URL/Clockwise-windows-phone-arm.appx) (needs sideloading)
 
           **New in this version**
-          - New friend: **Emoticon**, the raver cat from LapFox Trax (by Em Essex, Halley Labs). His own action is a rave: decks, glow sticks, lights, and whoever stands nearby has to dance. With Pet AI he types twice as fast as anybody else
-          - New friend: **Janix**, blue hair and leather jacket. He writes a banger on his laptop and then sings it
-          - New friend: **Rudolph**, Singus' girlfriend, whose face is an emoticon that keeps changing. They hug a plush bunny and go through all of them
-          - Told to get everybody, a pet plays along instead of saying no. With the cheese pull switched on, Verity always does it when you ask him to, no speech bubble is in the way, and there is blood while things snap one after another
-          - Everybody runs away when Verity turns into the monster
-          - Pet AI: pets can hold keys and the mouse button, and press several at once. With friends around, everybody takes a key
-          - Pet AI: "play this game" or "react to this video" now goes on for as long as you like. Pick one of them up, or throw them, and they stop at once. Every look at the screen uses your AI key
-          - The P-80 planes and laser duels are built in now. Switch them on in Settings, Mods (off by default). If you added that mod yourself before, delete one of the two
-          - Bigger mods: a mod zip may be 32 MB (it was 7), and it no longer matters how many pictures it has: the ones not in use make room
-          - Android: the Updates page no longer eats your taps or jumps while you scroll, and pressing Install too early no longer breaks the update
-          - Android: with "Gravity follows this device", a small tilt is enough to make everybody slide, also while you hold the phone almost flat
+          - Verity cheese pull, when it is switched on, now has a rampage too: as a monster he runs down up to 10 friends and rips them apart, one after another. Settings, the Gun menu, or ask him
+          - Verity, Burrito and Elite Octagon can roll super fast or bounce all over the screen, and bowl over whoever is in the way
+          - Bread can zap friends with the toaster, with sound. Switch it on in Settings (off by default)
+          - Two friends who pick up a third one and throw them: real physics from the moment they grab them, not only after the throw
+          - Right-click works on your pets again while you have a gun or a knife out
+          - Pet AI: pets can press the right mouse button. They only hold keys down after you say yes to it, whatever the asking switch says
+          - The monster no longer drags people off the screen on Big, and he has a lot more to say while he pulls and throws
+          - Verity can fly the P-80: he sits high enough to see something, and with Pet AI he takes the plane when you ask for it
+          - Android: better help for when the phone refuses to switch on Accessibility for Clockwise
+          - Websim Bot leaks oil instead of blood
+          - Windows Phone: PrinceSingus made a Windows 10 Mobile version
 
           **First run**
           - Android: allow installing from that source, open the app and press Allow in the red Permissions tab. Coming from 3.5 or older, uninstall that one first, one last time: from now on it updates itself.
           - Linux: `chmod +x` the AppImage, then run it.
           - Mac: open the `.dmg` and drag Clockwise into Applications. Then right-click it there and choose Open (it isn't notarized).
           NOTES
+          [ -f art/Clockwise-windows-phone-arm.appx ] || sed -i 's/, \[Windows Phone\](URL[^)]*) .needs sideloading.//' notes.md
           sed -i "s|(URL/|(https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/|g" notes.md
           # Idempotent retries: drop any leftover release for this tag from an earlier attempt.
           gh release delete "$TAG" --yes 2>/dev/null || true
@@ -431,7 +474,9 @@ jobs:
             art/Clockwise-linux-*.AppImage \
             art/Clockwise-android.apk \
             art/Clockwise-Haiku.zip \
-            art/Clockwise-web-wasm.zip; do
+            art/Clockwise-web-wasm.zip \
+            art/Clockwise-windows-phone-arm.appx; do
+            [ -f "$f" ] || [ "$f" != art/Clockwise-windows-phone-arm.appx ] || continue
             ok=0
             for try in 1 2 3 4 5; do
               if gh release upload "$TAG" "$f" --clobber; then ok=1; break; fi

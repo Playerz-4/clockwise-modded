@@ -12,7 +12,6 @@ local everyone = cw.option{ id = "everyone", name = "Everybody is worthy", about
 -- ---------------------------------------------------------------- the plane
 local NEW = (cw.api or 0) >= 3                                     -- from Clockwise 3.6 on: both halves at the sides, bullets and explosions as things of their own
 local WIDE, RIM = 300, NEW and 19 or 24                            -- how wide the picture is, and how high its middle is over the pilot's feet
-local GEAR = 47 - RIM                                                    -- how high the pilot sits when it stands on its wheels
 local SEATS = { [0] = 27.4, 27.4, 27.4, 27.4, 27.4, 27.4, 27.4, 27.4, 27.4, 26.5, 24.1, 20.4, 15.6, 10.1, 4.3, -1.5, -6.9, 27.4, 27.4, 27.4 }      -- where the cockpit is in each picture
 local hello = { "chocks away!", "ready for takeoff", "i read half the manual", "this is your captain speaking", "where are the brakes" }
 local after = { "smooth landing", "again!", "i need fuel", "did you see that??", "10 out of 10 pilot" }
@@ -37,7 +36,7 @@ end
 -- a place on the plane (forward and up from the middle of it) on the screen: x, and the height over the floor
 local function spot(f, fwd, up)
   local a = f.angle
-  return f.x + (fwd * cos(a) - up * sin(a)) * f.flip * f.size, f.h + RIM + fwd * sin(a) + up * cos(a)
+  return f.x + (fwd * cos(a) - up * sin(a)) * f.flip * f.size, f.h + f.rim + fwd * sin(a) + up * cos(a)
 end
 local function puff(f, x, h, o) if NEW then cw.burst(x, cw.screen().bottom - h * f.size, o) end end
 
@@ -58,9 +57,9 @@ local function bullet(b, dt)
   for _, o in pairs(flying) do
     if o ~= b.by and (alive(o) or o.phase == "down") then
       for i = 0, 3 do                                              -- it is fast: look at the way, too
-        local dx, dh = (x0 + (b.x - x0) * i / 3 - o.x) / o.size, h0 + (b.h - h0) * i / 3 - o.h - RIM
+        local dx, dh = (x0 + (b.x - x0) * i / 3 - o.x) / o.size, h0 + (b.h - h0) * i / 3 - o.h - o.rim
         local a = o.angle; local fwd, up = dx * o.flip * cos(a) + dh * sin(a), -dx * o.flip * sin(a) + dh * cos(a)
-        if (fwd / 122) ^ 2 + (up / 27) ^ 2 < 1 then if alive(o) then got_hit(o, b.by, o.x + dx * o.size, dh + o.h + RIM) end return false end
+        if (fwd / 122) ^ 2 + (up / 27) ^ 2 < 1 then if alive(o) then got_hit(o, b.by, o.x + dx * o.size, dh + o.h + o.rim) end return false end
       end
     end
   end
@@ -108,6 +107,9 @@ function fly(pet, angry, again)
   local top = min(NEW and 1500 or 640, scr.height / size - 170)
   local f = again or { hp = tough(), full = tough(), red = angry or false, turns = 0, kills = 0 }
   f.pet, f.size, f.phase, f.t0, f.last, f.now, f.x, f.h, f.vx, f.vh, f.angle = pet, size, "roll", 0, 0, 0, pet.x, 0, 0, 0, 0
+  -- somebody who is hardly more than a head (Verity, Burrito) sits on a cushion: otherwise the plane is in front of the face
+  f.short = clamp(97 - pet.height / pet.size, 0, 16)
+  f.rim = RIM - f.short; f.gear = 47 - f.rim                       -- how high the pilot sits when it stands on its wheels
   f.flip, f.wheels, f.roll, f.smoke, f.bank, f.sway = pet.facing, 1, 1, {}, 0, random() * 6
   f.turn, f.loop, f.goal, f.cool, f.burst, f.cross, f.seen, f.flash, f.muzzle = nil, nil, nil, 0, 0, nil, 0, nil, -1
   f.flip = (pet.x < (L + R) / 2) and 1 or -1                       -- to the side with more room
@@ -185,8 +187,8 @@ function fly(pet, angry, again)
         return "wave", floor(t * 4)
       elseif f.phase == "board" then                               -- and in they jump
         local k = min(1, u / 0.45)
-        p.facing = f.flip; p.lift = GEAR * k + sin(k * pi) * 70
-        if k == 1 then f.h, f.x = GEAR, p.x go("start", t) end
+        p.facing = f.flip; p.lift = f.gear * k + sin(k * pi) * 70
+        if k == 1 then f.h, f.x = f.gear, p.x go("start", t) end
         return "leap"
       elseif f.phase == "start" then                               -- faster and faster, and up
         f.vx = f.flip * min(560, abs(f.vx) + 480 * dt)
@@ -202,7 +204,7 @@ function fly(pet, angry, again)
           if not foe and not f.loop and not f.turn and (f.won and t - f.won > 4 or f.turns >= rounds() and count() < 2 or t > 140) then go("land", t) end
         elseif foe then go("fly", t) end
         pilot(t, dt) move(dt)
-        if f.phase == "land" and f.h <= GEAR + 2 and not f.turn then f.h, f.vh, f.angle = GEAR, 0, 0 go("stop", t) end
+        if f.phase == "land" and f.h <= f.gear + 2 and not f.turn then f.h, f.vh, f.angle = f.gear, 0, 0 go("stop", t) end
       elseif f.phase == "stop" then
         local ahead = (f.flip > 0 and R - f.x or f.x - L) / size
         f.vx = toward(f.vx, 0, dt * (ahead < 250 and 4 or 1.4)); f.x = clamp(f.x + f.vx * size * dt, L + 40 * size, R - 40 * size); f.bank = toward(f.bank, 0, dt * 6)
@@ -245,12 +247,12 @@ function fly(pet, angry, again)
         return "fall", 0
       elseif f.phase == "out" then                                 -- out again, and the plane rolls away
         local k = min(1, u / 0.45)
-        p.lift = GEAR * (1 - k) + sin(k * pi) * 55; p.angle = 0; p.x = f.x
+        p.lift = f.gear * (1 - k) + sin(k * pi) * 55; p.angle = 0; p.x = f.x
         f.roll = -ease((u - 0.3) / 1.3)
         if u > 1.7 then return false end
         return k < 1 and "leap" or "wave", floor(t * 4)
       end
-      f.wheels = toward(f.wheels, f.h < GEAR + 110 and f.phase ~= "down" and f.phase ~= "crash" and 1 or 0, dt * 5)
+      f.wheels = toward(f.wheels, f.h < f.gear + 110 and f.phase ~= "down" and f.phase ~= "crash" and 1 or 0, dt * 5)
       p.x = f.x; p.facing = f.flip; p.lift = max(0, f.h)
       local lean = f.turn and 26 * (f.turn < 0.5 and f.turn * 2 or 2 - f.turn * 2) or 0         -- wings level at the moment it points at you
       p.angle = (deg(f.angle) - lean) * f.flip; f.shown = f.angle - lean / 57.3
@@ -259,9 +261,9 @@ function fly(pet, angry, again)
     draw = function(g, t)
       local pic = f.red and red or plane
       local function put(frame, dx, y, o) o = o or {} o.width = o.width or WIDE o.frame = frame g.image(pic, dx - SEATS[frame], y, o) end
-      if f.phase == "roll" then put(19, -f.roll * 330, RIM + GEAR) return end
-      if f.phase == "out" then put(19, -f.roll * 400, RIM + GEAR - pet.lift, { alpha = 1 + min(0, f.roll + 0.6) * 2.5 }) return end
-      if f.phase == "board" then put(19, 0, RIM + GEAR - pet.lift) return end
+      if f.phase == "roll" then put(19, -f.roll * 330, f.rim + f.gear) return end
+      if f.phase == "out" then put(19, -f.roll * 400, f.rim + f.gear - pet.lift, { alpha = 1 + min(0, f.roll + 0.6) * 2.5 }) return end
+      if f.phase == "board" then put(19, 0, f.rim + f.gear - pet.lift) return end
       -- from the screen to the drawing, which turns with the pilot
       local ca, sa = cos(f.shown or 0), sin(f.shown or 0)
       local function here(x, h) local dx, dh = (x - f.x) / size * f.flip, h - f.h return dx * ca + dh * sa, -dx * sa + dh * ca end
@@ -274,22 +276,22 @@ function fly(pet, angry, again)
         end
         return
       end
-      local frame, back = 4 + clamp(floor(f.bank + 0.5), NEW and -4 or -1, NEW and 4 or 1), -143
+      local frame, back = 4 + clamp(floor(f.bank + 0.5), NEW and -4 or -1, NEW and (f.short < 8 and 4 or 0) or 1), -143
       if f.wheels > 0.15 and not f.turn then frame = f.wheels > 0.85 and 19 or f.wheels > 0.5 and 18 or 17 end
       if f.turn then local k = f.turn < 0.5 and f.turn * 2 or 2 - f.turn * 2 frame = clamp(8 + floor(k * 8 + 0.5), 8, 16) if frame == 8 then frame = 5 end back = -143 * cos(k * pi / 2) end
       local hurt = 1 - f.hp / f.full
       if f.hp > 0 and f.phase ~= "stop" and (not f.turn or f.turn < 0.25 or f.turn > 0.75) then                            -- the jet
         local n = 20 + 14 * abs(sin(t * 31)) + abs(f.vx) * 0.05
-        g.ink(back, RIM + 2, back - n, RIM + 2, "#ff8a20", 12); g.ink(back, RIM + 2, back - n * 0.62, RIM + 2, "#ffd040", 8); g.ink(back, RIM + 2, back - n * 0.3, RIM + 2, "#fffbe0", 4)
+        g.ink(back, f.rim + 2, back - n, f.rim + 2, "#ff8a20", 12); g.ink(back, f.rim + 2, back - n * 0.62, f.rim + 2, "#ffd040", 8); g.ink(back, f.rim + 2, back - n * 0.3, f.rim + 2, "#fffbe0", 4)
       end
       -- smoke stays in the air where it came out
       if hurt > 0.45 and floor(t * 16) ~= f.puffed then f.puffed = floor(t * 16) local x, h = spot(f, back * 0.55, 8) table.insert(f.smoke, 1, { x, h, t }) f.smoke[hurt > 0.75 and 14 or 8] = nil end
       for i = #f.smoke, 1, -1 do local s = f.smoke[i] local k = (t - s[3]) / 1
         if k < 1 then local x, y = here(s[1], s[2] + k * 26) if abs(x) < 430 and abs(y) < 400 then g.dot(x, y, 7 + 13 * k * (0.6 + hurt), f.hp <= 0 and (k < 0.18 and "#ffd040" or k < 0.4 and "orange" or "#2c2c34") or hurt > 0.75 and "#4a4a54" or "#9a9aa4") end end end
-      put(frame, 0, RIM)
-      if hurt > 0.75 and f.phase ~= "stop" then for i = 1, 4 do local k = (t * 3 + i / 4) % 1 g.dot(-55 - k * 46, RIM + 12 + 12 * k + sin(t * 20 + i * 2) * 3, 11 * (1 - k) + 2, k < 0.35 and "#fff0a0" or k < 0.7 and "orange" or "#d03818") end end       -- it burns
+      put(frame, 0, f.rim)
+      if hurt > 0.75 and f.phase ~= "stop" then for i = 1, 4 do local k = (t * 3 + i / 4) % 1 g.dot(-55 - k * 46, f.rim + 12 + 12 * k + sin(t * 20 + i * 2) * 3, 11 * (1 - k) + 2, k < 0.35 and "#fff0a0" or k < 0.7 and "orange" or "#d03818") end end       -- it burns
       if f.flash and f.hx then local x, y = here(f.x + f.hx * size, f.h + f.hh) for i = 1, 6 do local w = i * 1.05 + t * 9 g.ink(x, y, x + cos(w) * 24, y + sin(w) * 24, i % 2 == 0 and "orange" or "#fff6c0", 3) end g.dot(x, y, 7, "white") end
-      if t - f.muzzle < 0.05 then local x, y = 108, RIM - 12 g.dot(x, y, 10, "#ffb428") g.ink(x, y, x + 34, y + 2, "#ffd860", 8) g.dot(x, y, 5, "white") end
+      if t - f.muzzle < 0.05 then local x, y = 108, f.rim - 12 g.dot(x, y, 10, "#ffb428") g.ink(x, y, x + 34, y + 2, "#ffd860", 8) g.dot(x, y, 5, "white") end
       if not NEW then
         for _, b in ipairs(shots) do
           if b.by == f then local x, y = here(b.x, b.h) local x2, y2 = here(b.x - b.vx * size * 0.016, b.h - b.vh * 0.016) if abs(x) < 470 and abs(y) < 420 then g.ink(x2, y2, x, y, "#ff9a20", 5) g.dot(x, y, 3.5, "#fff6c0") end end

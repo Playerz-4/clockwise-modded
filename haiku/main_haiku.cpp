@@ -1142,6 +1142,9 @@ static Menu *build_menu(Pet *p)
     SEP(m);
     if (p) { swprintf(buf, 128, L"Bye %ls", CHARS[p->who].name); ITEM(m, buf, IDM_BYE_ONE, 0); }
     if (p && can_rampage(p)) ITEM(m, L"Go on a rampage (cheese pull)", IDM_RAMPAGE, 0);
+    if (p && round_one(p)) ITEM(m, L"Roll super fast", IDM_ROLL, 0);
+    if (p && round_one(p)) ITEM(m, L"Bounce all over the screen", IDM_BOUNCE, 0);
+    if (p && g_zap && p->who == WHO_BREAD) ITEM(m, L"Zap somebody (toaster)", IDM_ZAPNOW, 0);
     if (p) ITEM(m, L"Starts with app", IDM_MAKE_DEFAULT, is_starter(p->who));
     if (p) { swprintf(buf, 128, L"Bye friends (everyone but %ls)", CHARS[p->who].name); ITEM(m, buf, IDM_BYE_OTHERS, 0); }
     ITEM(m, L"Bye everyone (exit)", IDM_BYE_ALL, 0);
@@ -1176,9 +1179,10 @@ static void menu_to_popup(BMenu *bm, Menu *m)
 static void show_menu(Pet *p);
 static void choose_custom_image(Pet *p);
 
+static void stop_firing(void);
 static void show_menu(Pet *p)
 {
-    if (g_gun && p) return;          /* gun mode: no pet menu, use the app */
+    if (g_gun) stop_firing();        /* the menu comes in gun mode, too */
     static int open;
     if (open || (p && (!p->alive || p->st == ST_BYE))) return;
     open = 1;

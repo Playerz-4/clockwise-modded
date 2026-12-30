@@ -790,7 +790,7 @@ static NSData *make_bang(int kind)
 }
 static void plat_evil_sound(int which)
 {
-    static NSSound *s[3];
+    static NSSound *s[4];
     if (!s[which]) s[which] = [[NSSound alloc] initWithData:[NSData dataWithBytes:EVIL_WAV(which) length:EVIL_LEN(which)]];
     [s[which] stop]; [s[which] play];
 }
@@ -968,6 +968,9 @@ static NSMenu *build_menu(Pet *p)
         if (p->nwounds) add_item(m, [@"Patch up " stringByAppendingString:name], IDM_PATCH, 0);
         add_item(m, [NSString stringWithFormat:@"Talk to %@...", name], IDM_TALKTO, 0); add_item(m, @"Talk to everyone...", IDM_TALKALL, 0);
         if (can_rampage(p)) add_item(m, @"Go on a rampage (cheese pull)", IDM_RAMPAGE, 0);
+        if (round_one(p)) add_item(m, @"Roll super fast", IDM_ROLL, 0);
+        if (round_one(p)) add_item(m, @"Bounce all over the screen", IDM_BOUNCE, 0);
+        if (g_zap && p->who == WHO_BREAD) add_item(m, @"Zap somebody (toaster)", IDM_ZAPNOW, 0);
         if (ai_busy()) add_item(m, @"Stop what you're doing", IDM_AISTOP, 0);
         for (int i = 0, n = mod_menus(); i < n; i++) { int c, on; const wchar_t *t = mod_menu_line(i, &c, &on); add_item(m, wstr(t), c, on); }
         add_item(m, @"Say something", IDM_SAY, 0);
@@ -1020,7 +1023,7 @@ static NSMenu *build_menu(Pet *p)
 }
 static void show_menu(Pet *p)
 {
-    if (g_gun && p) return;          /* gun mode: no pet menu, use the app */
+    if (g_gun) stop_firing();        /* the menu comes in gun mode, too */
     static int open;
     if (open || (p && (!p->alive || p->st == ST_BYE))) return;
     open = 1;

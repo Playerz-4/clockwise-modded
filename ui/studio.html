@@ -479,7 +479,7 @@ const AI_SW = [
   [32, 'Pets comment on their own', 'Every few minutes somebody has something to say.'],
   [2, 'Pets can see window names', 'The titles of your open windows are sent along with what you say.'],
   [4, 'Pets can view window content', 'Buttons and text in the window in front are sent too. Never password boxes.'],
-  [8, 'Pets can do things for you', 'Tell them what to do and they press buttons, type, copy and paste, save screenshots, and hold keys together. Ask them to play a game or react to a video and they keep going (and keep using your AI key) until you pick one of them up. Needs the two above.'],
+  [8, 'Pets can do things for you', 'Tell them what to do and they press buttons, type, copy and paste, press the right mouse button, and save screenshots. They only hold keys down after you say yes to it, also when you have switched the asking off. Ask them to play a game or react to a video and they keep going (and keep using your AI key) until you pick one of them up. Needs the two above.'],
   [2048, 'Pets can look at the screen', 'A picture of your whole screen goes along with what you say to them, so they already see what you mean. Everything on it goes to the API address, so close what is private first. These pictures are not saved.'],
   [16, 'No approval mode', 'They click and type right away, without showing you the list first. They can get things wrong, so watch them. Stop is in their menu.'],
   [1024, 'Show off', 'Backflips, grapples, wall kicks, cannonballs... a different way to every button. Off: they just jump there.'],
@@ -672,7 +672,7 @@ function pageCredits() {
   return [head('Credits'),
     el('div', { className: 'credit' }, pic('Cici'), el('div', {}, el('b', {}, 'Clockwise is by Cici'), el('div', { className: 'dim' }, 'The original desktop friends'))),
     el('div', { className: 'credit' }, pic('Trey'), el('div', {}, el('b', {}, 'This is a mod by Trey6383'), el('div', { className: 'dim' }, 'github.com/gigachadtrey/clockwise-modded'))),
-    el('div', { className: 'credit' }, pic('Singus'), el('div', {}, el('b', {}, 'More by PrinceSingus'), el('div', { className: 'dim' }, 'Haiku version, Discord status, Windows installer, Singus and Burrito'), el('div', { className: 'dim' }, 'github.com/PrinceSingus/clockwise-modded'))),
+    el('div', { className: 'credit' }, pic('Singus'), el('div', {}, el('b', {}, 'More by PrinceSingus'), el('div', { className: 'dim' }, 'Haiku version, Windows Phone version, Discord status, Windows installer, Singus and Burrito'), el('div', { className: 'dim' }, 'github.com/PrinceSingus/clockwise-modded'))),
     el('div', { className: 'credit' }, pic('Emoticon'), el('div', {}, el('b', {}, 'Emoticon is from LapFox Trax'), el('div', { className: 'dim' }, 'A character by Em Essex (Halley Labs), drawn here as a fan version')))];
 }
 
@@ -708,11 +708,13 @@ function pageGeneral() {
       sw('Friends may move windows', S.winmove, () => cmd(I.winmove)),
       sw('Verity says hello out loud', S.voice, () => cmd(I.voice)),
       sw('Verity cheese pull', S.cheese, () => cmd(I.cheese)),
+      sw('Bread can zap friends', S.zap, () => cmd(I.zap)),
       S.discord >= 0 && sw('Show on Discord', S.discord, () => cmd(I.discord)),
       !embedded && !window.cwAndroid && sw('Open this window when Clockwise starts', S.launch, () => send('launch')),
       S.tilt !== undefined && sw('Gravity follows this device', S.tilt, () => send('tilt')),
       A && sw('Show speed numbers', A.speed, () => android('speed'))),
     el('p', { className: 'dim' }, 'Verity cheese pull: as a monster he sometimes stretches a friend like cheese until they rip in half, with blood. Now and then he goes on a rampage, chases everybody and rips up to ten apart super fast. You can also start one from his right-click menu, or by asking him with Pet AI. Revive them under Gun and rope, or in the Gun menu.'),
+    el('p', { className: 'dim' }, 'Bread can zap friends: now and then Bread plugs in the toaster and zaps somebody with it, with sound. You can also pick it in Bread\'s right-click menu, or ask with Pet AI. They get up again.'),
     S.tilt !== undefined && el('p', { className: 'dim' }, 'With gravity following your device: tilt it a little and your friends slide to the low side, tilt it far enough and that side becomes the floor. Shake it and they go flying.'),
     A && el('p', { className: 'dim' }, 'Drag and throw a friend with your finger. Tap to poke. Double tap, or press and hold, for their menu. On Samsung DeX, open this app on the monitor and they appear there.')];
 }

@@ -4,7 +4,7 @@
  * x forwards and y up. Anything that falls, bounces, swings or hops is integrated with gravity. Included by winplay.h. */
 enum { UQ_NONE, UQ_REWIND, UQ_FAST, UQ_SWEEP, UQ_YOYO, UQ_CAN, UQ_MIRROR, UQ_BOX, UQ_TEA, UQ_DIRT,      /* order = CHARS */
        UQ_LAPTOP, UQ_SHOTGUN, UQ_SANDWICH, UQ_REBOOT, UQ_VISOR, UQ_CAT, UQ_CASTLE, UQ_TRAIN, UQ_RAM, UQ_FISH, UQ_MINES, UQ_PJSK, UQ_MILK, UQ_IPOD, UQ_BOOK, UQ_BOOM, UQ_GOLD, UQ_SAW, UQ_COCO, UQ_CHEESE, UQ_ICE, UQ_VOLLEY, UQ_BOGO, UQ_TV, UQ_BOP, UQ_SOULS, UQ_ROBUX, UQ_PRESS, UQ_SWIRL, UQ_MANGOS, UQ_MONSTER, UQ_RED, UQ_JUMPS, UQ_LISTEN,
-       UQ_ORACLE, UQ_DOODLE, UQ_SHRED, UQ_STORM, UQ_SITE, UQ_TOAST, UQ_GADGET, UQ_CANDLES, UQ_SAUCE, UQ_TANTRUM, UQ_RAVE, UQ_SONG, UQ_KAO, UQ_PARTNER };
+       UQ_ORACLE, UQ_DOODLE, UQ_SHRED, UQ_STORM, UQ_SITE, UQ_TOAST, UQ_GADGET, UQ_CANDLES, UQ_SAUCE, UQ_TANTRUM, UQ_RAVE, UQ_SONG, UQ_KAO, UQ_ROLL, UQ_BOUNCE, UQ_ZAP, UQ_PARTNER };
 #ifndef __cplusplus
 _Static_assert(UQ_WINGS == UQ_PARTNER + 1, "UQ_WINGS");
 #endif
@@ -129,7 +129,7 @@ static void uq_end(Pet *p)
 }
 static int uq_busy(void) { int n = 0; for (int i = 0; i < WHO_COUNT; i++) n += g_pets[i].alive && g_pets[i].uq != 0 && g_pets[i].uq <= UQ_PARTNER; return n; }
 static int g_steady[WHO_COUNT + 1], g_wrap[WHO_COUNT + 1];              /* a mod says so, for this performance: nobody knocks him over; he is seen on both sides while he crosses the edge */
-static int steady(const Pet *p) { return (p->uq == UQ_MOD && g_steady[p->who]) || (p->uq == UQ_MONSTER && p->uq_ph != 5 && p->uq_ph != 6); }      /* (nor the monster) */
+static int steady(const Pet *p) { return (p->uq == UQ_MOD && g_steady[p->who]) || p->uq == UQ_ROLL || p->uq == UQ_BOUNCE || (p->uq == UQ_MONSTER && p->uq_ph != 5 && p->uq_ph != 6); }      /* (nor the monster, nor who is rolling) */
 static int soaring(const Pet *p) { return p->uq == UQ_MOD && p->hop < -40 * p->s; }       /* a mod flies him around: what happens on the floor is far away */
 static int uq_free(Pet *p) { return sc_free(p) && !p->uq && (p->st == ST_STAND || p->st == ST_WALK); }
 static void uq_begin(Pet *p, int kind)
@@ -139,9 +139,12 @@ static void uq_begin(Pet *p, int kind)
     memset(p->bit, 0, sizeof p->bit);
 }
 static void set_look(Pet *p, int set);
+static struct { int on, who, n, m[WHO_COUNT], i, t, tries, busy, got, total, toss, again; } g_sp;      /* special.h */
 static int g_sp_at = -1;                                /* special.h: who it has to be (-1: anybody) */
 #include "gangs.h"
 #include "swirl_data.h"
+static int g_zap;                                       /* "Bread can zap friends" (Settings, off by default) */
+static int round_one(const Pet *p), roll_begin(Pet *p, int kind), zap_begin(Pet *p, int who);
 static int start_unique_any(Pet *p);
 static int start_unique(Pet *p)
 {
@@ -191,6 +194,8 @@ static int start_unique_any(Pet *p)
     if (kind == UQ_REBOOT) { if (ga_target(p, 700) < 0 || !start_gang(GX_LAPTOP, p->who)) return 0; say(p, L"booting RockOS...", 45); return 1; }
     if (p->who == WHO_CIRCUIT && rnd(0, 1)) return start_bop(p);                        /* Circuit's other one */
     if (kind == UQ_SHOTGUN && ga_target(p, 700) >= 0 && start_gang(GX_SHOT, p->who)) { say(p, L"free lunch bro", 45); return 1; }
+    if (!custom && round_one(p) && !on_task(p) && rnd(0, 99) < 35) return roll_begin(p, rnd(0, 1) ? UQ_ROLL : UQ_BOUNCE);
+    if (!custom && p->who == WHO_BREAD && g_zap && (g_sp.on ? g_sp.who == p->who : rnd(0, 99) < 40) && zap_begin(p, -1)) return 1;
     {   /* the newer ones have a second one, too */
         static const int two[][2] = { { WHO_VERITY, UQ_ORACLE }, { WHO_AKA, UQ_DOODLE }, { WHO_RFM, UQ_SHRED }, { WHO_SARAH, UQ_STORM }, { WHO_WEBSIM, UQ_SITE }, { WHO_BREAD, UQ_TOAST }, { WHO_SBUTTON, UQ_GADGET }, { WHO_SKULL, UQ_CANDLES }, { WHO_BURRITO, UQ_SAUCE } };
         if (!custom && !on_task(p) && rnd(0, 1)) for (size_t i = 0; i < sizeof two / sizeof *two; i++) if (two[i][0] == p->who) { uq_begin(p, two[i][1]); second_line(p); return 1; }
@@ -288,6 +293,7 @@ static int uq_throw(Pet *p, int t, double l, double r, const wchar_t *cry, const
 #include "monster.h"
 #include "jumpline.h"
 #include "sofa.h"
+#include "rolling.h"
 /* one behaviour tick of the action. Returns 0 when it is over. */
 static int uq_step(Pet *p)
 {
@@ -298,6 +304,8 @@ static int uq_step(Pet *p)
     uq_bits_step(p);
     switch (p->uq) {
     case UQ_SOFA: return sofa_step(p);
+    case UQ_ROLL: case UQ_BOUNCE: return roll_step(p, t);
+    case UQ_ZAP: return zap_step(p, t, l, r);
 #ifdef CW_MODS
     case UQ_MOD: return mod_step(p);
 #endif
@@ -701,6 +709,7 @@ static void uq_draw(Pet *p, uint32_t *buf, int fr)
     case UQ_MOD: mod_drawn(p, &c); break;
 #endif
     case UQ_SOFA: sofa_draw(p, &c); break;
+    case UQ_ZAP: zap_draw(p, &c, fr); break;
     case UQ_MONSTER: monster_draw(p, &c); break;
     case UQ_WINGS: {
         wings_draw(buf, c.w, c.h, p->s, c.ox, c.oy);

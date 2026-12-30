@@ -377,7 +377,7 @@ static void plat_ai_click(int i, int x, int y)
     else {
     SetCursorPos(x, y);
     INPUT in[2]; memset(in, 0, sizeof in); in[0].type = in[1].type = INPUT_MOUSE;
-    int swap = GetSystemMetrics(SM_SWAPBUTTON); in[0].mi.dwFlags = swap ? MOUSEEVENTF_RIGHTDOWN : MOUSEEVENTF_LEFTDOWN; in[1].mi.dwFlags = swap ? MOUSEEVENTF_RIGHTUP : MOUSEEVENTF_LEFTUP;
+    int swap = !!GetSystemMetrics(SM_SWAPBUTTON) ^ g_ai_right; in[0].mi.dwFlags = swap ? MOUSEEVENTF_RIGHTDOWN : MOUSEEVENTF_LEFTDOWN; in[1].mi.dwFlags = swap ? MOUSEEVENTF_RIGHTUP : MOUSEEVENTF_LEFTUP;
     SendInput(1, in, sizeof *in); Sleep(25); SendInput(1, in + 1, sizeof *in); Sleep(25);
     SetCursorPos(was.x, was.y);
     }

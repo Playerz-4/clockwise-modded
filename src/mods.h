@@ -888,7 +888,7 @@ static void mod_menu(Pet *p, int k) { if (k >= 0 && k < 48 && g_mmenu[k].m && g_
 static void mod_prompt(UiStr *u)
 {
     int n = 0;
-    for (int i = 0; i < 16; i++) if (g_mtool[i].m && !g_mtool[i].m->stop) { ui_add(u, n++ ? "; " : "Extra things you can do, when they fit or the user asks: "); ui_add(u, "{\"do\":\"mod\",\"name\":\"%s\",\"text\":\"...\"} ", g_mtool[i].name); ui_raw(u, g_mtool[i].about, strlen(g_mtool[i].about)); }
+    for (int i = 0; i < 16; i++) if (g_mtool[i].m && !g_mtool[i].m->stop) { ui_add(u, n++ ? "; " : "Extra things you can do, when they fit or the user asks (asked for one of these, use it and not your special move): "); ui_add(u, "{\"do\":\"mod\",\"name\":\"%s\",\"text\":\"...\"} ", g_mtool[i].name); ui_raw(u, g_mtool[i].about, strlen(g_mtool[i].about)); }
     if (n) ui_add(u, "\n");
 }
 static struct { int who; char name[32], text[300]; } g_mod_todo[4]; static int g_mod_todos;

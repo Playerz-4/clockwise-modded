@@ -352,8 +352,9 @@ static void plat_ai_click(int i, int x, int y)
     CGPoint at = CGPointMake(x, y); int wx, wy; pointer_pos(&wx, &wy);
     g_hands_off = CACurrentMediaTime() + 0.25;                           /* the pet is right on it: let the click through */
     for (int k = 0; k < WHO_COUNT; k++) if (g_pets[k].alive && g_pets[k].pdat) PANEL(PW(&g_pets[k])->wnd).ignoresMouseEvents = YES;
-    mac_after(0.04, ^{ mac_mouse(kCGEventMouseMoved, at); mac_mouse(kCGEventLeftMouseDown, at); });
-    mac_after(0.09, ^{ mac_mouse(kCGEventLeftMouseUp, at); });
+    int right = g_ai_right;                                              /* (the blocks run later) */
+    mac_after(0.04, ^{ mac_mouse(kCGEventMouseMoved, at); mac_mouse(right ? kCGEventRightMouseDown : kCGEventLeftMouseDown, at); });
+    mac_after(0.09, ^{ mac_mouse(right ? kCGEventRightMouseUp : kCGEventLeftMouseUp, at); });
     mac_after(0.14, ^{ cursor_warp(wx, wy); });
 }
 static int plat_ai_pen(int how, int x, int y)

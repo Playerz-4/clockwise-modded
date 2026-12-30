@@ -1,13 +1,13 @@
 /* "Circuit, shoot everyone", "Kai, take Rock and Mina flying": a character's own move, on the ones that were asked for, one after another.
  * The moves themselves are in gangs.h, uniques.h and wings.h; g_sp_at tells them whom. Used by the Pet AI. */
 #pragma once
-enum { SPK_OWN, SPK_SHOOT, SPK_YAMS, SPK_LAPTOP, SPK_TABLET, SPK_BOOK, SPK_SWIRL, SPK_GRAB, SPK_LASER, SPK_FLY };        /* the ones after OWN need somebody */
-static struct { int on, who, n, m[WHO_COUNT], i, t, tries, busy, got, total, toss, again; } g_sp;
+enum { SPK_OWN, SPK_SHOOT, SPK_YAMS, SPK_LAPTOP, SPK_TABLET, SPK_BOOK, SPK_SWIRL, SPK_GRAB, SPK_LASER, SPK_FLY, SPK_ZAP };        /* the ones after OWN need somebody */
 static int sp_kind(Pet *p)
 {
     if (p->who == WHO_KAI) return SPK_FLY;
     if (p->who == WHO_TREY) return SPK_LASER;
     if (p->who == WHO_ELENA) return SPK_TABLET;
+    if (p->who == WHO_BREAD && g_zap) return SPK_ZAP;
     int a = p->who >= WHO_CUSTOM0 ? g_cust[p->who - WHO_CUSTOM0].action : p->who == WHO_CIRCUIT || p->who == WHO_JUMPLINE ? UQ_SHOTGUN : p->who == WHO_CCW ? UQ_FAST : p->who == WHO_ROCK ? UQ_REBOOT : p->who == WHO_SETH ? UQ_BOOK : p->who == WHO_WEBSIM ? UQ_SWIRL : p->who == WHO_VERITY ? UQ_MONSTER : 0;
     return a == UQ_SHOTGUN ? SPK_SHOOT : a == UQ_FAST ? SPK_YAMS : a == UQ_REBOOT ? SPK_LAPTOP : a == UQ_PJSK ? SPK_TABLET : a == UQ_BOOK ? SPK_BOOK : a == UQ_SWIRL ? SPK_SWIRL : a == UQ_MONSTER ? SPK_GRAB : SPK_OWN;
 }
@@ -109,7 +109,7 @@ static void sp_step(void)
     if (!uq_free(p)) return;
     if (g_sp.t < sec / 3) return;                       /* a breath in between */
     if (!g_sp.n) {
-        if (kind == SPK_LASER || kind == SPK_OWN ? start_unique(p) : kind == SPK_FLY ? start_fly(p) : start_unique(p)) g_sp.busy = 1;
+        if (kind == SPK_ZAP ? zap_begin(p, -1) : kind == SPK_LASER || kind == SPK_OWN ? start_unique(p) : kind == SPK_FLY ? start_fly(p) : start_unique(p)) g_sp.busy = 1;
         else if (g_sp.t > 3 * sec) { if (kind == SPK_SHOOT || kind == SPK_YAMS || kind == SPK_LAPTOP) say(p, L"nobody close enough", 50); sp_stop(); }
         return;
     }
@@ -147,7 +147,8 @@ static void sp_step(void)
         if (!start_gang(kind == SPK_SHOOT ? GX_SHOT : kind == SPK_YAMS ? GX_YAMS : GX_LAPTOP, p->who)) { g_sp_at = -1; return; }
         if (kind == SPK_LAPTOP && g_sp.i) g_ga.phase = 1;          /* it did not boot the first time either */
         else if (!g_sp.i) say(p, kind == SPK_SHOOT ? (p->who == WHO_JUMPLINE ? L"you didnt wishlist did you" : L"free lunch bro") : kind == SPK_YAMS ? L"YAM TIME!!" : L"booting RockOS...", 45);
-    } else {
+    } else if (kind == SPK_ZAP) { if (!zap_begin(p, o->who)) { g_sp_at = -1; return; } }
+    else {
         uq_begin(p, kind == SPK_TABLET ? UQ_PJSK : kind == SPK_BOOK ? UQ_BOOK : kind == SPK_GRAB ? UQ_MONSTER : UQ_SWIRL); p->uq_ph = kind == SPK_GRAB ? 0 : 2; p->uq_with = o->who;
         p->facing = o->px < p->px ? -1 : 1;
         if (!g_sp.i) say(p, kind == SPK_TABLET ? L"ONE GREAT???" : kind == SPK_BOOK ? L"New strategy: throw the book at them." : kind == SPK_GRAB ? L"You asked for help!" : L"hold still lol", 40);

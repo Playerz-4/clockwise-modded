@@ -13,7 +13,7 @@
 #
 # Usage: powershell -ExecutionPolicy Bypass -File windowsphone\build-wp-native.ps1 [-Platform ARM|x64]
 param(
-    [string]$Version = "3.6.0.0",
+    [string]$Version = "3.8.0.0",
     [string]$OutDir = "",
     [ValidateSet("ARM", "x64")]
     [string]$Platform = "ARM"

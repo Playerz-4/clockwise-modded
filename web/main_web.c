@@ -44,7 +44,7 @@ EM_JS(void, js_rope, (int id, const int *xy, int n), { if (id >= 0) Module.cw.ro
 static void plat_rope(int id, const int *xy, int n) { if (id >= WHO_COUNT) id += 1000 - WHO_COUNT; js_rope(id, xy, n); }
 static void plat_evil_sound(int which)
 {
-    static int up[3];
+    static int up[4];
     if (!up[which]) { js_sound_load(GUN_COUNT + which, EVIL_WAV(which), (int)EVIL_LEN(which)); up[which] = 1; }
     js_sound_play(GUN_COUNT + which);
 }
@@ -497,6 +497,9 @@ static Menu *build_menu(Pet *p)
         if (p->nwounds) { swprintf(buf, 128, L"Patch up %ls", CHARS[p->who].name); ITEM(m, buf, IDM_PATCH, 0); }
         { wchar_t tb[128]; swprintf(tb, 128, L"Talk to %ls...", CHARS[p->who].name); ITEM(m, tb, IDM_TALKTO, 0); ITEM(m, L"Talk to everyone...", IDM_TALKALL, 0); }
         if (can_rampage(p)) ITEM(m, L"Go on a rampage (cheese pull)", IDM_RAMPAGE, 0);
+        if (round_one(p)) ITEM(m, L"Roll super fast", IDM_ROLL, 0);
+        if (round_one(p)) ITEM(m, L"Bounce all over the screen", IDM_BOUNCE, 0);
+        if (g_zap && p->who == WHO_BREAD) ITEM(m, L"Zap somebody (toaster)", IDM_ZAPNOW, 0);
         if (ai_busy()) ITEM(m, L"Stop what you're doing", IDM_AISTOP, 0);
         ITEM(m, L"Say something", IDM_SAY, 0);
         ITEM(m, L"Wave", IDM_WAVE, 0);
@@ -577,9 +580,10 @@ static void menu_json(Menu *m, char **o, char *end)
     *q = 0;
     *o = q;
 }
+static void stop_firing(void);
 static void show_menu(Pet *p, int x, int y)
 {
-    if (g_gun && p) return;          /* gun mode: no pet menu, use the app */
+    if (g_gun) stop_firing();        /* the menu comes in gun mode, too */
     static char json[96 * 1024];
     Menu *m = build_menu(p);
     char *q = json;

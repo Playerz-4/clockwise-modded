@@ -62,8 +62,8 @@ BEGIN
       VALUE "InternalName", "Clockwise"
       VALUE "LegalCopyright", "Clockwise and family (c) Cici"
       VALUE "ProductName", "Clockwise"
-      VALUE "FileVersion", "3.7"
-      VALUE "ProductVersion", "3.7"
+      VALUE "FileVersion", "3.8"
+      VALUE "ProductVersion", "3.8"
       VALUE "OriginalFilename", "Clockwise.exe"
     END
   END

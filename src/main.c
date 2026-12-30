@@ -951,7 +951,7 @@ static HMENU accessories_menu(Pet *p)
 }
 static void show_menu(Pet *p)
 {
-    if (g_gun && p) return;          /* gun mode: no pet menu, use the app */
+    if (g_gun) stop_firing();        /* the menu comes in gun mode, too */
     POINT pt; GetCursorPos(&pt);
     HMENU m = CreatePopupMenu(), sz = CreatePopupMenu(), fr = CreatePopupMenu();
     wchar_t buf[128];
@@ -968,6 +968,9 @@ static void show_menu(Pet *p)
         if (p->nwounds) { swprintf(buf, 128, L"Patch up %ls", CHARS[p->who].name); AppendMenuW(m, MF_STRING, IDM_PATCH, buf); }
         { wchar_t t[96]; swprintf(t, 96, L"Talk to %ls...", CHARS[p->who].name); AppendMenuW(m, MF_STRING, IDM_TALKTO, t); AppendMenuW(m, MF_STRING, IDM_TALKALL, L"Talk to everyone..."); }
         if (can_rampage(p)) AppendMenuW(m, MF_STRING, IDM_RAMPAGE, L"Go on a rampage (cheese pull)");
+        if (round_one(p)) AppendMenuW(m, MF_STRING, IDM_ROLL, L"Roll super fast");
+        if (round_one(p)) AppendMenuW(m, MF_STRING, IDM_BOUNCE, L"Bounce all over the screen");
+        if (g_zap && p->who == WHO_BREAD) AppendMenuW(m, MF_STRING, IDM_ZAPNOW, L"Zap somebody (toaster)");
         if (ai_busy()) AppendMenuW(m, MF_STRING, IDM_AISTOP, L"Stop what you're doing");
         for (int i = 0, n = mod_menus(); i < n; i++) { int c, on; const wchar_t *t = mod_menu_line(i, &c, &on); AppendMenuW(m, MF_STRING | (on ? MF_CHECKED : 0), c, t); }
         AppendMenuW(m, MF_STRING, IDM_SAY, L"Say something");

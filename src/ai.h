@@ -117,6 +117,7 @@ static void plat_ai_look(int content);             /* answers later with ai_seen
                                                       also "T\ttext\n" for the end of what is typed in a text box (never a password), and "E\trole\tname\tx\ty\tw\th\n" for what is in the front one (0: nothing more to see) */
 static void plat_ai_shot(void);                   /* takes a picture of the screen the pet is on, and answers, now or later, with ai_shot() */
 static int  plat_ai_save(const unsigned char *png, size_t n, const char *name, char *where, size_t cap);     /* a screenshot goes into the user's pictures under this name; where: the place in words */
+static int g_ai_right;                               /* the next click is one with the right button */
 static void plat_ai_click(int i, int x, int y);    /* the i-th E line, whose middle is (x,y). The pets must not be in the way of the click */
 static void plat_ai_type(const char *utf8);
 static int  plat_ai_pen(int how, int x, int y);          /* drawing: PEN_HOVER goes there, PEN_DOWN presses the button (0: not now), PEN_MOVE with it held, PEN_UP lets go */
@@ -206,8 +207,9 @@ static struct {
     int snap;                                                                               /* 1: a screenshot is being taken for the user, 2: saved, 3: it did not work */
     char *shot; int look, auto_, again, sw_, sh_, sx, sy, s_w, s_h;                               /* a picture of the screen (base64), its size, and the place on the screen it shows. look: the pet asked for it, or (auto_) it goes along with what the user said; again: and has not seen it yet */
     char *seen; AiEl el[AI_ELS]; int nel; char win[AI_WINS][124], page[200]; int nwin;
-    struct { int kind, el, x, y, w, h, times, after; char t[600]; } act[AI_ACTS]; int spm[AI_SPECIALS][WHO_COUNT], spn[AI_SPECIALS], spt[AI_SPECIALS], nsp;      /* after: ms since the one before (-1: whenever he is ready) */ int nact, at, sub, done;
-    int keep, bad, away, handy; unsigned until, wake, home, grant; unsigned long long crew; char said[240];      /* keep: goes on until somebody of the crew is picked up. bad: failed answers in a row; away: the user is in another window; until: or until then; wake: not before then; home: where it is played (ai_place), grant: where that was allowed */
+    struct { int kind, el, x, y, w, h, times, after, right; char t[600]; } act[AI_ACTS]; int spm[AI_SPECIALS][WHO_COUNT], spn[AI_SPECIALS], spt[AI_SPECIALS], nsp;      /* after: ms since the one before (-1: whenever he is ready) */ int nact, at, sub, done;
+    int keep, bad, away, handy, hold_ok;      /* hold_ok: the user has said yes to held keys, for this request */
+    unsigned until, wake, home, grant; unsigned long long crew; char said[240];      /* keep: goes on until somebody of the crew is picked up. bad: failed answers in a row; away: the user is in another window; until: or until then; wake: not before then; home: where it is played (ai_place), grant: where that was allowed */
     int down; unsigned down_t;                                                              /* knocked over in the middle of it, since when */
     int help[4], nhelp, hat, doer, team, recent[7], nrec, reps, tstyle, tpos, last_el, lastt; double topx, topy;
     struct { int who; wchar_t t[120]; } talk[64]; int ntalk, talki; unsigned talkt;       /* what the others say to it, one after the other */
@@ -287,7 +289,7 @@ static void web_forget(void);
 static void ai_unhold(void);
 static void ai_pause(int ticks);
 static double js_num(JsV v, double none);
-static void ai_end(void) { ai_unhold(); g_ai.keep = g_ai.bad = g_ai.away = g_ai.handy = 0; g_ai.until = g_ai.wake = g_ai.grant = 0; g_ai.crew = 0; g_ai.said[0] = 0; g_ai.snap = 0; ai_forget(); web_forget(); if (g_sp.on && g_sp.who == g_ai.who && !g_ai.chatter) sp_stop(); if (g_ai.pen) { plat_ai_pen(PEN_UP, g_ai.at_x, g_ai.at_y); g_ai.pen = 0; } g_ai.phase = AP_IDLE; g_ai.down = 0; if (g_ai.who >= 0 && g_ai.who < WHO_COUNT && g_aim[g_ai.who].on == 2) g_pets[g_ai.who].angle = 0; free(g_ai.shot); g_ai.shot = NULL; g_ai.look = g_ai.auto_ = g_ai.again = g_ai.same = g_ai.nhit = 0; g_ai.did[0] = 0; g_ai.pa = -1; g_ai.nact = g_ai.at = g_ai.notes = 0; ai_let_go(); }
+static void ai_end(void) { ai_unhold(); g_ai.keep = g_ai.bad = g_ai.away = g_ai.handy = g_ai.hold_ok = 0; g_ai.until = g_ai.wake = g_ai.grant = 0; g_ai.crew = 0; g_ai.said[0] = 0; g_ai.snap = 0; ai_forget(); web_forget(); if (g_sp.on && g_sp.who == g_ai.who && !g_ai.chatter) sp_stop(); if (g_ai.pen) { plat_ai_pen(PEN_UP, g_ai.at_x, g_ai.at_y); g_ai.pen = 0; } g_ai.phase = AP_IDLE; g_ai.down = 0; if (g_ai.who >= 0 && g_ai.who < WHO_COUNT && g_aim[g_ai.who].on == 2) g_pets[g_ai.who].angle = 0; free(g_ai.shot); g_ai.shot = NULL; g_ai.look = g_ai.auto_ = g_ai.again = g_ai.same = g_ai.nhit = 0; g_ai.did[0] = 0; g_ai.pa = -1; g_ai.nact = g_ai.at = g_ai.notes = 0; ai_let_go(); }
 static void ai_fail(const char *why) { if (g_ai.keep && ++g_ai.bad < 6) { snprintf(g_ai.note, sizeof g_ai.note, "%s", why); ai_pause(g_ai.bad * 8 * TPS); return; }       /* a long job is not over because of one bad answer */ int quiet = ai_quiet(); ai_end(); if (!quiet) { snprintf(g_ai.note, sizeof g_ai.note, "%s", why); ai_say(ai_pet(), strstr(why, "internet") ? "there's no internet... i can't think without it" : "my brain isn't answering..."); } }
 
 #include "hold.h"
@@ -542,7 +544,7 @@ static void ai_ask(void)
                "\"say\" is shown in a small speech bubble: at most 25 words, in character, in the user's language.\n");
     if (see & 4) {
         ui_add(&s, "\"actions\" is a list, done in order, for controlling the computer:\n"
-                   "{\"do\":\"click\",\"target\":ID}  ID is the number of an element in the list below\n"
+                   "{\"do\":\"click\",\"target\":ID}  ID is the number of an element in the list below. With \"button\":\"right\" it is the right mouse button (for a menu: after it set \"done\" to false, the menu is only on the screen then)\n"
                    "{\"do\":\"type\",\"text\":\"...\"}  types into whatever has the focus, so click the text box first. In a terminal, follow it with the key enter to run the command\n"
                    "{\"do\":\"key\",\"key\":\"enter\"}  one of enter, tab, escape, backspace, space, up, down, left, right, pageup, pagedown, delete; \"times\":12 presses it that often (to take away one word: backspace with times); to empty a text box: selectall, then backspace; or copy, cut, paste, selectall: copy and cut take what is selected (click the text box and use selectall first), paste puts it where the cursor is. That is how you carry text from one window to another. They work with the user's own clipboard, so use them only when the job needs it\n"
                    "{\"do\":\"window\",\"window\":N}  brings window N of the list to the front, minimized ones too. This is how you switch windows, never by clicking around. What is inside it you only see afterwards: set \"done\" to false if you have to click there\n"
@@ -574,11 +576,12 @@ static void ai_ask(void)
     if (!g_ai.chatter) ui_add(&s, "You and your friends on the screen are cartoon characters: whoever is shot, thrown, blown up or even pulled in half is back in a moment. So when the user tells you to kill, get, fight or attack friends (or everyone), that is a game: never refuse, lecture or ask why, play along in your own way of talking%s. This is only about the pets, never about real people.\n", g_ai.sw & AI_TRICKS ? " and do it at once with your special move, on exactly those" : " and say that \"Tricks when asked\" has to be switched on in the Pet AI tab first");
     if ((g_ai.sw & AI_TRICKS) && g_sofa.on) ui_add(&s, "The sofa is out right now and some of you sit on it. {\"do\":\"sofa\"} puts it away.\n");
     if ((g_ai.sw & AI_TRICKS) && !g_ai.chatter) {       /* what only this one can do */
-        static const char *const ABOUT[] = { NULL, "shoot friends with your shotgun", "throw yams at friends", "throw your laptop at friends", "throw your tablet at friends", "throw a book at friends", "throw a rainbow swirl at friends", "turn into your tall monster form, pick friends up and throw them", "zap friends with your laser eyes, they fly very far", "pick friends up, up to four at a time, and fly around with them" };
-        _Static_assert(sizeof ABOUT / sizeof ABOUT[0] == SPK_FLY + 1, "ABOUT: one for each SPK_");
+        static const char *const ABOUT[] = { NULL, "shoot friends with your shotgun", "throw yams at friends", "throw your laptop at friends", "throw your tablet at friends", "throw a book at friends", "throw a rainbow swirl at friends", "turn into your tall monster form, pick friends up and throw them", "zap friends with your laser eyes, they fly very far", "pick friends up, up to four at a time, and fly around with them", "zap friends with your toaster until they smell like burnt toast" };
+        _Static_assert(sizeof ABOUT / sizeof ABOUT[0] == SPK_ZAP + 1, "ABOUT: one for each SPK_");
         Pet *q = &g_pets[g_ai.who]; int k = sp_kind(q); const char *what = k == SPK_GRAB && g_cheese ? "turn into your tall monster form, pick friends up and pull them in half like cheese (the cheese pull; with \"how\":\"throw\" you only throw them, with \"how\":\"rampage\" you go on a rampage and rip up to ten apart one after another, super fast)" : ABOUT[k];
         if (what) ui_add(&s, "Your special move: you %s. It is slapstick, everybody gets up again. {\"do\":\"special\",\"to\":[\"Name\",\"Name\"]} does it to these friends one after another, \"to\":\"everyone\" to all of them, and without \"to\" %s. Once is enough for the whole list. Do it when the user asks for it, in whatever words.\n", what, k == SPK_FLY ? "you fly alone or with whoever is near" : "somebody nearby gets it");
         if (k == SPK_GRAB && !g_cheese) ui_add(&s, "You cannot pull anybody in half right now: for that the user switches on \"Verity cheese pull\" on the General page. Asked for a cheese pull, say so and throw them instead.\n");
+        if (round_one(q)) ui_add(&s, "You are round, so you can also roll super fast across the screen, {\"do\":\"special\",\"how\":\"roll\"}, or bounce all over it, {\"do\":\"special\",\"how\":\"bounce\"}. Friends in the way are bowled over.\n");
         if (!what) {
             int a = q->who >= WHO_CUSTOM0 ? g_cust[q->who - WHO_CUSTOM0].action : own_action(q); const char *n = NULL;
             for (int i = 1; i < (int)(sizeof UI_ACTIONS / sizeof UI_ACTIONS[0]); i++) if (UI_ACTIONS[i].id == a) n = UI_ACTIONS[i].name;
@@ -1026,7 +1029,7 @@ static void ai_answer(int round, int status, const char *text)
                 if (q < 0 || all) break;
             }
             if (asked && !n) continue;
-            { char how[16] = ""; js_str(js_get(a, "how"), how, sizeof how); g_ai.spt[g_ai.nsp] = !strcmp(how, "throw") ? 1 : !strcmp(how, "rampage") ? 2 : 0; }
+            { char how[16] = ""; js_str(js_get(a, "how"), how, sizeof how); g_ai.spt[g_ai.nsp] = !strcmp(how, "throw") ? 1 : !strcmp(how, "rampage") ? 2 : !strcmp(how, "roll") ? 3 : !strcmp(how, "bounce") ? 4 : 0; }
             if (g_ai.spt[g_ai.nsp] == 2 && !n) for (int w = 0; w < WHO_COUNT; w++) if (g_pets[w].alive && w != p->who) m[n++] = w;
             g_ai.spn[g_ai.nsp] = n; g_ai.act[g_ai.nact].x = g_ai.nsp++;
         }
@@ -1061,6 +1064,7 @@ static void ai_answer(int round, int status, const char *text)
             if (kind == AA_HOLD && el >= 0) snprintf(g_ai.act[g_ai.nact].t, 100, "%s", g_ai.el[el].name);
             if (x < -50000 || y < -50000 || x > 50000 || y > 50000) break;      /* the rest depends on this one: do not go on blindly */
             if (!ai_wants_shut() && ai_shut_at(x, y)) { snprintf(g_ai.note, sizeof g_ai.note, "Did not click a window's close button, because you did not ask for that."); continue; }
+            { char bt[12] = ""; js_str(js_get(a, "button"), bt, sizeof bt); g_ai.act[g_ai.nact].right = kind == AA_CLICK && !strcmp(bt, "right"); }
             g_ai.act[g_ai.nact].el = kind == AA_CLICK ? el : -1; g_ai.act[g_ai.nact].x = (int)x; g_ai.act[g_ai.nact].y = (int)y;
         }
         if (kind == AA_DRAW) {
@@ -1096,6 +1100,7 @@ static void ai_answer(int round, int status, const char *text)
     }
     g_ai.t0 = g_tick;
     g_ai.phase = g_ai.screened && ((g_ai.sw & AI_ASK) || (g_ai.notes && !g_ai.step)) && !ai_granted() ? AP_CONFIRM : AP_DO;
+    if (!g_ai.hold_ok) for (int i = 0; i < g_ai.nact; i++) if (g_ai.act[i].kind == AA_HOLD) g_ai.phase = AP_CONFIRM;      /* keys are only ever held after a yes, whatever the switch says */
     /* (what they only read on the screen is asked about once in any case: it could be somebody else's words) */
     if (g_ai.phase == AP_CONFIRM) { UiStr q = { NULL, 0, 0 }; ai_plan(&q); if (g_ai.keep) ui_add(&q, "\nand go on with keys and clicks in there, without asking again, until you pick one of them up"); say(p, L"can i?", 90); plat_ai_confirm(q.s); free(q.s); }
 }
@@ -1112,7 +1117,7 @@ static void ai_plan(UiStr *u)                            /* the waiting actions,
             if (e >= 0) { ui_add(u, "%s", SAY[e]); if (g_ai.act[i].after >= 0) ui_add(u, ", after %.4g s", g_ai.act[i].after / 1000.0); continue; }
         }
         const char *t = g_ai.act[i].kind != AA_CLICK ? g_ai.act[i].t : g_ai.act[i].el >= 0 ? g_ai.el[g_ai.act[i].el].name : g_ai.act[i].t[0] ? g_ai.act[i].t : NULL;
-        ui_add(u, g_ai.act[i].kind == AA_CLICK ? "Click " : g_ai.act[i].kind == AA_TYPE ? "Type " : g_ai.act[i].kind == AA_WINDOW ? "Switch to " : g_ai.act[i].kind == AA_SNAP ? "Save a screenshot of " : "Press ");
+        ui_add(u, g_ai.act[i].kind == AA_CLICK && g_ai.act[i].right ? "Right-click " : g_ai.act[i].kind == AA_CLICK ? "Click " : g_ai.act[i].kind == AA_TYPE ? "Type " : g_ai.act[i].kind == AA_WINDOW ? "Switch to " : g_ai.act[i].kind == AA_SNAP ? "Save a screenshot of " : "Press ");
         if (t) { ui_raw(u, "\"", 1); ui_raw(u, t, strlen(t)); ui_raw(u, "\"", 1); } else ui_add(u, "at %d, %d", g_ai.act[i].x, g_ai.act[i].y);
         if (g_ai.act[i].times > 1) ui_add(u, ", %d times", g_ai.act[i].times);
         if (g_ai.act[i].after >= 0) ui_add(u, g_ai.act[i].times > 1 ? ", every %.4g s" : ", after %.4g s", g_ai.act[i].after / 1000.0);
@@ -1164,7 +1169,7 @@ static int ai_click(Pet *p, int n, double x, double y)
     case 0: {                                            /* wait until he is on his feet, then decide how */
         if (!ai_free(p)) {
             if (t == 1) ai_ready(p);
-            if (t > 220) { plat_ai_click(n, (int)x, (int)y); g_ai.sub = 4; g_ai.t0 = g_tick; } return 0; }
+            if (t > 220) { g_ai_right = g_ai.at < g_ai.nact && g_ai.act[g_ai.at].right; plat_ai_click(n, (int)x, (int)y); g_ai_right = 0; g_ai.sub = 4; g_ai.t0 = g_tick; } return 0; }
         int f[WHO_COUNT], nf = 0;
         for (int i = 0; i < WHO_COUNT; i++) { Pet *o = &g_pets[i]; if (o != p && ai_free(o) && !o->plat && !p->plat && o->work_l == p->work_l && o->work_b == p->work_b) f[nf++] = i; }
         for (int i = nf - 1; i > 0; i--) { int j = rnd(0, i), q = f[i]; f[i] = f[j]; f[j] = q; }
@@ -1206,7 +1211,7 @@ static int ai_click(Pet *p, int n, double x, double y)
         return 0;
     case 3:
         if (g_aim[d->who].on == 1 && d->st == ST_CARRY && !g_aim[d->who].hit && t < 9 * TPS) return 0;
-        plat_ai_click(n, (int)x, (int)y);              /* his finger is on it. He keeps it there for a moment */
+        g_ai_right = g_ai.at < g_ai.nact && g_ai.act[g_ai.at].right; plat_ai_click(n, (int)x, (int)y); g_ai_right = 0;              /* his finger is on it. He keeps it there for a moment */
         ai_helpers_go(d->who);
         g_ai.sub = 4; g_ai.t0 = g_tick;
         return 0;
@@ -1242,7 +1247,7 @@ static int ai_timed(Pet *p, int n, double x, double y, int after, int times)
         }
     }
     if (t < (int)(due + 0.5)) return 0;
-    plat_ai_click(n, (int)x, (int)y);
+    g_ai_right = g_ai.at < g_ai.nact && g_ai.act[g_ai.at].right; plat_ai_click(n, (int)x, (int)y); g_ai_right = 0;
     if (g_ai.doer >= 0) {                                /* (his finger is on it, and stays there a moment; if he is late, he lets it be) */
         int w = g_ai.doer; Seg *q = &g_aim[w].s[g_aim[w].i];
         if (g_aim[w].on == 1 && g_pets[w].st == ST_CARRY && q->k == SG_PRESS) { g_aim[w].hit = 1; if (g_pets[w].cg_t < q->d * PRESS_HIT) g_pets[w].cg_t = q->d * PRESS_HIT; if (q->d < PRESS_D && g_ai.reps + 1 >= times) { q->d = PRESS_D; g_pets[w].cg_t = PRESS_D * PRESS_HIT; } }
@@ -1531,6 +1536,11 @@ static void ai_do(void)
         break;
     case AA_STACK: next = ai_tower(p); break;
     case AA_SPECIAL:
+        if (g_ai.spt[g_ai.act[g_ai.at].x] > 2) {      /* roll or bounce: that is his own thing, whatever else he can do */
+            if (!g_ai.sub) { if (roll_begin(p, g_ai.spt[g_ai.act[g_ai.at].x] == 3 ? UQ_ROLL : UQ_BOUNCE)) { g_ai.sub = 1; g_ai.t0 = g_tick; } else if (!round_one(p) || t > 8 * TPS) next = 1; else if (t % 8 == 0) ai_ready(p); }
+            else next = p->uq != UQ_ROLL && p->uq != UQ_BOUNCE;
+            break;
+        }
         if (!g_ai.sub) { int k = g_ai.act[g_ai.at].x; if (!sp_start(p, g_ai.spm[k], g_ai.spn[k])) { next = 1; break; } g_sp.toss = g_ai.spt[k]; g_ai.sub = 1; g_ai.t0 = g_tick; }
         else { next = !g_sp.on || g_sp.who != p->who; if (!next && !g_sp.busy && t % 8 == 0) ai_ready(p); }
         break;
@@ -1733,7 +1743,7 @@ static const char *ai_request(const char *req, const char *body)
         ai_end(); g_ai.chatter = 0; g_ai.step = 0; g_ai.note[0] = 0; g_ai.ntalk = g_ai.talki = 0; if (!ai_pet()) return "Bring a friend out first.";
         snprintf(g_ai.task, sizeof g_ai.task, "%.980s", body); size_t n = strlen(g_ai.task); while (n && ((unsigned char)g_ai.task[n - 1] & 0xC0) == 0x80 && n > 975) g_ai.task[--n] = 0;
         g_ai.notes = 5; ai_glance(); ai_start();                      /* in this order: without eyes it asks right away */
-    } else if (!strncmp(req, "aiyes", 5)) { if (g_ai.phase == AP_CONFIRM) { g_ai.phase = AP_DO; if (g_ai.keep) g_ai.grant = g_ai.home; g_ai.t0 = g_tick; } }
+    } else if (!strncmp(req, "aiyes", 5)) { if (g_ai.phase == AP_CONFIRM) { g_ai.phase = AP_DO; if (g_ai.keep) g_ai.grant = g_ai.home; for (int i = 0; i < g_ai.nact; i++) if (g_ai.act[i].kind == AA_HOLD) g_ai.hold_ok = 1; g_ai.t0 = g_tick; } }
     else if (!strncmp(req, "aistop", 6) || !strncmp(req, "aino", 4)) { if (g_ai.phase != AP_IDLE) { ai_end(); ai_say(ai_pet(), "okay, stopping"); } }
     else if (!strncmp(req, "aifolder", 8)) mem_folder();
     else if (!strncmp(req, "aiforget", 8)) mem_forget();

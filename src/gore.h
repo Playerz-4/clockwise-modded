@@ -59,14 +59,22 @@ static void bl_ellipse(uint32_t *dst, int stride, const int clip[4], float cx, f
     }
 }
 
+/* the same in blood's red, or in oil's black with a sheen (Websim Bot is a robot) */
+static int g_oil;
+static void bl_blood(uint32_t *dst, int stride, const int clip[4], float cx, float cy, float rx, float ry, int R, int G, int B, float a, int on_body)
+{
+    if (g_oil) { if (G >= 30) { R = 96; G = 104; B = 142; } else { G = 12 + R / 12; B = 16 + R / 9; R = 12 + R / 11; } }
+    bl_ellipse(dst, stride, clip, cx, cy, rx, ry, R, G, B, a, on_body);
+}
+
 /* ---------------------------------------------------------------- droplets and stains (one canvas per screen) */
 #define BL_MAXD 900
 #define BL_MAXS 700
 enum { BS_STAIN, BS_POOL };
 
-typedef struct { float x, y, vx, vy, r; int alive; } BDrop;
+typedef struct { float x, y, vx, vy, r; int alive, oil; } BDrop;
 typedef struct {
-    int used, kind, age, life;
+    int used, kind, age, life, oil;
     float x, y, r, rmax, a;
     uint32_t seed;
     void *tag;              /* the window it landed on (NULL = taskbar/floor) */
@@ -81,6 +89,7 @@ typedef struct {
     BSplat sp[BL_MAXS];
     int dirty, dx0, dy0, dx1, dy1;
     int stain_life;         /* ticks a stain stays before fading */
+    int oil;                /* what is added now is oil, not blood */
 } Blood;
 
 static void bl_init(Blood *b, int w, int h, float s)
@@ -137,11 +146,11 @@ static BSplat *bl_new_splat(Blood *b)
 }
 
 /* blood lands at (x, y) on a surface */
-static void bl_stain(Blood *b, float x, float y, float r, void *tag)
+static void bl_stain(Blood *b, float x, float y, float r, void *tag, int oil)
 {
     for (int i = 0; i < BL_MAXS; i++) {           /* landing on an existing stain makes it bigger instead */
         BSplat *s = &b->sp[i];
-        if (!s->used || s->kind != BS_STAIN || s->tag != tag || fabsf(s->y - y) > 1.5f || fabsf(s->x - x) > s->r * 1.3f) continue;
+        if (!s->used || s->kind != BS_STAIN || s->oil != oil || s->tag != tag || fabsf(s->y - y) > 1.5f || fabsf(s->x - x) > s->r * 1.3f) continue;
         bl_mark_splat(b, s);
         float nr = sqrtf(s->r * s->r + r * r * 0.5f);
         s->r = fminf(nr, 7.5f * b->s);
@@ -152,7 +161,7 @@ static void bl_stain(Blood *b, float x, float y, float r, void *tag)
     BSplat *s = bl_new_splat(b);
     if (!s) return;
     memset(s, 0, sizeof(*s));
-    s->used = 1; s->kind = BS_STAIN; s->x = x; s->y = y; s->r = r; s->a = 1;
+    s->used = 1; s->oil = oil; s->kind = BS_STAIN; s->x = x; s->y = y; s->r = r; s->a = 1;
     s->seed = bl_rand(); s->tag = tag; s->refx = s->refy = NAN; s->life = b->stain_life;
     bl_mark_splat(b, s);
 }
@@ -169,7 +178,7 @@ static void bl_pool(Blood *b, void *owner, float x, float y, void *tag, float rm
     BSplat *s = bl_new_splat(b);
     if (!s) return;
     memset(s, 0, sizeof(*s));
-    s->used = 1; s->kind = BS_POOL; s->x = x; s->y = y; s->r = 1.5f * b->s; s->rmax = rmax; s->a = 1;
+    s->used = 1; s->oil = b->oil; s->kind = BS_POOL; s->x = x; s->y = y; s->r = 1.5f * b->s; s->rmax = rmax; s->a = 1;
     s->seed = bl_rand(); s->tag = tag; s->refx = s->refy = NAN; s->owner = owner; s->life = 1 << 30;
     bl_mark_splat(b, s);
 }
@@ -186,7 +195,7 @@ static void bl_add_drop(Blood *b, float x, float y, float vx, float vy, float r)
     for (int i = 0; i < BL_MAXD; i++) {
         BDrop *d = &b->d[i];
         if (d->alive) continue;
-        d->alive = 1; d->x = x; d->y = y; d->vx = vx; d->vy = vy; d->r = r;
+        d->alive = 1; d->oil = b->oil; d->x = x; d->y = y; d->vx = vx; d->vy = vy; d->r = r;
         return;
     }
 }
@@ -255,7 +264,7 @@ static void bl_step(Blood *b, const RPlat *pl, int npl)
             if (py <= pl[k].y && d->y >= pl[k].y && d->x >= pl[k].x0 && d->x <= pl[k].x1) { sy = pl[k].y; tag = pl[k].tag; hit = 1; }
         if (hit) {
             float sp = sqrtf(d->vx * d->vx + d->vy * d->vy);
-            bl_stain(b, d->x, sy, d->r * (1.25f + fminf(sp / b->s * 0.09f, 1.0f)), tag);
+            bl_stain(b, d->x, sy, d->r * (1.25f + fminf(sp / b->s * 0.09f, 1.0f)), tag, d->oil);
             d->alive = 0;
             continue;
         }
@@ -283,19 +292,19 @@ static void bl_draw_splat(uint32_t *dst, int stride, const int clip[4], const BS
     float a = s->a < 0 ? 0 : s->a;
     if (s->kind == BS_POOL) {
         float rx = s->r * 1.9f, ry = fmaxf(s->r * 0.26f, 1.2f * sc);
-        bl_ellipse(dst, stride, clip, s->x, s->y - ry * 0.45f, rx, ry, 92, 2, 7, 0.96f * a, 0);
-        bl_ellipse(dst, stride, clip, s->x - rx * 0.2f, s->y - ry * 0.85f, rx * 0.45f, ry * 0.28f, 150, 30, 34, 0.55f * a, 0);
+        bl_blood(dst, stride, clip, s->x, s->y - ry * 0.45f, rx, ry, 92, 2, 7, 0.96f * a, 0);
+        bl_blood(dst, stride, clip, s->x - rx * 0.2f, s->y - ry * 0.85f, rx * 0.45f, ry * 0.28f, 150, 30, 34, 0.55f * a, 0);
         return;
     }
     float rx = s->r * 1.55f, ry = fmaxf(s->r * 0.42f, 0.9f * sc);
-    bl_ellipse(dst, stride, clip, s->x, s->y - ry * 0.5f, rx, ry, 120, 4, 10, 0.95f * a, 0);
+    bl_blood(dst, stride, clip, s->x, s->y - ry * 0.5f, rx, ry, 120, 4, 10, 0.95f * a, 0);
     int n = 1 + (int)(bl_hash(s->seed, 0) * 3);
     for (int k = 0; k < n; k++) {
         float off = (bl_hash(s->seed, k * 3 + 1) * 2 - 1) * s->r * 2.5f;
         float rr = s->r * (0.22f + bl_hash(s->seed, k * 3 + 2) * 0.3f);
-        bl_ellipse(dst, stride, clip, s->x + off, s->y - rr * 0.35f, rr, fmaxf(rr * 0.5f, 0.7f * sc), 120, 4, 10, 0.9f * a, 0);
+        bl_blood(dst, stride, clip, s->x + off, s->y - rr * 0.35f, rr, fmaxf(rr * 0.5f, 0.7f * sc), 120, 4, 10, 0.9f * a, 0);
     }
-    bl_ellipse(dst, stride, clip, s->x - rx * 0.25f, s->y - ry * 0.9f, rx * 0.35f, ry * 0.3f, 170, 30, 36, 0.45f * a, 0);
+    bl_blood(dst, stride, clip, s->x - rx * 0.25f, s->y - ry * 0.9f, rx * 0.35f, ry * 0.3f, 170, 30, 36, 0.45f * a, 0);
 }
 
 /* repaint what changed. Returns 1 and the changed rectangle if anything needs showing. */
@@ -309,15 +318,15 @@ static int bl_draw(Blood *b, uint32_t *bits, int rect[4])
         if (!s->used) continue;
         float x0, y0, x1, y1; bl_splat_box(s, &x0, &y0, &x1, &y1);
         if (x1 < clip[0] || x0 > clip[2] || y1 < clip[1] || y0 > clip[3]) continue;
-        bl_draw_splat(bits, b->w, clip, s, b->s);
+        g_oil = s->oil; bl_draw_splat(bits, b->w, clip, s, b->s);
     }
     for (int i = 0; i < BL_MAXD; i++) {
         const BDrop *d = &b->d[i];
         if (!d->alive) continue;
         float st = 1.0f + fminf(fabsf(d->vy) * 0.12f, 1.3f);
-        bl_ellipse(bits, b->w, clip, d->x, d->y, d->r, d->r * st, 150, 8, 14, 0.95f, 0);
+        g_oil = d->oil; bl_blood(bits, b->w, clip, d->x, d->y, d->r, d->r * st, 150, 8, 14, 0.95f, 0);
     }
-    memcpy(rect, clip, sizeof(clip));
+    g_oil = 0; memcpy(rect, clip, sizeof(clip));
     b->dirty = 0;
     return 1;
 }
@@ -379,19 +388,19 @@ static void wound_draw(uint32_t *dst, int stride, const int clip[4], const Wound
     for (int i = 0; i < 4; i++) {                    /* spatter around it */
         float ang = bl_hash(w->seed, i) * 6.2832f, dist = r * (1.3f + bl_hash(w->seed, i + 9) * 1.4f);
         float rr = sd * (0.35f + bl_hash(w->seed, i + 17) * 0.45f);
-        bl_ellipse(dst, stride, clip, x + cosf(ang) * dist, y + sinf(ang) * dist, rr, rr, 130, 4, 12, 0.9f, 1);
+        bl_blood(dst, stride, clip, x + cosf(ang) * dist, y + sinf(ang) * dist, rr, rr, 130, 4, 12, 0.9f, 1);
     }
     if (w->drip > 0.4f) {                            /* a trickle running down */
         float len = w->drip * sd, x0 = x + (bl_hash(w->seed, 30) - 0.5f) * r * 0.6f;
         for (float t = 0; t < len; t += 0.55f * sd) {
             float rr = sd * (0.78f - 0.22f * t / len);
-            bl_ellipse(dst, stride, clip, x0, y + r * 0.4f + t, rr, rr, 128, 3, 11, 0.95f, 1);
+            bl_blood(dst, stride, clip, x0, y + r * 0.4f + t, rr, rr, 128, 3, 11, 0.95f, 1);
         }
-        bl_ellipse(dst, stride, clip, x0, y + r * 0.4f + len, sd * 1.0f, sd * 1.2f, 128, 3, 11, 0.95f, 1);
+        bl_blood(dst, stride, clip, x0, y + r * 0.4f + len, sd * 1.0f, sd * 1.2f, 128, 3, 11, 0.95f, 1);
     }
-    bl_ellipse(dst, stride, clip, x, y, r, r * 0.92f, 135, 4, 12, 0.97f, 1);
-    bl_ellipse(dst, stride, clip, x + r * 0.1f, y + r * 0.05f, r * 0.55f, r * 0.5f, 52, 0, 4, 0.97f, 1);
-    bl_ellipse(dst, stride, clip, x - r * 0.35f, y - r * 0.4f, r * 0.25f, r * 0.18f, 205, 70, 70, 0.6f, 1);
+    bl_blood(dst, stride, clip, x, y, r, r * 0.92f, 135, 4, 12, 0.97f, 1);
+    bl_blood(dst, stride, clip, x + r * 0.1f, y + r * 0.05f, r * 0.55f, r * 0.5f, 52, 0, 4, 0.97f, 1);
+    bl_blood(dst, stride, clip, x - r * 0.35f, y - r * 0.4f, r * 0.25f, r * 0.18f, 205, 70, 70, 0.6f, 1);
 }
 
 /* ---------------------------------------------------------------- guns */

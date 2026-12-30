@@ -1263,6 +1263,9 @@ static Menu *build_menu(Pet *p)
         if (p->nwounds) { swprintf(buf, 128, L"Patch up %ls", CHARS[p->who].name); ITEM(m, buf, IDM_PATCH, 0); }
         swprintf(buf, 128, L"Talk to %ls...", CHARS[p->who].name); ITEM(m, buf, IDM_TALKTO, 0); ITEM(m, L"Talk to everyone...", IDM_TALKALL, 0);
         if (can_rampage(p)) ITEM(m, L"Go on a rampage (cheese pull)", IDM_RAMPAGE, 0);
+        if (round_one(p)) ITEM(m, L"Roll super fast", IDM_ROLL, 0);
+        if (round_one(p)) ITEM(m, L"Bounce all over the screen", IDM_BOUNCE, 0);
+        if (g_zap && p->who == WHO_BREAD) ITEM(m, L"Zap somebody (toaster)", IDM_ZAPNOW, 0);
         if (ai_busy()) ITEM(m, L"Stop what you're doing", IDM_AISTOP, 0);
         for (int i = 0, n = mod_menus(); i < n; i++) { int c, on; const wchar_t *t = mod_menu_line(i, &c, &on); ITEM(m, t, c, on); }
         ITEM(m, L"Say something", IDM_SAY, 0);
@@ -1522,9 +1525,10 @@ static void reap(void)                 /* children that have finished: gunshots,
     }
 }
 static int g_menu_open;
+static void stop_firing(void);
 static void show_menu(Pet *p)
 {
-    if (g_gun && p) return;          /* gun mode: no pet menu, use the app */
+    if (g_gun) stop_firing();        /* the menu comes in gun mode, too */
     static int open;
     if (open || (p && (!p->alive || p->st == ST_BYE))) return;
     open = g_menu_open = 1;

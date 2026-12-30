@@ -17,7 +17,8 @@ static void plat_ai_shot(void) { g_shot = 1; }
 static int g_saved; static unsigned char *g_png; static size_t g_pngn; static char g_key[20];
 static int plat_ai_save(const unsigned char *d, size_t n, const char *name, char *where, size_t cap) { (void)name; free(g_png); g_png = (unsigned char *)malloc(n); memcpy(g_png, d, n); g_pngn = n; snprintf(where, cap, "Pictures"); g_saved++; return 1; }
 static void press_seen(void);
-static void plat_ai_click(int i, int x, int y) { (void)i; (void)x; (void)y; press_seen(); }
+static int g_rights;
+static void plat_ai_click(int i, int x, int y) { g_rights += g_ai_right; (void)i; (void)x; (void)y; press_seen(); }
 static char g_typed[2000];
 static void plat_ai_type(const char *t) { if (strlen(g_typed) + strlen(t) < sizeof g_typed) strcat(g_typed, t); }
 #ifndef STRESS_PEN

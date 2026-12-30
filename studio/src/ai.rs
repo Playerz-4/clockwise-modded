@@ -19,7 +19,7 @@ const GROUPS: [(&str, &[Switch]); 5] = [
         (2048, "Pets can look at the screen", "A picture of your whole screen goes along with what you say to them, so they already see what you mean. Everything on it goes to the API address, so close what is private first. These pictures are not saved."),
     ]),
     ("What they can do", &[
-        (8, "Pets can do things for you", "Tell them what to do and they press buttons, type, copy and paste, save screenshots, and hold keys together. Ask them to play a game or react to a video and they keep going (and keep using your AI key) until you pick one of them up. Needs the two above."),
+        (8, "Pets can do things for you", "Tell them what to do and they press buttons, type, copy and paste, press the right mouse button, and save screenshots. They only hold keys down after you say yes to it, also when you have switched the asking off. Ask them to play a game or react to a video and they keep going (and keep using your AI key) until you pick one of them up. Needs the two above."),
         (16, "No approval mode", "They click and type right away, without showing you the list first. They can get things wrong, so watch them. Stop is in their menu."),
         (1024, "Show off", "Backflips, grapples, wall kicks, cannonballs... a different way to every button. Off: they just jump there."),
         (128, "Stack up for high buttons", "If a button is too high, friends climb on each other."),

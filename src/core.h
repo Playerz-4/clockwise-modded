@@ -122,7 +122,7 @@ enum { IDM_SAY = 100, IDM_WAVE, IDM_SIT, IDM_FOLLOW, IDM_HEAD, IDM_TINY, IDM_MED
        IDM_BYE_ONE, IDM_BYE_ALL, IDM_JUMP, IDM_HANG, IDM_EDGE, IDM_ACC_CLEAR, IDM_CUSTOM_LOAD, IDM_CUSTOM_DEL,
        IDM_GUN, IDM_GUNSND, IDM_CLEAN, IDM_REVIVE, IDM_PATCH, IDM_REVIVE_ALL, IDM_CGRAB,
        IDM_BRING = 200, IDM_SET = 300, IDM_ACC = 500, IDM_CSLOT = 600, IDM_CSIZE = 610, IDM_WEAPON = 620, IDM_BYE_OTHERS = 701, IDM_MAKE_DEFAULT = 702, IDM_DISCORD = 703, IDM_STUDIO = 704, IDM_QUIT = 705,   /* 704: the front ends open the settings window */
-       IDM_TALKTO = 710, IDM_AISTOP = 711, IDM_VOICE = 712, IDM_TALKALL = 713, IDM_CHEESE = 714, IDM_RAMPAGE = 715,
+       IDM_TALKTO = 710, IDM_AISTOP = 711, IDM_VOICE = 712, IDM_TALKALL = 713, IDM_CHEESE = 714, IDM_RAMPAGE = 715, IDM_ROLL = 716, IDM_BOUNCE = 717, IDM_ZAP = 718, IDM_ZAPNOW = 719,
        /* these have one or more for everybody, so they are kept far apart */
        IDM_ACT = 2000 /* + who * 4 + kind */, IDM_WITH = 2500 /* + who */, IDM_WITH_N = 2600 /* + 2,3,4, or 0 for a lot */, IDM_MOD = 2700 /* + a menu line of a mod */ };     /* (700 is the front ends' "bring all") */
 #define IDM_ROPE 2400            /* + who: tie / untie that friend to the cursor */
@@ -476,7 +476,7 @@ static double wrap_pi(double a) { while (a > M_PI) a -= 2 * M_PI; while (a < -M_
 static int  win_rect(Window w, int *x0, int *yt, int *x1, int *yb);    /* visible frame of a window; 0 = gone/hidden */
 static int hang_rect(Window w, int *x0, int *yt, int *x1, int *yb);    /* the same, plus CEIL_WIN */
 static void pointer_pos(int *x, int *y);
-enum { PUP_NONE, PUP_STACK, PUP_WARP, PUP_SPIDER, PUP_SWING, PUP_BOUNCE, PUP_FLY, PUP_CARRIED, PUP_HOP, PUP_CLING, PUP_TOWER, PUP_HELI, PUP_HEAVE, PUP_MONSTER, PUP_WALL };   /* what a puppet (ST_BRIDGE) is doing: stunts.h */
+enum { PUP_NONE, PUP_STACK, PUP_WARP, PUP_SPIDER, PUP_SWING, PUP_BOUNCE, PUP_FLY, PUP_CARRIED, PUP_HOP, PUP_CLING, PUP_TOWER, PUP_HELI, PUP_HEAVE, PUP_MONSTER, PUP_WALL, PUP_ZAP };   /* what a puppet (ST_BRIDGE) is doing: stunts.h */
 #ifdef CW_CURSOR_GRAB
 static void cursor_warp(int x, int y);                                  /* move the real mouse pointer */
 static int  mouse_buttons(void);                                        /* nonzero while a mouse button is held */
@@ -499,6 +499,8 @@ static void plat_pet_create(Pet *p);
 static void plat_pet_destroy(Pet *p);
 static void plat_pet_monitor(Pet *p);                                   /* p->work_* and p->dpi_k for his screen */
 static Blood *plat_blood(Pet *p, float *ox, float *oy);                 /* blood layer of his screen (NULL = none) */
+static int oily(const Pet *p) { return p->who == WHO_WEBSIM; }          /* a robot: oil comes out, not blood */
+static Blood *pet_blood(Pet *p, float *ox, float *oy) { Blood *b = plat_blood(p, ox, oy); if (b) b->oil = oily(p); return b; }
 static void plat_blood_release(Pet *p);                                 /* his pool stops growing */
 static void plat_shot_sound(int weapon);
 static void laser_beams(Pet *w, Pet *v);        /* Evil Gotham's two eye beams and the laser sound, from w to v (does not hurt v) */
@@ -711,7 +713,7 @@ static const uint32_t *dressed(Pet *p, int fi, int fr)
     for (int i = 0; i < p->nwounds; i++) {
         float x, y;
         wound_xy(&p->wounds[i], (const float(*)[2])pts, rigid, fi, (float)p->s, &x, &y);
-        wound_draw(p->dress, p->fw, clip, &p->wounds[i], x, y, (float)p->s);
+        g_oil = oily(p); wound_draw(p->dress, p->fw, clip, &p->wounds[i], x, y, (float)p->s); g_oil = 0;
         if (p->flash_t > 0 && i == p->nwounds - 1) flash_draw(p, p->dress, p->fw, clip, x, y);
     }
     const short (*j)[2] = FS(p)->joint[fi][TBL(fr)];
@@ -1461,7 +1463,7 @@ static void limbs_extras(Pet *p, uint32_t *buf, int W, int H, int ox, int oy, co
         for (int i = 0; i < p->nwounds; i++) {
             float x, y;
             wound_xy(&p->wounds[i], (const float(*)[2])pts, rigid, p->rb_fi & 1, (float)p->s, &x, &y);
-            wound_draw(buf, W, clip, &p->wounds[i], x, y, (float)p->s);
+            g_oil = oily(p); wound_draw(buf, W, clip, &p->wounds[i], x, y, (float)p->s); g_oil = 0;
         }
     }
     if (p->wear[0].px || p->wear[1].px || p->wear[2].px) {
@@ -4216,7 +4218,7 @@ static int stagger(Pet *p, double x, double y)
     end_inter(p); p->walk_to = -1; p->walk_follow = 0; p->pending = 0; p->climb_kind = 0; p->edge_pending = 0; p->run_t = 0;
     p->facing = dir > 0 ? -1 : 1; set_state(p, ST_SURPRISE, 26); p->stag_t = 16; p->stag_v = dir * (g_weapon == GUN_MACHINE ? 2.2 : 4.5) * p->s;
     wound_add(p->wounds, &p->nwounds, &w); p->gen++;
-    Blood *bl = plat_blood(p, &ox, &oy);
+    Blood *bl = pet_blood(p, &ox, &oy);
     if (bl) { bl->s = (float)p->s; bl->g = 0.62f * (float)p->s; bl_spray(bl, (float)x - ox, (float)y - oy, (float)dir, -0.25f, wp->drops, wp->power); }
     p->flash_t = g_weapon == GUN_KNIFE ? 6 : 3; p->flash_k = g_weapon; p->flash_x = x; p->flash_y = y; p->bleed_t = rnd(8, 25); p->bleed_left = 1300; p->fright = 1; p->hp -= wp->dmg;
     if (g_weapon != GUN_MACHINE || p->shot_cd <= 0) { say(p, pick(CHARS[p->who].shot), 45); p->shot_cd = 30; }
@@ -4245,7 +4247,7 @@ static void shoot_pet(Pet *p, double x, double y)
     /* wounds where the bullet(s) went in, blood out the other way */
     float pts[11][2], ox = 0, oy = 0, hr = FS(p)->head_r10 * 0.1f * (float)p->s;
     int rigid = world_pts(p, pts), fi = (p->limbs && p->rb_on) ? (p->rb_fi & 1) : p->facing > 0;
-    Blood *bl = plat_blood(p, &ox, &oy);
+    Blood *bl = pet_blood(p, &ox, &oy);
     if (bl) { bl->s = (float)p->s; bl->g = 0.62f * (float)p->s; }
     for (int pel = 0; pel < wp->pellets; pel++) {
         float px_ = (float)x, py_ = (float)y;
@@ -4303,7 +4305,7 @@ static void bleed_tick(Pet *p)
     float ox = 0, oy = 0;
     if ((p->dead || p->bleed_left > 0) && --p->bleed_t <= 0) {
         p->bleed_t = p->dead ? rnd(6, 16) : rnd(30, 80);
-        Blood *b = plat_blood(p, &ox, &oy);
+        Blood *b = pet_blood(p, &ox, &oy);
         if (b) {
             float pts[11][2], x, y;
             int rigid = world_pts(p, pts), fi = (p->limbs && p->rb_on) ? (p->rb_fi & 1) : p->facing > 0;
@@ -4313,7 +4315,7 @@ static void bleed_tick(Pet *p)
         }
     }
     if (p->dead && p->dead_rest && (p->st_t & 3) == 0) {
-        Blood *b = plat_blood(p, &ox, &oy);
+        Blood *b = pet_blood(p, &ox, &oy);
         if (b) bl_pool(b, p, (float)(p->pool_x - ox), (float)(p->pool_y - oy), (void *)(uintptr_t)p->dead_on, 20 * (float)p->s);
     }
 }
@@ -4441,6 +4443,7 @@ static void handle_cmd(Pet *p, int cmd)
         return;
     case IDM_GUN: set_gun(!g_gun); return;
     case IDM_VOICE: g_voice = !g_voice; ini_put(L"General", L"verityvoice", g_voice); if (g_voice) plat_evil_sound(2); return;
+    case IDM_ZAP: g_zap = !g_zap; ini_put(L"General", L"breadzap", g_zap); return;
     case IDM_CHEESE: g_cheese = !g_cheese; ini_put(L"General", L"veritycheese", g_cheese); return;
     case IDM_GUNSND: g_gun_sound = !g_gun_sound; ini_put(L"Gun", L"sound", g_gun_sound); return;
 #ifdef CW_CURSOR_GRAB
@@ -4459,6 +4462,8 @@ static void handle_cmd(Pet *p, int cmd)
     if (cmd >= IDM_MOD && cmd < IDM_MOD + 100) { mod_menu(p, cmd - IDM_MOD); return; }
 #endif
     if (cmd == IDM_RAMPAGE) { go_rampage(p); return; }
+    if (cmd == IDM_ROLL || cmd == IDM_BOUNCE) { if (p) { sp_up(p); roll_begin(p, cmd == IDM_ROLL ? UQ_ROLL : UQ_BOUNCE); } return; }
+    if (cmd == IDM_ZAPNOW) { if (p && g_zap) { sp_up(p); if (!zap_begin(p, -1) && uq_free(p)) say(p, L"nobody to toast", 50); } return; }
     if (cmd == IDM_GROUP) { if (!ev_start(p, 0)) say(p, L"need 3 of us together!", 70); return; }
     if (cmd == IDM_TRICK) { if (on_ground(p)) { end_inter(p); if (p->st == ST_SIT) set_state(p, ST_STAND, 40); try_act(p); } return; }
     if (cmd == IDM_BRIDGE) { if (!start_bridge()) say(p, L"need 3+ of us and two windows with a gap", 90); return; }
@@ -4607,7 +4612,7 @@ static void core_init(void)
     g_size = sz == 1 ? SIZE_MEDIUM : sz == 2 ? SIZE_BIG : SIZE_TINY;
     g_weapon = ini_get(L"Gun", L"weapon", GUN_PISTOL);
     if (g_weapon < 0 || g_weapon >= GUN_COUNT) g_weapon = GUN_PISTOL;
-    g_cheese = ini_get(L"General", L"veritycheese", 0) != 0;
+    g_cheese = ini_get(L"General", L"veritycheese", 0) != 0; g_zap = ini_get(L"General", L"breadzap", 0) != 0;
     g_voice = ini_get(L"General", L"verityvoice", 1) != 0;
     g_gun_sound = ini_get(L"Gun", L"sound", 1) != 0;
     g_discord_on = ini_get(L"General", L"discord", 1) != 0;

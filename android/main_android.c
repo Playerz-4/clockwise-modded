@@ -67,7 +67,7 @@ static void sound_send(int kind, const unsigned char *wav, int len)
 }
 static void plat_evil_sound(int which)
 {
-    static int up[3];
+    static int up[4];
     if (!up[which]) { sound_send(GUN_COUNT + which, EVIL_WAV(which), (int)EVIL_LEN(which)); up[which] = 1; }
     CALL(m_soundPlay, GUN_COUNT + which);
 }
@@ -470,6 +470,9 @@ static Menu *build_menu(Pet *p)
         if (p->nwounds) { swprintf(buf, 128, L"Patch up %ls", CHARS[p->who].name); ITEM(m, buf, IDM_PATCH, 0); }
         swprintf(buf, 128, L"Talk to %ls...", CHARS[p->who].name); ITEM(m, buf, IDM_TALKTO, 0); ITEM(m, L"Talk to everyone...", IDM_TALKALL, 0);
         if (can_rampage(p)) ITEM(m, L"Go on a rampage (cheese pull)", IDM_RAMPAGE, 0);
+        if (round_one(p)) ITEM(m, L"Roll super fast", IDM_ROLL, 0);
+        if (round_one(p)) ITEM(m, L"Bounce all over the screen", IDM_BOUNCE, 0);
+        if (g_zap && p->who == WHO_BREAD) ITEM(m, L"Zap somebody (toaster)", IDM_ZAPNOW, 0);
         if (ai_busy()) ITEM(m, L"Stop what you're doing", IDM_AISTOP, 0);
         for (int i = 0, n = mod_menus(); i < n; i++) { int c, on; const wchar_t *t = mod_menu_line(i, &c, &on); ITEM(m, t, c, on); }
         ITEM(m, L"Say something", IDM_SAY, 0);
@@ -587,7 +590,7 @@ static int plat_ai_save(const unsigned char *png, size_t n, const char *name, ch
     jbyteArray a = jbytes(name); int ok = (*g_env)->CallStaticBooleanMethod(g_env, g_cls, m_save, d, a); DROP(a); DROP(d);
     snprintf(where, cap, "Pictures/Clockwise"); return ok;
 }
-static void plat_ai_click(int i, int x, int y) { CALL(m_click, i, x, y); }
+static void plat_ai_click(int i, int x, int y) { CALL(m_click, g_ai_right ? -7 : i, x, y); }        /* -7: a long press, which is the right button here */
 static int plat_ai_pen(int how, int x, int y) { return (*g_env)->CallStaticBooleanMethod(g_env, g_cls, m_pen, how, x, y); }
 static void plat_ai_type(const char *t)
 {

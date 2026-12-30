@@ -39,6 +39,11 @@ int main(int c, char **v)
     /* the mouse and a key */
     ask("charge"); run(9, "{\"say\":\"\",\"actions\":[{\"do\":\"hold\",\"keys\":[\"d\"],\"target\":1,\"for\":1}],\"done\":true}"); CHECK(!strcmp(g_held, "+d -d ") && strstr(g_plan, "mouse button on \"Jump\""), "mouse: %s / %s", g_held, g_plan);
 
+    /* held keys need a yes, also with "ask first" off; and the right mouse button */
+    g_ai.sw &= ~AI_ASK; ask("jump"); run(9, "{\"say\":\"\",\"actions\":[{\"do\":\"hold\",\"keys\":[\"w\"],\"for\":1}],\"done\":true}"); CHECK(g_confirms == 1 && !strcmp(g_held, "+w -w "), "held without a yes: %d %s", g_confirms, g_held);
+    ask("menu"); run(9, "{\"say\":\"\",\"actions\":[{\"do\":\"click\",\"button\":\"right\",\"target\":1}],\"done\":true}"); CHECK(!g_confirms && g_clicks == 1 && g_rights == 1, "right button: %d asked, %d clicks, %d right", g_confirms, g_clicks, g_rights);
+    ask("press"); run(9, "{\"say\":\"\",\"actions\":[{\"do\":\"click\",\"target\":1}],\"done\":true}"); CHECK(g_clicks == 1 && g_rights == 1, "a left one was a right one"); g_ai.sw |= AI_ASK;
+
     /* playing for a long time: far more often than 14 times, asked about once */
 #define PLAY "{\"say\":\"wee\",\"keep\":true,\"actions\":[{\"do\":\"hold\",\"keys\":[\"d\",\"space\"],\"for\":1},{\"do\":\"click\",\"target\":1}],\"done\":true}"
     ask("play this"); run(180, PLAY); printf("%d rounds in 3 minutes, asked %d time(s)\n", g_asked, g_confirms);

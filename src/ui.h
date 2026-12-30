@@ -140,8 +140,8 @@ static void ui_state(UiStr *u)
 #ifdef __APPLE__
     mac_perms(u);
 #endif
-    ui_add(u, "\"size\":%d,\"gun\":%d,\"gunSound\":%d,\"voice\":%d,\"cheese\":%d,\"weapon\":%d,\"winmove\":%d,\"discord\":%d,\"launch\":%d,",
-           g_size == SIZE_TINY ? 0 : g_size == SIZE_MEDIUM ? 1 : 2, g_gun, g_gun_sound, g_voice, g_cheese, g_weapon, g_winmove,
+    ui_add(u, "\"size\":%d,\"gun\":%d,\"gunSound\":%d,\"voice\":%d,\"cheese\":%d,\"zap\":%d,\"weapon\":%d,\"winmove\":%d,\"discord\":%d,\"launch\":%d,",
+           g_size == SIZE_TINY ? 0 : g_size == SIZE_MEDIUM ? 1 : 2, g_gun, g_gun_sound, g_voice, g_cheese, g_zap, g_weapon, g_winmove,
 #ifdef CW_DISCORD
            g_discord_on,
 #else
@@ -176,8 +176,8 @@ static void ui_state(UiStr *u)
     for (int i = 0; i < CW_CATS; i++) ui_add(u, "%s\"%s\"", i ? "," : "", CW_CAT_KEY[i]);
     ui_add(u, "],\"ids\":{\"tiny\":%d,\"medium\":%d,\"big\":%d,\"bring\":%d,\"bye\":%d,\"byeAll\":%d,\"def\":%d,\"say\":%d,\"wave\":%d,\"sit\":%d,\"follow\":%d,\"trick\":%d,",
            IDM_TINY, IDM_MEDIUM, IDM_BIG, IDM_BRING, IDM_BYE_ONE, IDM_BYE_ALL, IDM_MAKE_DEFAULT, IDM_SAY, IDM_WAVE, IDM_SIT, IDM_FOLLOW, IDM_TRICK);
-    ui_add(u, "\"gun\":%d,\"talkAll\":%d,\"gunSound\":%d,\"voice\":%d,\"cheese\":%d,\"weapon\":%d,\"clean\":%d,\"revive\":%d,\"winmove\":%d,\"set\":%d,\"discord\":%d,\"quit\":%d",
-           IDM_GUN, IDM_TALKALL, IDM_GUNSND, IDM_VOICE, IDM_CHEESE, IDM_WEAPON, IDM_CLEAN, IDM_REVIVE_ALL, IDM_WINMOVE, IDM_SET, IDM_DISCORD, IDM_QUIT);
+    ui_add(u, "\"gun\":%d,\"talkAll\":%d,\"gunSound\":%d,\"voice\":%d,\"cheese\":%d,\"zap\":%d,\"weapon\":%d,\"clean\":%d,\"revive\":%d,\"winmove\":%d,\"set\":%d,\"discord\":%d,\"quit\":%d",
+           IDM_GUN, IDM_TALKALL, IDM_GUNSND, IDM_VOICE, IDM_CHEESE, IDM_ZAP, IDM_WEAPON, IDM_CLEAN, IDM_REVIVE_ALL, IDM_WINMOVE, IDM_SET, IDM_DISCORD, IDM_QUIT);
 #ifdef CW_CURSOR_GRAB
     ui_add(u, ",\"cgrab\":%d", IDM_CGRAB);
 #endif

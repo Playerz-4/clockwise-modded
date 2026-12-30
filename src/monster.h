@@ -21,6 +21,7 @@ static int ramp_target(Pet *p)
     }
     return best;
 }
+static void zap_tick(void);
 static int sp_pick(Pet *p), sp_more(Pet *p);          /* special.h: whom he was told to get, whoever of them can be had now; and on to the next one */
 static int mon_target(Pet *p)
 {
@@ -94,7 +95,7 @@ static void cut_pull(Pet *p, int dir, double d, int t)
         RBody *b = &p->rb[i]; int low = cut_low(p, i), arm = !p->halved && (i == p->bidx[L_ARM_FAR] || i == p->bidx[L_ARM_NEAR]);
         b->x = g_cheesed.x[i] + (low ? dir : -dir) * d + sin(t * 1.9 + i) * 0.9 * p->s; b->y = g_cheesed.y[i] + sin(t * 2.3 + i * 2) * 0.7 * p->s; b->phi = g_cheesed.phi[i] + (arm || low ? 0.16 * sin(t * 0.9 + i * 2.1) : 0); b->vx = b->vy = b->w = 0; rb_update_world(b); rb_sync_prev(b);
     }
-    double top[2], low[2][2], q = t / TPS; float ox = 0, oy = 0; Blood *bl = q > 0.9 ? plat_blood(p, &ox, &oy) : NULL; if (!bl) return;
+    double top[2], low[2][2], q = t / TPS; float ox = 0, oy = 0; Blood *bl = q > 0.9 ? pet_blood(p, &ox, &oy) : NULL; if (!bl) return;
     cut_ends(p, top, low); bl->s = (float)p->s; bl->g = 0.62f * (float)p->s; double u = rnd(12, 88) / 100.0, y = 4 * p->s;
     if (t % 2 == 0) bl_drip(bl, (float)(top[0] + (low[0][0] - top[0]) * u) - ox, (float)(top[1] + (low[0][1] - top[1]) * u + y) - oy);
     if (t % 9 == 0) for (int i = 0; i < 2; i++) bl_spray(bl, (float)(i ? low[0][0] : top[0]) - ox, (float)(i ? low[0][1] : top[1]) - oy, (float)(i ? -dir : dir) * 0.7f, -0.5f, 3 + (int)(q * 2), 0.7f);
@@ -116,7 +117,7 @@ static void cut_rip(Pet *p, int dir)
     for (int i = 0; i < p->nrb; i++) { RBody *b = &p->rb[i]; int lo = cut_low(p, i); b->vx = (lo ? dir : -dir) * u; b->vy = -v * (lo ? 0.8 : 1); b->w = (lo ? -dir : dir) * w * (i && p->halved ? 1 : 0.6); }
     p->nwounds = 0; p->bleed_t = 4; p->bleed_left = 1300; p->fright = 1; p->gen++;
     float pts[11][2]; int rigid = world_pts(p, pts), fi = p->rb_fi & 1; float hr = FS(p)->head_r10 * 0.1f * (float)p->s;
-    Blood *bl = plat_blood(p, &ox, &oy); if (bl) { bl->s = (float)p->s; bl->g = 0.62f * (float)p->s; }
+    Blood *bl = pet_blood(p, &ox, &oy); if (bl) { bl->s = (float)p->s; bl->g = 0.62f * (float)p->s; }
     for (int i = 0; i < 3; i++) {
         const double *at = i ? low[i - 1] : top; if (!rigid) { Wound q; wound_make(&q, (const float(*)[2])pts, rigid, fi, (float)p->s, (float)at[0], (float)at[1], hr); q.size *= 1.3f; wound_add(p->wounds, &p->nwounds, &q); }
         if (bl) for (int k = 0; k < 2; k++) bl_spray(bl, (float)at[0] - ox, (float)at[1] - oy, (float)((i ? -dir : dir) * (k ? 1 : 0.3)), k ? -0.4f : -1.0f, 26, 1.5f);
@@ -408,6 +409,7 @@ static int aaden_did_it(Pet *k) { Pet *a = &g_pets[WHO_AADEN]; return k->who == 
 static void monster_tick(void)
 {
     static unsigned mad; slime_tick(); if (g_ramp.on >= 0 && (!g_pets[g_ramp.on].alive || g_pets[g_ramp.on].uq != UQ_MONSTER)) g_ramp.on = -1;
+    zap_tick();
     if (g_cheesed.o >= 0) { Pet *o = &g_pets[g_cheesed.o]; if (!o->alive || o->cut != 1 || !puppet_of(g_cheesed.o, PUP_MONSTER)) g_cheesed.o = -1; }
     for (int i = 0; i < WHO_COUNT; i++) {
         Pet *p = &g_pets[i]; if (!p->alive) continue;

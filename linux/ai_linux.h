@@ -352,7 +352,7 @@ static void plat_ai_click(int i, int x, int y)
     for (int k = 0; k < WHO_COUNT; k++) if (g_pets[k].alive && g_pets[k].pdat) { XShapeCombineRectangles(dpy, PW(&g_pets[k])->wnd, ShapeInput, 0, 0, NULL, 0, ShapeSet, Unsorted); g_pets[k].pv_valid = 0; }      /* the pet is right on it: let the click through */
     if (g_box.w) XLowerWindow(dpy, g_box.w);
     XSync(dpy, False);
-    x_motion(dpy, scr_n, x, y, 0); x_button(dpy, 1, 1, 0); XSync(dpy, False); usleep(25000); x_button(dpy, 1, 0, 0); XSync(dpy, False); usleep(15000);
+    x_motion(dpy, scr_n, x, y, 0); x_button(dpy, g_ai_right ? 3 : 1, 1, 0); XSync(dpy, False); usleep(25000); x_button(dpy, g_ai_right ? 3 : 1, 0, 0); XSync(dpy, False); usleep(15000);
     x_motion(dpy, scr_n, ox, oy, 0); XSync(dpy, False);
 }
 static int plat_ai_pen(int how, int x, int y)
