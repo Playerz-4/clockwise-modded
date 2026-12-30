@@ -277,5 +277,7 @@ static void monster_tick(void)
         if (p->st == ST_BRIDGE && p->pup == PUP_MONSTER) { Pet *m = &g_pets[p->uq_with]; if (!m->alive || m->uq != UQ_MONSTER || (m->uq_ph != 3 && m->uq_ph != 8) || m->uq_with != i) { cut_undo(p); p->angle = 0; pup_drop(p, 0, -80); } }
         if (p->set == SET_VERITYM && p->uq != UQ_MONSTER && !p->dead && !p->rb_on && on_ground(p) && (p->st == ST_STAND || p->st == ST_WALK || p->st == ST_SIT)) { set_look(p, SET_VERITY); say(p, L"Hm? Nothing happened!", 50); }
     }
+    static unsigned face; Pet *r = &g_pets[WHO_RUDOLPH];                  /* Rudolph makes another face now and then */
+    if (r->alive && g_tick > face) { face = g_tick + (unsigned)(rnd(6, 16) * TPS); if (!r->rb_on && !r->uq && !r->dead && !r->limbs && on_ground(r) && (r->st == ST_STAND || r->st == ST_WALK || r->st == ST_SIT || r->st == ST_TALK)) set_look(r, r->set == SET_RUDOLPH ? SET_RUDOLPHB : SET_RUDOLPH); }
     Pet *k = &g_pets[WHO_AKA]; if (!k->alive || k->set != SET_AKA99RED) mad = 0; else if (!mad) mad = g_tick + (unsigned)(rnd(60, 150) * TPS); else if (g_tick > mad && uq_free(k)) { uq_begin(k, UQ_RED); say(k, L"ok ok calming down", 45); mad = 0; }
 }

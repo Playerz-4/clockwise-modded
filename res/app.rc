@@ -44,6 +44,8 @@
 141 RCDATA "art/taphine.bin"
 142 RCDATA "art/emoticon.bin"
 143 RCDATA "art/janix.bin"
+144 RCDATA "art/rudolph.bin"
+145 RCDATA "art/rudolphb.bin"
 1 24 "app.manifest"
 1 VERSIONINFO
 FILEVERSION 1,0,0,0

@@ -79,6 +79,8 @@ enum {
     SET_TAPHINE,
     SET_EMOTICON,
     SET_JANIX,
+    SET_RUDOLPH,
+    SET_RUDOLPHB,       /* the same, with other faces */
     SET_PLAYERZ,
     SET_DEW,
     SET_KAI,

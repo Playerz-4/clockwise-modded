@@ -1259,7 +1259,7 @@ static const wchar_t *SG_PATCH[] = { L"thanks", L"ok better", L"patched", L"good
 
 /* ============================================================ conversations
  * a starts, b answers; `who` says who speaks each line ('a' or 'b'). Any pair can also be started by b (roles swap). */
-enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_JASON, WHO_SETH, WHO_MACE, WHO_AFFECTION, WHO_ELENA, WHO_PINK, WHO_PLUM, WHO_SEBITA, WHO_BAD, WHO_COCO, WHO_AIDEN, WHO_CRYOGEN, WHO_OCTAGON, WHO_NORMAL, WHO_GURT, WHO_SKULL, WHO_BREAD, WHO_SBUTTON, WHO_WEBSIM, WHO_SARAH, WHO_VERITY, WHO_AKA, WHO_JUMPLINE, WHO_RFM, WHO_TAPHINE, WHO_EMOTICON, WHO_JANIX, WHO_CUSTOM0,
+enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_JASON, WHO_SETH, WHO_MACE, WHO_AFFECTION, WHO_ELENA, WHO_PINK, WHO_PLUM, WHO_SEBITA, WHO_BAD, WHO_COCO, WHO_AIDEN, WHO_CRYOGEN, WHO_OCTAGON, WHO_NORMAL, WHO_GURT, WHO_SKULL, WHO_BREAD, WHO_SBUTTON, WHO_WEBSIM, WHO_SARAH, WHO_VERITY, WHO_AKA, WHO_JUMPLINE, WHO_RFM, WHO_TAPHINE, WHO_EMOTICON, WHO_JANIX, WHO_RUDOLPH, WHO_CUSTOM0,
        WHO_COUNT = WHO_CUSTOM0 + CW_CUSTOM };      /* the last ones are the user's own characters (custom.h) */
 typedef struct { int a, b; const char *who; const wchar_t *l[6]; } Convo;
 
@@ -1640,6 +1640,20 @@ static const Convo CONVOS[] = {
     { WHO_JANIX, WHO_BREAD, "ab", { L"bro do u have any robux", L"i was about to ask you that" } },
     { WHO_AADEN, WHO_JANIX, "abab", { L"i have a game too", L"no way whats it called", L"jumpline", L"ok thats tuff" } },
     { WHO_CICI, WHO_JANIX, "aba", { L"why is your hair so blue", L"why is yours not", L"...good point" } },
+    { WHO_RUDOLPH, WHO_SINGUS, "abab", { L"hihihi hi singus ^_^", L"hi", L"i luv u so much", L"ok. same" } },
+    { WHO_RUDOLPH, WHO_SINGUS, "aba", { L"did u sleep", L"no", L"SINGUS" } },
+    { WHO_RUDOLPH, WHO_SINGUS, "abab", { L"can i hold ur ear", L"ok", L"its supr soft,,,", L"i know" } },
+    { WHO_SINGUS, WHO_RUDOLPH, "abab", { L"saved you half my cookie", L"HALF???", L"its the big half", L"im gunna cry ;_;" } },
+    { WHO_SINGUS, WHO_RUDOLPH, "abab", { L"whats that face", L"its my happy one ^w^", L"looks good", L"mwamwamwa" } },
+    { WHO_SINGUS, WHO_RUDOLPH, "aba", { L"you look tired", L"umm im always tired", L"go to sleep. ill be here" } },
+    { WHO_RUDOLPH, WHO_SINGUS, "abab", { L"guess how much i luv u", L"32 gb", L"MORE", L"dual channel?" } },
+    { WHO_RUDOLPH, WHO_SINGUS, "aba", { L"umm r u mad", L"no this is my face", L"OH ok hihihi" } },
+    { WHO_RUDOLPH, WHO_TREY, "abab", { L"hi trey is singus here", L"he went that way", L"ty ty ty ^_^", L"yall are cute lol" } },
+    { WHO_RUDOLPH, WHO_CICI, "aba", { L"umm i like ur tail", L"I LIKE YOUR SOCKS!! :3", L"hihihi ty" } },
+    { WHO_RUDOLPH, WHO_EMOTICON, "abab", { L"umm r u an emoticon", L"yes thats my name", L"me 2 kinda ^o^", L"HELO MY TWIN" } },
+    { WHO_RUDOLPH, WHO_AADEN, "aba", { L"umm sorry what is ur game about", L"jumplines!!!", L"oh ok supr cute" } },
+    { WHO_VERITY, WHO_RUDOLPH, "abab", { L"Hello! You haven't slept!", L"how do u know that", L"I know everything!", L"heh,,, im scared" } },
+    { WHO_RUDOLPH, WHO_CLOCKWISE, "abab", { L"r u tired 2", L"al,ways", L"same,,, wanna nap", L"y,es" } },
     { WHO_JUMPLINE, WHO_AADEN, "abab", { L"aaden did you wishlist me", L"i MADE you", L"so is that a yes", L"...yes" } },
     { WHO_JUMPLINE, WHO_AADEN, "aba", { L"make my next level", L"after this miku song", L"ok but its a short song right" } },
     { WHO_AADEN, WHO_JUMPLINE, "abab", { L"jumpline!", L"thats me", L"JUMPLINE!", L"jumping on my line" } },
@@ -2615,6 +2629,38 @@ static const wchar_t *JX_MOURN[] = { L"NOOOO", L"not bro", L"why did you do that
 static const wchar_t *JX_REVIVE[] = { L"im back", L"IM ALIVE", L"yay thanks", L"never thought id see the day", L"back from the dead", L"that was fast", L"woo hoo", L"you saved me bro" };
 static const wchar_t *JX_PATCH[] = { L"bandage time", L"ow fix me", L"wrap it up", L"im basically a mummy now", L"patch me up", L"this is fine", L"thanks bro", L"band-aid is tuff" };
 
+/* ============================================================ Rudolph: Singus' girlfriend. Sleepy, sorry about everything, and the face is an emoticon */
+static const wchar_t *RU_IDLE[] = { L"umm hi ^_^", L"im so sleepy,,,", L"heh", L"what the heck", L"im gunna draw smth in a bit", L"i dunno what 2 do", L"where is singus", L"hihihi", L"i luv everyone here mwamwamwa", L"sorry i was spacing out", L"i just woke up im so tired", L"this is supr cute", L"umm did i do smth wrong", L"has any1 seen my bunny" };
+static const wchar_t *RU_CLICK[] = { L"umm hi", L"yea?", L"oh sorry was i in the way", L"hihihi that tickles", L"WAH", L"im here im here", L"?\? ^_^", L"wh what" };
+static const wchar_t *RU_DRAG[] = { L"WAIT WHERE R WE GOING", L"umm im scared", L"im so sorry 4 being heavy", L"HHHHH", L"pls dont drop me ;_;", L"oh its high up here", L"umm ok i guess", L"my socks r gunna fall off" };
+static const wchar_t *RU_THROWN[] = { L"WAAAAAH", L"WHAT THE HECK", L"IM SORRY WHATEVER I DID", L"HHHHHHH", L"SINGUUUUS", L"NOT AGAIN", L"IM FLYING >_<", L"OHMYGOD" };
+static const wchar_t *RU_LAND[] = { L"ow,,,", L"heh im ok", L"that hurt a lot actually ;_;", L"umm where am i", L"ouchie", L"sorry floor", L"im just gunna lie here", L">_<" };
+static const wchar_t *RU_GETUP[] = { L"ok im up im up", L"sorry 4 falling", L"heh is that bad", L"umm lets not do that again", L"im fine i think", L"where is my bunny", L"my mask is still on yay" };
+static const wchar_t *RU_WAKE[] = { L"guudmorning,,,", L"wha,,, i was sleeping", L"im so tired what the heck", L"5 more minutes pls", L"hihihi hi", L"what time is it", L"umm did i sleep all day" };
+static const wchar_t *RU_PET[] = { L"hihihi ^w^", L"mwamwamwa", L"aaaa ty", L"again pls", L"ur so nice 2 me", L"im gunna cry thats so sweet", L"ehehe", L"luv u" };
+static const wchar_t *RU_WAVE[] = { L"hiiii ^_^", L"hihihi hi", L"umm hi", L"omg hi", L"hi hi hi" };
+static const wchar_t *RU_HI[] = { L"hihihi hi every1", L"umm im here", L"sorry im late", L"hiiii", L"hi is singus here" };
+static const wchar_t *RU_BYE[] = { L"byebye luv u", L"gunna go sleep", L"see u 2morrow", L"sorry i have 2 go,,,", L"byeee mwamwa" };
+static const wchar_t *RU_ZZZ[] = { L"zzz,,,", L"zzz,,, singus,,,", L"mm,,, bunny,,,", L"zzz hihihi", L"zzz,,, 5 more minutes" };
+static const wchar_t *RU_WINDOW[] = { L"umm nice view", L"its so high up here", L"i can c every1 from here", L"heh im on ur window", L"dont close it pls >_<" };
+static const wchar_t *RU_RIDE[] = { L"WAAAH IT MOVES", L"umm umm umm", L"this is kinda fun hihihi", L"slow down pls", L"im holding on so tight" };
+static const wchar_t *RU_STARE[] = { L"umm hi,,,", L"did i do smth", L"ur staring >_<", L"is my mask crooked", L"heh,,, ok" };
+static const wchar_t *RU_HOP[] = { L"hop!", L"boing hihihi", L"bunny hop", L"hup", L"like singus" };
+static const wchar_t *RU_MORNING[] = { L"guudmorning ^_^", L"guudmorning luv u", L"umm its so early", L"hope u have a guud day" };
+static const wchar_t *RU_NIGHT[] = { L"guudnight luv u so much", L"its supr late go 2 sleep", L"u should sleep 2 ok", L"im so sleepy,,," };
+static const wchar_t *RU_COMFORT[] = { L"omg r u ok", L"im so sorry", L"here hold my bunny", L"pls be ok ;_;", L"umm do u need a hug", L"that looked so ouchie" };
+static const wchar_t *RU_TAG[] = { L"umm tag", L"ur it hihihi", L"sorry ur it", L"TAG run away", L"got u ^o^" };
+static const wchar_t *RU_CATCH[] = { L"GOT U", L"hihihi caught u", L"omg i did it", L"sorry sorry got u" };
+static const wchar_t *RU_TAGEND[] = { L"im so tired now", L"that was supr fun", L"ok i need 2 sit down", L"guud game ^_^" };
+static const wchar_t *RU_KNOCK[] = { L"OMG SORRY", L"im so sorry", L"eep", L"umm i didnt c u there", L"sorry sorry sorry" };
+static const wchar_t *RU_HUG[] = { L"come here mwamwamwa", L"hug hug hug", L"umm can i hug u", L"squish ^w^", L"luv u" };
+static const wchar_t *RU_HUGBACK[] = { L"hihihi", L"aaaa", L"ur so warm", L"dont let go,,,", L"luv u 2", L"^w^" };
+static const wchar_t *RU_SHOT[] = { L"OW WHAT THE HECK", L"WHY", L";_;", L"IM SORRY", L"ouch ouch ouch", L"not my sweater" };
+static const wchar_t *RU_SCARED[] = { L"umm pls put that away", L"IM SCARED", L"HHHHH", L"omg no no no", L"im hiding >_<" };
+static const wchar_t *RU_MOURN[] = { L"no no no", L"pls wake up ;_;", L"umm this isnt funny", L"im gunna cry", L"come back,,," };
+static const wchar_t *RU_REVIVE[] = { L"im back ^_^", L"wha,,, did i sleep", L"umm ty 4 waiting", L"hihihi hi again", L"what happened" };
+static const wchar_t *RU_PATCH[] = { L"ty ty ty", L"ur so nice", L"its a cute bandage", L"all better ^w^", L"ouchie but ok" };
+
 /* ============================================================ S Button: a button with an S on it, an inventor, and no idea what it does */
 static const wchar_t *SQ_IDLE[] = { L"Yes, i am a button. But I don't know what i do.", L"Is that the last cheese?", L"Well i do say, i am an inventor.", L"He did what now?", L"somebody pressed me once. nothing happened. i think", L"i invented a thing. it is behind the other thing", L"the S is for something. i will get back to you", L"do not press me. or do. for science", L"the pink was my idea", L"my next invention needs cheese", L"what if i am the off button", L"i am in a box. or i am the box", L"i do say, this is a fine desk" };
 static const wchar_t *SQ_CLICK[] = { L"you pressed me. what happened", L"click", L"anything? no?", L"i felt that do something" };
@@ -2740,5 +2786,6 @@ static const wchar_t *const LONELY[WHO_COUNT][24] = {
     /* rfm */ { L"finally some quiet", L"ok its too quiet", L"dude. anyone. even bad music", L"just me and the pot", L"clang. clang. ...clang", L"nobody to review", L"i miss complaining about somebody", L"fine ill play something. ...what the fuck this sounds horrible" },
     /* taphine */ { L"nobody here. sucks", L"homer simpson. ...nobody laughed", L"fine ill eat my snack alone", L"who am i calling bozo now", L"sergeant mexico? is that you?", L"IT ALL SUCKS. ...it echoes", L"talking to my zipper", L"i do care a little" },
     /* emoticon */ { L"helo?", L"helo guys where r yall", L"party of 1 is still a party", L"ok ill b the crowd too WOOO ty", L"more dance floor 4 me", L"i shud call Rotteen he says im loud", L"who wants a bracelet ...me. ty me", L"nobody can say its 2 fast now" },
-    /* janix */ { L"bro where did everyone go", L"ok solo queue then", L"nobody wants to play my game", L"at least the yams are safe", L"guess ill write a sad song", L"this silence is not tuff", L"hello?? anyone?? ok", L"first place in being alone. ez" }
+    /* janix */ { L"bro where did everyone go", L"ok solo queue then", L"nobody wants to play my game", L"at least the yams are safe", L"guess ill write a sad song", L"this silence is not tuff", L"hello?? anyone?? ok", L"first place in being alone. ez" },
+    /* rudolph */ { L"umm where is every1", L"its so quiet,,,", L"its ok i have my bunny", L"singus? hello?", L"im gunna draw every1 so its less lonely", L"did i scare them away ;_;", L"ok nap time then", L"hihihi im talking 2 myself" }
 };
