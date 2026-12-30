@@ -1,7 +1,8 @@
 /* The two with a second look: Verity is a ball again whatever happens to the monster, nobody stays in its hands, 99aka69 turns red and blue again,
  * and he threatens to remove miku slime when Aaden is near. looks_test [first seed] [seeds] [1: only the jumps] */
 static int g_slimes, g_said_slime;
-#define SAY_HOOK(t) if (wcsstr(t, L"miku slime")) { g_slimes++; g_said_slime = 1; }
+static int g_reviews;
+#define SAY_HOOK(t) if (wcsstr(t, L"horrible") || wcsstr(t, L"dude. turn") || wcsstr(t, L"mixed") || wcsstr(t, L"nah this") || wcsstr(t, L"sounds better")) g_reviews++; if (wcsstr(t, L"miku slime")) { g_slimes++; g_said_slime = 1; }
 #define main test_core_main
 #include "test_core.c"
 #undef main
@@ -80,6 +81,14 @@ int main(int c, char **v)
         if (what == 3) { if (far_ < 100) { printf("seed %d: the shotgun moved them %.0f\n", seed, far_); bad++; } else shot++; }
         if (what == 4) { if (far_ > 60) { printf("seed %d: shot after a yes (%.0f)\n", seed, far_); bad++; } else joy++; }
         g_wish_say = -1; g_uq_hold_random = 0;
+    }
+    for (int seed = s0; seed < s0 + 2; seed++) for (int i = 0; i < 2; i++) {                /* RFM listens to one of his own, and to a friend's */
+        srand(seed); g_uq_hold_random = 1; for (int k = 0; k < WHO_COUNT; k++) if (g_pets[k].alive) despawn(&g_pets[k]);
+        put(WHO_RFM, 500); Pet *p = P(WHO_RFM); g_reviews = 0; if (i) { put(WHO_PINK, 650); uq_begin(P(WHO_PINK), UQ_IPOD); } else uq_begin(p, UQ_LISTEN);
+        for (int f = 0; f < 60 * 9; f++) { frame(); if (i) p->b_life = p->b_life > 0 && !g_reviews ? 0 : p->b_life; if (!i && seed == s0 && f % 20 == 0) picture("rfm_", f / 20); }
+        if (!g_reviews || p->uq) { printf("seed %d: RFM had nothing to say about %s\n", seed, i ? "the mango song" : "it"); bad++; }
+        if (i) { for (int k = 0; k < WHO_COUNT; k++) if (g_pets[k].alive) despawn(&g_pets[k]); for (int f = 0; f < 60 * 32; f++) frame(); }        /* one review in half a minute */
+        g_uq_hold_random = 0;
     }
     printf("jumps %d %d %d, shot %d, happy %d\n", air[0], air[1], air[2], shot, joy);
     printf("held in %d of %d, miku slime %d times, %d bad\n", held, sn * 8, g_slimes, bad); return bad || (!only && (!held || !g_slimes)) || !shot || !joy;

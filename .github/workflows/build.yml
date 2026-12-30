@@ -384,10 +384,7 @@ jobs:
           - Others: [Windows on ARM](URL/Clockwise-windows-arm64.zip), Windows installer [x64](URL/Clockwise-windows-installer-x64.zip) or [ARM](URL/Clockwise-windows-installer-arm64.zip), [Haiku](URL/Clockwise-Haiku.zip), [web](URL/Clockwise-web-wasm.zip)
 
           **New in this version**
-          - Mods: when a mod fails you get a notification with its name and the function that failed. See more opens its log
-          - Mods: every mod has a Log button on the Mods page, and Mod logs shows the logs of all of them in one place
-          - New friend: Jumpline. She jumps all the time, off heads and walls too, and asks Trey, Burrito and 99aka69 if they wishlisted. Better say yes
-          - Aaden talks more about Miku and his game jumpline, and shouts jumpline instead of leapfrog
+          - New friend: RFM, with a pot for a hat and very good ears. They listen to a song, tell you it sounds horrible and kick the speaker away
 
           **First run**
           - Android: allow installing from that source, open the app and press Allow in the red Permissions tab. To update, uninstall the old one first.

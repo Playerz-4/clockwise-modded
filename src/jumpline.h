@@ -1,6 +1,6 @@
 /* Jumpline: she jumps. On the spot and along the floor (UQ_JUMPS), off people's heads (PUP_HOP in tricks.h, jp_off at the end of it),
  * off the sides of the screen (PUP_WALL), and she asks Trey, Burrito and 99aka69 whether they wishlisted (GX_WISH in gangs.h).
- * Included by uniques.h. */
+ * And RFM, who reviews music. Included by uniques.h. */
 static struct { Window w; int bot, kicks, side; double x, y; unsigned next; } g_jp;
 static const wchar_t *jp_line(void)
 {
@@ -103,8 +103,21 @@ static int jp_wish(Pet *p)
     if (!uq_free(p) || wish_target(p) < 0 || !start_gang(GX_WISH, p->who)) return 0;
     say(p, L"hey", 25); return 1;
 }
+/* RFM hears everything: somebody near plays a song, and gets a review */
+static void rfm_tick(void)
+{
+    static unsigned next; Pet *p = &g_pets[WHO_RFM];
+    if (!p->alive || p->dead || g_tick < next || g_tick % 20 || p->b_life > 0 || p->partner >= 0 || p->uq || (p->st != ST_STAND && p->st != ST_WALK && p->st != ST_SIT)) return;
+    for (int i = 0; i < WHO_COUNT; i++) {
+        Pet *o = &g_pets[i];
+        if (o == p || !o->alive || (o->uq != UQ_IPOD && o->uq != UQ_PJSK && o->uq != GX_BAND) || (o->uq == GX_BAND ? g_ga.phase && g_ga.t < 2 * TPS : o->uq_t < 2 * TPS) || fabs(o->px - p->px) > 600 * p->s || fabs(o->py - p->py) > 260 * p->s) continue;
+        next = g_tick + 30 * TPS; if (p->st != ST_SIT) p->facing = o->px < p->px ? -1 : 1;
+        say(p, horrible(), 75); return;
+    }
+}
 static void jumpline_tick(void)
 {
+    rfm_tick();
     Pet *p = &g_pets[WHO_JUMPLINE];
     if (!p->alive) { g_jp.next = 0; return; }
     if (p->st == ST_BRIDGE && p->pup == PUP_WALL) { wall_tick(p); return; }

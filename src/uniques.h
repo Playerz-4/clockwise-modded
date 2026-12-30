@@ -3,7 +3,7 @@
  * up. Props are painted into the pet's own picture (uq_draw, from dressed()), in "grid units" measured from the feet,
  * x forwards and y up. Anything that falls, bounces, swings or hops is integrated with gravity. Included by winplay.h. */
 enum { UQ_NONE, UQ_REWIND, UQ_FAST, UQ_SWEEP, UQ_YOYO, UQ_CAN, UQ_MIRROR, UQ_BOX, UQ_TEA, UQ_DIRT,      /* order = CHARS */
-       UQ_LAPTOP, UQ_SHOTGUN, UQ_SANDWICH, UQ_REBOOT, UQ_VISOR, UQ_CAT, UQ_CASTLE, UQ_TRAIN, UQ_RAM, UQ_FISH, UQ_MINES, UQ_PJSK, UQ_MILK, UQ_IPOD, UQ_BOOK, UQ_BOOM, UQ_GOLD, UQ_SAW, UQ_COCO, UQ_CHEESE, UQ_ICE, UQ_VOLLEY, UQ_BOGO, UQ_TV, UQ_BOP, UQ_SOULS, UQ_ROBUX, UQ_PRESS, UQ_SWIRL, UQ_MANGOS, UQ_MONSTER, UQ_RED, UQ_JUMPS, UQ_PARTNER };
+       UQ_LAPTOP, UQ_SHOTGUN, UQ_SANDWICH, UQ_REBOOT, UQ_VISOR, UQ_CAT, UQ_CASTLE, UQ_TRAIN, UQ_RAM, UQ_FISH, UQ_MINES, UQ_PJSK, UQ_MILK, UQ_IPOD, UQ_BOOK, UQ_BOOM, UQ_GOLD, UQ_SAW, UQ_COCO, UQ_CHEESE, UQ_ICE, UQ_VOLLEY, UQ_BOGO, UQ_TV, UQ_BOP, UQ_SOULS, UQ_ROBUX, UQ_PRESS, UQ_SWIRL, UQ_MANGOS, UQ_MONSTER, UQ_RED, UQ_JUMPS, UQ_LISTEN, UQ_PARTNER };
 #ifndef __cplusplus
 _Static_assert(UQ_WINGS == UQ_PARTNER + 1, "UQ_WINGS");
 #endif
@@ -153,7 +153,12 @@ static int start_bop(Pet *p)
     uq_begin(p, UQ_BOP); say(p, p->who == WHO_CIRCUIT ? L"yo watch this" : L"\x266a \x266b", 45);
     return 1;
 }
-static int own_action(Pet *p) { return p->who == WHO_TREY ? (rnd(0, 99) < 60 ? UQ_MANGOS : UQ_LAPTOP) : p->who == WHO_DEW ? UQ_MILK : p->who == WHO_PINK ? UQ_IPOD : p->who == WHO_SINGUS ? UQ_RAM : p->who == WHO_JASON ? UQ_MIRROR : p->who == WHO_PLUM ? UQ_BOOM : p->who == WHO_SEBITA ? UQ_GOLD : p->who == WHO_BAD ? UQ_SAW : p->who == WHO_COCO ? UQ_COCO : p->who == WHO_AIDEN ? UQ_CHEESE : p->who == WHO_CRYOGEN ? UQ_ICE : p->who == WHO_OCTAGON ? UQ_VOLLEY : p->who == WHO_SKULL ? UQ_SOULS : p->who == WHO_BREAD ? UQ_ROBUX : p->who == WHO_SBUTTON ? UQ_PRESS : p->who == WHO_WEBSIM ? UQ_SWIRL : p->who == WHO_SARAH ? UQ_MIRROR : p->who == WHO_VERITY ? UQ_MONSTER : p->who == WHO_AKA ? UQ_RED : p->who == WHO_JUMPLINE ? UQ_JUMPS : p->who == WHO_NORMAL ? UQ_BOGO : p->who == WHO_GURT ? UQ_TV : p->who == WHO_SETH ? UQ_BOOK : p->who == WHO_MACE ? UQ_CAN : p->who == WHO_AFFECTION ? UQ_SWEEP : p->who == WHO_ELENA ? UQ_FISH + rnd(0, 2) : p->who + 1; }
+static const wchar_t *horrible(void)
+{
+    static const wchar_t *const W[] = { L"what the fuck dude this sounds horrible", L"what the fuck dude this sounds horrible", L"who mixed this. a dishwasher?", L"dude. turn it off", L"my hat sounds better than this", L"nah this is ass" };
+    return W[rnd(0, 5)];
+}
+static int own_action(Pet *p) { return p->who == WHO_TREY ? (rnd(0, 99) < 60 ? UQ_MANGOS : UQ_LAPTOP) : p->who == WHO_DEW ? UQ_MILK : p->who == WHO_PINK ? UQ_IPOD : p->who == WHO_SINGUS ? UQ_RAM : p->who == WHO_JASON ? UQ_MIRROR : p->who == WHO_PLUM ? UQ_BOOM : p->who == WHO_SEBITA ? UQ_GOLD : p->who == WHO_BAD ? UQ_SAW : p->who == WHO_COCO ? UQ_COCO : p->who == WHO_AIDEN ? UQ_CHEESE : p->who == WHO_CRYOGEN ? UQ_ICE : p->who == WHO_OCTAGON ? UQ_VOLLEY : p->who == WHO_SKULL ? UQ_SOULS : p->who == WHO_BREAD ? UQ_ROBUX : p->who == WHO_SBUTTON ? UQ_PRESS : p->who == WHO_WEBSIM ? UQ_SWIRL : p->who == WHO_SARAH ? UQ_MIRROR : p->who == WHO_VERITY ? UQ_MONSTER : p->who == WHO_AKA ? UQ_RED : p->who == WHO_JUMPLINE ? UQ_JUMPS : p->who == WHO_RFM ? UQ_LISTEN : p->who == WHO_NORMAL ? UQ_BOGO : p->who == WHO_GURT ? UQ_TV : p->who == WHO_SETH ? UQ_BOOK : p->who == WHO_MACE ? UQ_CAN : p->who == WHO_AFFECTION ? UQ_SWEEP : p->who == WHO_ELENA ? UQ_FISH + rnd(0, 2) : p->who + 1; }
 static int jp_wish(Pet *p); static int jp_jump(Pet *p);
 static int start_unique_any(Pet *p)
 {
@@ -167,7 +172,7 @@ static int start_unique_any(Pet *p)
     }
     if (p->who == WHO_JUMPLINE) return (rnd(0, 99) < 55 && jp_wish(p)) || jp_jump(p);
     int custom = p->who >= WHO_CUSTOM0;
-    if (p->who < 0 || (p->who >= 17 && p->who != WHO_SINGUS && p->who != WHO_JASON && p->who != WHO_SETH && p->who != WHO_MACE && p->who != WHO_AFFECTION && p->who != WHO_ELENA && p->who != WHO_PINK && p->who != WHO_PLUM && p->who != WHO_SEBITA && p->who != WHO_BAD && p->who != WHO_COCO && p->who != WHO_AIDEN && p->who != WHO_CRYOGEN && p->who != WHO_OCTAGON && p->who != WHO_NORMAL && p->who != WHO_GURT && p->who != WHO_SKULL && p->who != WHO_BREAD && p->who != WHO_SBUTTON && p->who != WHO_WEBSIM && p->who != WHO_SARAH && p->who != WHO_VERITY && p->who != WHO_AKA && p->who != WHO_JUMPLINE && !custom) /* one per character */ || !uq_free(p)) return 0;
+    if (p->who < 0 || (p->who >= 17 && p->who != WHO_SINGUS && p->who != WHO_JASON && p->who != WHO_SETH && p->who != WHO_MACE && p->who != WHO_AFFECTION && p->who != WHO_ELENA && p->who != WHO_PINK && p->who != WHO_PLUM && p->who != WHO_SEBITA && p->who != WHO_BAD && p->who != WHO_COCO && p->who != WHO_AIDEN && p->who != WHO_CRYOGEN && p->who != WHO_OCTAGON && p->who != WHO_NORMAL && p->who != WHO_GURT && p->who != WHO_SKULL && p->who != WHO_BREAD && p->who != WHO_SBUTTON && p->who != WHO_WEBSIM && p->who != WHO_SARAH && p->who != WHO_VERITY && p->who != WHO_AKA && p->who != WHO_JUMPLINE && p->who != WHO_RFM && !custom) /* one per character */ || !uq_free(p)) return 0;
     int kind = custom ? g_cust[p->who - WHO_CUSTOM0].action : own_action(p);
     if (kind <= UQ_NONE || kind >= UQ_PARTNER) return 0;
     if (p->who == WHO_YOTTSU && kind == UQ_YOYO && rnd(0, 1) && start_heli(p)) return 1;                                                     /* Yottsu's other one */
@@ -203,6 +208,7 @@ static int start_unique_any(Pet *p)
     else if (p->who == WHO_SBUTTON) { static const wchar_t *const w[] = { L"lets find out what i do", L"i will press me", L"Well i do say, i am an inventor." }; say(p, w[rnd(0, 2)], 55); }
     else if (kind == UQ_MANGOS) { static const wchar_t *const w[] = { L"yo watch this", L"mango time", L"boiiii" }; say(p, w[rnd(0, 2)], 45); }
     else if (kind == UQ_MONSTER) { static const wchar_t *const w[] = { L"I know everything.", L"Something is coming.", L"Are we friends?" }; say(p, w[rnd(0, 2)], 50); }
+    else if (kind == UQ_LISTEN) say(p, rnd(0, 1) ? L"ok lets hear it" : L"somebody sent me a song", 50);
     else if (kind == UQ_RED) say(p, p->set == SET_AKA99RED ? L"ok ok calming down" : L"ok now im mad", 45);
     else if (p->who == WHO_SARAH) say(p, rnd(0, 1) ? L"There is no god. Only me." : L"What are YOU looking at.", 55);
     else if (p->who == WHO_WEBSIM) { static const wchar_t *const w[] = { L"ok check this out", L"rendering a swirl real quick", L"watch this lol" }; say(p, w[rnd(0, 2)], 50); }
@@ -511,6 +517,14 @@ static int uq_step(Pet *p)
         return t < 7 * sec;
     case UQ_MONSTER: return monster_step(p, t, l, r);
     case UQ_RED: return red_step(p, t);
+    case UQ_LISTEN:                                     /* gives a song a fair chance, about three seconds of it, and then the speaker has to go */
+        if (t == 1) p->uq_ph = 0;
+        if (t < 3 * sec) { p->frame = t < sec ? F_STAND : XF_ANIM(AN_THINK, (t / 12) % 2); return 1; }
+        if (t == 3 * sec) say(p, horrible(), 75);
+        if (t < 4.4 * sec) { p->frame = XF_ANIM(AN_SHRUG, (t / 8) % 2); return 1; }
+        if (t < 5 * sec) { p->frame = XF_ANIM(AN_KICK, t < 4.6 * sec ? 0 : 1); return 1; }
+        if (t == (int)(5.6 * sec)) say(p, rnd(0, 1) ? L"much better" : L"now THAT is a good sound", 50);
+        p->frame = F_STAND; return t < 7.4 * sec;
     case UQ_JUMPS: return jumps_step(p, t, l, r);
     case UQ_SWIRL:                                      /* spins up a rainbow swirl in his hand, and somebody gets it */
         if (t == 1 && !p->uq_ph) p->uq_with = -1;
@@ -738,6 +752,17 @@ static void uq_draw(Pet *p, uint32_t *buf, int fr)
         double k = t >= sec && t < 4 * sec ? (t % sec) / (sec / 5.0) : 9;
         if (k < 1) for (int i = 0; i < 8; i++) { double a = (i + 0.5) * M_PI / 4, x = ex + 46 * cos(a), y = ey + 46 * sin(a); if (y < 8) continue; pic_disc(&c, x, y, 6.5 - 3 * k, 0xffffb428u); pic_blob(&c, x, y, x, y, 3 - k, 0xfffff6c0u); }
         for (int i = 0; i < UQ_BITS; i++) if (p->bit[i].kind) pic_disc(&c, p->bit[i].x, p->bit[i].y, 2.8, 0xffa179ffu);
+        break; }
+    case UQ_LISTEN: {                                   /* a speaker on the floor, jumping to its own beat until it is kicked */
+        double T = 4.62 * sec, v = (t - T) / sec, x = 42, y = 0, a = 0, sq = t > sec / 3 && v < 0 ? 1.5 * fabs(sin(t * M_PI / (sec / 4.0))) : 0;
+        if (v > 0) { double T1 = 0.92; x += 130 * fmin(v, 2.2); a = -7 * fmin(v, 1.5); y = v < T1 ? 230 * v - 250 * v * v : fabs(sin((v - T1) * 5)) * 22 * fmax(0, 1 - (v - T1)); if (v > 1.5) a = -7 * 1.5; }
+        if (t > 7 * sec) break;
+        double ca = cos(a), sa = sin(a), cy = 15 + y;
+#define SP(u, w) x + (u) * ca - (w) * sa, cy + (u) * sa + (w) * ca
+        pic_blob(&c, SP(-5, -7), SP(-5, 7 + sq), 6.6, INK); pic_blob(&c, SP(5, -7), SP(5, 7 + sq), 6.6, INK); pic_blob(&c, SP(-5, -7), SP(-5, 7 + sq), 5.4, 0xff3a3340u); pic_blob(&c, SP(5, -7), SP(5, 7 + sq), 5.4, 0xff3a3340u); pic_blob(&c, SP(0, -7), SP(0, 7 + sq), 5.4, 0xff3a3340u);
+        pic_blob(&c, SP(0, -4), SP(0, -4), 6 + sq * 0.6, INK); pic_blob(&c, SP(0, -4), SP(0, -4), 4.6 + sq * 0.6, 0xff8c8c96u); pic_blob(&c, SP(0, -4), SP(0, -4), 1.8, INK); pic_blob(&c, SP(0, 7), SP(0, 7), 3, INK); pic_blob(&c, SP(0, 7), SP(0, 7), 1.8, 0xff8c8c96u);
+#undef SP
+        if (t > sec / 3 && v < 0) for (int i = 0; i < 3; i++) { double k = fmod(t * 0.9 + i * 14, 42), nx = x + (i - 1) * 13 + 4 * sin(k * 0.3), ny = 34 + k; uint32_t nc = i == 1 ? 0xffb8d048u : 0xff9a7a3cu; pic_disc(&c, nx, ny, 2.2, nc); pic_blob(&c, nx + 1.9, ny, nx + 1.9, ny + 8, 0.7, nc); pic_blob(&c, nx + 1.9, ny + 8, nx + 5, ny + 5, 0.7, nc); }
         break; }
     case UQ_BOP:
         for (int i = 0; i < 2; i++) { double k = fmod(t * 0.9 + i * 19, 38), x = ex + (i ? 34 : -34) + 4 * sin(k * 0.25), y = fmin(ey + 4, 100) + k * 0.8; uint32_t nc = i ? 0xffffcf4au : 0xff6fd2ffu; pic_disc(&c, x, y, 2.2, nc); pic_blob(&c, x + 1.9, y, x + 1.9, y + 8, 0.7, nc); pic_blob(&c, x + 1.9, y + 8, x + 5, y + 6, 0.8, nc); }
