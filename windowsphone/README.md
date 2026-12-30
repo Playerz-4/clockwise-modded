@@ -83,7 +83,10 @@ shell, `powershell -ExecutionPolicy Bypass -File build-wp.ps1 -Platform ARM` bui
 same C# project (Release compiles with .NET Native and needs the Microsoft.NET.Native and
 VCLibs framework packages on the phone; use the native ARM build above for a
 self-contained ARM executable). Add `-Package` to also create an unsigned `.appx` in
-`Clockwise.WP\AppPackages`.
+`Clockwise.WP\AppPackages`.  The script repacks it with a UTF-8 (no BOM) manifest and copies it
+to `windowsphone\ClockwiseWP_3.3.0.0_arm.appx`; it also puts the ARM `Microsoft.NET.Native.Framework.1.7`
+and `Microsoft.NET.Native.Runtime.1.7` packages in `Clockwise.WP\AppPackages\Clockwise.WP_3.3.0.0_ARM_Test\Dependencies\ARM`
+(add them with the phone installer's `+ Dependency` button if the phone asks for them).
 
 In the C# host, the phone hardware Back button closes Settings if it is open
 (`MainPage.xaml.cs`).
