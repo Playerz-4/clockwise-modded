@@ -386,6 +386,7 @@ jobs:
           **New in this version**
           - Mods: when a mod fails you get a notification with its name and the function that failed. See more opens its log
           - Mods: every mod has a Log button on the Mods page, and Mod logs shows the logs of all of them in one place
+          - Aaden shouts jumpline instead of leapfrog
 
           **First run**
           - Android: allow installing from that source, open the app and press Allow in the red Permissions tab. To update, uninstall the old one first.
