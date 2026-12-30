@@ -2,7 +2,7 @@
  * The moves themselves are in gangs.h, uniques.h and wings.h; g_sp_at tells them whom. Used by the Pet AI. */
 #pragma once
 enum { SPK_OWN, SPK_SHOOT, SPK_YAMS, SPK_LAPTOP, SPK_TABLET, SPK_BOOK, SPK_SWIRL, SPK_GRAB, SPK_LASER, SPK_FLY };        /* the ones after OWN need somebody */
-static struct { int on, who, n, m[WHO_COUNT], i, t, tries, busy, got, total, toss; } g_sp;
+static struct { int on, who, n, m[WHO_COUNT], i, t, tries, busy, got, total, toss, again; } g_sp;
 static int sp_kind(Pet *p)
 {
     if (p->who == WHO_KAI) return SPK_FLY;
@@ -56,7 +56,24 @@ static void sp_free(Pet *p, Pet *o)
     else if (o->st == ST_WALK || o->st == ST_CROUCH || o->st == ST_EVENT) { end_inter(o); o->walk_follow = 0; o->walk_to = -1; set_state(o, ST_STAND, 80); }
     else if (o->st == ST_STAND && o->st_dur - o->st_t < 30) o->st_dur = o->st_t + 60;
 }
-static void sp_next(int hit) { g_sp.i++; g_sp.t = g_sp.tries = g_sp.busy = 0; g_sp.got += hit; g_sp_at = -1; }
+static void sp_next(int hit) { g_sp.i++; g_sp.t = g_sp.tries = g_sp.busy = g_sp.again = 0; g_sp.got += hit; g_sp_at = -1; }
+static int sp_left(int k) { Pet *q = &g_pets[g_sp.m[k]]; return q->alive && !q->dead && q->st != ST_BYE; }
+static void sp_swap(int k) { int t = g_sp.m[k]; g_sp.m[k] = g_sp.m[g_sp.i]; g_sp.m[g_sp.i] = t; }
+/* for the monster: the nearest one on the list that he can get hold of right now becomes the one whose turn it is */
+static int sp_pick(Pet *p)
+{
+    int best = -1; if (!g_sp.on || g_sp.who != p->who || g_sp.i >= g_sp.n) return mon_can_have(p, &g_pets[g_sp_at]) ? g_sp_at : -1;
+    for (int k = g_sp.i; k < g_sp.n; k++) if (sp_left(k) && mon_can_have(p, &g_pets[g_sp.m[k]]) && (best < 0 || fabs(g_pets[g_sp.m[k]].px - p->px) < fabs(g_pets[g_sp.m[best]].px - p->px))) best = k;
+    if (best < 0) return -1;
+    sp_swap(best); return g_sp_at = g_sp.m[g_sp.i];
+}
+/* done with this one, and he stays the monster if there are others */
+static int sp_more(Pet *p)
+{
+    if (!g_sp.on || g_sp.who != p->who || g_sp_at < 0 || !g_sp.busy || !g_mon_got) return 0;
+    int k = g_sp.i + 1; while (k < g_sp.n && !(sp_left(k) && g_pets[g_sp.m[k]].plat == p->plat)) k++; if (k >= g_sp.n) return 0;
+    g_sp.i++; g_sp.got++; g_sp.again = 0; g_mon_got = 0; sp_swap(k); g_sp_at = g_sp.m[g_sp.i]; return 1;
+}
 static void sp_step(void)
 {
     if (!g_sp.on) return;
@@ -72,6 +89,7 @@ static void sp_step(void)
             return;
         }
         if (!p->uq && !(g_fly.on && g_fly.kai == p->who)) {
+            if (kind == SPK_GRAB && g_sp.n && !g_mon_got && g_sp.again++ < 3 && g_pets[g_sp.m[g_sp.i]].alive && !g_pets[g_sp.m[g_sp.i]].dead) { g_sp.t = g_sp.tries = g_sp.busy = 0; g_sp_at = -1; return; }      /* they got away: after them again */
             if (kind == SPK_FLY) { g_sp.i += g_sp.busy - 1; }
             sp_next(1); if (!g_sp.n) sp_stop();
         }
@@ -97,6 +115,7 @@ static void sp_step(void)
     Pet *o = &g_pets[g_sp.m[g_sp.i]];
     if (!o->alive || o->dead || o->st == ST_BYE) { sp_next(0); return; }
     if (g_sp.t > 3 * sec && g_sp.t % 10 == 0) sp_free(p, o);
+    if (kind != SPK_FLY && g_sp.t > 2 * sec && !uq_free(o)) for (int k = g_sp.i + 1; k < g_sp.n; k++) if (sp_left(k) && uq_free(&g_pets[g_sp.m[k]])) { sp_swap(k); g_sp.t = g_sp.tries = 0; return; }      /* (somebody else first) */
     if (kind == SPK_LASER) {                            /* from anywhere to anywhere */
         if (o->pressed || o->dragging || o->rope || o->st == ST_BRIDGE) return;
         p->facing = o->px < p->px ? -1 : 1; p->gen++; set_state(p, ST_STAND, 60); laser_beams(p, o); g_sp.busy = 1; g_sp.t = 0; return;

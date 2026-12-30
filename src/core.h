@@ -4017,8 +4017,8 @@ static void pets_collide(void)
         }
         if (maxc > hitv) {                                /* a hard hit: whoever was not already flying is knocked down */
             double sp = 0.45 * maxc;
-            if (!A->p->rb_on || A->p->st == ST_FALL) pet_knock(A->p, kx * sp, ky * sp - 170, 0);
-            if (!B->p->rb_on || B->p->st == ST_FALL) pet_knock(B->p, -kx * sp, -ky * sp - 170, 0);
+            if ((!A->p->rb_on || A->p->st == ST_FALL) && !(A->p->uq == UQ_MONSTER && B->p->cut)) pet_knock(A->p, kx * sp, ky * sp - 170, 0);
+            if ((!B->p->rb_on || B->p->st == ST_FALL) && !(B->p->uq == UQ_MONSTER && A->p->cut)) pet_knock(B->p, -kx * sp, -ky * sp - 170, 0);
         }
     }
     for (int a = 0; a < np; a++) if (pc[a].p->rb_on && pc[a].mobile) {
