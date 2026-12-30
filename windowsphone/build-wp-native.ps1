@@ -180,7 +180,10 @@ $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 
 $pris = Join-Path $native "priconfig.xml"
 & $makepri createconfig /cf $pris /dq en-US /o | Out-Null
-& $makepri new /pr $stage /cf $pris /of (Join-Path $stage "resources.pri") /in (Join-Path $stage "AppxManifest.xml") /o | Out-Null
+# /mn takes the manifest and names the resource map from the package Identity.
+# Without it the resource map gets the full manifest path, so Windows cannot
+# find the tile icons (blank icon) and app resources at launch.
+& $makepri new /pr $stage /cf $pris /of (Join-Path $stage "resources.pri") /mn (Join-Path $stage "AppxManifest.xml") /o | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "makepri failed." }
 
 if (-not $OutDir) { $OutDir = $PSScriptRoot }
