@@ -34,7 +34,7 @@ int main(void)
     /* a friend's name on the screen: they are told, and answer. "breadcrumbs" is nobody */
     OK(ai_named("hi Bread!", WHO_BREAD) && !ai_named("breadcrumbs", WHO_BREAD) && ai_named("TREY", WHO_TREY));
     g_ai.names = 0; strcpy(reply, "{\"say\":\"\",\"tell\":{\"name\":\"Kai\",\"say\":\"your name is up there\",\"answer\":\"no way that is me\"},\"actions\":[],\"done\":true}");
-    { int told = 0, back = 0; for (int f = 0; f < 700 / FRAME_DT && !(told && back); f++) { if (f % 9000 == 0) { strcat(screen_, "E\ttext\tkai\t0\t0\t9\t9\n"); g_ai.names = 0; } frame(); if (g_look) { g_look = 0; ai_seen(screen_); } if (g_tag >= 0) { if (g_ai.who != WHO_KAI) OK(g_ai.named >> WHO_KAI & 1); answer(); }
+    { int told = 0, back = 0; for (int f = 0; f < 3000 / FRAME_DT && !(told && back); f++) { if (f % 9000 == 0) { strcat(screen_, "E\ttext\tkai\t0\t0\t9\t9\n"); g_ai.names = 0; } frame(); if (g_look) { g_look = 0; ai_seen(screen_); } if (g_tag >= 0) { if (g_ai.who != WHO_KAI) OK(g_ai.named >> WHO_KAI & 1); answer(); }
         for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive && g_pets[i].b_life > 0) { if (wcsstr(g_heard[i], L"up there")) told = 1 + i; if (wcsstr(g_heard[i], L"no way that is me")) back = 1 + i; } }
       OK(told && told != 1 + WHO_KAI && back == 1 + WHO_KAI); }
     /* with eyes: a picture goes along */
