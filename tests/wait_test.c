@@ -2,6 +2,7 @@
  * then has to be asked again to press the video. Same build line as ai_stress.c. */
 #define STRESS_MAIN stress_main
 #include "ai_stress.c"
+static void press_seen(void) { }
 static const char *const WAITS[] = {
     "{\"say\":\"loading\",\"actions\":[{\"do\":\"wait\",\"after\":3}],\"done\":false}", "{\"say\":\"loading\",\"actions\":[{\"do\":\"wait\",\"after\":3}],\"done\":true}",
     "{\"say\":\"waiting for the videos\",\"actions\":[],\"done\":false}", "{\"say\":\"waiting\",\"actions\":[{\"do\":\"wait\"}],\"done\":false}",

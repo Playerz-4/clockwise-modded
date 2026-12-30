@@ -81,6 +81,8 @@ final class Overlay {
     static { System.loadLibrary("clockwise"); }
 
     private static native void boot(int w, int h, float scale, int slop, int rot, double now);
+    private static native void home();
+    private static native void again(int w, int h, int rot, double now);
     private static native void frame(double now);
     private static native void dir(byte[] path);
     private static native byte[] ui(byte[] request);
@@ -92,6 +94,7 @@ final class Overlay {
     private static native void command(int who, int cmd);
     private static native void httpDone(int tag, int status, byte[] text);
     private static native void aiSeen(byte[] lines);
+    private static native void aiKeys(byte[] lines);
     private static native void aiTalk(int who, byte[] text);
     private static native void aiConfirm(boolean yes);
 
@@ -119,7 +122,7 @@ final class Overlay {
     private static final SparseIntArray sounds = new SparseIntArray();
 
     static void start(PetService s, int displayId) {
-        service = s;
+        service = s; stopped = paused = false;
         DisplayManager dm = s.getSystemService(DisplayManager.class);
         Display d = dm.getDisplay(displayId);
         if (d == null) d = dm.getDisplay(Display.DEFAULT_DISPLAY);
@@ -129,14 +132,16 @@ final class Overlay {
         density = ctx.getResources().getDisplayMetrics().density;
         slop = ViewConfiguration.get(ctx).getScaledTouchSlop();
         res = Math.max(1f, Math.min(2f, density));
-        pool = new SoundPool.Builder().setMaxStreams(6)
+        if (!booted) pool = new SoundPool.Builder().setMaxStreams(6)
                 .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).build()).build();
         size();
         display = d;
         addLayer(s, d);
         showSpeed = s.getSharedPreferences("app", 0).getBoolean("speed", false);
-        dir(service.getFilesDir().getPath().getBytes(StandardCharsets.UTF_8));
-        boot((int) (vw / res), (int) (vh / res), density * 0.8f / res, (int) (slop / res), rotation(), System.nanoTime() / 1e9);
+        if (booted) { again((int) (vw / res), (int) (vh / res), rotation(), System.nanoTime() / 1e9); listen(); }
+        else dir(service.getFilesDir().getPath().getBytes(StandardCharsets.UTF_8));
+        if (!booted) boot((int) (vw / res), (int) (vh / res), density * 0.8f / res, (int) (slop / res), rotation(), System.nanoTime() / 1e9);
+        booted = true;
         Log.i("Clockwise", "started " + vw + "x" + vh + " pets=" + pets.size());
         Choreographer.getInstance().postFrameCallback(tick);
     }
@@ -174,12 +179,17 @@ final class Overlay {
         if (!p) Choreographer.getInstance().postFrameCallback(tick);
     }
 
+    private static boolean booted;     // the engine is loaded already: it was sent home and comes back in the same process
+
     static void stop() {
+        home();
         stopped = true;
+        Choreographer.getInstance().removeFrameCallback(tick);
         listen();
-        if (menuBox != null) menuBox.box.dismiss();
+        if (menuBox != null) { menuBox.box.dismiss(); menuBox = null; }
         hideBox();
         for (int i = 0; i < touches.size(); i++) touches.valueAt(i).remove();
+        touches.clear(); pets.clear(); bubbles.clear(); flashes.clear();
         if (layer != null) { layerWm.removeViewImmediate(layer); layer = null; }
     }
 
@@ -204,7 +214,7 @@ final class Overlay {
         int type = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
         if (solid != null) {
             type = WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY;
-            Context dc = solid.createDisplayContext(d);
+            Context dc = Build.VERSION.SDK_INT >= 30 ? solid.createDisplayContext(d) : solid;      // before Android 11 only the service itself may add such a window
             c = Build.VERSION.SDK_INT >= 31 ? dc.createWindowContext(type, null) : dc;
         }
         layerWm = (WindowManager) c.getSystemService(Context.WINDOW_SERVICE);
@@ -212,7 +222,14 @@ final class Overlay {
         WindowManager.LayoutParams lp = params(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, false);
         lp.type = type;
         if (solid == null) lp.alpha = 0.8f;
-        layerWm.addView(layer, lp);
+        try { layerWm.addView(layer, lp); }
+        catch (RuntimeException e) {             // never take the accessibility service down with us: Android then calls it broken until it is switched off and on
+            if (solid == null) throw e;
+            Log.w("Clockwise", "no solid layer", e);
+            solid = null; lp.type = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY; lp.alpha = 0.8f;
+            layerWm = (WindowManager) ctx.getSystemService(Context.WINDOW_SERVICE);
+            layer = new Layer(ctx); layerWm.addView(layer, lp);
+        }
         Log.i("Clockwise", solid != null ? "layer=accessibility (solid)" : "layer=overlay (80%)");
     }
 
@@ -322,6 +339,7 @@ final class Overlay {
                     for (int k = 0; k + 3 < q.length; k += 2) c.drawLine(q[k], q[k + 1], q[k + 2], q[k + 3], p);
                 }
             }
+            if (!flashes.isEmpty()) drawFlashes(c, p);
             for (int i = 0; i < pets.size(); i++) {
                 Item s = pets.valueAt(i);
                 if (!s.shown) continue;
@@ -779,6 +797,30 @@ final class Overlay {
         return true;
     }
     static boolean type(byte[] text) { return SmoothService.instance != null && SmoothService.instance.write(str(text), 0); }
+    static void keys() { if (SmoothService.instance != null) SmoothService.instance.keys(); }
+    static void keysFound(String lines) { ui.post(() -> { if (running()) aiKeys(bytes(lines)); }); }
+    /** A key a pet has jumped on lights up for a moment. Engine pixels. */
+    private static final java.util.ArrayDeque<float[]> flashes = new java.util.ArrayDeque<>();       // x, y, w, h, when
+    private static final long FLASH = 260;
+    static void flash(int x, int y, int w, int h) {
+        if (flashes.isEmpty()) flashFrom = SystemClock.uptimeMillis();
+        flashes.add(new float[] { x, y, w, h, SystemClock.uptimeMillis() - flashFrom });
+        Log.i("Clockwise", "tapped a key at " + x + "," + y);
+        changed();
+    }
+    private static long flashFrom;
+    private static void drawFlashes(Canvas c, Paint p) {
+        float now = SystemClock.uptimeMillis() - flashFrom;
+        while (!flashes.isEmpty() && now - flashes.peek()[4] > FLASH) flashes.poll();
+        for (float[] f : flashes) {
+            float u = Math.max(0, Math.min(1, (now - f[4]) / FLASH)), m = Math.min(f[2], f[3]) * 0.06f, g = m * 3 * u, r = f[3] * 0.18f;
+            p.setStyle(Paint.Style.FILL); p.setColor(((int) (170 * (1 - u)) << 24) | 0x7ed491);
+            c.drawRoundRect(f[0] + m, f[1] + m, f[0] + f[2] - m, f[1] + f[3] - m, r, r, p);
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(m); p.setColor(((int) (230 * (1 - u)) << 24) | 0xffffff);
+            c.drawRoundRect(f[0] - g, f[1] - g, f[0] + f[2] + g, f[1] + f[3] + g, r + g, r + g, p);
+        }
+        if (!flashes.isEmpty()) changed();
+    }
     static void front(int i, byte[] name) { if (SmoothService.instance != null) SmoothService.instance.front(str(name)); }
     static void key(byte[] k) { if (SmoothService.instance != null) SmoothService.instance.key(str(k)); }
 

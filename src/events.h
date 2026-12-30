@@ -263,7 +263,7 @@ static int ev_start(Pet *near_pet, int kind)
         int c[WHO_COUNT], n = 0;
         for (int i = 0; i < WHO_COUNT; i++) {
             Pet *p = &g_pets[i];
-            if (p->alive && !p->dead && !p->rb_on && !p->rope && !p->pressed && on_ground(p) && p->st != ST_PET && p->plat == q->plat && p->plat_bot == q->plat_bot && p->work_l == q->work_l) c[n++] = i;
+            if (p->alive && !on_task(p) && !p->dead && !p->rb_on && !p->rope && !p->pressed && on_ground(p) && p->st != ST_PET && p->plat == q->plat && p->plat_bot == q->plat_bot && p->work_l == q->work_l) c[n++] = i;
         }
         if (n > nb) { nb = n; memcpy(best, c, sizeof(int) * n); }
         if (near_pet) break;

@@ -149,8 +149,8 @@ enum { AP_IDLE, AP_LOOK, AP_WAIT, AP_CONFIRM, AP_DO };
 enum { AI_STEPS = 14 };             /* how often one request may look at the screen and go on */
 enum { AA_CLICK, AA_TYPE, AA_KEY, AA_DRAW, AA_WINDOW, AA_WAVE, AA_SIT, AA_JUMP, AA_TRICK, AA_FOLLOW, AA_WALK, AA_WAIT, AA_STACK, AA_HUG, AA_TAG, AA_SPECIAL, AA_COUNT };
 static const char *const AA_NAME[] = { "click", "type", "key", "draw", "window", "wave", "sit", "jump", "trick", "follow", "walk", "wait", "stack", "hug", "tag", "special" };
-enum { TM_SOLO, TM_STACK, TM_BOOST, TM_RELAY, TM_ALL };
-enum { TY_HOP, TY_STAGE, TY_RUN, TY_SIT, TY_TURNS, TY_PECK, TY_FLIPS, TY_COUNT };
+enum { TM_SOLO, TM_STACK, TM_BOOST, TM_ALL };        /* the others may help, but whoever was asked does the job */
+enum { TY_HOP, TY_STAGE, TY_RUN, TY_SIT, TY_PECK, TY_FLIPS, TY_COUNT, TY_KEYS /* keyboard.h */ };
 #include "shot.h"
 #define AI_ELS 160
 #define AI_ACTS 40
@@ -166,6 +166,7 @@ static struct {
     char *shot; int look, again, sw_, sh_, sx, sy, s_w, s_h;                               /* a picture of the screen (base64), its size, and the place on the screen it shows. look: the pet asked for it; again: and has not seen it yet */
     char *seen; AiEl el[AI_ELS]; int nel; char win[AI_WINS][124]; int nwin;
     struct { int kind, el, x, y, times, after; char t[600]; } act[AI_ACTS]; int spm[4][WHO_COUNT], spn[4], nsp;      /* after: ms since the one before (-1: whenever he is ready) */ int nact, at, sub, done;
+    int down; unsigned down_t;                                                              /* knocked over in the middle of it, since when */
     int help[4], nhelp, hat, doer, team, recent[7], nrec, reps, tstyle, tpos, last_el, lastt; double topx, topy;
     struct { int who; wchar_t t[120]; } talk[8]; int ntalk, talki; unsigned talkt;       /* what the others say to it, one after the other */
     char *ask; int asks, open; unsigned tried, prefer_t, asked_t; int prefer;                /* the request without its model; a number for each round; answers still to come; AI_SPARE used (bit), the one that worked last */
@@ -236,7 +237,7 @@ static void ai_say(Pet *p, const char *t)
 }
 static void ai_helpers_go(int but) { for (int i = 0; i < WHO_COUNT; i++) if (i != but) g_aim[i].on = 0; g_ai.nhelp = 0; }
 static void ai_let_go(void) { for (int i = 0; i < WHO_COUNT; i++) g_aim[i].on = 0; g_ai.nhelp = 0; }
-static void ai_end(void) { if (g_sp.on && g_sp.who == g_ai.who && !g_ai.chatter) sp_stop(); if (g_ai.pen) { plat_ai_pen(PEN_UP, g_ai.at_x, g_ai.at_y); g_ai.pen = 0; } g_ai.phase = AP_IDLE; free(g_ai.shot); g_ai.shot = NULL; g_ai.look = g_ai.again = g_ai.same = g_ai.nhit = 0; g_ai.did[0] = 0; g_ai.pa = -1; g_ai.nact = g_ai.at = 0; ai_let_go(); }
+static void ai_end(void) { if (g_sp.on && g_sp.who == g_ai.who && !g_ai.chatter) sp_stop(); if (g_ai.pen) { plat_ai_pen(PEN_UP, g_ai.at_x, g_ai.at_y); g_ai.pen = 0; } g_ai.phase = AP_IDLE; g_ai.down = 0; if (g_ai.who >= 0 && g_ai.who < WHO_COUNT && g_aim[g_ai.who].on == 2) g_pets[g_ai.who].angle = 0; free(g_ai.shot); g_ai.shot = NULL; g_ai.look = g_ai.again = g_ai.same = g_ai.nhit = 0; g_ai.did[0] = 0; g_ai.pa = -1; g_ai.nact = g_ai.at = 0; ai_let_go(); }
 static void ai_fail(const char *why) { ai_end(); if (!g_ai.chatter) { snprintf(g_ai.note, sizeof g_ai.note, "%s", why); ai_say(ai_pet(), "my brain isn't answering..."); } }
 
 /* ------------------------------------------------------------------ asking the model */
@@ -739,8 +740,6 @@ static int ai_click(Pet *p, int n, double x, double y)
     case 0: {                                            /* wait until he is on his feet, then decide how */
         if (!ai_free(p)) {
             if (t == 1) ai_ready(p);
-            Pet *o = NULL; if (t > 40) for (int i = 0; i < WHO_COUNT; i++) if (ai_free(&g_pets[i])) o = &g_pets[i];
-            if (o) { g_ai.team = TM_RELAY; g_ai.doer = o->who; g_ai.nhelp = 0; g_ai.sub = 3; g_ai.t0 = g_tick; say(o, L"i got this one", 45); aim_go(o, x, y, 0, ai_solo(o, y)); return 0; }
             if (t > 220) { plat_ai_click(n, (int)x, (int)y); g_ai.sub = 4; g_ai.t0 = g_tick; } return 0; }
         int f[WHO_COUNT], nf = 0;
         for (int i = 0; i < WHO_COUNT; i++) { Pet *o = &g_pets[i]; if (o != p && ai_free(o) && !o->plat && !p->plat && o->work_l == p->work_l && o->work_b == p->work_b) f[nf++] = i; }
@@ -752,14 +751,12 @@ static int ai_click(Pet *p, int n, double x, double y)
         if (nf && here) {
             if ((g_ai.sw & AI_STACK) && up > 0 && r < 55) g_ai.team = TM_STACK;
             else if ((g_ai.sw & AI_FANCY) && floor_ - feet > 260 * p->s && r < 67) g_ai.team = TM_BOOST;
-            else if ((g_ai.sw & AI_FANCY) && r < 78) g_ai.team = TM_RELAY;
-            else if ((g_ai.sw & AI_FANCY) && r < 90) g_ai.team = TM_ALL;
+            else if ((g_ai.sw & AI_FANCY) && r < 80) g_ai.team = TM_ALL;
         }
         if (g_ai.team == TM_STACK) for (int i = 0; i < nf && up > 0 && g_ai.nhelp < 4; i++) { g_ai.help[g_ai.nhelp++] = f[i]; up -= stand_height(&g_pets[f[i]]) * 0.86; }
         if (g_ai.team == TM_BOOST) g_ai.help[g_ai.nhelp++] = f[0];
         g_ai.sub = 3; g_ai.t0 = g_tick;
         if (g_ai.nhelp) { g_ai.sub = 1; say(p, g_ai.team == TM_STACK ? L"stack up!!" : L"give me a boost!", 40); return 0; }
-        if (g_ai.team == TM_RELAY) { say(p, L"you do it!", 45); g_ai.doer = f[0]; d = &g_pets[f[0]]; }
         if (g_ai.team == TM_ALL) { say(p, L"everybody!!", 40); for (int i = 0; i < nf && i < 3; i++) aim_go(&g_pets[f[i]], x + rnd(-50, 50), y + rnd(-10, 60), 0, i ? MV_FLIP : MV_LEAP); }
         aim_go(d, x, y, 0, g_ai.team == TM_ALL ? MV_LEAP : ai_solo(d, y));
         return 0;
@@ -790,7 +787,7 @@ static int ai_click(Pet *p, int n, double x, double y)
         return t > 25;                              /* the program needs a moment, and he has to land */
     }
 }
-/* a click that has its moment: whoever is free jumps so that he lands on it right then, and it happens then even if nobody could */
+/* a click that has its moment: he jumps so that he lands on it right then, and it happens then even if nobody could */
 static int ai_timed(Pet *p, int n, double x, double y, int after, int times)
 {
     double due = after / (double)TICK_MS; int t = (int)(g_tick - g_ai.t0);
@@ -805,7 +802,6 @@ static int ai_timed(Pet *p, int n, double x, double y, int after, int times)
         double lead = due < 1.2 * TPS ? due : 1.2 * TPS;                   /* waits first if there is long to go */
         if (t >= (int)(due - lead)) {
             Pet *d = ai_free(p) ? p : NULL;
-            if ((!d || (g_ai.reps & 1)) && (g_ai.sw & AI_FANCY)) for (int i = 0, k = rnd(0, WHO_COUNT - 1); i < WHO_COUNT; i++) { Pet *o = &g_pets[(i + k) % WHO_COUNT]; if (o != p && ai_free(o) && o->work_l == p->work_l) { d = o; break; } }
             g_ai.doer = d ? d->who : -1;
             if (d && due > 3) {                                            /* quick clicks: straight at it, otherwise any way he likes, at the right speed */
                 aim_go(d, x, y, 0, due < 0.7 * TPS ? (rnd(0, 1) ? MV_ZOOM : MV_LEAP) : ai_solo(d, y));
@@ -828,17 +824,26 @@ static int ai_timed(Pet *p, int n, double x, double y, int after, int times)
     g_ai.sub = 0; g_ai.t0 = g_tick;
     return ++g_ai.reps >= times;
 }
+#ifdef CW_KEYBOARD
+#include "keyboard.h"
+#endif
 /* typing, a few letters at a time: 1 = finished */
 static int ai_type(Pet *p, const char *text)
 {
-    static const int EVERY[] = { 5, 7, 4, 4, 8, 3, 13 };
+    static const int EVERY[] = { 5, 7, 4, 4, 3, 13 };
     int n = (int)strlen(text), t = (int)(g_tick - g_ai.t0);
     AiEl *e = g_ai.last_el >= 0 && g_ai.last_el < g_ai.nel ? &g_ai.el[g_ai.last_el] : NULL;
-    int others[WHO_COUNT], no = 0; for (int i = 0; i < WHO_COUNT; i++) if (&g_pets[i] != p && ai_free(&g_pets[i])) others[no++] = i;
     if (!g_ai.sub) {
+#ifdef CW_KEYBOARD
+        if (g_ai.sw & AI_FANCY) {                        /* the keyboard on the screen may still be on its way up */
+            if (!g_kb.wait) { g_kb.wait = 1; g_kb.got = 0; g_kb.t = g_tick; plat_ai_keys(); return 0; }
+            if ((!g_kb.got || !ai_free(p)) && g_tick - g_kb.t < 2u * TPS) { if ((g_tick - g_kb.t) % 14 == 0) plat_ai_keys(); return 0; }
+            g_kb.wait = 0;
+            if (g_kb.got && ai_free(p)) { g_ai.tstyle = TY_KEYS; g_ai.tpos = 0; g_ai.sub = 1; g_ai.t0 = g_kb.at = g_tick; g_kb.tries = g_kb.landed = 0; return 0; }
+        }
+#endif
         char ok[TY_COUNT]; static int last = -1; memset(ok, 1, sizeof ok);
         if (last >= 0) ok[last] = 0;
-        if (no < 1) ok[TY_TURNS] = 0;
         if (!e || e->w < 80 || e->y < p->work_t + stand_height(p)) ok[TY_STAGE] = 0;
         if (!ai_free(p)) { if (t < 60) return 0; ok[TY_STAGE] = ok[TY_RUN] = ok[TY_FLIPS] = 0; }
         do g_ai.tstyle = rnd(0, TY_COUNT - 1); while (!ok[g_ai.tstyle]);
@@ -847,10 +852,12 @@ static int ai_type(Pet *p, const char *text)
         if (g_ai.tstyle == TY_STAGE) aim_go(p, e->x + 25, e->y + 2, 1, MV_FLIP);
         if (g_ai.tstyle == TY_SIT) { end_inter(p); p->sit_sleep = 0; set_state(p, ST_SIT, 400); say(p, L"tap tap tap", 60); }
         if (g_ai.tstyle == TY_RUN) say(p, L"typing at top speed!", 60);
-        if (g_ai.tstyle == TY_TURNS) say(p, L"you take that half!", 50);
         if (g_ai.tstyle == TY_PECK) say(p, L"where's the... ah.", 60);
         return 0;
     }
+#ifdef CW_KEYBOARD
+    if (g_ai.tstyle == TY_KEYS) return kb_type(p, text);
+#endif
     if (g_ai.tstyle == TY_STAGE && g_aim[p->who].on == 1 && p->st == ST_CARRY && t < 80) return 0;
     if (g_ai.tpos >= n) {
         if (t - g_ai.lastt < 12) return 0;
@@ -866,10 +873,8 @@ static int ai_type(Pet *p, const char *text)
     while (to < n && ((unsigned char)text[to] & 0xC0) == 0x80) to++;
     char part[604]; memcpy(part, text + from, (size_t)(to - from)); part[to - from] = 0; g_ai.tpos = to;
     plat_ai_type(part);
-    Pet *h = p;
     switch (g_ai.tstyle) {
-    case TY_TURNS: { int k = (from / per) % (no + 1); if (k) h = &g_pets[others[k - 1]]; }                              /* fall through */
-    case TY_HOP: case TY_PECK: if (ai_free(h)) h->hop = -13 * h->s; break;
+    case TY_HOP: case TY_PECK: if (ai_free(p)) p->hop = -13 * p->s; break;
     case TY_STAGE: if (g_aim[p->who].on == 2 && p->st == ST_CARRY) { p->px = e->x + 25 + (e->w - 50.0) * to / n; p->py = e->y + 2 - (p->py > e->y ? 13 * p->s : 0); } break;
     case TY_RUN: if (ai_free(p)) { double a = e ? clampd(e->x + e->w / 2.0, p->work_l + 200, p->work_r - 200) : p->px; end_inter(p); p->walk_follow = 0; if (p->st != ST_WALK) set_state(p, ST_WALK, 200); p->run_t = 30; p->walk_to = -1; if (fabs(p->px - a) > 180) p->facing = p->px > a ? -1 : 1; } break;
     case TY_FLIPS: if (ai_free(p) || g_aim[p->who].on == 2) { p->plat = p->plat; double a = p->px, b = p->py; if (aim_go(p, a, b, 1, MV_FLIP)) { g_aim[p->who].i = 1; g_aim[p->who].s[1].d = 0.42; g_aim[p->who].s[1].spin = 1; g_aim[p->who].s[1].say = NULL; } } break;
@@ -956,6 +961,17 @@ static void ai_do(void)
     Pet *p = ai_pet();
     if (!p) { ai_end(); return; }
     if (p->pressed || p->dragging) { ai_let_go(); if (g_ai.screened) { ai_logged(0, p->who, "(stopped: you picked them up)"); ai_end(); } return; }       /* picking him up is the emergency stop */
+    /* knocked over: the job waits until he is on his feet again. (What he does to himself with a special move is that move's business) */
+    if ((p->st == ST_RAGDOLL || p->st == ST_GETUP) && !(g_ai.at < g_ai.nact && g_ai.act[g_ai.at].kind == AA_SPECIAL)) {
+        if (!g_ai.down) { g_ai.down = 1; g_ai.down_t = g_tick; g_aim[p->who].on = 0; if (g_ai.pen) { plat_ai_pen(PEN_UP, g_ai.at_x, g_ai.at_y); g_ai.pen = 0; } }
+        if (g_tick - g_ai.down_t < 40 * TPS) return;
+    }
+    if (g_ai.down) {
+        g_ai.down = 0; g_ai.t0 += g_tick - g_ai.down_t;                    /* that time does not count */
+        if (g_ai.at < g_ai.nact && g_ai.act[g_ai.at].kind == AA_CLICK && g_ai.sub < 4) { ai_let_go(); g_ai.sub = 0; g_ai.t0 = g_tick; }       /* had not pressed it yet: once more from the start */
+        else if (g_ai.at < g_ai.nact && g_ai.act[g_ai.at].kind == AA_DRAW && g_ai.sub == 1) g_ai.sub = 0;
+        if (!p->dead && g_ai.at < g_ai.nact) say(p, L"ow. okay, where was i", 45);
+    }
     if (g_ai.at >= g_ai.nact) {
         g_ai.last_el = -1;
         if ((!g_ai.again && (g_ai.done || !g_ai.screened))) { ai_end(); return; }
@@ -1036,6 +1052,9 @@ static void ai_tick(void)
         else { ai_ready(p); if (p->b_life > 0) { p->b_life = 0; plat_bubble_hide(p); } }
     }
     if (g_ai.phase != AP_IDLE && g_ai.who >= 0 && g_ai.who < WHO_COUNT && g_pets[g_ai.who].dead) ai_end();        /* the dead say and do nothing, whatever the model answers */
+    if (g_ai.phase != AP_IDLE && !g_ai.chatter && g_ai.who >= 0 && g_ai.who < WHO_COUNT && (!g_pets[g_ai.who].alive || g_pets[g_ai.who].st == ST_BYE)) ai_end();       /* gone: nobody else takes the job over */
+    g_task_who = g_ai.phase != AP_IDLE && !g_ai.chatter ? g_ai.who : g_ai.writing - 1;
+    g_task_own = g_ai.phase == AP_DO && g_ai.at < g_ai.nact && g_ai.act[g_ai.at].kind >= AA_WAVE && g_ai.act[g_ai.at].kind != AA_WAIT;
     if (g_ai.phase != AP_IDLE && g_ai.phase != AP_DO && !g_ai.chatter) { Pet *p = ai_pet(); if (p) ai_ready(p); }
     if ((g_ai.phase == AP_LOOK || g_ai.phase == AP_WAIT) && !g_ai.chatter) {
         static const wchar_t *const DOTS[] = { L"hmm", L"hmm.", L"hmm..", L"hmm..." };

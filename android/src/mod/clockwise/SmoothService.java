@@ -175,6 +175,45 @@ public class SmoothService extends AccessibilityService {
         if (!dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 10, (long) Math.min(1500, 60 + len / 3))).build(), next, null)) { lines.clear(); nextLine(done); }
     }
 
+    /* ---------- the keyboard on the screen: where it is, and its keys if it tells ---------- */
+    void keys() {
+        back.post(() -> {
+            StringBuilder o = new StringBuilder();
+            try {
+                for (AccessibilityWindowInfo w : getWindows()) {
+                    if (w.getType() != AccessibilityWindowInfo.TYPE_INPUT_METHOD) continue;
+                    Rect r = new Rect(); w.getBoundsInScreen(r);
+                    AccessibilityNodeInfo root = w.getRoot();
+                    Rect all = new Rect(); int[] n = new int[2];
+                    if (root != null) letters(root, o, all, n, SystemClock.uptimeMillis() + 400, 0);
+                    if (n[0] >= 20) r = all; else o.setLength(0);
+                    android.graphics.Point s = new android.graphics.Point(); getSystemService(android.view.WindowManager.class).getDefaultDisplay().getRealSize(s);
+                    String ime = String.valueOf(android.provider.Settings.Secure.getString(getContentResolver(), "default_input_method"));
+                    android.util.Log.i("Clockwise", "keyboard " + r.toShortString() + " keys=" + n[0] + " " + ime);
+                    if (r.height() < s.y * 0.1 || r.height() > s.y * 0.75 || r.width() < s.x * 0.3) { o.setLength(0); continue; }        // only a bar, or not to be told apart from the app
+                    int[] b = Overlay.toEngine(r);
+                    o.append("R\t").append(b[0]).append('\t').append(b[1]).append('\t').append(b[2]).append('\t').append(b[3]).append('\t').append(ime.contains("honeyboard") ? 1 : 0).append('\n');
+                    break;
+                }
+            } catch (RuntimeException e) { android.util.Log.w("Clockwise", "keys", e); o.setLength(0); }
+            Overlay.keysFound(o.toString());
+        });
+    }
+    private static void letters(AccessibilityNodeInfo n, StringBuilder o, Rect all, int[] c, long until, int depth) {
+        if (n == null || depth > 25 || ++c[1] > 400 || SystemClock.uptimeMillis() > until) return;
+        CharSequence t = n.getText() != null && n.getText().length() > 0 ? n.getText() : n.getContentDescription();
+        String s = t == null ? "" : t.toString().toLowerCase(java.util.Locale.ROOT).trim();
+        int code = s.equals("space") ? ' ' : !s.isEmpty() && s.codePointCount(0, s.length()) == 1 ? s.codePointAt(0) : 0;
+        if (code != 0 && n.getChildCount() == 0) {
+            Rect r = new Rect(); n.getBoundsInScreen(r);
+            if (r.width() > 3 && r.height() > 3) {
+                int[] b = Overlay.toEngine(r); all.union(r); c[0]++;
+                o.append("K\t").append(code).append('\t').append(b[0]).append('\t').append(b[1]).append('\t').append(b[2]).append('\t').append(b[3]).append('\n');
+            }
+        }
+        for (int i = 0; i < n.getChildCount(); i++) letters(n.getChild(i), o, all, c, until, depth + 1);
+    }
+
     /* ---------- typing ---------- */
     private AccessibilityNodeInfo writing() {
         AccessibilityNodeInfo n = null;

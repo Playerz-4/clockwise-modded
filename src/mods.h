@@ -296,7 +296,7 @@ static int mod_act(lua_State *L, Pet *p, const char *k)
     }
     if (K("visit") || K("talk") || K("hug") || K("tag") || K("greet") || K("laser")) {
         Pet *o = &g_pets[mod_who(L, 3)]; if (o == p || !mod_here(o) || o->dead) return 0;
-        if (K("laser")) { if (!mod_can(o)) return 0; face(p, o); laser_beams(p, o); mod_free(o); pet_knock(o, p->facing * 900 * o->s, -700 * o->s, 0); return 1; }
+        if (K("laser")) { if (!mod_can(o) || on_task(o)) return 0; face(p, o); laser_beams(p, o); mod_free(o); pet_knock(o, p->facing * 900 * o->s, -700 * o->s, 0); return 1; }
         if (o->rb_on || o->plat != p->plat) return 0;
         if (p->uq) uq_end(p);
         g_mod_going[p->who] = 0; go_hang_out(p, o->who, K("talk") ? IT_TALK : K("hug") ? IT_HUG : K("tag") ? IT_TAG : IT_WAVE); return 1;

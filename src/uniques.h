@@ -217,14 +217,14 @@ static int start_unique_any(Pet *p)
     return 1;
 }
 
-/* whoever is on the same floor gets the tablet, busy or not */
+/* whoever is on the same floor gets the tablet, busy or not (but not in the middle of a job for the user) */
 static int pj_target(Pet *p)
 {
     if (g_sp_at >= 0) return g_sp_at;
     int best = -1;
     for (int i = 0; i < WHO_COUNT; i++) {
         Pet *o = &g_pets[i];
-        if (o == p || !o->alive || o->dead || o->rb_on || o->dragging || o->pressed || o->rope || !on_ground(o) || o->plat != p->plat || o->st == ST_BYE || fabs(o->px - p->px) > 850 * p->s) continue;
+        if (o == p || on_task(o) || !o->alive || o->dead || o->rb_on || o->dragging || o->pressed || o->rope || !on_ground(o) || o->plat != p->plat || o->st == ST_BYE || fabs(o->px - p->px) > 850 * p->s) continue;
         if (best < 0 || fabs(o->px - p->px) < fabs(g_pets[best].px - p->px)) best = i;
     }
     return best;
@@ -235,7 +235,7 @@ static int uq_throw(Pet *p, int t, double l, double r, const wchar_t *cry, const
 {
     int sec = TPS; double s = p->s;
     Pet *o = p->uq_with >= 0 ? &g_pets[p->uq_with] : NULL;
-    if (o && (!o->alive || o->dead || o->rb_on || o->plat != p->plat || o->st == ST_BYE)) { o = NULL; p->uq_with = -1; }       /* got away */
+    if (o && (!o->alive || o->dead || o->rb_on || on_task(o) || o->plat != p->plat || o->st == ST_BYE)) { o = NULL; p->uq_with = -1; }       /* got away */
     if (p->uq_ph == 2) {
         double d = o ? (o->px - p->px) / s : 0;
         if (t < sec * 2 / 3) { p->frame = XF_ANIM(AN_SHIVER, (t / 2) % 2); if (o) p->facing = d > 0 ? 1 : -1; return 1; }

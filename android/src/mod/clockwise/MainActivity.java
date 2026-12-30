@@ -104,9 +104,15 @@ public class MainActivity extends Activity {
             }
             return new JSONObject().put("overlay", Settings.canDrawOverlays(this)).put("running", Overlay.running())
                     .put("notif", Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
-                    .put("access", SmoothService.instance != null).put("sdk", Build.VERSION.SDK_INT).put("speed", speed())
+                    .put("access", SmoothService.instance != null).put("stuck", SmoothService.instance == null && switchedOn()).put("sdk", Build.VERSION.SDK_INT).put("speed", speed())
                     .put("battery", getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName())).toString();
         } catch (JSONException e) { return "{}"; }
+    }
+
+    /** Switched on in Android's settings. If the service is not here all the same, Android has given up on it. */
+    private boolean switchedOn() {
+        String on = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+        return on != null && on.contains(getPackageName() + "/");
     }
 
     private boolean speed() { return getSharedPreferences("app", 0).getBoolean("speed", false); }

@@ -13,8 +13,10 @@ static void plat_http(int tag, const char *u, const char *k, const char *b) { (v
 static int plat_ai_caps(void) { return g_caps; }
 static void plat_ai_look(int c) { (void)c; g_look = 1; }
 static void plat_ai_shot(void) { g_shot = 1; }
-static void plat_ai_click(int i, int x, int y) { (void)i; (void)x; (void)y; }
-static void plat_ai_type(const char *t) { (void)t; }
+static void press_seen(void);
+static void plat_ai_click(int i, int x, int y) { (void)i; (void)x; (void)y; press_seen(); }
+static char g_typed[2000];
+static void plat_ai_type(const char *t) { if (strlen(g_typed) + strlen(t) < sizeof g_typed) strcat(g_typed, t); }
 static int plat_ai_pen(int how, int x, int y) { if (how == PEN_DOWN && rnd(0, 60) == 0) return 0; g_cx = x; g_cy = y; return 1; }
 static void plat_ai_front(int i, const char *n) { (void)i; (void)n; }
 static void plat_ai_key(const char *k) { (void)k; }
@@ -62,6 +64,7 @@ static void one(UiStr *u)
     }
 }
 #ifndef STRESS_MAIN
+static void press_seen(void) { }
 #define STRESS_MAIN main
 #endif
 int STRESS_MAIN(int c, char **v)

@@ -3,6 +3,7 @@
 #define STRESS_MAIN stress_main
 #define CW_ASSET "Clockwise-windows-x64.zip"
 #include "ai_stress.c"
+static void press_seen(void) { }
 int main(void)
 {
     char *in = (char *)calloc(1, 1 << 20); size_t n = fread(in, 1, (1 << 20) - 1, stdin); in[n] = 0;

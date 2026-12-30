@@ -120,6 +120,8 @@ jobs:
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -DCW_AI -DCW_MODS -DCW_CURSOR_GRAB -Isrc tests/mods_test.c src/lua_all.c $R -o mtest &
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -Isrc tests/clockchar_test.c $R -o cchar &
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -DCW_AI -DCW_CURSOR_GRAB -Isrc tests/wait_test.c $R -o waits &
+          cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -DCW_AI -DCW_CURSOR_GRAB -Isrc tests/task_test.c $R -o tasks &
+          cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -DCW_AI -DCW_CURSOR_GRAB -Isrc tests/keyboard_test.c $R -o keys &
           wait
           ./props > props.log || { grep -a "CUT\|could not" props.log; exit 1; }
           seq 0 10 | xargs -P 4 -I{} sh -c './special "" 1 1 {} > special{}.log' || { grep -ahE '^seed|WRONG|bad|rror' special*.log; exit 1; }
@@ -127,6 +129,8 @@ jobs:
           ./tilt 1 > tilt.log || { grep -a FAIL -A6 tilt.log; exit 1; }
           ./cchar 30
           ASAN_OPTIONS=detect_leaks=0 ./waits > waits.log || { grep -a 'asked\|gave' waits.log; exit 1; }
+          export ASAN_OPTIONS=detect_leaks=0; ./tasks 1 > tasks.log & T=$!; ./keys 1 > keys.log || { grep -a '^job\|texts,' keys.log; exit 1; }
+          wait $T || { grep -a '^job\|jobs:' tasks.log; exit 1; }
           mkdir modtmp && ASAN_OPTIONS=detect_leaks=0 ./mtest modtmp 1 10 > mods.log || { grep -a -v '^\[' mods.log; exit 1; }
           rm -r modtmp
       - name: Build
@@ -273,6 +277,31 @@ jobs:
           name: test-shots-android
           path: shots
 
+  android-older:                              # the accessibility service on older Androids, next to the released app
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [29, 30, 31]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Clockwise-Android
+      - name: Switch it on, send them home, bring them back
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          curl -fsSL -o released.apk https://github.com/${{ github.repository }}/releases/download/v3.3/Clockwise-android.apk
+          sh android/access-test.sh ${{ matrix.api }} Clockwise-android.apk released.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-shots-android-${{ matrix.api }}
+          path: shots
+
   windows-try:                                # the exe on a real Windows: a pet fills in and presses a button in another program
     needs: windows
     runs-on: windows-latest
@@ -316,7 +345,7 @@ jobs:
   release:                                    # a version number on main that has no release yet is published, and so is a pushed v* tag
     if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
     concurrency: release
-    needs: [windows, windows-try, windows-msi, linux, macos, web, android, android-emulator, haiku]
+    needs: [windows, windows-try, windows-msi, linux, macos, web, android, android-emulator, android-older, haiku]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -343,6 +372,9 @@ jobs:
           **New in this version**
           - Updates: the page shows what is new in the latest version, and a progress bar with the percentage while it downloads
           - Pet AI: friends no longer give up when something has to load first. They wait, look at the screen again and go on, for example to play the video you asked for
+          - Pet AI: the friend you ask does the job themselves. The others leave them alone meanwhile, and if they are knocked over they get up and go on
+          - Android: friends type on your on-screen keyboard now, jumping from key to key
+          - Android: Accessibility no longer turns into "This service is malfunctioning" on older phones or after sending everyone home. If Android stopped it, Permissions says how to start it again
           - Mac: Restart now after an update opens Clockwise again. Before, it sometimes only closed
 
           **Downloads** (under Assets below)

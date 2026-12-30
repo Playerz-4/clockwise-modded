@@ -27,8 +27,9 @@ adb shell am force-stop mod.clockwise
 # with it: opening the app brings them out. The AI is a stand-in on this computer
 adb shell appops set mod.clockwise SYSTEM_ALERT_WINDOW allow
 adb shell pm grant mod.clockwise android.permission.POST_NOTIFICATIONS
-EYES=shots/4-seen-by-the-pet.jpg python3 tests/fake_ai.py 8123 "Phone|Messages|Chrome|Gmail|Photos|YouTube" > ai.txt 2>&1 &
+THEN="mangoes are great" EYES=shots/4-seen-by-the-pet.jpg python3 tests/fake_ai.py 8123 "Phone|Messages|Chrome|Gmail|Photos|YouTube" > ai.txt 2>&1 &
 adb reverse tcp:8123 tcp:8123
+adb shell settings put secure show_ime_with_hard_keyboard 1
 U=$(adb shell stat -c %u:%g /data/data/mod.clockwise | tr -d '\r')
 printf 'AI.url=http://127.0.0.1:8123/v1\nAI.key=test-key-1234\nAI.switches=3551\n' > settings.txt      # everything a pet needs to press buttons, and to ask first
 adb shell mkdir -p /data/data/mod.clockwise/files
@@ -86,6 +87,11 @@ grep PICTURE ai.txt || { echo "the pet got no picture of the screen"; exit 1; }
 log | grep "pressed " || { echo "nothing was pressed"; exit 1; }
 adb shell dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity"
 adb shell dumpsys activity activities | grep -E "topResumedActivity" | grep -qviE "launcher|mod.clockwise" || { echo "no app opened"; exit 1; }
+# and he goes on: into the search of that app, and types there on the keyboard on the screen, jumping from key to key
+for i in 1 2 3; do python3 android/tap.py --awake --once "Do it" || true; for k in 1 2 3 4 5 6 7 8; do shot "6-typing-$i-$k"; done; log | grep -q "tapped a key" && break; done
+sleep 4; shot 6-typed; tail -30 ai.txt | grep ANSWER || true
+log | grep -E "keyboard |tapped a key" | tail -30
+[ "$(log | grep -c 'tapped a key')" -gt 5 ] || { echo "he did not type on the keyboard"; exit 1; }
 # gravity follows the device: on its left side, then upright again
 app; sleep 3; python3 android/tap.py "General"; sleep 1; python3 android/tap.py --switch "Gravity follows this device"; sleep 1; shot 7-tilt-switch
 adb shell input keyevent HOME; sleep 2

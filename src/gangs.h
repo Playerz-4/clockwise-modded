@@ -86,7 +86,7 @@ static int ga_target(Pet *p, double reach)
 {
     int c[WHO_COUNT], n = 0;
     if (g_sp_at >= 0) return g_sp_at != p->who && uq_free(&g_pets[g_sp_at]) && g_pets[g_sp_at].plat == p->plat ? g_sp_at : -1;
-    for (int i = 0; i < WHO_COUNT; i++) { Pet *o = &g_pets[i]; if (i != p->who && uq_free(o) && o->plat == p->plat && fabs(o->px - p->px) < reach * p->s) c[n++] = i; }
+    for (int i = 0; i < WHO_COUNT; i++) { Pet *o = &g_pets[i]; if (i != p->who && !on_task(o) && uq_free(o) && o->plat == p->plat && fabs(o->px - p->px) < reach * p->s) c[n++] = i; }
     return n ? c[rand() % n] : -1;
 }
 static void ga_knock_target(double vx, double vy)
@@ -98,7 +98,7 @@ static void ga_knock_target(double vx, double vy)
 }
 /* Aaden: walks up to Trey and tells him to work on jumpline; Trey lasers him (he is not vaporised, just launched very far).
  * Brandon gets the same without asking for it: Trey just looks at him. */
-static int jl_ok(Pet *p) { Pet *o = &g_pets[WHO_TREY]; return o != p && uq_free(o) && o->plat == p->plat && fabs(o->px - p->px) < 700 * p->s; }
+static int jl_ok(Pet *p) { Pet *o = &g_pets[WHO_TREY]; return o != p && !on_task(o) && uq_free(o) && o->plat == p->plat && fabs(o->px - p->px) < 700 * p->s; }
 static void jl_launch(void)
 {
     Pet *v = ga_m(0), *s = ga_m(1);

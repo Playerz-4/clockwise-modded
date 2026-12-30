@@ -311,7 +311,7 @@ function pagePerms() {
       permission('Notifications', 'For the "Clockwise is out" notice and to hear about new versions.', A.notif, 'perm notif'),
       permission('Accessibility: Clockwise', 'Makes your friends solid instead of a little see-through, and lets them see and press buttons if you switch that on in Pet AI. Without those switches nothing on your screen is read.', A.access, 'perm access'),
       permission('Run in the background', 'So Android does not put them to sleep.', A.battery, 'perm battery')),
-    !A.access && A.sdk >= 33 && accessHelp()];
+    A.stuck ? stuckHelp() : !A.access && A.sdk >= 33 && accessHelp()];
 }
 /* Android 13 and newer keep this one switch locked for apps that did not come from a store, until the user unlocks it */
 const accessHelp = () => el('div', { className: 'card', id: 'accesshelp' }, el('b', {}, 'Is the Accessibility switch grey, or does Android say "Restricted setting"?'),
@@ -319,6 +319,12 @@ const accessHelp = () => el('div', { className: 'card', id: 'accesshelp' }, el('
   el('ol', { className: 'dim', style: 'margin:6px 0 12px;padding-left:22px;line-height:1.7' },
     ['Press Allow at "Accessibility: Clockwise" and try to switch Clockwise on once. Android says no. That is needed first.', 'Come back here and press Open App info.', 'Press the three dots at the top right, then Allow restricted settings.', 'Come back, press Allow again and switch Clockwise on.'].map(t => el('li', {}, t))),
   el('button', { onclick: () => android('perm info') }, 'Open App info'));
+/* it is switched on, but Android has stopped it ("This service is malfunctioning") and only starts it again after off and on */
+const stuckHelp = () => el('div', { className: 'card warn', id: 'stuckhelp' }, el('b', {}, 'Accessibility is on, but Android has stopped it'),
+  el('p', { className: 'dim' }, 'Android may call it "Not working" or "malfunctioning". To start it again:'),
+  el('ol', { className: 'dim', style: 'margin:6px 0 12px;padding-left:22px;line-height:1.7' },
+    ['Press Open Accessibility, find Clockwise, switch it off and then on again.', 'If it keeps happening, allow "Run in the background" above. On a Xiaomi, Redmi or Poco also press Open App info, switch on Autostart and set Battery saver to No restrictions.'].map(t => el('li', {}, t))),
+  el('div', { className: 'row' }, el('button', { className: 'pri', onclick: () => android('perm access') }, 'Open Accessibility'), el('button', { onclick: () => android('perm info') }, 'Open App info')));
 /* Pet AI: what is still missing before they can see and press things */
 function aiMissing() {
   const box = $('#ai-missing'), a = S.ai; if (!box) return;

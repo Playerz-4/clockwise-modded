@@ -1625,9 +1625,12 @@ static int on_ground(Pet *p)
            p->st == ST_SURPRISE || p->st == ST_PET || p->st == ST_CROUCH ||
            p->st == ST_TALK || p->st == ST_HUG || p->st == ST_CHASE || p->st == ST_FLEE || p->st == ST_EVENT;
 }
+/* the friend who is doing a job for the user (Pet AI), or is being written to: the others leave them alone. g_task_own: right now the job is a move of their own */
+static int g_task_who = -1, g_task_own;
+static int on_task(const Pet *p) { return g_task_who >= 0 && p->who == g_task_who; }
 static int idle_for_company(Pet *p)
 {
-    return p->alive && !p->rb_on && !p->dead && p->partner < 0 && p->st != ST_BYE &&
+    return p->alive && !on_task(p) && !p->rb_on && !p->dead && p->partner < 0 && p->st != ST_BYE &&
            (p->st == ST_STAND || p->st == ST_WALK || p->st == ST_LAND || p->st == ST_WAVE || (p->st == ST_SIT && !p->sit_sleep));
 }
 static int pick_other(Pet *p)
@@ -3876,6 +3879,7 @@ static void pets_collide(void)
     for (int a = 0; a < np; a++) for (int b = a + 1; b < np; b++) {
         PetCol *A = &pc[a], *B = &pc[b];
         if (A->p->popping || B->p->popping) continue;         /* just arriving */
+        if (on_task(A->p) || on_task(B->p)) continue;         /* somebody flying past does not knock them over */
         if (A->p->job || B->p->job) continue;                 /* off to hang somewhere: nobody gets in the way */
         if ((A->p->pounce > 1 && A->p->pounce_who == B->p->who) || (B->p->pounce > 1 && B->p->pounce_who == A->p->who)) continue;   /* leapfrog / hug: no collision */
         if (!A->p->rb_on && !B->p->rb_on) continue;           /* two pets on their feet walk through each other */
