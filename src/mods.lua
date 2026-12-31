@@ -116,6 +116,7 @@ local function color(c)
   if type(c) == "string" then return names[c] or tonumber((gsub(c, "^#", "")), 16) or 0xffffff end
   return 0xffffff
 end
+function g.alpha(a) C.alpha(a or 1) end        -- for what is drawn after it, until the next g.alpha
 function g.line(x1, y1, x2, y2, c, w) C.draw(1, x1, y1, x2, y2, (w or 2) / 2, color(c)) end
 function g.ink(x1, y1, x2, y2, c, w) C.draw(2, x1, y1, x2, y2, (w or 2) / 2, color(c)) end      -- without the dark outline
 function g.disc(x, y, r, c) C.draw(1, x, y, x, y, r, color(c)) end
@@ -409,24 +410,48 @@ local function ask(x, y, question, answers, f, o, follow)
 end
 function cw.ask(question, answers, f, o) o = o or {}; local l, t, r, d = C.screen(); return ask(o.x or (l + r) / 2, o.y or t + (d - t) * 0.4, question, answers, f, o) end
 function Pet.ask(p, question, answers, f, o) idof(p); if not p.out or p.dead then return nil end return ask(p.head_x, p.head_y - 62 * p.size, question, answers, f, o, p) end
-function cw.sound(name) return C.sound(need(name, "string", "the sound")) end
+function cw.sound(name, volume) return C.sound(need(name, "string", "the sound"), volume) end
+function cw.shake(pixels, seconds) C.shake(pixels or 8, seconds or 0.3) end
+function cw.shake_stop() C.shake(0, 0) end
+-- characters a mod brings along
+function cw.has_character(name) return C.who(need(name, "string", "the name")) ~= nil end
+function cw.import_character(file)
+  local name, had = C.character(need(file, "string", "the file"))
+  return name, not had
+end
+local asking = {}
+-- asks first; then(name) once they are in the list. false when they are there already
+function cw.unlock_character(file, after)
+  local name, had = C.character(need(file, "string", "the file"), true)
+  if had then return false, name end
+  if not asking[file] then
+    asking[file] = cw.ask("Unlock " .. name .. "?", { "Unlock", "Not now" }, function(a)
+      asking[file] = nil
+      if a == "Unlock" then C.character(file) if after then after(name) end end
+    end, { seconds = 60 })
+  end
+  return true, name
+end
 -- a sprite pack: cw.skin("Kai", "kai.clockchar"); cw.skin("Kai") puts the own look back
 function cw.skin(who, file)
   local id = type(who) == "table" and who.id or C.who(need(who, "string", "whose look"))
   if not id then error('there is nobody called "' .. tostring(who) .. '"', 2) end
   return C.skin(id, file)
 end
-local loops = {}
+local loops, levels = {}, {}
+function cw.volume(name, v) need(name, "string", "the sound") levels[name] = v C.volume(name, v) end
 function cw.sound_stop(name)
   for n, off in pairs(loops) do if not name or n == name then off(); loops[n] = nil end end
   C.quiet(name)
 end
 -- over and over until cw.sound_stop(name) or what it returns is called
-function cw.loop(name, seconds)
+function cw.loop(name, volume, seconds)
+  if volume and volume > 1 then volume, seconds = nil, volume end     -- cw.loop(name, seconds), as in 4.2
   cw.sound_stop(need(name, "string", "the sound"))
-  local _, long = cw.sound(name)
+  levels[name] = volume or 1
+  local _, long = cw.sound(name, levels[name])
   long = seconds or (long and long > 0.05 and long) or 1
-  loops[name] = cw.every(long, function() cw.sound(name) end)
+  loops[name] = cw.every(long, function() cw.sound(name, levels[name]) end)
   return function() cw.sound_stop(name) end
 end
 -- everybody else on the screen who is alive, the nearest first

@@ -536,6 +536,7 @@ static int g_pdirty[4];                              /* plat_present: only this 
 static void plat_present(Pet *p, const uint32_t *bits, int W, int H, int x, int y, int alpha);   /* premultiplied BGRA */
 #define GHOST0 1000          /* a "pet" with who from here on is only a picture in the air (mods.h): clicks go through it */
 static void plat_move(Pet *p, int x, int y);                            /* same picture, new place */
+static int g_shake_x, g_shake_y;                                         /* a mod's "screen shake": everything it shows is off by this */
 static void plat_say(Pet *p, const wchar_t *text, int ticks);           /* show a speech bubble */
 static void plat_bubble_place(Pet *p);
 static void plat_bubble_hide(Pet *p);
@@ -1838,7 +1839,7 @@ static void present_limbs(Pet *p)
         memcpy(p->big_b, box, sizeof box);
     } else limbs_extras(p, p->rot_buf, W, H, ox, oy, box);
     cat_draw(p, p->rot_buf, W, H, ox, oy); bee_draw(p, p->rot_buf, W, H, ox, oy);
-    plat_present(p, p->rot_buf, W, H, ox, oy, p->alpha); memset(g_pdirty, 0, sizeof g_pdirty);
+    plat_present(p, p->rot_buf, W, H, ox + g_shake_x, oy + g_shake_y, p->alpha); memset(g_pdirty, 0, sizeof g_pdirty);
     p->pv_valid = 0; p->pv_w = W; p->pv_h = H; p->pv_x = ox; p->pv_y = oy;
     plat_bubble_place(p);
 }
@@ -1884,7 +1885,7 @@ static void present(Pet *p)
         int diag = (int)ceil(2 * maxr) + 2;
         W = H = diag; dst_piv_x = W * 0.5; dst_piv_y = H * 0.5;
     }
-    int wx = (int)lround(piv_wx - dst_piv_x), wy = (int)lround(piv_wy - dst_piv_y);
+    int wx = (int)lround(piv_wx - dst_piv_x) + g_shake_x, wy = (int)lround(piv_wy - dst_piv_y) + g_shake_y;
     int content_same = p->pv_valid && p->frame == p->shown_frame && fi == p->shown_face &&
                        aq == p->shown_angle_q && p->alpha == p->shown_alpha && W == p->pv_w && H == p->pv_h && p->gen == p->shown_gen;
     if (content_same) {

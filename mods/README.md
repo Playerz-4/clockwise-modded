@@ -130,6 +130,23 @@ Only `p.facing = 1` can be set just like that.
 
 You can keep your own notes on a pet: `p.score = 5`.
 
+## Sound, shaking and characters to unlock
+
+```text
+cw.sound("hit.wav", 0.5)          volume 0 to 1
+cw.loop("music.wav", 0.7)         over and over; cw.sound_stop("music.wav") ends it
+cw.volume("music.wav", 0.3)       also while it plays
+g.alpha(0.5)                      in draw: what comes after is see-through
+cw.shake(15, 0.4)                 pixels, seconds (at most 40 and 5); cw.shake_stop()
+cw.has_character("Ember")
+cw.import_character("Ember.clockchar")     into the friends list, for good (never twice)
+cw.unlock_character("Ember.clockchar", function(name) cw.spawn(name) end)     asks first
+```
+
+The `.clockchar` file (from the Character creator) goes in your mod's zip. An imported character stays when the mod goes off, and can
+be deleted like any of your own. Shaking moves the pets and what mods show, not the rest of the screen. Changing a volume while a
+sound plays may click. Volume works for ordinary 8 and 16 bit .wav files.
+
 ## Sprite packs
 
 Give a character the app has a new look. Make it in **Character creator** (six body parts), save it as a file, and put it in your mod

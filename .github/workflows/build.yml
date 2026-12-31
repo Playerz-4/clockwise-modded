@@ -476,6 +476,7 @@ jobs:
           - Others: [Windows on ARM](URL/Clockwise-windows-arm64.zip), Windows installer [x64](URL/Clockwise-windows-installer-x64.zip) or [ARM](URL/Clockwise-windows-installer-arm64.zip), [Haiku](URL/Clockwise-Haiku.zip), [web](URL/Clockwise-web-wasm.zip), [Windows Phone](URL/Clockwise-windows-phone-arm.appx) (needs sideloading)
 
           **New in this version**
+          - **Mod API**: sound volume, `g.alpha`, `cw.shake`, and mods can unlock new characters for good
           - **Cen's helmet cracks** when a weapon hits it, and mends after a couple of minutes
           - **Android and DeX**: pets stand and walk on top of your windows (needs the accessibility permission)
           - Cen's far paw faces front, paw beans and all

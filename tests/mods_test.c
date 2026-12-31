@@ -288,6 +288,22 @@ static void packs_of_sprites(void)
     OK(g_skin[set] && set_words(set) != was); run(5); pet_knock(&g_pets[WHO_KAI], 300, -300, 0); run(5);
     free(cw_ui_call("modtog\nskin")); OK(!g_skin[set] && set_words(set) == was); run(2); free(cw_ui_call("moddel\nskin"));
 }
+/* volume, see-through drawing, shaking, and a character to unlock */
+static void boss_mod(void)
+{
+    static const char CODE[] = "assert(not cw.has_character('Mr. Saturn')) cw.shake(12, 2)\n"
+        "local n, new = cw.import_character('x.clockchar') assert(new and cw.has_character(n))\n"
+        "local again = select(2, cw.import_character('x.clockchar')) assert(again == false) assert(cw.unlock_character('x.clockchar') == false)\n"
+        "cw.sound('a.wav', 0.5) cw.loop('a.wav', 0.7) cw.volume('a.wav', 0.3)\n"
+        "cw.thing{ x = 300, y = 300, life = 9, draw = function(g) g.fill(-9, -9, 18, 18, 'red') g.alpha(0.5) g.disc(0, 0, 8, 'blue') g.text(0, 0, 'hi') end }\n"
+        "cw.spawn(n)";
+    static unsigned char z[1 << 16], wav[44 + 16000]; memcpy(wav, "RIFF", 4); memcpy(wav + 8, "WAVEfmt ", 8); wav[4] = 0xa4; wav[5] = 0x3e; wav[16] = 16; wav[20] = 1; wav[22] = 1; wav[24] = 0x40; wav[25] = 0x1f; wav[28] = 0x80; wav[29] = 0x3e; wav[32] = 2; wav[34] = 16; memcpy(wav + 36, "data", 4); wav[40] = 0x80; wav[41] = 0x3e;
+    const char *name[3] = { "main.lua", "x.clockchar", "a.wav" }; const unsigned char *d[3] = { (const unsigned char *)CODE, CW_SATURN, wav }; size_t len[3] = { sizeof CODE - 1, sizeof CW_SATURN, sizeof wav };
+    ready(WHO_KAI); free(give("boss.zip", z, zip_of(z, 3, name, d, len)));
+    Mod *m = get("boss"); if (!m || !m->L) printf("boss: m=%d n=%d\n", !!m, g_nmod); OK(m && m->L && !m->err[0]); if (m && m->err[0]) printf("%s\n", m->err);
+    run(1); OK(g_shake_x || g_shake_y); run(3); OK(!g_shake_x && !g_shake_y); OK(!m->err[0]); if (m->err[0]) printf("%s\n", m->err);
+    free(cw_ui_call("modtog\nboss")); run(1); free(cw_ui_call("moddel\nboss"));
+}
 int main(int c, char **v)
 {
     setvbuf(stdout, NULL, _IOLBF, 0); snprintf(g_dir, sizeof g_dir, "%s", c > 1 ? v[1] : "/tmp/cw-mods"); int seed = c > 2 ? atoi(v[2]) : 1, secs = c > 3 ? atoi(v[3]) : 20; char *u;
@@ -305,7 +321,7 @@ int main(int c, char **v)
     OK(!get("p80")->on); OK(get("guns-for-everyone") && !get("guns-for-everyone")->on); int planes = -mod_menus(); free(cw_ui_call("modtog\np80")); free(cw_ui_call("modtog\nguns-for-everyone")); OK(get("cuce") && !get("cuce")->on); free(cw_ui_call("modtog\ncuce")); planes += mod_menus(); OK(planes > 0);
     if (getenv("ONLYFIGHT")) { gunfight(); printf("%d bad\n", bad); return bad != 0; }
     if (getenv("ONLYAPI")) { api5(c > 2 ? atoi(v[2]) : 1); printf("%d bad\n", bad); return bad != 0; }
-    if (getenv("ONLYNEW")) { run(1); newer(); packs_of_sprites(); printf("%d bad\n", bad); return bad != 0; }
+    if (getenv("ONLYNEW")) { run(1); newer(); packs_of_sprites(); boss_mod(); printf("%d bad\n", bad); return bad != 0; }
     if (getenv("ONLYMAN")) { managing(); printf("%d bad\n", bad); return bad != 0; }
     run(1); for (int i = 0; i < g_nmod; i++) { if (g_mod[i].err[0]) printf("%s: %s\n", g_mod[i].id, g_mod[i].err); OK(g_mod[i].L && !g_mod[i].err[0]); }
     OK(g_nmod == MOD_EXAMPLES && mod_menus() == 6 + planes);
@@ -334,7 +350,7 @@ int main(int c, char **v)
       put("t1", "local function must(n,v) if not v then error('check '..n) end end local s=cw.store must(14,s.a[3].b=='x\\ny\"' and s.timer and s.film and s.spawned=='Mina' and s.left=='Mina' and s.click=='Kai')"); if (get("t1")->err[0]) printf("t1: %s\n", get("t1")->err); OK(!get("t1")->err[0]); }
     put("t1", "local i=0 cw.on('say',function(p,t) i=i+1 if t=='abc' then return 'changed' end if t=='quiet' then return false end end) cw.after(0.1,function() assert(i>=2) end)");
     { wchar_t b[300]; OK(!wcscmp(mod_say(&g_pets[0], L"abc", b, 300), L"changed")); OK(!mod_say(&g_pets[0], L"quiet", b, 300)); OK(!wcscmp(mod_say(&g_pets[0], L"other", b, 300), L"other")); } run(0.5); OK(!get("t1")->err[0]); put("t1", NULL);
-    arms(); api5(seed); packs(seed); crowd(); newer(); packs_of_sprites(); fails();
+    arms(); api5(seed); packs(seed); crowd(); newer(); packs_of_sprites(); boss_mod(); fails();
     /* mods that misbehave */
     hostile("while true do end", "took too long");
     hostile("while true do pcall(function() while true do end end) end", "took too long");

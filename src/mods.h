@@ -49,7 +49,7 @@ static struct { Mod *m; int who; char t[160]; unsigned next; } g_ask;           
 static struct { int k, x, y, b; } g_thing_clicks[16]; static int g_thing_nclicks;
 static struct { Pet w; int who; } g_twin[4];                        /* who + 1, 0: free */
 #define MOD_SOUNDS 24
-static struct { Mod *m; char name[80]; unsigned char *d; size_t n; } g_msound[MOD_SOUNDS]; static unsigned g_msound_at; static int g_msound_n;
+static struct { Mod *m; char name[80]; unsigned char *d; size_t n; unsigned char *cut; float vol; unsigned began; } g_msound[MOD_SOUNDS]; static unsigned g_msound_at; static int g_msound_n;
 static void plat_mod_sound(int slot, const unsigned char *wav, size_t n);     /* plays it; the bytes stay until plat_mod_sound(slot, NULL, 0) */
 static Mod *g_mod_of[WHO_COUNT];                                    /* whose performance he is doing */
 static double g_mod_goal[WHO_COUNT]; static char g_mod_going[WHO_COUNT];
@@ -661,6 +661,22 @@ static int mc_image(lua_State *L)                                   /* a picture
 }
 /* drawing: in the pet's own units (he is about 100 high), x to where he looks, y up from the floor */
 static void mod_paint(lua_State *L, double area) { if (!g_mod_pic) luaL_error(L, "drawing only works inside draw = function(g, t, pet)"); cw_lua_fuel -= 1 + (int)(area / 2000); if (cw_lua_fuel < 0) luaL_error(L, "took too long"); }
+/* g.alpha: what is drawn after it is laid over what was there at this strength */
+static unsigned g_paint_no, g_alpha_for; static float g_alpha = 1;
+static int mc_alpha(lua_State *L) { g_alpha = (float)mod_num(L, 1, 0, 1); g_alpha_for = g_paint_no; return 0; }
+static int faded(lua_State *L, lua_CFunction draw)
+{
+    if (!g_mod_pic || g_alpha_for != g_paint_no || g_alpha >= 0.999f) return draw(L);
+    size_t n = (size_t)g_mod_pic->w * g_mod_pic->h; cw_lua_fuel -= (int)(n / 20000);
+    uint32_t *was = (uint32_t *)lua_newuserdata(L, n * 4), *px = g_mod_pic->px; memcpy(was, px, n * 4); lua_insert(L, 1);        /* (Lua frees it, after an error too) */
+    lua_pushvalue(L, 1); lua_setfield(L, LUA_REGISTRYINDEX, "cw_under"); lua_remove(L, 1);
+    int r = draw(L); unsigned a = (unsigned)(g_alpha * 256);
+    for (size_t i = 0; i < n; i++) if (px[i] != was[i]) {
+        uint32_t o = 0; for (int s = 0; s < 32; s += 8) o |= ((((was[i] >> s) & 255) * (256 - a) + ((px[i] >> s) & 255) * a) >> 8) << s;
+        px[i] = o;
+    }
+    return r;
+}
 static int mc_draw(lua_State *L)
 {
     int k = (int)luaL_checkinteger(L, 1); double a = mod_num(L, 2, -500, 500), b = mod_num(L, 3, -500, 500), c = mod_num(L, 4, -500, 500), d = mod_num(L, 5, -500, 500), r = mod_num(L, 6, 0, 200);
@@ -783,13 +799,13 @@ static int mc_thing(lua_State *L)                                   /* (reach, s
     }
     int k = (int)luaL_checkinteger(L, 1) - 1; if (k < 0 || k >= MOD_THINGS || g_thing[k].m != g_mod_cur) return 0;
     if (lua_gettop(L) == 1) { thing_gone(k); return 0; }
-    int n = g_thing[k].n, x = (int)lround(mod_num(L, 2, -1e5, 1e5) - n * 0.5), y = (int)lround(mod_num(L, 3, -1e5, 1e5) - n * 0.5), a = (int)(mod_num(L, 5, 0, 1) * 255); g_thing[k].w.alpha = a;
+    int n = g_thing[k].n, x = (int)lround(mod_num(L, 2, -1e5, 1e5) - n * 0.5) + g_shake_x, y = (int)lround(mod_num(L, 3, -1e5, 1e5) - n * 0.5) + g_shake_y, a = (int)(mod_num(L, 5, 0, 1) * 255); g_thing[k].w.alpha = a;
     double turn = lua_gettop(L) > 6 ? mod_num(L, 7, -1e6, 1e6) * M_PI / 180 : 0;
     g_thing[k].x = x; g_thing[k].y = y; g_thing[k].who = lua_gettop(L) > 7 && lua_isinteger(L, 8) ? mod_who(L, 8) + 1 : 0; if (g_thing[k].who) { double t; mod_hand(&g_pets[g_thing[k].who - 1], &g_thing[k].hx, &g_thing[k].hy, &t); }
     if (lua_isnoneornil(L, 6)) { plat_move(&g_thing[k].w, x, y); return 0; }
     memset(g_thing[k].px, 0, (size_t)n * n * 4); cw_lua_fuel -= n * n / 40000;
     Pic c = { g_thing[k].px, n, n, g_thing[k].s, n * 0.5, n * 0.5, mod_num(L, 4, -1, 1) < 0 ? -1 : 1 }, *was = g_mod_pic; Pet *wasp = g_mod_picp;
-    g_mod_pic = &c; g_mod_picp = NULL; g_mod_sync++; lua_settop(L, 6); int bad = lua_pcall(L, 0, 0, 0); g_mod_sync--; g_mod_pic = was; g_mod_picp = wasp;
+    g_mod_pic = &c; g_paint_no++; g_mod_picp = NULL; g_mod_sync++; lua_settop(L, 6); int bad = lua_pcall(L, 0, 0, 0); g_mod_sync--; g_mod_pic = was; g_mod_picp = wasp;
     if (bad) return lua_error(L);
     if (g_thing[k].m && fabs(turn) > 1e-3) {             /* all of it turned about the middle, counter-clockwise (the other way round when he looks left) */
         uint32_t *o = (uint32_t *)calloc((size_t)n * n, 4); if (o) { Xf r = { cos(turn * c.dir), -sin(turn * c.dir), 0, 0 }; double m = n * 0.5; r.x = m - (r.c * m - r.s * m); r.y = m - (r.s * m + r.c * m); xf_draw(o, n, n, g_thing[k].px, r, 0, 0, 0, 0, -1e9, 1e9); free(g_thing[k].px); g_thing[k].px = o; cw_lua_fuel -= n * n / 10000; }
@@ -821,6 +837,40 @@ static double wav_seconds(const unsigned char *d, size_t n)        /* 0: can't t
     }
     return 0;
 }
+/* A sound at a volume, from a place in it on: a changed copy of the .wav, so every system plays it the same way (8 and 16 bit;
+ * others play as they are) */
+static void sound_play(int at, double from)
+{
+    unsigned char *d = g_msound[at].d; size_t n = g_msound[at].n, data = 0, len = 0, p = 12; unsigned rate = 0, align = 0, bits = 0, kind = 0;
+    while (p + 8 <= n) {
+        size_t k = d[p + 4] | d[p + 5] << 8 | (size_t)d[p + 6] << 16 | (size_t)d[p + 7] << 24;
+        if (!memcmp(d + p, "fmt ", 4) && p + 24 <= n) { kind = d[p + 8] | d[p + 9] << 8; rate = d[p + 16] | d[p + 17] << 8 | (unsigned)d[p + 18] << 16 | (unsigned)d[p + 19] << 24; align = d[p + 20] | d[p + 21] << 8; bits = d[p + 22] | d[p + 23] << 8; }
+        if (!memcmp(d + p, "data", 4)) { data = p + 8; len = k > n - data ? n - data : k; break; }
+        if (k > n) break; p += 8 + k + (k & 1);
+    }
+    float v = g_msound[at].vol; unsigned char *was = g_msound[at].cut, *cut = NULL; size_t cn = 0;
+    if (data && (v < 0.999f || from > 0)) {
+        size_t skip = from > 0 && align ? (size_t)(from * rate) / align * align : 0;
+        if (from > 0 && align) skip = (size_t)(from * rate / align) * align;          /* (rate: bytes a second) */
+        if (skip >= len) return;
+        size_t left = len - skip; cn = data + left; cut = (unsigned char *)malloc(cn); if (!cut) return;
+        memcpy(cut, d, data); memcpy(cut + data, d + data + skip, left);
+        for (int i = 0; i < 4; i++) { cut[data - 4 + i] = (unsigned char)(left >> 8 * i); cut[4 + i] = (unsigned char)((cn - 8) >> 8 * i); }
+        if (kind == 1 && bits == 16) for (size_t i = data; i + 1 < cn; i += 2) { int x = (short)(cut[i] | cut[i + 1] << 8); x = (int)(x * v); cut[i] = (unsigned char)x; cut[i + 1] = (unsigned char)(x >> 8); }
+        else if (kind == 1 && bits == 8) for (size_t i = data; i < cn; i++) cut[i] = (unsigned char)(128 + (int)((cut[i] - 128) * v));
+    }
+    plat_mod_sound(at, NULL, 0); g_msound[at].cut = cut; free(was);
+    if (v > 0.001f) plat_mod_sound(at, cut ? cut : d, cut ? cn : n);
+}
+static int mc_volume(lua_State *L)                                  /* (name, 0 to 1): also what is playing */
+{
+    const char *f = luaL_checkstring(L, 1); float v = (float)mod_num(L, 2, 0, 1);
+    for (int i = 0; i < MOD_SOUNDS; i++) if (g_msound[i].m == g_mod_cur && !strcmp(g_msound[i].name, f) && g_msound[i].vol != v) {
+        g_msound[i].vol = v; double gone = (g_tick - g_msound[i].began) / (double)TPS;
+        if (g_gun_sound && gone < wav_seconds(g_msound[i].d, g_msound[i].n)) sound_play(i, gone);
+    }
+    return 0;
+}
 static int mc_sound(lua_State *L)
 {
     const char *f = luaL_checkstring(L, 1); static const char *const OWN[] = { "pistol", "machine gun", "shotgun", "knife" }; static const int GUN[] = { GUN_PISTOL, GUN_MACHINE, GUN_SHOTGUN, GUN_KNIFE };
@@ -837,7 +887,8 @@ static int mc_sound(lua_State *L)
         if (n < 44 || memcmp(d, "RIFF", 4) || memcmp(d + 8, "WAVE", 4)) { free(d); return luaL_error(L, "%s is not a .wav file", f); }
         g_msound[at].m = g_mod_cur; g_msound[at].d = d; g_msound[at].n = n; snprintf(g_msound[at].name, sizeof g_msound[at].name, "%s", f);
     }
-    if (g_gun_sound) plat_mod_sound(at, g_msound[at].d, g_msound[at].n);
+    g_msound[at].vol = lua_isnoneornil(L, 2) ? 1.0f : (float)mod_num(L, 2, 0, 1); g_msound[at].began = g_tick;
+    if (g_gun_sound) sound_play(at, 0);
     lua_pushboolean(L, g_gun_sound); lua_pushnumber(L, wav_seconds(g_msound[at].d, g_msound[at].n)); return 2;
 }
 /* sprite packs: a .clockchar of the mod as the look of a built-in character; taken back when the mod goes off */
@@ -869,6 +920,39 @@ static int mc_skin(lua_State *L)
     g_skin[set] = (unsigned char)(at + 1); g_skin_of[at - CW_CUSTOM] = g_mod_cur; skin_show(set);
     lua_pushboolean(L, 1); return 1;
 }
+static const Mod *g_shake_m; static float g_shake_amp; static unsigned g_shake_until;
+static int mc_shake(lua_State *L)                                   /* (pixels, seconds); (0) stops it */
+{
+    g_shake_amp = (float)mod_num(L, 1, 0, 40); g_shake_until = g_tick + (unsigned)(mod_num(L, 2, 0, 5) * TPS); g_shake_m = g_mod_cur;
+    return 0;
+}
+static void shake_tick(void)
+{
+    if (g_shake_amp > 0 && (int)(g_shake_until - g_tick) > 0) {
+        int a = (int)g_shake_amp; g_shake_x = rand() % (2 * a + 1) - a; g_shake_y = rand() % (2 * a + 1) - a;
+    } else { g_shake_x = g_shake_y = 0; g_shake_amp = 0; }
+}
+/* characters a mod brings: (file, only look) -> name, whether it was in the list already */
+static int mc_character(lua_State *L)
+{
+    const char *f = luaL_checkstring(L, 1); int look = lua_toboolean(L, 2);
+    if (!mod_ends(f, ".clockchar") || !g_mod_cur->dir) return luaL_error(L, "a character is a .clockchar file in a mod that is a folder or a zip");
+    size_t n; unsigned char *d = (unsigned char *)mod_res(g_mod_cur, f, CW_FILE_MAX, &n); if (!d) return luaL_error(L, "there is no \"%s\" in this mod", f);
+    int at = -1; for (int i = CW_CUSTOM - 1; i >= 0; i--) if (!g_cust[i].used) at = i;
+    int probe = CW_CUSTOM;                              /* read where nobody is: in a sprite pack's place that is free */
+    while (probe < CW_CUSTOM + CW_SKINS && g_cust[probe].used) probe++;
+    if (probe == CW_CUSTOM + CW_SKINS) { free(d); return luaL_error(L, "too many sprite packs are on to read a character"); }
+    const char *why = cw_custom_parse(probe, d, n);
+    if (why) { free(d); return luaL_error(L, "%s: %s", f, why); }
+    int have = 0;
+    for (int i = 0; i < WHO_COUNT; i++) if (who_exists(i) && !wcscmp(CHARS[i].name, g_cust[probe].name)) have = 1;
+    UiStr u = { NULL, 0, 0 }; ai_w8(&u, g_cust[probe].name); lua_pushstring(L, u.s ? u.s : ""); free(u.s); cw_custom_free(probe);
+    if (!look && !have) {
+        if (at < 0) { free(d); return luaL_error(L, "there is no free place for another character"); }
+        why = cw_custom_set(at, d, n); if (why) { free(d); return luaL_error(L, "%s", why); }
+    }
+    free(d); lua_pushboolean(L, have); return 2;
+}
 static int mc_quiet(lua_State *L)                                   /* the mod's own sounds stop: one, or all of them */
 {
     const char *f = luaL_optstring(L, 1, NULL);
@@ -897,13 +981,18 @@ static int mod_load_text(lua_State *L)                              /* load, but
     if (env) { lua_pushvalue(L, 4); if (!lua_setupvalue(L, -2, 1)) lua_pop(L, 1); }
     return 1;
 }
+static int md_draw(lua_State *L) { return faded(L, mc_draw); }
+static int md_text(lua_State *L) { return faded(L, mc_text); }
+static int md_pixels(lua_State *L) { return faded(L, mc_pixels); }
+static int md_picture(lua_State *L) { return faded(L, mc_picture); }
+
 static int mod_boot(lua_State *L)                                   /* (protected) everything a new state gets; leaves H */
 {
     static const luaL_Reg LIB[] = { { LUA_GNAME, luaopen_base }, { LUA_COLIBNAME, luaopen_coroutine }, { LUA_TABLIBNAME, luaopen_table }, { LUA_STRLIBNAME, luaopen_string }, { LUA_MATHLIBNAME, luaopen_math }, { LUA_UTF8LIBNAME, luaopen_utf8 }, { NULL, NULL } };
     static const luaL_Reg F[] = { { "count", mc_count }, { "name", mc_name }, { "id", mc_id }, { "busy", mc_busy }, { "version", mc_version }, { "who", mc_who }, { "list", mc_list }, { "known", mc_known }, { "settable", mc_settable },
         { "get", mc_get }, { "set", mc_set }, { "say", mc_say }, { "act", mc_act }, { "shot", mc_shot }, { "blood", mc_blood }, { "send", mc_send }, { "wear", mc_wear }, { "chat", mc_chat }, { "screen", mc_screen }, { "mouse", mc_mouse }, { "windows", mc_windows }, { "clock", mc_clock }, { "log", mc_log },
-        { "json", mc_json }, { "world", mc_world }, { "notify", mc_notify }, { "want", mc_want }, { "menu", mc_menu }, { "tool", mc_tool }, { "save", mc_save }, { "saved", mc_saved }, { "file", mc_file }, { "draw", mc_draw }, { "text", mc_text },
-        { "pixels", mc_pixels }, { "body", mc_body }, { "image", mc_image }, { "picture", mc_picture }, { "attach", mc_attach }, { "failed", mc_failed }, { "skin", mc_skin }, { "quiet", mc_quiet }, { "thing", mc_thing }, { "tap", mc_tap }, { "input", mc_input }, { "copy", mc_copy }, { "resize", mc_resize }, { "special", mc_special }, { "sound", mc_sound }, { "size", mc_size }, { "named", mc_named }, { NULL, NULL } };
+        { "json", mc_json }, { "world", mc_world }, { "notify", mc_notify }, { "want", mc_want }, { "menu", mc_menu }, { "tool", mc_tool }, { "save", mc_save }, { "saved", mc_saved }, { "file", mc_file }, { "draw", md_draw }, { "text", md_text },
+        { "pixels", md_pixels }, { "body", mc_body }, { "image", mc_image }, { "picture", md_picture }, { "attach", mc_attach }, { "failed", mc_failed }, { "skin", mc_skin }, { "quiet", mc_quiet }, { "volume", mc_volume }, { "alpha", mc_alpha }, { "shake", mc_shake }, { "character", mc_character }, { "thing", mc_thing }, { "tap", mc_tap }, { "input", mc_input }, { "copy", mc_copy }, { "resize", mc_resize }, { "special", mc_special }, { "sound", mc_sound }, { "size", mc_size }, { "named", mc_named }, { NULL, NULL } };
     for (const luaL_Reg *l = LIB; l->func; l++) { luaL_requiref(L, l->name, l->func, 1); lua_pop(L, 1); }
     static const char *const GONE[] = { "dofile", "loadfile", "collectgarbage", "warn", NULL };
     for (int i = 0; GONE[i]; i++) { lua_pushnil(L); lua_setglobal(L, GONE[i]); }
@@ -928,8 +1017,9 @@ static void mod_drop(Mod *m) { for (int i = 0; i < m->nimg; i++) { img_free(m->i
 static void mod_close(Mod *m)
 {
     for (int i = 0; i < WHO_COUNT; i++) for (int k = 0; k < 6; k++) if (g_mworn[i][k].m == m) mod_unwear(i, k);
-    for (int i = 0; i < MOD_SOUNDS; i++) if (g_msound[i].m == m) { plat_mod_sound(i, NULL, 0); free(g_msound[i].d); memset(&g_msound[i], 0, sizeof g_msound[i]); }
+    for (int i = 0; i < MOD_SOUNDS; i++) if (g_msound[i].m == m) { plat_mod_sound(i, NULL, 0); free(g_msound[i].cut); free(g_msound[i].d); memset(&g_msound[i], 0, sizeof g_msound[i]); }
     for (int i = 0; i < MOD_THINGS; i++) if (g_thing[i].m == m) thing_gone(i);
+    if (g_shake_m == m) { g_shake_amp = 0; g_shake_x = g_shake_y = 0; }
     for (int s = 0; s < SET_COUNT; s++) if (g_skin[s] && g_skin_of[g_skin[s] - 1 - CW_CUSTOM] == m) { skin_drop(s); skin_show(s); }
     if (g_ask.m == m) { g_ask.m = NULL; g_ai.writing = 0; }          /* its text box closes */
     if (!m->L) { mod_drop(m); return; }
@@ -1087,7 +1177,7 @@ static int mod_step(Pet *p)                                         /* one tick 
 static void mod_drawn(Pet *p, Pic *c)
 {
     Mod *m = g_mod_of[p->who]; if (!m || !mod_begin(m, "draw")) return;
-    Pic *was = g_mod_pic; Pet *wasp = g_mod_picp; g_mod_pic = c; g_mod_picp = p; g_mod_sync++;
+    Pic *was = g_mod_pic; Pet *wasp = g_mod_picp; g_mod_pic = c; g_paint_no++; g_mod_picp = p; g_mod_sync++;
     lua_pushinteger(m->L, p->who); mod_run(m, 1, 0, MOD_FUEL_IN * 4);
     g_mod_sync--; g_mod_pic = was; g_mod_picp = wasp;
 }
@@ -1150,6 +1240,7 @@ static void mods_frame(void)
 }
 static void mods_tick(void)                                         /* every 30 ms, after everybody has moved */
 {
+    shake_tick();
     twins_tick();
     static float hp[WHO_COUNT];
     static int alive[WHO_COUNT], st[WHO_COUNT], dead[WHO_COUNT], air[WHO_COUNT]; static Window plat[WHO_COUNT];
