@@ -66,7 +66,7 @@ static double g_dt = 1.0 / 60.0;     /* simulated seconds per frame (slow motion
 #define SRC_H   (CW_GRID_H * CW_SS)
 #include "maxi_data.h"     /* Maxi: tools/maxi_render.m */
 #include "aaden_data.h"    /* Aaden: tools/aaden_render.m */
-#include "singus_data.h"   /* Singus: tools/singus_render.m */
+#include "singus_data.h"   /* Singus: tools/singus_render.py */
 #include "burrito_data.h"  /* Burrito: tools/burrito_render.py */
 #include "jason_data.h"    /* Jason Duval: tools/jason_render.m */
 #include "seth_data.h"     /* Seth: tools/seth_render.m */
@@ -179,7 +179,7 @@ enum { XF_LEAP = F_COUNT, XF_RUN0, XF_CONGA0 = XF_RUN0 + 6, XF_SPRINT0 = XF_CONG
 #define XF_REACH(k, out) (XF_ANIM0 + (AN_COUNT + (k)) * 2 + (out))
 #define TBL(fr) ((fr) >= F_COUNT ? F_STAND : (fr))
 enum { IT_NONE, IT_TALK, IT_HUG, IT_TAG, IT_COMFORT, IT_WAVE, IT_MOURN };
-enum { SLOT_HEAD, SLOT_FACE, SLOT_NECK, SLOT_COUNT };
+enum { SLOT_HEAD, SLOT_FACE, SLOT_NECK, SLOT_BACK, SLOT_COUNT };
 #define HP_MAX 4.0f
 enum { FLIGHT_ANY, FLIGHT_TARGET };
 enum { TGT_NONE, TGT_FLOOR, TGT_PLAT, TGT_HANG, TGT_WALL };
@@ -588,7 +588,7 @@ static void bubble_tick(Pet *p) { if (p->b_life > 0 && --p->b_life == 0) plat_bu
 /* ------------------------------------------------------------------ accessories and wounds */
 static double cw_scale(Pet *p) { (void)p; return 1.0; }
 static const uint32_t *set_words(int set);
-enum { ACC_EARS = 6, ACC_HALO = 7 };      /* in cw_acc */
+enum { ACC_EARS = 6, ACC_HALO = 7, ACC_TAIL = 15 };      /* in cw_acc */
 /* how far the top of his head really is above its middle, hair and all, in 0.1 units: for most of what is over the middle
  * of the head, so that a pair of ears or horns does not count (tip: the very highest point, those included) */
 static int head_top(Pet *p, int tip)
@@ -641,7 +641,7 @@ static void acc_rebuild(Pet *p)
             w->w = dw; w->h = dh; w->ax = dw * 0.5f;
             w->ay = k == SLOT_HEAD ? dh * 0.88f : (k == SLOT_FACE ? dh * 0.5f : dh * 0.08f);
             p->wear_kind[k] = k == SLOT_HEAD ? ACC_TOP : (k == SLOT_FACE ? ACC_FACE : ACC_NECK);
-        } else if (p->acc[k] >= 0 && p->acc[k] < ACC_COUNT) {
+        } else if (k != SLOT_BACK && p->acc[k] >= 0 && p->acc[k] < ACC_COUNT) {
             const AccSprite *a = &cw_acc[p->acc[k]];
             uint32_t *src = (uint32_t *)malloc((size_t)a->w * a->h * 4);
             rle_decode(cw_accw + a->off, src, a->w * a->h);
@@ -683,7 +683,7 @@ static void unit2(float *x, float *y)
 static void acc_save(Pet *p)
 {
     const wchar_t *sec = CHARS[p->who].name;
-    static const wchar_t *keys[SLOT_COUNT] = { L"head", L"face", L"neck" };
+    static const wchar_t *keys[SLOT_COUNT] = { L"head", L"face", L"neck", L"back" };
     for (int k = 0; k < SLOT_COUNT; k++)
         ini_puts(sec, keys[k], p->acc[k] >= 0 ? cw_acc[p->acc[k]].name : L"");
     ini_puts(sec, L"custom", p->cimg ? p->cpath : L"");
@@ -696,7 +696,7 @@ static void acc_save(Pet *p)
 static void acc_load(Pet *p)
 {
     const wchar_t *sec = CHARS[p->who].name;
-    static const wchar_t *keys[SLOT_COUNT] = { L"head", L"face", L"neck" };
+    static const wchar_t *keys[SLOT_COUNT] = { L"head", L"face", L"neck", L"back" };
     wchar_t b[260];
     for (int k = 0; k < SLOT_COUNT; k++) {
         p->acc[k] = -1;
@@ -706,7 +706,7 @@ static void acc_load(Pet *p)
     p->cslot = ini_get(sec, L"custom_slot", SLOT_HEAD); p->csize = ini_get(sec, L"custom_size", 1); p->cworn = ini_get(sec, L"custom_on", 0);
     p->evil = ini_get(sec, L"evil", 0) != 0;
     p->bee = ini_get(sec, L"bee", 0) != 0; p->cat = ini_get(sec, L"cat", 0) != 0;
-    if (p->cslot < 0 || p->cslot >= SLOT_COUNT) p->cslot = SLOT_HEAD;
+    if (p->cslot < 0 || p->cslot >= SLOT_BACK) p->cslot = SLOT_HEAD;
     ini_gets(sec, L"custom", p->cpath, 260);
     if (p->cpath[0]) p->cimg = plat_load_image(p->cpath, &p->cimg_w, &p->cimg_h);
     if (!p->cimg) p->cworn = 0;
@@ -2796,7 +2796,7 @@ static void begin_drag(Pet *p)
     p->frame = p->rb_frame;
     if (g_debug) fprintf(stderr, "grab kind=%d limb=%d both=%d t=%.2f at %d,%d\n", p->grab_kind, p->grab_limb, p->grab_both, p->grab_t, p->down_x, p->down_y);
     if (p->grab_kind == 2) drag_limbs_on(p);         /* grabbed by a limb: limp from the start */
-    if (rnd(0, 99) < 40) say(p, pick(CHARS[p->who].drag), 60);
+    if (!(has_tail(p) && g_ft.held) && rnd(0, 99) < 40) say(p, pick(CHARS[p->who].drag), 60);
 }
 
 /* limp but hanging like he stood: arms and legs straight down from the torso (the limb art is the
@@ -4809,7 +4809,7 @@ static void handle_cmd(Pet *p, int cmd)
         acc_rebuild(p); acc_save(p);
         return;
     }
-    if (cmd >= IDM_CSLOT && cmd < IDM_CSLOT + SLOT_COUNT) {
+    if (cmd >= IDM_CSLOT && cmd < IDM_CSLOT + SLOT_BACK) {
         int sl = cmd - IDM_CSLOT;
         if (p->cworn && p->cslot == sl) p->cworn = 0; else { p->cslot = sl; p->cworn = 1; }
         acc_rebuild(p); acc_save(p);

@@ -935,7 +935,7 @@ static NSMenu *physics_menu(void)
 static NSMenu *accessories_menu(Pet *p)
 {
     NSMenu *am = new_menu(), *cm = new_menu();
-    NSArray *slot_title = @[ @"Head", @"Face", @"Neck" ];
+    NSArray *slot_title = @[ @"Head", @"Face", @"Neck", @"Back" ];
     for (int sl = 0; sl < SLOT_COUNT; sl++) {
         if (sl) add_sep(am);
         add_label(am, slot_title[sl]);

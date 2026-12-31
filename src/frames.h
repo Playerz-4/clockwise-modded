@@ -137,7 +137,7 @@ typedef struct {
 #define ACC_RREF 20
 enum { ACC_TOP, ACC_CENTER, ACC_SIDE, ACC_FACE, ACC_NECK };
 typedef struct { const wchar_t *name; unsigned char kind, slot; unsigned short w, h; short ax10, ay10; unsigned int off; } AccSprite;
-#define ACC_COUNT 15
+#define ACC_COUNT 16
 extern const AccSprite cw_acc[ACC_COUNT];
 extern const unsigned int cw_accw[];
 extern const FrameSet cw_sets[SET_COUNT];

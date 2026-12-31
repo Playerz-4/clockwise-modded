@@ -937,7 +937,7 @@ static HMENU physics_menu(void)
 static HMENU accessories_menu(Pet *p)
 {
     HMENU am = CreatePopupMenu(), cm = CreatePopupMenu();
-    static const wchar_t *slot_title[SLOT_COUNT] = { L"Head", L"Face", L"Neck" };
+    static const wchar_t *slot_title[SLOT_COUNT] = { L"Head", L"Face", L"Neck", L"Back" };
     for (int sl = 0; sl < SLOT_COUNT; sl++) {
         if (sl) AppendMenuW(am, MF_SEPARATOR, 0, NULL);
         AppendMenuW(am, MF_STRING | MF_GRAYED, 0, slot_title[sl]);

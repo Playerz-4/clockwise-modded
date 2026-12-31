@@ -136,6 +136,7 @@ jobs:
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -Isrc tests/ears_test.c $R -o ears &
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -Isrc tests/tail_test.c $R -o tail &
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -Isrc tests/evilgurt_test.c $R -o evilgurt &
+          cc -g -O2 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -Isrc tests/cattail_test.c $R -o cattail &
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -Isrc tests/jessa_test.c $R -o jessa &
           cc -O2 -w -Isrc tests/bash_test.c $R -o bash_ &
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -Isrc tests/bash_test.c $R -o bash_s &
@@ -167,6 +168,7 @@ jobs:
           (FEW=1 ./bash_s 5 > bashs.log || { grep -a 'FAIL\|bad\|rror' bashs.log; exit 1; }) & T=$!; ./jessa 6 > jessa.log || { grep -a 'FAIL\|bad\|rror' jessa.log; exit 1; }
           wait $T
           ./evilgurt 3 > evilgurt.log || { grep -av '^\[' evilgurt.log; exit 1; }
+          seq 1 2 | ASAN_OPTIONS=detect_leaks=0 xargs -P 2 -I{} sh -c './cattail {} > cattail{}.log' || { grep -ahv '^\[' cattail*.log; exit 1; }
           ./tail > tail.log || { grep -av '^\[' tail.log; exit 1; }
           ./ears > ears.log || { grep -av '^\[' ears.log; exit 1; }
           ./sunds > sunds.log || { grep -a 'FAIL\|bad\|rror' sunds.log; exit 1; }
@@ -468,9 +470,12 @@ jobs:
           **New in this version**
           - **New friends**: **Snokus** (a cat in a Santa hat: mrow, minesweeper and very hard obbies) and **Jessa Stebbins** (red dress, white gloves, and a glass of water for whoever is too thirsty)
           - **Verity cheese pull** can go further (still off until you switch it on in Settings, General): now and then the monster bashes a head against the side of a window instead, sometimes stomps on them after it, and sometimes eats the upper half of somebody it pulled apart. With Pet AI you can ask for it
+          - **Cat tail** (Accessories, Back): anybody can wear one, in their own hair colour. It swings and bounces along, flicks, goes up when you come near, puffs up when they are scared, and they notice when you touch it
           - **Mods: things you can drag**, with the mouse or a finger, onto pets or onto each other, and a thing notices when you put a pet on it
           - **Mods can ask you to type something** in the box above a pet
+          - **Pet AI keeps private things private**: the pets don't repeat or remember emails, phone numbers and the like unless you specifically ask them to, and the saved chats leave them out
           - **Pet AI**: the pets no longer use em dashes
+          - **Singus** has a new look, drawn by Singus
           - From 3.9: **Floppa**, **John Dough**, **Heyos Mangos** and **Ruby Rose**, **Evil Gurt**, springy cat ears, Cici's tail, and a much bigger mod API
 
           **First run**

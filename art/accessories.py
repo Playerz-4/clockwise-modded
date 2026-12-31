@@ -171,7 +171,7 @@ def bowtie(ctx):
         ctx.new_path(); ctx.move_to(0, 0); ctx.line_to(sx * 10, -5.5); ctx.line_to(sx * 10, 5.5); ctx.close_path(); outlined(ctx, hx('c23a4a'))
     ctx.new_path(); ctx.arc(0, 0, 2.6, 0, 2 * math.pi); outlined(ctx, hx('9e2838'), 0.7)
 
-# name, menu label, kind, draw function
+# name, menu label, kind, draw function   (the 16th in cw_acc, the cat tail, has no picture: src/foxtail.h draws it)
 ACCESSORIES = [
     ('santa', 'Santa hat', 'top', santa), ('party', 'Party hat', 'top', party), ('crown', 'Crown', 'top', crown),
     ('tophat', 'Top hat', 'top', tophat), ('beanie', 'Beanie', 'top', beanie), ('flowercrown', 'Flower crown', 'top', flowercrown),

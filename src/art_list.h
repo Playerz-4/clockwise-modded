@@ -11,7 +11,7 @@
     X(6, DEW, "res/art/dew.bin", 1517257, 886582) \
     X(7, MAXI, "res/art/maxi.bin", 1307247, 798938) \
     X(8, AADEN, "res/art/aaden.bin", 925155, 610988) \
-    X(9, SINGUS, "res/art/singus.bin", 935717, 659584) \
+    X(9, SINGUS, "res/art/singus.bin", 1097908, 774788) \
     X(10, BURRITO, "res/art/burrito.bin", 291129, 350704) \
     X(11, JASON, "res/art/jason.bin", 1312709, 785195) \
     X(12, SETH, "res/art/seth.bin", 996265, 626456) \

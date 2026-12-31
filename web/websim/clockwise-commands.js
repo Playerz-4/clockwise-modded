@@ -16,7 +16,7 @@ window.CW_COMMANDS = [
     ['top-hat', 503, 'Top hat'], ['beanie', 504, 'Beanie'], ['flower-crown', 505, 'Flower crown'],
     ['cat-ears', 506, 'Cat ears'], ['halo', 507, 'Halo'], ['headphones', 508, 'Headphones'],
     ['bow', 509, 'Bow'], ['flower', 510, 'Flower'], ['sunglasses', 511, 'Sunglasses'],
-    ['round-glasses', 512, 'Round glasses'], ['scarf', 513, 'Scarf'], ['bowtie', 514, 'Bowtie']
+    ['round-glasses', 512, 'Round glasses'], ['scarf', 513, 'Scarf'], ['bowtie', 514, 'Bowtie'], ['cat-tail', 515, 'Cat tail']
   ]),
   ...g('gun', 'gun', [
     ['on', 116, 'Gun mode'], ['pistol', 620, 'Pistol'], ['shotgun', 621, 'Shotgun'],

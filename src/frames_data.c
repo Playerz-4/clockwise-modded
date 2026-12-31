@@ -98,6 +98,7 @@ const AccSprite cw_acc[ACC_COUNT] = {
   { L"Round glasses", 3, 1, 74, 38, 370, 190, 34019 },
   { L"Scarf", 4, 2, 70, 73, 330, 170, 35942 },
   { L"Bowtie", 4, 2, 58, 40, 290, 200, 37842 },
+  { L"Cat tail", 11, 3, 1, 1, 0, 0, 0 },      /* no picture: foxtail.h draws it */
 };
 const unsigned int cw_accw[39273] = {
 0x130,0x0,0x4,0x1010101,0x80000001,0x2010102,0x6,0x2020202,0x80000001,0x2010102,0x3,0x1010101,

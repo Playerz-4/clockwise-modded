@@ -1230,7 +1230,7 @@ static Menu *physics_menu(void)
 static Menu *accessories_menu(Pet *p)
 {
     Menu *am = mnew();
-    const wchar_t *slot_title[] = { L"Head", L"Face", L"Neck" };
+    const wchar_t *slot_title[] = { L"Head", L"Face", L"Neck", L"Back" };
     for (int sl = 0; sl < SLOT_COUNT; sl++) {
         if (sl) SEP(am);
         LABEL(am, slot_title[sl]);

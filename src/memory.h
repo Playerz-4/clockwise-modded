@@ -64,7 +64,7 @@ static void mem_said(int who, int me, const char *t)     /* one line of the conv
 {
     char l[1100], d[20]; time_t now = time(NULL); struct tm *tm = localtime(&now);
     if (!tm || !strftime(d, sizeof d, "%Y-%m-%d %H:%M", tm)) d[0] = 0;
-    snprintf(l, sizeof l, "[%s] %s: %.1000s", d, me ? "User" : "You", t);
+    snprintf(l, sizeof l, "[%s] %s: %.1000s", d, me ? "User" : "You", t); hide_private(l, NULL, NULL);
     for (char *c = l; *c; c++) if (*c == '\n' || *c == '\r') *c = ' ';
     strcat(l, "\n"); mem_write(who, "chat", "ab", l);
 }
@@ -102,6 +102,7 @@ static const char *mem_edit(int who, JsV a)              /* the action; NULL = d
             ui_raw(&o, s, (size_t)(at - s)); ui_raw(&o, w, strlen(w)); ui_raw(&o, e, strlen(e));
         }
     } else err = "nothing to write";
+    if (!err && o.s && hide_private(o.s, s, g_ai.task)) err = "no emails or phone numbers unless the user asks";
     if (!err && o.n > MEM_MAX && o.n > strlen(s)) err = "the notebook is full";
     if (!err && !mem_write(who, "memory", "wb", o.s)) err = "could not write the file";
     free(s); free(o.s);

@@ -16,6 +16,9 @@ draw() {
     [ "$1" = rudolphb ] && { src=tools/rudolph_render.m; look=-DLOOK=1; }                  # the same one with other faces
     [ "$1" = zandrob ] && { src=tools/zandro_render.m; look=-DLOOK=1; }                    # and as a shadow
     [ "$1" = gurtb ] && { src=tools/gurt_render.m; look=-DLOOK=1; }                       # and evil
+    if [ "$1" = singus ]; then      # his are drawn by a Python script (pip install pycairo numpy), not with the others of "all"
+        out=src/singus_data.h; [ -z "$TRY" ] || out=$SHEETS/singus_data.h; python3 tools/singus_render.py "$T/singus.h" && mv "$T/singus.h" "$out" && echo "drew singus"; return
+    fi
     [ -f "$src" ] || { echo "there is no $src"; return 1; }
     if [ "$(uname)" = Darwin ]; then
         clang -O2 $look -fobjc-arc -framework Cocoa "$src" -o "$T/$1"

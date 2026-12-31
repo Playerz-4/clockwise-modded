@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
-"""Python port of tools/singus_render.m (macOS CoreGraphics -> pycairo).
-
-Draws Singus in every pose the game has and writes src/singus_data.h in the
-same format as tools/singus_render.m (run-length words, joints and ragdoll
+"""Draws Singus in every pose the game has and writes src/singus_data.h in the
+same format as the other tools/*_render.m (run-length words, joints and ragdoll
 layer tables).  Run from the project root:
     python tools/singus_render.py src/singus_data.h
 Then:
     python tools/pack.py
 """
-# Note: the art in the app now comes from tools/singus_render.m, whose sitting pose and tools/fit_pose.h are not ported here.
+# The art in the app comes from this file. The look follows Singus's reference drawing and reaction faces.
+
 import math
 import sys
 
@@ -33,14 +32,19 @@ C_FUR = 0xffffff
 C_SHADE = 0xdcdce6
 C_PINK = 0xffa0f0
 C_NEON = 0xff6ad0
+C_TEAR = 0x4a9cf0
+
+# faces (Pose.expr)
+E_NEUTRAL, E_SURPRISED, E_SAD, E_GRUMPY, E_SLEEP, E_HAPPY, E_CRY = range(7)
 OL = 1.15
 
-TORSO = 32
+TORSO = 28
 UARM = 16
 FARM = 14
-THIGH = 15
-SHIN = 15
-HK = 1.14
+THIGH = 13.5
+SHIN = 13.5
+HK = 1.28
+DROP = 13.0       # the shorter figure stands this much lower in its picture
 
 ANK_Y = GH - 4 - 5.0
 
@@ -128,18 +132,27 @@ def ear(x, y, rot):
     C.translate(x, y)
     C.rotate(rot)
     C.new_path()
-    C.move_to(-3.6, 3)
-    C.curve_to(-5, -7, -8.6, -12, -8.2, -19)
-    C.curve_to(-7.6, -27, 7.6, -27, 8.2, -19)
-    C.curve_to(8.6, -12, 5, -7, 3.6, 3)
+    C.move_to(-4.6, 3)
+    C.curve_to(-6.4, -7, -11.8, -18, -11.0, -25)
+    C.curve_to(-10, -35, 9, -35, 11.0, -25)
+    C.curve_to(12.4, -17, 8, -7, 4.6, 3)
     C.close_path()
     C.set_line_join(cairo.LINE_JOIN_ROUND)
-    C.set_line_width(2 * OL)
+    C.set_line_width(1.6 * OL)
     set_stroke(C_OUT)
     set_fill(C_FUR)
     C.fill_preserve(); set_stroke(C_OUT)
     C.stroke()
-    oval((0, -9.5), 3.5, 6.6, 0, C_PINK, 0.8)
+    C.new_path()
+    C.move_to(-3.6, 1)
+    C.curve_to(-4.4, -8, -6.2, -15, -2.6, -16.5)
+    C.curve_to(0, -17.6, 4.8, -16, 4.6, -13)
+    C.curve_to(4.4, -9, 3.4, -4, 3.2, 1)
+    C.close_path()
+    C.set_line_width(1.6 * OL)
+    set_fill(C_PINK)
+    C.fill_preserve(); set_stroke(C_OUT)
+    C.stroke()
     C.restore()
 
 
@@ -199,12 +212,12 @@ def skel(p):
     perp = [c, -sn]
     s = {'axis': axis, 'perp': perp}
     s['neck'] = vadd(p.hip, axis, TORSO)
-    base = vadd(s['neck'], axis, -7)
-    s['sh'] = [vadd(base, perp, -8), vadd(base, perp, 8)]
+    base = vadd(s['neck'], axis, -5)
+    s['sh'] = [vadd(base, perp, -12.5), vadd(base, perp, 12.5)]
     s['el'] = [vadd(s['sh'][i], dirv(p.arm[i][0]), UARM) for i in range(2)]
     s['wr'] = [vadd(s['el'][i], dirv(p.arm[i][1]), FARM) for i in range(2)]
     s['glove'] = [vadd(s['wr'][i], dirv(p.arm[i][1]), 6.5) for i in range(2)]
-    s['hipj'] = [vadd(p.hip, perp, -5.4), vadd(p.hip, perp, 5.4)]
+    s['hipj'] = [vadd(p.hip, perp, -6.2), vadd(p.hip, perp, 6.2)]
     s['knee'] = [None, None]
     s['ank'] = [None, None]
     for i in range(2):
@@ -215,8 +228,8 @@ def skel(p):
             s['knee'][i] = vadd(s['hipj'][i], dirv(p.th[i]), THIGH)
             s['ank'][i] = vadd(s['knee'][i], dirv(p.sh[i]), SHIN)
     s['hang'] = p.lean + p.htilt
-    s['hc'] = [s['neck'][0] - math.sin(s['hang']) * 15.5,
-               s['neck'][1] - math.cos(s['hang']) * 15.5 + p.hdy]
+    s['hc'] = [s['neck'][0] - math.sin(s['hang']) * 17.0,
+               s['neck'][1] - math.cos(s['hang']) * 17.0 + p.hdy]
     return s
 
 
@@ -228,54 +241,79 @@ def draw_head(P, s):
     C.translate(s['hc'][0], s['hc'][1])
     C.rotate(-s['hang'])
     C.scale(HK, HK)
-    spread = [24, 9, 62, 34, 78, 30]
-    e = D2R(spread[P.expr])
-    ear(-9.2, -8.8, -e)
-    ear(9.2, -8.8, e * (0.8 if P.expr == 0 else 1.0))
-    oval((0, 0), 17.6, 14.4, 0, C_FUR, OL)
+    # ear angles (left, right) for each face: as in the reference, they stay put whatever the mood
+    spread = [(8, 40), (4, 20), (8, 40), (8, 40), (80, 80), (20, 38), (8, 40)]
+    el, er = spread[P.expr]
+    ear(-9.0, -9.6, -D2R(el))
+    ear(9.0, -9.6, D2R(er))
+    C.new_path()
+    C.move_to(0, -14.8)
+    C.curve_to(11.5, -14.8, 17.6, -11, 17.8, -1)
+    C.curve_to(18.4, 11, 14, 14.4, 0, 14.4)
+    C.curve_to(-14, 14.4, -18.4, 11, -17.8, -1)
+    C.curve_to(-17.6, -11, -11.5, -14.8, 0, -14.8)
+    C.close_path()
+    C.set_line_width(1.6 * OL)
+    set_fill(C_FUR)
+    C.fill_preserve(); set_stroke(C_OUT)
+    C.stroke()
     set_stroke(C_OUT)
     set_fill(C_OUT)
     C.set_line_cap(cairo.LINE_CAP_ROUND)
+    C.set_line_join(cairo.LINE_JOIN_ROUND)
     C.set_line_width(1.3)
-    for k in range(2):
-        ex = 7.6 if k else -11.2
-        ey = -2.4
+
+    def stroke(*pts):
         C.new_path()
-        if P.expr == 4 or P.blink:
-            C.move_to(ex - 2.3, ey)
-            C.line_to(ex + 2.3, ey)
-            C.stroke()
-        elif P.expr == 5:
-            C.move_to(ex - 2.4, ey + 1.4)
-            C.line_to(ex, ey - 1.6)
-            C.line_to(ex + 2.4, ey + 1.4)
-            C.stroke()
-        elif P.expr == 2:
-            q = -1 if k else 1
-            C.move_to(ex - 2 * q, ey - 2.2)
-            C.line_to(ex + 2 * q, ey)
-            C.line_to(ex - 2 * q, ey + 2.2)
-            C.stroke()
+        C.move_to(*pts[0])
+        for q in pts[1:]:
+            C.line_to(*q)
+        C.stroke()
+
+    for k in range(2):
+        ex = 9.6 if k else -10.4
+        ey = -1.6
+        o = 1 if k else -1                      # toward the outside of the face
+        C.new_path()
+        if P.expr == E_CRY:                     # squeezed shut, tears running down
+            stroke((ex - 3.0 * o, ey - 1.4), (ex - 0.6 * o, ey + 0.5), (ex + 3.0 * o, ey + 1.0))
+            set_stroke(C_TEAR)
+            C.set_line_width(1.0)
+            for dx in (-0.9, 0.9):
+                stroke((ex + dx, ey + 2.2), (ex + dx + 0.3 * o, ey + 9.4))
+            set_stroke(C_OUT)
+            C.set_line_width(1.3)
+        elif P.expr == E_SAD:                   # heavy lids, drooping outward
+            stroke((ex - 2.8 * o, ey - 1.0), (ex + 2.8 * o, ey + 0.8))
+            stroke((ex - 1.8 * o, ey + 1.7), (ex, ey + 2.4), (ex + 1.6 * o, ey + 2.3))
+        elif P.expr == E_GRUMPY:                # half-lidded stare with a line under it
+            stroke((ex - 3.0, ey - 1.0), (ex + 3.0, ey - 1.0))
+            C.new_path()
+            C.arc(ex, ey - 0.8, 1.7, 0, math.pi)
+            C.fill()
+            stroke((ex - 2.0, ey + 2.8), (ex + 2.0, ey + 2.8))
+        elif P.expr == E_SLEEP or P.blink:
+            stroke((ex - 2.3, ey), (ex + 2.3, ey))
+        elif P.expr == E_HAPPY:
+            stroke((ex - 2.4, ey + 1.4), (ex, ey - 1.6), (ex + 2.4, ey + 1.4))
         else:
-            r = 2.1 if P.expr == 1 else 1.45
+            r = 2.2 if P.expr == E_SURPRISED else 1.3
             fill_ellipse(ex, ey, r, r)
-    fill_ellipse(-1.65, 0.9, 0.95, 0.7)   # nose: CGRectMake(-2.6, 0.2, 1.9, 1.4)
+    fill_ellipse(-0.8, 1.6, 1.3, 0.75)          # nose
     C.new_path()
-    if P.expr == 1:
-        ellipse_path(-6.8, 7.6, 2.8, 3.0)   # CGRectMake(-9.6, 4.6, 5.6, 6)
+    if P.expr == E_SURPRISED:
+        ellipse_path(-6.8, 7.6, 2.8, 3.0)
         C.fill()
-    elif P.expr == 2:
-        C.move_to(-11.4, 7.6)
-        C.line_to(-9.2, 6)
-        C.line_to(-7, 7.8)
-        C.line_to(-4.8, 6)
-        C.line_to(-2.8, 7.6)
+    elif P.expr == E_CRY:                       # wailing: a dome with a flat bottom
+        C.move_to(-10.6, 9.6)
+        C.curve_to(-10.4, 3.6, -3.4, 3.6, -3.2, 9.6)
+        C.close_path()
         C.stroke()
-    else:
-        C.move_to(11.6, 7)
-        C.line_to(3, 7)
-        C.stroke()
-    if P.expr == 5:
+    elif P.expr == E_GRUMPY:                    # turned-down corner
+        stroke((-10.8, 8.8), (-10.0, 6.4), (-3.8, 6.4))
+    else:                                       # the flat mouth, off to one side
+        stroke((-0.6, 8.0), (7.6, 8.0))
+    if P.expr == E_HAPPY:
         set_fill(C_PINK)
         fill_ellipse(-15.4 + 2.2, 1.6 + 1.3, 2.2, 1.3)
         fill_ellipse(8.6 + 2.2, 1.6 + 1.3, 2.2, 1.3)
@@ -289,49 +327,44 @@ def AX(P, s, along, side):
 def draw_torso(P, s):
     if ONLY >= 0 and ONLY != P_TORSO:
         return
-    tc = AX(P, s, 4, 15)
-    lump = [(0, 0, 3.4), (2.6, -2.2, 2.2), (3.4, 1, 2.2), (1.4, 3, 2.2), (-1, -3, 2.1)]
-    for l in lump:
-        circle((tc[0] + l[0], tc[1] + l[1]), l[2], C_FUR)
-    set_fill(C_FUR)
-    for l in lump:
-        r = l[2]
-        fill_ellipse(tc[0] + l[0], tc[1] + l[1], r, r)
-    b = [AX(P, s, 37, -8.5), AX(P, s, 37, 8.5), AX(P, s, 14, 13),
-         AX(P, s, -4.5, 12), AX(P, s, -4.5, -12), AX(P, s, 14, -13)]
     C.new_path()
-    C.move_to(b[0][0], b[0][1])
-    C.line_to(b[1][0], b[1][1])
-    c1 = AX(P, s, 26, 12.5)
-    c2 = AX(P, s, 26, -12.5)
-    k1 = AX(P, s, -4.5, 14)
-    k2 = AX(P, s, -4.5, -14)
-    quad_to(c1[0], c1[1], b[2][0], b[2][1])
-    p5 = AX(P, s, -5, 8)
-    quad_to(k1[0], k1[1], p5[0], p5[1])
-    p5b = AX(P, s, -5, -8)
-    C.line_to(p5b[0], p5b[1])
-    quad_to(k2[0], k2[1], b[5][0], b[5][1])
-    quad_to(c2[0], c2[1], b[0][0], b[0][1])
+    C.move_to(*AX(P, s, 4, 10))
+    for bulge, end in (((10, 17), (7, 20.5)), ((8.5, 27), (2.5, 23)), ((-2, 27.5), (-2, 21)), ((-6, 18), (-2, 10))):
+        quad_to(*AX(P, s, *bulge), *AX(P, s, *end))
+    C.set_line_join(cairo.LINE_JOIN_ROUND)
+    C.set_line_width(1.6 * OL)
+    set_fill(C_FUR)
+    C.fill_preserve(); set_stroke(C_OUT)
+    C.stroke()
+    top, bot = TORSO + 3, -4.0
+    C.new_path()
+    C.move_to(*AX(P, s, top, -9))
+    C.line_to(*AX(P, s, top, 9))
+    quad_to(*AX(P, s, top, 12), *AX(P, s, top - 6, 12))
+    C.curve_to(*AX(P, s, 16, 12.3), *AX(P, s, 8, 13), *AX(P, s, 1, 12.8))
+    quad_to(*AX(P, s, bot, 12.5), *AX(P, s, bot, 6))
+    C.line_to(*AX(P, s, bot, -6))
+    quad_to(*AX(P, s, bot, -12.5), *AX(P, s, 1, -12.8))
+    C.curve_to(*AX(P, s, 8, -13), *AX(P, s, 16, -12.3), *AX(P, s, top - 6, -12))
+    quad_to(*AX(P, s, top, -12), *AX(P, s, top, -9))
     C.close_path()
     C.set_line_join(cairo.LINE_JOIN_ROUND)
-    C.set_line_width(2 * OL)
+    C.set_line_width(1.6 * OL)
     set_stroke(C_OUT)
     set_fill(C_FUR)
     C.fill_preserve(); set_stroke(C_OUT)
     C.stroke()
-    oval(AX(P, s, 14.5, -1.2), 8.2, 9.8, -P.lean, C_PINK, 0.9)
+    oval(AX(P, s, 11.5, -0.6), 9.4, 10.6, -P.lean, C_PINK, 1.0)
 
 
 def draw_arm(P, s, i):
     if ONLY >= 0 and ONLY != P_ARMF + i:
         return
-    g = vadd(s['glove'][i], dirv(P.arm[i][1]), -2.0)
-    line(s['sh'][i], s['el'][i], 3.8 + 2 * OL, C_OUT)
-    line(s['el'][i], s['wr'][i], 3.8 + 2 * OL, C_OUT)
-    line(s['sh'][i], s['el'][i], 3.8, C_FUR)
-    line(s['el'][i], s['wr'][i], 3.8, C_FUR)
-    oval(g, 4.6, 5.6, -P.arm[i][1], C_FUR, OL)
+    sh, el, wr = s['sh'][i], s['el'][i], s['wr'][i]
+    for w, col in ((4.6 + 2 * OL, C_OUT), (4.6, C_FUR)):
+        line(sh, el, w, col)
+        line(el, wr, w, col)
+    oval(vadd(wr, dirv(P.arm[i][1]), 2.6), 4.9, 5.0, 0, C_FUR, OL)
 
 
 def draw_leg(P, s, i):
@@ -347,14 +380,14 @@ def draw_leg(P, s, i):
     C.translate(a[0], a[1])
     C.rotate(f)
     C.new_path()
-    C.move_to(2.6, -2)
-    C.line_to(2.8, 3.9)
-    C.line_to(-8, 3.9)
-    C.curve_to(-13, 3.9, -12.6, -3.6, -7.6, -3.8)
-    quad_to(-4, -3.8, -2.4, -1.4)
+    C.move_to(3.2, -3.4)
+    C.line_to(4.0, 3.9)
+    C.line_to(-9, 3.9)
+    C.curve_to(-13, 3.9, -13, -5.6, -7.4, -5.8)
+    quad_to(-3.6, -5.8, -2.4, -2.6)
     C.close_path()
     C.set_line_join(cairo.LINE_JOIN_ROUND)
-    C.set_line_width(2 * OL)
+    C.set_line_width(1.6 * OL)
     set_stroke(C_OUT)
     set_fill(C_FUR)
     C.fill_preserve(); set_stroke(C_OUT)
@@ -368,8 +401,12 @@ def draw_all(P):
     s = skel(P)
     draw_arm(P, s, 0)
     draw_leg(P, s, 0)
+    sitting = P.hip[1] > 126
+    if not sitting:
+        draw_leg(P, s, 1)
     draw_torso(P, s)
-    draw_leg(P, s, 1)
+    if sitting:
+        draw_leg(P, s, 1)
     draw_head(P, s)
     draw_arm(P, s, 1)
     if P.heart and ONLY < 0:
@@ -400,12 +437,12 @@ def joints(P):
 # ---------------------------------------------------------------- pose list
 def base_stand(p):
     p.__init__()
-    p.hip = [60.0, 101.0]
-    p.lean = D2R(-1.5)
-    p.pivy = 28
-    p.arm = [[D2R(7), D2R(16)], [D2R(2), D2R(14)]]
+    p.hip = [60.0, 101.0 + DROP]
+    p.lean = 0.0
+    p.pivy = 28 + DROP
+    p.arm = [[D2R(12), D2R(3)], [D2R(-12), D2R(-3)]]
     p.leg_ik = [1, 1]
-    p.ank = [[54.0, ANK_Y], [68.0, ANK_Y]]
+    p.ank = [[52.5, ANK_Y], [68.0, ANK_Y]]
 
 
 def frame_pose(f):
@@ -418,7 +455,7 @@ def frame_pose(f):
         stride = 15.0
         for i in range(2):
             q = math.fmod(ph + (0.5 if i else 0.0), 1.0)
-            base = 67 if i else 55
+            base = 66 if i else 54
             if q < 0.5:
                 t = q / 0.5
                 p.ank[i] = [base - stride / 2 + stride * t, ANK_Y]
@@ -431,8 +468,8 @@ def frame_pose(f):
         sw = math.sin(2 * math.pi * ph)
         p.hip[1] += 1.0 - 1.4 * abs(math.cos(2 * math.pi * ph))
         p.lean = D2R(-4)
-        p.arm = [[D2R(-18 * sw + 4), D2R(-8 * sw + 24)],
-                 [D2R(18 * sw + 2), D2R(18 * sw + 26)]]
+        p.arm = [[D2R(-14 * sw + 16), D2R(-18 * sw + 10)],
+                 [D2R(14 * sw - 14), D2R(18 * sw - 6)]]
     if f in (F_SIT, F_SIT_BLINK, F_SLEEP):
         p.hip = [68.0, 136.0]
         p.lean = D2R(5)
@@ -441,8 +478,8 @@ def frame_pose(f):
         for i in range(2):
             p.leg_ik[i] = 0
             p.th[i] = D2R(80 if i else 84)
-            p.sh[i] = D2R(8 if i else 4)
-            p.foot[i] = D2R(-80)
+            p.sh[i] = D2R(84 if i else 88)
+            p.foot[i] = D2R(78)
         if f == F_SLEEP:
             p.htilt = D2R(14)
             p.hdy = 3
@@ -450,10 +487,10 @@ def frame_pose(f):
             p.lean = D2R(8)
     if f in (F_FALL0, F_FALL1):
         a = -1.0 if f == F_FALL1 else 1.0
-        p.hip = [60.0, 106.0]
+        p.hip = [60.0, 106.0 + DROP]
         p.lean = D2R(3)
-        p.expr = 1
-        p.arm = [[D2R(-160 - 12 * a), D2R(-170 - 16 * a)],
+        p.expr = E_CRY
+        p.arm = [[D2R(150 + 12 * a), D2R(165 + 16 * a)],
                  [D2R(-150 + 12 * a), D2R(-165 + 14 * a)]]
         for i in range(2):
             p.leg_ik[i] = 0
@@ -461,32 +498,32 @@ def frame_pose(f):
             p.sh[i] = D2R((-10 + 12 * a) if i else (18 - 12 * a))
             p.foot[i] = D2R(40 if i else 20)
     if f == F_POP:
-        p.hip = [60.0, 102.0]
+        p.hip = [60.0, 102.0 + DROP]
         p.lean = D2R(-3)
-        p.expr = 1
-        p.arm = [[D2R(-160), D2R(-172)], [D2R(-130), D2R(-160)]]
+        p.expr = E_CRY
+        p.arm = [[D2R(160), D2R(172)], [D2R(-140), D2R(-165)]]
         for i in range(2):
             p.leg_ik[i] = 0
             p.th[i] = D2R(14 if i else 24)
             p.sh[i] = D2R(-6 if i else 4)
             p.foot[i] = D2R(30)
     if f == F_LAND:
-        p.hip = [60.0, 108.0]
+        p.hip = [60.0, 108.0 + DROP]
         p.lean = D2R(14)
-        p.expr = 2
+        p.expr = E_SAD
         p.hdy = 2
-        p.arm = [[D2R(-70), D2R(-52)], [D2R(60), D2R(70)]]
-        p.ank = [[50.0, ANK_Y], [68.0, ANK_Y]]
+        p.arm = [[D2R(65), D2R(48)], [D2R(-60), D2R(-70)]]
+        p.ank = [[49.0, ANK_Y], [70.0, ANK_Y]]
     if F_DANGLE0 <= f <= F_DANGLE4:
         ang = [15.0, 7.5, 0.0, -7.5, -15.0][f - F_DANGLE0]
         k = ang / 15.0
-        p.hip = [60.0, 100.0]
+        p.hip = [60.0, 100.0 + DROP]
         p.lean = 0.0
-        p.expr = 3
+        p.expr = E_GRUMPY
         p.rot = D2R(ang)
-        p.pivy = 28
-        p.arm = [[D2R(8 + 8 * k), D2R(14 + 6 * k)],
-                 [D2R(2 + 8 * k), D2R(10 + 6 * k)]]
+        p.pivy = 28 + DROP
+        p.arm = [[D2R(16 + 8 * k), D2R(10 + 6 * k)],
+                 [D2R(-16 + 8 * k), D2R(-10 + 6 * k)]]
         for i in range(2):
             p.leg_ik[i] = 0
             p.th[i] = D2R(-4 + 14 * k + (6 if i else 0))
@@ -500,14 +537,14 @@ def frame_pose(f):
         p.hip[1] -= 1
         p.expr = 1
         p.lean = D2R(-6)
-        p.arm = [[D2R(-78), D2R(-92)], [D2R(70), D2R(80)]]
+        p.arm = [[D2R(78), D2R(95)], [D2R(-78), D2R(-95)]]
     if f in (F_PET0, F_PET1):
         k = 1 if f == F_PET1 else 0
         p.expr = 5
         p.htilt = D2R(2 if k else 6)
         p.heart = 1 + k
         p.hip[1] += 0.4 * k
-        p.arm = [[D2R(-8), D2R(14)], [D2R(26), D2R(60)]]
+        p.arm = [[D2R(14), D2R(-20)], [D2R(-14), D2R(30)]]
     if f == F_STAND_BLINK:
         p.hdy = 0.6
     if f in (F_STAND_BLINK, F_SIT_BLINK):
@@ -542,7 +579,7 @@ def render(P, only, mirror):
 
 
 def halo(im):
-    """Port of halo() in singus_render.m (alpha dilate 5x5, box blur 3x3 *0.42)."""
+    """The pale glow around the outline (alpha dilate 5x5, box blur 3x3 *0.42)."""
     h, w = im.shape
     a = ((im >> 24) & 255).astype(np.float32) / 255.0
 
@@ -592,6 +629,62 @@ def halo(im):
     return out.astype(np.uint32)
 
 
+# ---------------------------------------------------------------- fitting (port of tools/fit_pose.h)
+def fit_move(p, dx, dy):
+    c, s = math.cos(p.rot), math.sin(p.rot)
+    x, y = c * dx, -s * dx
+    p.hip[0] += x
+    p.hip[1] += y + dy
+    p.pivy += dy
+    for a in p.ank:
+        a[0] += x
+        a[1] += y + dy
+
+
+def fit_edge(f, side):
+    """Outermost drawn pixel of pose f: 0 bottom, 1 left, 2 right, 3 top."""
+    ax, ay = [(0, -70), (24, 0), (-24, 0), (0, 24)][side]
+    q = frame_pose(f)
+    fit_move(q, ax, ay)
+    ys, xs = np.nonzero((render(q, -1, 0) >> 24) > 40)
+    v = ys if side in (0, 3) else xs
+    best = v.min() if side in (1, 3) else v.max()
+    return int(best) - int((ax if side in (1, 2) else ay) * SS)
+
+
+def fit_offsets():
+    room = 4
+    up, side, feet = [0.0] * FCOUNT, [0.0] * FCOUNT, 0.0
+    standing = [i <= F_WALK5 or i >= F_WAVE0 for i in range(FCOUNT)]
+    for i in range(FCOUNT):
+        b = fit_edge(i, 0) - (PH_ - 1 - room)
+        l = room - fit_edge(i, 1)
+        r = fit_edge(i, 2) - (PW_ - 1 - room)
+        if b > 0:
+            up[i] = b / SS
+        side[i] = ((l - r) / 2.0 / SS if l > 0 and r > 0 else
+                   l / SS if l > 0 else -r / SS if r > 0 else 0.0)
+        if standing[i]:
+            feet = max(feet, up[i])
+    out = []
+    for i in range(FCOUNT):
+        dy = -(feet if standing[i] else up[i])
+        q = frame_pose(i)
+        fit_move(q, side[i], dy)
+        fit = (side[i], dy)
+        out.append(fit)
+        ys = np.nonzero((render(q, -1, 0) >> 24) > 40)[0]
+        if ys.min() < 1:
+            sys.stderr.write("pose %d touches the top\n" % i)
+    return out
+
+
+def fitted(f, fits):
+    p = frame_pose(f)
+    fit_move(p, *fits[f])
+    return p
+
+
 W_ = []
 
 
@@ -637,9 +730,10 @@ def main():
     loff = [[0] * P_COUNT for _ in range(6)]
     lj = [[[0, 0] for _ in range(5)] for _ in range(6)]
 
+    fits = fit_offsets()
     for fi in range(2):
         for f in range(FCOUNT):
-            P = frame_pose(f)
+            P = fitted(f, fits)
             im = render(P, -1, fi)
             im = halo(im)
             off[fi][f] = store(im)
@@ -654,7 +748,7 @@ def main():
     rowpose = [F_FALL0, F_SIT, F_STAND]
     for row in range(3):
         for fi in range(2):
-            P = frame_pose(rowpose[row])
+            P = fitted(rowpose[row], fits)
             s = skel(P)
             for l in range(P_COUNT):
                 im = render(P, l, fi)
@@ -667,7 +761,7 @@ def main():
 
     NW = len(W_)
     with open(out_path, 'w') as o:
-        o.write("/* generated by tools/singus_render.m: Singus's frames, ragdoll parts and joint tables (run-length words, like frames_z.c) */\n#pragma once\n")
+        o.write("/* generated by tools/singus_render.py: Singus's frames, ragdoll parts and joint tables (run-length words, like frames_z.c) */\n#pragma once\n")
         o.write("static const uint32_t SINGUS_W[%d] = {" % NW)
         for i in range(NW):
             o.write("%s0x%x," % ("\n" if i % 14 == 0 else "", W_[i]))
@@ -677,7 +771,7 @@ def main():
         o.write("},\n  .head = {")
         for fi in range(2):
             o.write("{" + "".join("{%d,%d}," % (head[fi][f][0], head[fi][f][1]) for f in range(FCOUNT)) + "},")
-        o.write("},\n  .grab_y10 = 290, .head_r10 = 165, .head_top10 = 190, .half_w = 20,\n  .joint = {")
+        o.write("},\n  .grab_y10 = 420, .head_r10 = 200, .head_top10 = 210, .half_w = 20,\n  .joint = {")
         for fi in range(2):
             o.write("{")
             for f in range(FCOUNT):
@@ -689,7 +783,7 @@ def main():
         o.write("},\n  .ljoint = {")
         for r in range(6):
             o.write("{" + "".join("{%d,%d}," % (lj[r][j][0], lj[r][j][1]) for j in range(5)) + "},")
-        o.write("},\n  .rigid = 0, .acc_r10 = 165, .acc_top10 = 190, .acc_eye10 = 10,\n};\n")
+        o.write("},\n  .rigid = 0, .acc_r10 = 200, .acc_top10 = 210, .acc_eye10 = 10,\n};\n")
     sys.stderr.write("%d words\n" % NW)
 
 
