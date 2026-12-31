@@ -21,13 +21,14 @@ int main(int argc, char **argv)
         for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive) despawn(&g_pets[i]);
         srand(w); spawn(w, NULL); Pet *p = &g_pets[w]; n++;
         handle_cmd(p, IDM_BEE); handle_cmd(p, IDM_CAT);
-        double far_ = 0; unsigned looked = 0, frames = 0; int flew = 0;
+        double far_ = 0; unsigned looked = 0, frames = 0; int flew = 0, jumped = -1000;
         for (int f = 0; f < 60 * 40; f++) {
             frame();
             if (!p->alive) break;
             if (f == 600) pet_knock(p, 500, -900, 0);
             flew |= p->rb_on; looked |= 1u << p->bee_view; frames |= 1u << p->cat_fr;
-            if (f < 120 || (f > 590 && f < 1200) || !on_ground(p)) continue;
+            if (p->uq) jumped = f;                    /* a move of its own may jump it across the screen: they get 2 s to catch up */
+            if (f < 120 || (f > 590 && f < 1200) || !on_ground(p) || f - jumped < 120) continue;
             double b = hypot(p->bee_x - p->px, p->bee_y - p->py) / p->s, c = hypot(p->cat_x - p->px, p->cat_y - p->py) / p->s;
             if (b > far_) far_ = b; if (c > far_) far_ = c;
         }
