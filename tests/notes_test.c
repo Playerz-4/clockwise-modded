@@ -38,7 +38,7 @@ int main(void)
         for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive && g_pets[i].b_life > 0) { if (wcsstr(g_heard[i], L"up there")) told = 1 + i; if (wcsstr(g_heard[i], L"no way that is me")) back = 1 + i; } }
       OK(told && told != 1 + WHO_KAI && back == 1 + WHO_KAI); }
     /* with eyes: a picture goes along */
-    was = asked; g_ai.sw |= AI_SEE; strcat(screen_, "E\ttext\tmore\t0\t0\t9\t9\n"); strcpy(reply, "{\"say\":\"\",\"actions\":[],\"done\":true}"); run(300, -1); OK(asked == was + 1);
+    was = asked; g_ai.sw |= AI_SEE; strcat(screen_, "E\ttext\tmore\t0\t0\t9\t9\n"); strcpy(reply, "{\"say\":\"\",\"actions\":[],\"done\":true}"); run(420, -1); OK(asked == was + 1);      /* (not every little change: up to 240 s, and up to 120 s to the next look) */
     /* the user can talk to somebody while one is having a look */
     g_ai.sw |= AI_TALK; g_ai.notes_t = 0; g_ai.notes_seen = 0; for (int f = 0; f < 4000 && g_ai.notes != 1; f++) frame(); OK(g_ai.notes == 1 && !ai_busy()); OK(!ai_request("aisay 0", "hello")); OK(!g_ai.notes && ai_busy());
     { Pet *v = &g_pets[WHO_VERITY]; if (!v->alive) spawn(WHO_VERITY, NULL); run(20, -1); const wchar_t *hi = L"Hello, I'm Verity, your personal helper friend! Ask me anything; I know everything!";      /* his voice: when he says that, not twice in a row, and not when it is switched off */
