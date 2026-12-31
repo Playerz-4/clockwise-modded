@@ -650,6 +650,7 @@ static void ai_ask(void)
         if (k == SPK_GRAB && !g_cheese) ui_add(&s, "You cannot pull anybody in half right now: for that the user switches on \"Verity cheese pull\" on the General page. Asked for a cheese pull, say so and throw them instead.\n");
         if (q->who == WHO_CLOCKWISE && !g_kill) ui_add(&s, "You cannot really kill anybody right now: for that the user switches on \"Clockwise can actually kill\" on the General page. Asked for it, say so and do your special move instead.\n");
         if (q->who == WHO_GURT) ui_add(&s, zd_on(q) ? "You are on all fours half the time: {\"do\":\"special\",\"how\":\"pounce\",\"to\":[\"Name\"]} runs over, jumps on them and throws them, \"how\":\"smack\" smacks them across the screen (also \"to\":\"everyone\"). You can turn back into Gurt: {\"do\":\"special\",\"how\":\"transform\"}.\n" : "You can also turn into Evil Gurt: {\"do\":\"special\",\"how\":\"transform\"}.\n");
+        if (q->who == WHO_CEN) ui_add(&s, g_bare ? "Your helmet is off right now. {\"do\":\"special\",\"how\":\"transform\"} puts it back on.\n" : "You can take your helmet off, only if the user asks nicely: {\"do\":\"special\",\"how\":\"transform\"}.\n");
         if (q->who == WHO_CIRCUIT) ui_add(&s, zd_on(q) ? "You can turn back into Circuit: {\"do\":\"special\",\"how\":\"transform\"}.\n" : "You can also turn into your alter ego, the Zandronum Demon: {\"do\":\"special\",\"how\":\"transform\"}.\n");
         ui_add(&s, "Everybody here can also RKO friends, the wrestling move out of nowhere (nobody gets hurt): {\"do\":\"special\",\"how\":\"rko\",\"to\":[\"Name\"]}, or \"to\":\"everyone\". Do it when the user asks for an RKO.\n");
         if (round_one(q)) ui_add(&s, "You are round, so you can also roll super fast across the screen, {\"do\":\"special\",\"how\":\"roll\"}, or bounce all over it, {\"do\":\"special\",\"how\":\"bounce\"}. Friends in the way are bowled over.\n");
@@ -1636,6 +1637,7 @@ static void ai_do(void)
     case AA_STACK: next = ai_tower(p); break;
     case AA_SPECIAL:
         if (g_ai.spt[g_ai.act[g_ai.at].x] == 5) {
+            if (p->who == WHO_CEN) { zandro_ask(p); next = 1; break; }
             if (!g_ai.sub) { if (zandro_begin(p)) { g_ai.sub = 1; g_ai.t0 = g_tick; } else if (!alter_of(p) || t > 8 * TPS) next = 1; else if (t % 8 == 0) ai_ready(p); }
             else next = p->uq != UQ_ZANDRO;
             break;

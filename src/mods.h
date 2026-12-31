@@ -330,7 +330,7 @@ static int mc_get(lua_State *L)
     else if (K("saying")) lua_pushboolean(L, p->b_life > 0);
     else if (K("wounds")) lua_pushinteger(L, p->nwounds);
     else if (K("evil") || K("is_evil")) lua_pushboolean(L, p->evil);
-    else if (K("transformed")) lua_pushboolean(L, zd_on(p) || p->set == SET_VERITYM);
+    else if (K("transformed")) lua_pushboolean(L, zd_on(p) || p->set == SET_VERITYM || p->set == SET_CENB);
     else if (K("copy_of")) { if (!g_copy[who]) return 0; mod_w8(L, CHARS[g_copy[who] - 1].name); }
     else if (K("scale")) lua_pushnumber(L, g_big[who] > 0 ? g_big[who] : 1);
     else if (K("wearing_now")) { lua_newtable(L); int n = 0; for (int i = 0; i < SLOT_COUNT; i++) if (p->acc[i] >= 0) { mod_w8(L, cw_acc[p->acc[i]].name); lua_rawseti(L, -2, ++n); } }

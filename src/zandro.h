@@ -56,8 +56,16 @@ static Alter g_alt[2] = {
         .hail = { L"yo. ...no. NEVER YO AGAIN 😈", L"SOUTH PARK IS CANCELLED 😈💀", L"gurt is not home 😈" }, .home = { L"ugh. the episode is starting", L"evil is so tiring 😔" }, .woke = { L"yo. what did I miss ✌️", L"who spoiled the whole season 💀", L"Is that true. was I evil" } } };
 static Alter *alter_of(const Pet *p) { for (int i = 0; i < 2; i++) if (p->who == g_alt[i].who) return &g_alt[i]; return NULL; }
 static int zd_on(const Pet *p) { const Alter *a = alter_of(p); return a && (p->set == a->alt || p->set == a->shade); }
-static const wchar_t *alter_item(const Pet *p) { return p->who == WHO_CIRCUIT ? zd_on(p) ? L"Turn back into Circuit" : L"Turn into the Zandronum Demon" : p->who == WHO_GURT ? zd_on(p) ? L"Turn back into Gurt" : L"Turn into Evil Gurt" : NULL; }
-static void zandro_ask(Pet *p) { Alter *a = alter_of(p); if (!a) return; a->want = zd_on(p) ? 1 : 2; a->no = a->want == 1; }
+static const wchar_t *alter_item(const Pet *p) { return p->who == WHO_CIRCUIT ? zd_on(p) ? L"Turn back into Circuit" : L"Turn into the Zandronum Demon" : p->who == WHO_GURT ? zd_on(p) ? L"Turn back into Gurt" : L"Turn into Evil Gurt" : p->who == WHO_CEN ? g_bare ? L"Put the helmet back on" : L"Take the helmet off" : NULL; }
+/* Cen has a helmet that comes off. It stays the way the user left it */
+static void helmet_tick(void)
+{
+    Pet *p = &g_pets[WHO_CEN]; int set = g_bare ? SET_CENB : SET_CEN; if (!p->alive || p->set == set || p->rb_on || p->limbs) return;
+    set_look(p, set); if (p->dead) return;
+    static const wchar_t *const OFF[] = { L"What the hell's your problem?!", L"Dude!", L"Not cool..", L"Hey! I need that!", L"It's cold. Give it back.", L"Don't look at me.", L"...Really?" }, *const ON[] = { L"Thank you.", L"Better.", L"Hm. Much better.", L"Okay. We're good.", L"Don't do that again." };
+    say(p, g_bare ? OFF[rnd(0, 6)] : ON[rnd(0, 4)], 70); if (g_bare && p->st == ST_STAND && !p->uq) { set_state(p, ST_STAND, 60); p->gen++; }
+}
+static void zandro_ask(Pet *p) { if (p->who == WHO_CEN) { g_bare = !g_bare; ini_put(L"Cen", L"helmet_off", g_bare); return; } Alter *a = alter_of(p); if (!a) return; a->want = zd_on(p) ? 1 : 2; a->no = a->want == 1; }
 static int zandro_random(Pet *p) { Alter *a = alter_of(p); return a && !zd_on(p) && !a->no && !a->want && g_tick >= a->rest && rnd(0, 99) < 20 && zandro_begin(p); }
 static int zandro_begin(Pet *p)
 {
@@ -104,7 +112,7 @@ static void alter_tick(Alter *a)
     if (a->shade < 0 && calm && !p->uq && !on_task(p) && p->partner < 0 && (int)g_tick > a->bold) { a->bold = (int)g_tick + rnd(15, 35) * TPS; hunt_begin(p, -1, 0); }
     if (g_tick > a->until && !on_task(p) && zandro_begin(p)) a->until = 0;
 }
-static void zandro_tick(void) { for (int i = 0; i < 2; i++) alter_tick(&g_alt[i]); }
+static void zandro_tick(void) { helmet_tick(); for (int i = 0; i < 2; i++) alter_tick(&g_alt[i]); }
 static const char EG_WHO[] = "Evil Gurt: Gurt the cat without his tie and with red eyes behind his glasses. He runs on all fours, pounces on people and throws them, and smacks them across the screen. Right now you are him and not Gurt. "
     "You are a cartoon villain of a cat: you cancelled South Park, spoil every episode, never say yo any more, brag about tiny evil deeds (volume on an odd number, skipping the intro) and put \xF0\x9F\x98\x88 behind things. Short, lowercase, funny, never really cruel, and you secretly like being petted.";
 static const char ZD_WHO[] = "Circuit's alter ego, the Zandronum Demon (Zandro Demonos): Circuit with green horns, a green demon tail and a black visor. Right now you are him and not Circuit. "

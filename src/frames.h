@@ -91,6 +91,8 @@ enum {
     SET_JESSA,
     SET_SNOKUS,
     SET_CRAZED,
+    SET_CEN,
+    SET_CENB,           /* without the helmet */
     SET_ZANDRO,         /* who Circuit turns into */
     SET_ZANDROB,        /* his shadow */
     SET_PLAYERZ,

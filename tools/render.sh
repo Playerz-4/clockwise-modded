@@ -9,13 +9,14 @@ cd "$(dirname "$0")/.."
 [ -z "$TRY" ] || [ -n "$SHEETS" ] || { echo "TRY needs SHEETS=<folder>"; exit 1; }
 MORE="verity veritym aka99 aka99red jumpline"         # these come out of tools/more_render.m
 T=$(mktemp -d); trap 'rm -rf "${T:?}"' EXIT
-[ "$1" = all ] && set -- $(ls tools/*_render.m | sed 's,.*/,,; s/_render.m//' | grep -v '^evil$\|^more$') $MORE rudolphb zandrob gurtb
+[ "$1" = all ] && set -- $(ls tools/*_render.m | sed 's,.*/,,; s/_render.m//' | grep -v '^evil$\|^more$') $MORE rudolphb zandrob gurtb cenb
 
 draw() {
     src=tools/$1_render.m; look=; n=0; for m in $MORE; do [ "$1" = "$m" ] && { src=tools/more_render.m; look=-DLOOK=$n; }; n=$((n + 1)); done
     [ "$1" = rudolphb ] && { src=tools/rudolph_render.m; look=-DLOOK=1; }                  # the same one with other faces
     [ "$1" = zandrob ] && { src=tools/zandro_render.m; look=-DLOOK=1; }                    # and as a shadow
     [ "$1" = gurtb ] && { src=tools/gurt_render.m; look=-DLOOK=1; }                       # and evil
+    [ "$1" = cenb ] && { src=tools/cen_render.m; look=-DLOOK=1; }                         # and without the helmet
     if [ "$1" = singus ]; then      # his are drawn by a Python script (pip install pycairo numpy), not with the others of "all"
         out=src/singus_data.h; [ -z "$TRY" ] || out=$SHEETS/singus_data.h; python3 tools/singus_render.py "$T/singus.h" && mv "$T/singus.h" "$out" && echo "drew singus"; return
     fi

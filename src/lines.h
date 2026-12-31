@@ -1259,7 +1259,7 @@ static const wchar_t *SG_PATCH[] = { L"thanks", L"ok better", L"patched", L"good
 
 /* ============================================================ conversations
  * a starts, b answers; `who` says who speaks each line ('a' or 'b'). Any pair can also be started by b (roles swap). */
-enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_JASON, WHO_SETH, WHO_MACE, WHO_AFFECTION, WHO_ELENA, WHO_PINK, WHO_PLUM, WHO_SEBITA, WHO_BAD, WHO_COCO, WHO_AIDEN, WHO_CRYOGEN, WHO_OCTAGON, WHO_NORMAL, WHO_GURT, WHO_SKULL, WHO_BREAD, WHO_SBUTTON, WHO_WEBSIM, WHO_SARAH, WHO_VERITY, WHO_AKA, WHO_JUMPLINE, WHO_RFM, WHO_TAPHINE, WHO_EMOTICON, WHO_JANIX, WHO_RUDOLPH, WHO_SUNDS, WHO_KETCHUP, WHO_FLOPPA, WHO_RUBY, WHO_JOHN, WHO_MANGOS, WHO_JESSA, WHO_SNOKUS, WHO_CRAZED, WHO_CUSTOM0,
+enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_JASON, WHO_SETH, WHO_MACE, WHO_AFFECTION, WHO_ELENA, WHO_PINK, WHO_PLUM, WHO_SEBITA, WHO_BAD, WHO_COCO, WHO_AIDEN, WHO_CRYOGEN, WHO_OCTAGON, WHO_NORMAL, WHO_GURT, WHO_SKULL, WHO_BREAD, WHO_SBUTTON, WHO_WEBSIM, WHO_SARAH, WHO_VERITY, WHO_AKA, WHO_JUMPLINE, WHO_RFM, WHO_TAPHINE, WHO_EMOTICON, WHO_JANIX, WHO_RUDOLPH, WHO_SUNDS, WHO_KETCHUP, WHO_FLOPPA, WHO_RUBY, WHO_JOHN, WHO_MANGOS, WHO_JESSA, WHO_SNOKUS, WHO_CRAZED, WHO_CEN, WHO_CUSTOM0,
        WHO_COUNT = WHO_CUSTOM0 + CW_CUSTOM };      /* the last ones are the user's own characters (custom.h) */
 typedef struct { int a, b; const char *who; const wchar_t *l[6]; } Convo;
 
@@ -1688,6 +1688,21 @@ static const Convo CONVOS[] = {
     { WHO_CRAZED, WHO_SNOKUS, "abab", { L"nice hat", L"yours too :3", L"does yours talk", L"mrow?" } },
     { WHO_CRAZED, WHO_MANGOS, "aba", { L"is that a duck", L"is that a gubbeh", L"we understand each other buddeh" } },
     { WHO_JESSA, WHO_CRAZED, "aba", { L"Is that a SKULL on your shoulder?", L"it says you look nice", L"...It has TASTE." } },
+    { WHO_CEN, WHO_CICI, "abab", { L"Hello!", L"hiii cen", L"...Meow!", L"meow :3" } },
+    { WHO_CICI, WHO_CEN, "abab", { L"what do the antennae do", L"Uuhh.. antenna stuff.", L"can i touch one", L"...Only you." } },
+    { WHO_CEN, WHO_CICI, "aba", { L"You're loud today.", L"is that bad", L"Hm. No." } },
+    { WHO_CICI, WHO_CEN, "aba", { L"do you ever take that off", L"Hmm.. no.", L"mysterious. ok" } },
+    { WHO_CEN, WHO_CICI, "abab", { L"I picked up your signal.", L"i dont have a signal", L"You do. It's meowing.", L"oh. yeah" } },
+    { WHO_CICI, WHO_CEN, "abab", { L"paw", L"...", L"PAW", L"*gives paw*" } },
+    { WHO_CEN, WHO_CICI, "aba", { L"Did you eat today?", L"...maybe", L"Bleh. Come on. Food." } },
+    { WHO_CICI, WHO_CEN, "abab", { L"whats it like in there", L"Warm. Bit of an echo.", L"say something", L"MEOW. ...Ow." } },
+    { WHO_CEN, WHO_CICI, "aba", { L"Hm. Nice tail.", L"nice beans", L"...Thanks." } },
+    { WHO_CEN, WHO_TREY, "abab", { L"Hm. We both have ears now.", L"those are antennae bro", L"Uuhh.. same thing.", L"fair" } },
+    { WHO_CEN, WHO_WEBSIM, "aba", { L"Hello? Are you a helmet too?", L"yo no i'm just like this", L"Hm. Respect." } },
+    { WHO_VERITY, WHO_CEN, "abab", { L"I know everything!", L"What do my antennae do?", L"...", L"Hm. Thought so." } },
+    { WHO_CEN, WHO_SNOKUS, "abab", { L"Meow!", L"mrow :3", L"Nice goggles.", L"nice.. whole head" } },
+    { WHO_BRANDON, WHO_CEN, "aba", { L"can you see in that thing", L"Hmm.. who said that?", L"dude" } },
+    { WHO_CEN, WHO_KAI, "aba", { L"Yo! Don't fly into the antennae.", L"That was ONE time.", L"Hm. Twice." } },
     { WHO_SNOKUS, WHO_CICI, "abab", { L"can i pet you? :3", L"only if i can pet YOU", L"nya", L"mrow :3" } },
     { WHO_SNOKUS, WHO_TREY, "aba", { L"your smart", L"wait really", L"mhm :3" } },
     { WHO_SNOKUS, WHO_JUMPLINE, "abab", { L"wanna play obbies?", L"how hard", L"ht15 :3", L"...im good" } },
@@ -2895,6 +2910,37 @@ static const wchar_t *JSB_MOURN[] = { L"You were NOT supposed to go.", L"I will 
 static const wchar_t *JSB_REVIVE[] = { L"I am BACK. Hold the applause.", L"Death did not have a dress code." };
 static const wchar_t *JSB_PATCH[] = { L"Thank you. REALLY.", L"Good as new. Better, even." };
 
+/* ============================================================ Cen: a round helmet with antennae and a glowing face, and big paws */
+static const wchar_t *CEN_IDLE[] = { L"Hmm..", L"Uuhh..", L"Hm.", L"Meow!", L"Bleh.", L"...", L"The antennae itch. Again.", L"I'm getting a signal. It's a radio show.", L"Do I leave this on when I sleep? Yes.", L"Battery's fine. I think.", L"Paws are cold.", L"Has anybody seen Cici?", L"It's called a feature.", L"Mrrp. ...That was the helmet.", L"Nice spot. Mine now.", L"Hm? No, I'm listening.", L"I had a thought. It's gone." };
+static const wchar_t *CEN_CLICK[] = { L"Hm?", L"Uuhh.. yes?", L"Don't smudge the visor.", L"Yo!", L"...", L"That's not a button.", L"Bleh. Stop that.", L"Meow?" };
+static const wchar_t *CEN_DRAG[] = { L"Not by the antennae!", L"Hey! Dude!", L"Uuhh.. where are we going?", L"Put me down. Gently.", L"...This is fine.", L"Mrrr." };
+static const wchar_t *CEN_THROWN[] = { L"AAAAAAAAAAAAHH", L"AAAGH!", L"WHYYYY", L"DUDE!", L"NOT COOL!" };
+static const wchar_t *CEN_LAND[] = { L"OW!", L"AAAGH!", L"Helmet's fine. I'm not.", L"AAHHHOW!!!", L"Bleh. Dust.", L"I landed on my paws. Mostly." };
+static const wchar_t *CEN_GETUP[] = { L"Hm. Still works.", L"Uuhh.. okay.", L"Rebooting. Kidding.", L"...I'm good." };
+static const wchar_t *CEN_WAKE[] = { L"Hmm..? I'm up.", L"Who turned me on. ...Phrasing.", L"Five more minutes. Meow.", L"Bleh. Morning breath in here." };
+static const wchar_t *CEN_PET[] = { L"...Don't stop.", L"Mrrrr. That's the fan. It's the fan.", L"Hm. Okay. This is nice.", L"Meow!", L"The antennae too. Carefully." };
+static const wchar_t *CEN_WAVE[] = { L"Hello!", L"Hello?", L"Yo!", L"...", L"*waves a paw*" };
+static const wchar_t *CEN_HI[] = { L"Hello!", L"Hello?", L"Yo!", L"..." };
+static const wchar_t *CEN_BYE[] = { L"Bye.", L"Hm. See you.", L"Signal's getting weak. Bye!", L"Tell Cici I said meow." };
+static const wchar_t *CEN_ZZZ[] = { L"zzz.. meow..", L"zzz.. low power mode..", L"zzz.. hm.." };
+static const wchar_t *CEN_WINDOW[] = { L"Good signal up here.", L"Hm. Nice view.", L"Cats like high places. I read that.", L"I can see your tabs." };
+static const wchar_t *CEN_RIDE[] = { L"Uuhh.. it's moving.", L"Whoa. Okay. Okay.", L"I didn't press anything!" };
+static const wchar_t *CEN_STARE[] = { L"...", L"Hm.", L"The eyes don't blink unless I want them to.", L"What." };
+static const wchar_t *CEN_HOP[] = { L"Hup.", L"Paws, don't fail me.", L"Mrrp!" };
+static const wchar_t *CEN_MORNING[] = { L"Morning. ...Is it?", L"Hello! Too loud? Sorry.", L"Hmm.. coffee doesn't fit through the visor." };
+static const wchar_t *CEN_NIGHT[] = { L"It's late. I can glow a bit less.", L"Night mode. ...Get it?", L"Hm. Go to sleep." };
+static const wchar_t *CEN_COMFORT[] = { L"Hey. You're okay.", L"Uuhh.. there, there. *pat*", L"Hm. Want to hold a paw?", L"Meow? Did that help?" };
+static const wchar_t *CEN_TAG[] = { L"You're it.", L"Tag. Run.", L"Beep. Got you." };
+static const wchar_t *CEN_CATCH[] = { L"Found you. Antennae.", L"Hm. Too slow.", L"Yo! Got you!" };
+static const wchar_t *CEN_TAGEND[] = { L"Okay. Out of battery.", L"Bleh. Running.", L"I won. Probably." };
+static const wchar_t *CEN_KNOCK[] = { L"OW! Dude!", L"Uuhh.. sorry?", L"That was the good antenna!" };
+static const wchar_t *CEN_HUG[] = { L"...Hug?", L"Come here. Mind the antennae.", L"Hm. Okay. One." };
+static const wchar_t *CEN_HUGBACK[] = { L"Warm. Even through the helmet.", L"...Thanks.", L"Mrrrr." };
+static const wchar_t *CEN_SHOT[] = { L"AAAGH!", L"OW!", L"AAAAAAAAAAAAHH", L"AAHHHOW!!!", L"FUUUUCK!", L"WHAT WAS THAT FOR?!", L"OW! OW! OW!", L"THAT WENT THROUGH THE SHIRT!" };
+static const wchar_t *CEN_SCARED[] = { L"Uuhh.. nope. Nope!", L"Hm. I should leave.", L"Dude, put that down!" };
+static const wchar_t *CEN_MOURN[] = { L"Hey. Get up. ...Hey.", L"No signal. ...No.", L"Not cool.." };
+static const wchar_t *CEN_REVIVE[] = { L"Rebooted. For real this time.", L"Hello? ...Hello!", L"Bleh. That was dark." };
+static const wchar_t *CEN_PATCH[] = { L"Thanks.", L"Hm. Good as new.", L"Watch the fur." };
 /* ============================================================ the Crazed Man: a straw hat, a blue nose, a skeleton arm and a sword of big pixels */
 static const wchar_t *CRZ_IDLE[] = { L"i will cut you apart until the very sparks cry for mercy", L"sa is four", L"i have interesting family trees", L"27869. That's sussy", L"my arm?? buddeh i have no arm [except the skeleton]", L"the skull on my shoulder disagrees with you", L"one leg is a robot. one leg is a pole. both are legs", L"do you hear the sparks buddeh", L"my hat knows things", L"i counted the pixels in my sword. sussy", L"dont look at the nose", L"four is sa. i checked twice", L"my grandpa is a tree. interesting one", L"hehehehehe", L"i am very calm. look how calm" };
 static const wchar_t *CRZ_CLICK[] = { L"my arm?? buddeh i have no arm [except the skeleton]", L"sa is four", L"27869. That's sussy", L"you poked the crazed man. brave", L"buddeh.", L"do that again and the sparks will know" };
@@ -3155,5 +3201,6 @@ static const wchar_t *const LONELY[WHO_COUNT][24] = {
     /* mangos */ { L"nobody here. not even a gubbeh", L"heyos? ...heyos?", L"just me and the mouse 🤑", L"i even miss the mangos. no i dont", L"quack. (echo)", L"HeY iTs NoBoDy" },
     /* jessa */ { L"A gala of ONE. Fine.", L"All dressed up and NOBODY to refuse", L"I could dance. Nobody would see. ...I am dancing", L"At least the pearls are here", L"It is quiet. I do NOT miss them. I might", L"One glass of water, please. For me, this time" },
     /* snokus */ { L"mrow?", L"nobody to pet.. nya", L"its quiet. minesweeper then :3", L"i hope everyone is ok today", L"meow. ...meow.", L"one obby and then ill look for them" },
-    /* crazed */ { L"where did everybody go. i only sharpened it a little", L"just me and the skull. it says hi", L"nobody to cut. the air then", L"sa is four. nobody to tell", L"i counted everybody. zero. thats sussy", L"the quiet has sparks in it" }
+    /* crazed */ { L"where did everybody go. i only sharpened it a little", L"just me and the skull. it says hi", L"nobody to cut. the air then", L"sa is four. nobody to tell", L"i counted everybody. zero. thats sussy", L"the quiet has sparks in it" },
+    /* cen */ { L"Hello?", L"...", L"No signal. Nobody.", L"Hm. Just me and the fan noise.", L"Cici? ...Cici?", L"Meow. ...Echo." }
 };

@@ -131,6 +131,7 @@ jobs:
           cc -O2 -w -Isrc tests/halves_test.c $R -o halves &
           cc -O2 -w -Isrc tests/tailgrab_test.c $R -o tailgrab &
           cc -g -O1 -w -Isrc tests/trey_test.c $R -o trey &
+          cc -g -O1 -w -Isrc tests/cen_test.c $R -o cen &
           cc -O2 -w -Isrc tests/rampage_test.c $R -o ramp &
           cc -O2 -w -Isrc tests/moves_test.c $R -o moves &
           cc -O2 -w -DCW_CURSOR_GRAB -Isrc tests/monitors_test.c $R -o monitors &
@@ -175,6 +176,7 @@ jobs:
           ./tail > tail.log || { grep -av '^\[' tail.log; exit 1; }
           seq 0 3 | xargs -P 4 -I{} sh -c './tailgrab {} > tailgrab{}.log' || { grep -ahv '^\[' tailgrab*.log; exit 1; }
           ./trey > trey.log || { grep -a 'FAIL\|bad' trey.log; exit 1; }
+          ./cen > cen.log || { grep -a 'FAIL\|bad' cen.log; exit 1; }
           ./halves > halves.log || { grep -av '^\[' halves.log; exit 1; }
           ./ears > ears.log || { grep -av '^\[' ears.log; exit 1; }
           ./sunds > sunds.log || { grep -a 'FAIL\|bad\|rror' sunds.log; exit 1; }
@@ -474,12 +476,9 @@ jobs:
           - Others: [Windows on ARM](URL/Clockwise-windows-arm64.zip), Windows installer [x64](URL/Clockwise-windows-installer-x64.zip) or [ARM](URL/Clockwise-windows-installer-arm64.zip), [Haiku](URL/Clockwise-Haiku.zip), [web](URL/Clockwise-web-wasm.zip), [Windows Phone](URL/Clockwise-windows-phone-arm.appx) (needs sideloading)
 
           **New in this version**
-          - **New friend**: **the Crazed Man** (straw hat, one skeleton arm, a robot leg and a pixel sword he cuts the air with until the sparks cry for mercy)
-          - **Grab them by the tail**: anyone who has a tail can be picked up by it, whatever they are doing, and they dangle from it: Cici, Yottsu, Kai, Gurt, Ketchup, Emoticon, Cryogen, the Zandronum Demon, and whoever wears the cat tail
-          - **Ruby Rose** has a new look: soft hair with red ends, silver eyes, a draped hood and a cloak that blows back
-          - **Trey** comes with cat ears and a cat tail (take them off in Accessories)
-          - **Mods page**: collapse the options of a mod with Hide options, and it stays that way
-          - From 4.0: **Snokus** and **Jessa Stebbins**, the reactive **cat tail**, a new look for **Singus**, pets that react when you throw them around (Pet AI), mods with things you can drag and boxes to type in, and Android fixes for talking to pets and for updating
+          - **New friend**: **Cen** (a round helmet with antennae and a glowing face, big paws, and Cici's company whenever possible). The helmet scans people, and you can take it off in the right-click menu. They will not like it
+          - **Mods**: `cw.thing{ behind = true }` for things the pets stand in front of, and `pet:revive(true)` for coming back to life already standing
+          - From 4.1: **the Crazed Man**, picking pets up by the tail, a new look for **Ruby Rose**, Trey's cat ears and tail, and collapsible options on the Mods page
 
           **First run**
           - Android: allow installing from that source, open the app and press Allow in the red Permissions tab. Coming from 3.5 or older, uninstall that one first, one last time: from now on it updates itself.
