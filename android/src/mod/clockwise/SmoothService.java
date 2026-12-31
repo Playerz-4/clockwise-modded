@@ -50,7 +50,16 @@ public class SmoothService extends AccessibilityService {
     }
 
     /* ---------- where the windows are, for the pets to stand on: their edges only, nothing in them ---------- */
+    // asked for often, so never waited for: the last answer is given, and a new one is fetched where the screen is read
+    private volatile int[] frames;
+    private volatile boolean fetching;
+    private long fetched;
     int[] windows(int display) {
+        long now = SystemClock.uptimeMillis();
+        if (back != null && !fetching && now - fetched >= 300) { fetching = true; fetched = now; back.post(() -> { frames = fetch(display); fetching = false; }); }
+        return frames;
+    }
+    private int[] fetch(int display) {
         try {
             List<AccessibilityWindowInfo> all = Build.VERSION.SDK_INT >= 30 ? getWindowsOnAllDisplays().get(display) : getWindows();
             if (all == null) return null;
