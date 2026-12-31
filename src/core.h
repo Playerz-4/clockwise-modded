@@ -788,6 +788,7 @@ static void out_of(int x, int y, int w, int h)
     if (y - h + 1 > g_out[3]) g_out[3] = y - h + 1;
 }
 static int pads_all(Pet *p);                        /* gangs.h: 0 = somebody else already draws all of it */
+static int has_tail(const Pet *p); static void tail_under(Pet *p, uint32_t *buf, int W, int H);      /* foxtail.h */
 #ifdef CW_MODS
 static int mod_wears(Pet *p);                       /* mods.h: pictures of a mod that he carries around */
 static void mod_worn_on(Pet *p, uint32_t *buf, int fr);
@@ -797,7 +798,7 @@ static void mod_worn_on(Pet *p, uint32_t *buf, int fr);
 #endif
 static const uint32_t *widened(Pet *p, int fi, int fr, const uint32_t *src)
 {
-    int why = p->uq | mod_wears(p) << 12;
+    int why = p->uq | mod_wears(p) << 12 | has_tail(p) << 13, tl[4] = { 0 };
     if (p->wide && p->wide_uq == why && p->wide_frame == fr && p->wide_fi == fi && p->wide_gen == p->gen) return p->wide;
     if (p->wide_uq != why) { memset(p->pad, 0, sizeof p->pad); free(p->wide); p->wide = NULL; p->wide_uq = why; }
     int cap = (int)(400 * p->s), step = (int)(24 * p->s) + 1;
@@ -808,9 +809,11 @@ static const uint32_t *widened(Pet *p, int fi, int fr, const uint32_t *src)
         memset(p->wide, 0, (size_t)W * H * 4);
         for (int y = 0; y < p->fh; y++) memcpy(p->wide + (size_t)(y + p->pad[1]) * W + p->pad[0], src + (size_t)y * p->fw, (size_t)p->fw * 4);
         memset(g_out, 0, sizeof g_out);
+        if (why >> 13) { tail_under(p, p->wide, W, H); memcpy(tl, g_out, sizeof tl); }
         if (p->uq) uq_draw(p, p->wide, fr);
-        if (why >> 12) mod_worn_on(p, p->wide, fr);
-        if (go || (p->uq && !pads_all(p))) break;
+        if (why >> 12 & 1) mod_worn_on(p, p->wide, fr);
+        if (go) break;
+        if (p->uq && !pads_all(p)) memcpy(g_out, tl, sizeof tl);
         for (int i = 0; i < (soaring(p) ? 4 : 3); i++) if (g_out[i] > 0 && p->pad[i] < cap) {      /* (not downwards: what falls through the floor is gone) */
             int to = (p->pad[i] + g_out[i] + step - 1) / step * step;
             p->pad[i] = to > cap ? cap : to; more = 1;
@@ -1574,10 +1577,18 @@ static int world_pts(Pet *p, float pts[11][2])
     for (int i = 0; i < n; i++) { double x, y; sprite_to_world(p, sp[i][0], sp[i][1], &x, &y); pts[i][0] = (float)x; pts[i][1] = (float)y; }
     return rigid;
 }
+static void set_state(Pet *p, int st, int dur);
+#include "foxtail.h"
+static void tail_under(Pet *p, uint32_t *buf, int W, int H)
+{
+    if (!g_ft.on) return; int clip[4] = { 0, 0, W, H }; double dx = g_ft.x[0] - p->px, dy = g_ft.y[0] - (p->py + p->hop), c = cos(p->angle), sn = sin(p->angle);
+    tail_draw(p, buf, W, H, clip, dx * c - dy * sn + as_x(p) + p->pad[0], dx * sn + dy * c + as_y(p) + p->pad[1], p->angle, 1);
+}
 /* wounds, accessories and the muzzle flash on the limb canvas (canvas origin ox, oy) */
 static void cut_draw(Pet *p, uint32_t *buf, int W, int H, int ox, int oy);
 static void limbs_extras(Pet *p, uint32_t *buf, int W, int H, int ox, int oy, const int clip[4])
 {
+    if (has_tail(p) && g_ft.on) tail_draw(p, buf, W, H, clip, g_ft.x[0] - ox, g_ft.y[0] - oy, 0, 0);
     if (p->cut) cut_draw(p, buf, W, H, ox, oy);
     if (p->nwounds) {
         float pts[11][2];
@@ -1796,7 +1807,7 @@ static void present_limbs(Pet *p)
 
 static void present(Pet *p)
 {
-    ears_tick(p);
+    ears_tick(p); tail_tick(p);
     if (p->limbs && p->rb_on && (p->st == ST_RAGDOLL || p->st == ST_GETUP || p->st == ST_DRAG || p->st == ST_WHANG || p->st == ST_EDGE || p->st == ST_BRIDGE || p->cut)) { present_limbs(p); return; }
     int fi = p->facing > 0;
     double ang = wrap_pi(p->angle);
@@ -1816,7 +1827,7 @@ static void present(Pet *p)
     }
     const uint32_t *src = dressed(p, fi, p->frame);
     int sw = p->fw, sh = p->fh;                         /* the picture's size: with room for his props while he does something */
-    if ((p->uq || mod_wears(p)) && src) { src = widened(p, fi, p->frame, src); sw += p->pad[0] + p->pad[2]; sh += p->pad[1] + p->pad[3]; piv_sx += p->pad[0]; piv_sy += p->pad[1]; }
+    if ((p->uq || mod_wears(p) || has_tail(p)) && src) { src = widened(p, fi, p->frame, src); sw += p->pad[0] + p->pad[2]; sh += p->pad[1] + p->pad[3]; piv_sx += p->pad[0]; piv_sy += p->pad[1]; }
     int W, H; double dst_piv_x, dst_piv_y;
     if (!rotating) {
         W = sw; H = sh; dst_piv_x = piv_sx; dst_piv_y = piv_sy;
@@ -2683,6 +2694,7 @@ static void classify_grab(Pet *p, double wx, double wy)
     double hr = FS(p)->head_r10 * 0.1 * p->s * 1.15, span = as_y(p) - hy; if (span < 1) span = 1;
     double u = (sy - hy) / span, v = fabs(sx - hx) / span;
     p->grab_sx = sx; p->grab_sy = sy; p->grab_hx = hx; p->grab_hy = hy; p->grab_both = 0;
+    if (has_tail(p) && g_ft.held) { p->grab_kind = 1; return; }      /* by the tail */
     int near_side = (sx - hx) * (fi ? 1 : -1) >= 0;
     if ((sx - hx) * (sx - hx) + (sy - hy) * (sy - hy) < hr * hr) { p->grab_kind = 0; return; }
     if (u > 0.60) { p->grab_kind = 2; p->grab_limb = near_side ? L_LEG_NEAR : L_LEG_FAR; p->grab_t = rb_clamp((u - 0.55) / 0.45, 0.25, 1.0); }
@@ -2730,7 +2742,7 @@ static int cut_low(const Pet *p, int body);
 static int in_hand(const Pet *p, int body) { return p->cut != 2 || cut_low(p, body) == cut_low(p, p->pin.body); }
 static void begin_drag(Pet *p)
 {
-    cut_undo(p);
+    cut_undo(p); tail_grab(p);
     p->hand_n = 0;
     if (stretch_hold(p)) return;
     evil_touch(p);
@@ -3758,6 +3770,7 @@ static void poke(Pet *p)
 #endif
     evil_touch(p);
     if (p->st == ST_BRIDGE) { say(p, L"not now!", 40); return; }
+    if (tail_poke(p)) return;
     if (p->st == ST_SIT && p->sit_sleep) { p->sit_sleep = 0; say(p, pick(CHARS[p->who].wake), 80); set_state(p, ST_STAND, 60); return; }
     if (p->st == ST_RAGDOLL || p->st == ST_GETUP || p->st == ST_WHANG || p->st == ST_EDGE || p->partner >= 0) { say(p, pick(CHARS[p->who].click), 50); return; }
     say(p, pick(CHARS[p->who].click), p->st == ST_FALL ? 50 : 60);
@@ -3768,6 +3781,7 @@ static void rub(Pet *p, int cx, int cy)
 {
     if (p->pressed || p->dragging || p->st == ST_BYE || p->st == ST_FALL || p->st == ST_DRAG ||
         p->st == ST_RAGDOLL || p->st == ST_GETUP || p->st == ST_WHANG || p->st == ST_EDGE || p->st == ST_BRIDGE) return;
+    if (tail_rub(p, cx, cy)) return;
     double hx, hy; head_center(p, &hx, &hy);
     double r = FS(p)->head_r10 * 0.1 * p->s * 1.25 + 4;
     if ((cx - hx) * (cx - hx) + (cy - hy) * (cy - hy) > r * r) return;

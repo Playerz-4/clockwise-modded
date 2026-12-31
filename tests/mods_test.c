@@ -59,8 +59,9 @@ static void gunfight(void)
 #ifdef FIGHTPIC
         FIGHTPIC
 #endif
+        int left = 0; for (int i = 0; i < 6; i++) left += !g_pets[W[i]].dead;      /* (the last one standing goes back to climbing and falling off things) */
         for (int i = 0; i < 6; i++) { Pet *p = &g_pets[W[i]]; if (!p->alive) continue; if (getenv("V") && !p->dead && (p->st == ST_RAGDOLL || p->hop < -40)) printf("  %.1f %ls st %d hop %.0f hp %.0f\n", f * 0.2, CHARS[W[i]].name, p->st, p->hop, p->hp); if (p->dead && !was[W[i]]) died++; if (!p->dead && was[W[i]]) up++; was[W[i]] = p->dead;
-            if (!p->dead && p->hp < HP_MAX && p->st == ST_RAGDOLL) limp++; double h = ground_y(p) - frame_low(p, F_STAND) - p->py; if (!p->plat && p->hp < HP_MAX && h > high) high = h; }
+            if (left > 1 && !p->dead && p->hp < HP_MAX && p->st == ST_RAGDOLL) limp++; double h = ground_y(p) - frame_low(p, F_STAND) - p->py; if (left > 1 && !p->plat && p->hp < HP_MAX && h > high) high = h; }
     }
     printf("gunfight: %d died, %d got up again, limp %d, %.0f px high\n", died, up, limp, high);
     OK(died >= 3); OK(up == 0); OK(limp < 60);      /* (a fifth of a second each, of six pets in five minutes) */

@@ -1,5 +1,5 @@
 /* cici_render: draws Cici from the owner's picture: a cardboard box head with lashes and flaps, tall tufted fox ears, a big black
-   off-the-shoulder sweater over cream fur, long dark socks and a huge fox tail.
+   off-the-shoulder sweater over cream fur, long dark socks. Her huge fox tail moves by itself: src/foxtail.h draws it.
    Same skeleton, poses and output as the other tools/_render.m files; writes src/cici_data.h.
      sh tools/render.sh cici   (Linux or Mac) */
 #import <Cocoa/Cocoa.h>
@@ -136,18 +136,6 @@ static void tube(V a, V b, V c, double w, uint32_t col, double ol)
     for (int pass = 0; pass < 2; pass++) { CGContextBeginPath(C); CGContextMoveToPoint(C, a.x, a.y); CGContextAddLineToPoint(C, b.x, b.y); CGContextAddLineToPoint(C, c.x, c.y); CGContextSetLineWidth(C, w + (pass ? 0 : 2 * ol)); strokec(pass ? col : C_OUT); CGContextStrokePath(C); }
 }
 static V mix(V a, V b, double t) { V r = { a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t }; return r; }
-static void draw_back(const Pose *P, const Skel *s)              /* the tail, on the body's layer */
-{
-    if (ONLY >= 0 && ONLY != P_TORSO) return;
-    in_body(P);
-    if (sitting(P)) { CGContextTranslateCTM(C, 5, -4); CGContextRotateCTM(C, D2R(-62)); CGContextScaleCTM(C, 0.8, 0.8); }
-    /* white brush with flicks of fur, then the orange half laid over it, then the dark tip */
-    m(4, -8); q(15, -7, 21, 3); l(30, 0); q(27, 5, 24.6, 8); l(33, 8); q(30, 12, 28, 14); q(33, 23, 29, 32); l(34.6, 34); q(29, 39, 24, 39); q(17, 43, 10, 40.6); l(13, 37); q(5, 38, 0, 33); l(5.4, 31); q(9, 20, 3, 8); shape(C_FUR, OL);
-    m(9, 40); q(3, 41, -5, 47); q(-1, 34, 3, 32.6); q(5, 37, 9, 40); shape(C_BRN, OL);
-    m(4, -8); q(15, -7, 21, 3); l(30, 0); q(27, 5, 24.6, 8); l(33, 8); q(30, 12, 28, 14); q(30, 18, 30.4, 23); l(26, 16.4); l(23.4, 27); l(18.6, 17); l(14, 25); l(11.4, 15); l(7.6, 20); q(7, 12, 3, 8); clipped(C_ORG);
-    wave(13, -3, 19, 3, 21, 11, 0.9, C_ORG2); wave(9, 2, 13, 6, 14, 12, 0.9, C_ORG2); wave(27, 25, 27, 31, 23, 35, 0.8, 0xd8d3d6); wave(18, 27, 19, 33, 15, 36, 0.8, 0xd8d3d6);
-    CGContextRestoreGState(C);
-}
 static void ear(int k)
 {
     CGContextSaveGState(C);
@@ -241,7 +229,7 @@ static void draw_leg(const Pose *P, const Skel *s, int i)
 static void draw_all(const Pose *P)
 {
     Skel s; skel(P, &s);
-    draw_back(P, &s); draw_arm(P, &s, 0); draw_leg(P, &s, 0); draw_leg(P, &s, 1); draw_torso(P, &s); draw_head(P, &s); draw_arm(P, &s, 1);
+    draw_arm(P, &s, 0); draw_leg(P, &s, 0); draw_leg(P, &s, 1); draw_torso(P, &s); draw_head(P, &s); draw_arm(P, &s, 1);
     if (P->heart && ONLY < 0) {
         V h = vadd(s.hc, (V){ 1, 0 }, 24 + 0); h.y = s.hc.y - 30 - 3 * (P->heart - 1);
         fillc(0xff3a6a);
