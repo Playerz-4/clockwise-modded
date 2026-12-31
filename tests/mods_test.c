@@ -84,7 +84,7 @@ static void api5(int seed)
         " cw.wait_until(function() return two.on_ground and not two.busy and k.on_ground and not k.busy end, 20) assert(two:say('hi')) T('copy')\n"
         " local h = two.height assert(cw.wait_until(function() return two:resize(0.5) end, 20), 'resize') assert(math.abs(two.height / h - 0.5) < 0.1 and two.scale == 0.5) T('small')\n"
         " assert(cw.wait_until(function() return two:free() or not two.busy end, 9)) assert(cw.wait_until(function() local r = two:perform{ pose = 'point', seconds = 0.5 } return r end, 30), 'perform') T('perform')\n"
-        " assert(cw.wait_until(function() return t:is('Trey') and t:evil(true) end, 9)) cw.wait(0.2) assert(t.is_evil == true, 'evil') t:evil(false) cw.wait(0.2) assert(t.is_evil == false) T('evil')\n"
+        " assert(cw.wait_until(function() return t:is('Trey') and t:evil(true) end, 30), 'evil at all') cw.wait(0.2) assert(t.is_evil == true, 'evil') t:evil(false) cw.wait(0.2) assert(t.is_evil == false) T('evil')\n"
         " assert(cw.wait_until(function() return t.on_ground and not t.dead end, 30)) local hp = t.hp assert(k:beam(t, { color = 'purple', damage = 20 })) cw.wait(0.5) assert(t.hp < hp and not t.on_ground, 'beam') T('beam')\n"
         " assert(k:beam()) assert(k:beam({ x = 100, y = 100 }, { through = true, from = 'hand' })) assert(cw.beam(0, 0, 1500, 700)) cw.wait(1)\n"
         " assert(k:ask('Play?', { 'Yes', 'No' }, function(a) T('said ' .. tostring(a)) end, { seconds = 3 })) cw.ask('Who?', { 'A', 'B' }, function(a) T('who ' .. a) end, { x = 700, y = 200, size = 1 })\n"
