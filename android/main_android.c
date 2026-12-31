@@ -475,7 +475,7 @@ static Menu *build_menu(Pet *p)
         LABEL(m, CHARS[p->who].name);
         SEP(m);
         if (p->nwounds) { swprintf(buf, 128, L"Patch up %ls", CHARS[p->who].name); ITEM(m, buf, IDM_PATCH, 0); }
-        swprintf(buf, 128, L"Talk to %ls...", CHARS[p->who].name); ITEM(m, buf, IDM_TALKTO, 0); ITEM(m, L"Talk to everyone...", IDM_TALKALL, 0);
+        swprintf(buf, 128, L"Talk to %ls...", CHARS[p->who].name); ITEM(m, buf, IDM_TALKTO, 0); ITEM(m, L"Talk to everyone...", IDM_TALKALL, 0); ITEM(m, L"Edit personality...", IDM_PERSONA, 0);
         if (p->who == WHO_VERITY) ITEM(m, L"Say his voice line", IDM_HELLO, 0);
         if (can_rampage(p)) ITEM(m, L"Go on a rampage (cheese pull)", IDM_RAMPAGE, 0);
         if (alter_item(p)) ITEM(m, alter_item(p), IDM_ZANDRO, 0);

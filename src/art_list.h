@@ -59,5 +59,5 @@
     X(54, JESSA, "res/art/jessa.bin", 1456479, 811234) \
     X(55, SNOKUS, "res/art/snokus.bin", 1641003, 885752) \
     X(56, CRAZED, "res/art/crazed.bin", 1899198, 990874) \
-    X(57, CEN, "res/art/cen.bin", 1336722, 755112) \
-    X(58, CENB, "res/art/cenb.bin", 1178931, 694918)
+    X(57, CEN, "res/art/cen.bin", 1307877, 743084) \
+    X(58, CENB, "res/art/cenb.bin", 1150084, 682916)

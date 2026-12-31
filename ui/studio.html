@@ -707,6 +707,21 @@ function pageDownload() {
     el('h4', {}, m ? 'Other systems' : 'All downloads'),
     el('div', { className: 'card dllist' }, Object.keys(DLS).filter(k => k !== mine).map(k => dlLink(DL + '/download/' + DLS[k][1], '', DLS[k][0])), dlLink(DL, '', 'Release notes and all files'))];
 }
+/* what the pets' AI is told about one of them; yours instead of the built-in one */
+function editPersona(who) { send('aipedit ' + who); show('persona'); }
+function pagePersona() {
+  const p = S.persed;
+  if (!p) return [head('Personality')];
+  const box = el('textarea', { id: 'persona', rows: 10, maxLength: 600, value: p.text, placeholder: 'For example: shy, loves trains, talks in short sentences.' });
+  box.dataset.who = p.who; box.style.cssText = 'width:100%;resize:vertical';
+  return [head('Personality'),
+    el('div', { className: 'card' },
+      el('select', { onchange: e => editPersona(+e.target.value) }, S.friends.map(f => el('option', { value: f.who, selected: f.who === p.who }, f.name))),
+      el('p', { className: 'dim' }, 'How ' + p.name + ' talks and acts when Pet AI is on. Their ready-made lines stay the same.'), box,
+      el('div', { className: 'row' },
+        el('button', { className: 'pri', onclick: () => { send('aipsave ' + p.who + '\n' + box.value); toast('Saved'); } }, 'Save'),
+        el('button', { onclick: () => { send('aipsave ' + p.who + '\n'); box.dataset.who = ''; toast('Back to the original'); } }, 'Reset')))];
+}
 function pageCredits() {
   const who = n => S && S.friends.find(f => f.name === n), pic = n => who(n) ? face(who(n).who) : '';
   return [head('Credits'),
@@ -734,6 +749,7 @@ function pageFriends() {
         el('button', { onclick: () => cmd(I.sit, f.who) }, 'Sit'),
         el('button', { onclick: () => cmd(I.trick, f.who) }, 'Do a trick'),
         el('button', { onclick: () => cmd(I.follow, f.who) }, 'Follow cursor'),
+        el('button', { onclick: () => editPersona(f.who) }, 'Edit personality'),
         toggle('Starts with app', f.def, () => cmd(I.def, f.who)),
         el('button', { onclick: () => cmd(I.bye, f.who) }, 'Send away'))))),
     away.length > 0 && el('h4', {}, 'Click someone to bring them out'),
@@ -1253,7 +1269,8 @@ function render() {
   if (!S && tab !== 'perms' && tab !== 'credits' && tab !== 'download') return;
   if (tab === 'ai' && S.ai && $('#ai')) { aiSync(); return; }
   if (tab === 'updates' && updatesSame(m)) return;
-  const page = { friends: pageFriends, general: pageGeneral, play: pagePlay, physics: pagePhysics, gallery: pageGallery, creator: pageCreator, ai: pageAI, updates: pageUpdates, mods: pageMods, credits: pageCredits, download: pageDownload, perms: pagePerms }[tab];
+  if (tab === 'persona' && $('#persona') && S.persed && $('#persona').dataset.who == S.persed.who) return;       /* never over what is being typed */
+  const page = { friends: pageFriends, general: pageGeneral, play: pagePlay, physics: pagePhysics, gallery: pageGallery, creator: pageCreator, ai: pageAI, updates: pageUpdates, mods: pageMods, credits: pageCredits, persona: pagePersona, download: pageDownload, perms: pagePerms }[tab];
   m.replaceChildren(tab === 'creator' ? page() : el('div', { className: 'wrap' }, page()));
   if (tab === 'updates' && m.firstChild) m.firstChild.upKey = updatesSame.key;
   m.scrollTop = y;

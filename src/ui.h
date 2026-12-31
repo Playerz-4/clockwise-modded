@@ -76,6 +76,7 @@ static void ui_b64(UiStr *u, const unsigned char *d, size_t n)
     }
 }
 static const char *g_ui_goto = "";      /* the page it should show then ("" = whichever it is on) */
+static int g_ui_front;      /* goes up each time the open settings window should come to the front */
 #include "ai.h"
 #ifdef CW_MODS
 #include "mods.h"
@@ -130,7 +131,6 @@ static void ui_faces(UiStr *u)
 static void mac_perms(UiStr *u);            /* ai_mac.h: "mac":{...}, what macOS allows us */
 static void mac_perm(const char *what);
 #endif
-static int g_ui_front;      /* goes up each time the open settings window should come to the front */
 static void ui_state(UiStr *u)
 {
     ui_add(u, "{\"front\":%d,\"goto\":\"%s\",", g_ui_front, g_ui_goto);

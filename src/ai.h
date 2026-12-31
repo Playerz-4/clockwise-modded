@@ -136,7 +136,15 @@ enum { AIC_NAMES = 1, AIC_CONTENT = 2, AIC_ACT = 4, AIC_OPEN = 8, AIC_SEE = 16, 
 #endif
 #include "update.h"
 #include "persona.h"
-static const char *persona(int who) { who = who_orig(who); return who >= WHO_CUSTOM0 ? NULL : zd_on(&g_pets[who]) ? who == WHO_GURT ? EG_WHO : ZD_WHO : PERSONA[who]; }
+static void ai_menu_persona(Pet *p);                  /* "Edit personality..." */
+static const char *persona_own(int who);              /* what the user wrote about them ("Edit personality"), or NULL */
+static const char *persona(int who)
+{
+    who = who_orig(who);
+    if (zd_on(&g_pets[who])) return who == WHO_GURT ? EG_WHO : ZD_WHO;
+    const char *own = persona_own(who);
+    return own ? own : who >= WHO_CUSTOM0 ? NULL : PERSONA[who];
+}
 
 #define AI_URL "https://www.freeai.com/api/v1"
 #define AI_MODEL "cheaperinference/beam-contributor"     /* the quickest to start answering there (1.6 s, others 6 to 18) and the best at actions */
@@ -1773,8 +1781,60 @@ static void cw_http_done(int tag, int status, const char *text)
 }
 
 /* ------------------------------------------------------------------ the settings window's side */
+/* "Edit personality": kept under the character's name */
+#define PERSONA_MAX 600
+static int g_persed = -1;                             /* whose is open in the settings window */
+/* kept in pieces: a setting is short on some systems. Bars round each piece: an .ini would trim its spaces */
+#define PERSONA_PIECE 70
+static void persona_keys(int who, int i, wchar_t *key) { swprintf(key, 64, L"%ls.%d", CHARS[who].name, i); }
+static const char *persona_own(int who)
+{
+    static char two[2][PERSONA_MAX * 4 + 4]; static int turn;                /* (read into a prompt at once) */
+    wchar_t key[64], w[PERSONA_MAX + 2], piece[PERSONA_PIECE + 3]; int len = 0; persona_keys(who, -1, key);
+    int n = ini_get(L"Persona", key, 0);
+    for (int i = 0; i < n && i * PERSONA_PIECE < PERSONA_MAX; i++) {
+        persona_keys(who, i, key); piece[0] = 0; ini_gets(L"Persona", key, piece, PERSONA_PIECE + 3);
+        int k = (int)wcslen(piece) - 2; for (int j = 0; j < k && len < PERSONA_MAX; j++) w[len++] = piece[j + 1];
+    }
+    w[len] = 0; if (!len) return NULL;
+    UiStr s = { NULL, 0, 0 }; ai_w8(&s, w); if (!s.s) return NULL;
+    char *o = two[turn ^= 1]; snprintf(o, sizeof two[0], "%s", s.s); free(s.s);
+    return o;
+}
+static void persona_keep(int who, const wchar_t *w)
+{
+    wchar_t key[64], piece[PERSONA_PIECE + 3]; int len = (int)wcslen(w), n = 0;
+    for (int at = 0; at < len; at += PERSONA_PIECE, n++) {
+        int k = len - at < PERSONA_PIECE ? len - at : PERSONA_PIECE;
+        piece[0] = L'|'; for (int j = 0; j < k; j++) piece[j + 1] = w[at + j]; piece[k + 1] = L'|'; piece[k + 2] = 0;
+        persona_keys(who, n, key); ini_puts(L"Persona", key, piece);
+    }
+    persona_keys(who, -1, key); ini_put(L"Persona", key, n);
+}
+static void ai_menu_persona(Pet *p) { g_persed = who_orig(p->who); g_ui_goto = "persona"; g_ui_front++; plat_ai_settings(); }
+static const char *persona_request(const char *req, const char *body)
+{
+    int who;
+    if (sscanf(req + 5, "%*s %d", &who) != 1 || who < 0 || who >= WHO_COUNT || !who_exists(who)) return "There is nobody there.";
+    g_persed = who = who_orig(who);
+    if (!strncmp(req, "aipsave", 7)) {                 /* empty: back to how they were */
+        static wchar_t w[PERSONA_MAX * 4 + 1]; size_t n = strlen(body); if (n > PERSONA_MAX * 4) n = PERSONA_MAX * 4;
+        int k = cw_utf8(body, body + n, w); if (k > PERSONA_MAX) k = PERSONA_MAX; w[k] = 0;
+        for (int i = 0; i < k; i++) if (w[i] < 32) w[i] = L' ';
+        persona_keep(who, w);
+    }
+    return NULL;
+}
+static void persona_state(UiStr *u)
+{
+    if (g_persed < 0 || !who_exists(g_persed)) return;
+    const char *own = persona_own(g_persed), *t = own ? own : g_persed >= WHO_CUSTOM0 ? "" : PERSONA[g_persed];
+    ui_add(u, "\"persed\":{\"who\":%d,\"own\":%d,\"name\":", g_persed, own != NULL); ui_wstr(u, CHARS[g_persed].name);
+    ui_add(u, ",\"text\":"); ui_u8str(u, t); ui_add(u, "},");
+}
 static void ai_state(UiStr *u)
 {
+    persona_state(u);
     ai_load();
     size_t k = strlen(g_ai.key);
     ui_add(u, "\"ai\":{\"sw\":%d,\"caps\":%d,\"phase\":%d,\"who\":%d,\"url\":", g_ai.sw, plat_ai_caps(), ai_quiet() ? 0 : g_ai.phase, g_ai.who); ui_u8str(u, g_ai.url);
@@ -1798,6 +1858,7 @@ static const char *ai_request(const char *req, const char *body)
 {
     int a; char v[299]; const char *err;
     ai_load();
+    if (!strncmp(req, "aipedit", 7) || !strncmp(req, "aipsave", 7)) return persona_request(req, body);
     if (sscanf(req, "aisw %d", &a) == 1) {
         g_ai.sw ^= a;
         if ((a & AI_ACT) && (g_ai.sw & AI_ACT)) g_ai.sw |= AI_NAMES | AI_CONTENT;        /* he has to see what he clicks */

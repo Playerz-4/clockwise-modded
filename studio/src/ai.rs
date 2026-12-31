@@ -465,6 +465,7 @@ pub fn tab_named(name: &str) -> Option<Tab> {
         "ai" => Some(Tab::Ai),
         "updates" => Some(Tab::Updates),
         "perms" => Some(Tab::Perms),
+        "persona" => Some(Tab::Persona),
         _ => None,
     }
 }

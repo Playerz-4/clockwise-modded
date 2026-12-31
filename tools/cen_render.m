@@ -1,5 +1,5 @@
 /* cen_render: draws Cen: a round white helmet with two antennae and a glowing face, a baggy cream shirt, brown trousers with torn ends and big white
-   paws with black pads. Same skeleton, poses and output as the others; writes src/cen_data.h.
+   paws with black pads, turned inward. Same skeleton, poses and output as the others; writes src/cen_data.h.
    With -DLOOK=1 the helmet is off (src/cenb_data.h).
      sh tools/render.sh cen cenb   (Linux or Mac) */
 #import <Cocoa/Cocoa.h>
@@ -246,14 +246,16 @@ static void draw_arm(const Pose *P, const Skel *s, int i)
     if (ONLY >= 0 && ONLY != P_ARMF + i) return;
     double a = P->arm[i][1], o = i ? 1 : -1; V f = dirv(a), q = { f.y, -f.x }; uint32_t c = i ? C_FUR : C_FUR2, w = i ? C_SHIRT : 0xf6e6b8, d = i ? C_SHIR2 : C_SHIR3, pad = 0x1d1d24;
     V palm = vadd(s->wr[i], f, 2.2), cuff = vadd(s->el[i], f, 1.6), up = dirv(P->arm[i][0]), uq = { up.y, -up.x };
-    /* the paw: four toes and one on each side, the pads to the front */
+    /* the paw: four toes and one on each side, the palm turned to the body: only the edge of its pads shows */
     taper(s->el[i], s->wr[i], 5.4, 5.8, c, OL); CGContextSaveGState(C); CGContextTranslateCTM(C, palm.x, palm.y); CGContextScaleCTM(C, 1.42, 1.42); CGContextTranslateCTM(C, -palm.x, -palm.y);
     static const double A[] = { -1.45, 1.45, -0.62, 0.62, -0.21, 0.21 };
     for (int pass = 0; pass < 2; pass++) for (int k = 0; k < 6; k++) { V r = dirv(a + A[k]); toe(vadd(palm, r, k < 2 ? 3.4 : 4), a + A[k], 1.55, k < 2 ? 1.9 : 2.7, c, pass ? 0 : OL * 0.65); }
     for (int k = 0; k < 6; k++) { V r = dirv(a + A[k]); toe(vadd(palm, r, k < 2 ? 3 : 3.6), a + A[k], 1.55, k < 2 ? 1.9 : 2.7, c, 0); } oval(palm.x, palm.y, 4, 3.8, c, 0);
     for (int k = 0; k < 5; k++) if (k != 1) line(vadd(palm, dirv(a + (k == 0 ? -0.42 : k == 2 ? 0 : k == 3 ? 0.42 : 0)), 4.4), vadd(palm, dirv(a + (k == 0 ? -0.42 : k == 2 ? 0 : k == 3 ? 0.42 : 0)), 6.4), 0.55, C_OUT);
-    for (int k = 0; k < 6; k++) { V r = dirv(a + A[k]); toe(vadd(palm, r, k < 2 ? 4.4 : 5.5), a + A[k], 0.72, 0.95, pad, 0); }
-    at(vadd(palm, f, -0.7), a); oval(0, 0, 2.9, 1.8, pad, 0); oval(-0.9, -0.6, 0.8, 0.4, 0x4a4a56, 0); CGContextRestoreGState(C); CGContextRestoreGState(C);
+    V in = q.x * (i ? -1 : 1) < 0 ? vadd((V){ 0, 0 }, q, -1) : q;          /* toward the body: where the palm is turned */
+    at(vadd(palm, in, 3.7), a); oval(0, 0, 1.0, 2.5, pad, 0); CGContextRestoreGState(C);
+    for (int k = 0; k < 2; k++) { at(vadd(vadd(palm, f, k ? 5.6 : 3.8), in, k ? 1.9 : 3.5), a); oval(0, 0, 0.75, 0.9, pad, 0); CGContextRestoreGState(C); }
+    CGContextRestoreGState(C);
     /* a wide sleeve down to the elbow */
     V sl[] = { vadd(s->sh[i], uq, -4.2), vadd(vadd(s->el[i], up, -4), uq, -5.6), vadd(cuff, q, -5.4), vadd(vadd(cuff, f, 1.3), q, 0), vadd(cuff, q, 5.4), vadd(vadd(s->el[i], up, -4), uq, 5.6), vadd(s->sh[i], uq, 4.2), vadd(s->sh[i], up, -4) };
     double z[8][2]; for (int k = 0; k < 8; k++) { z[k][0] = sl[k].x; z[k][1] = sl[k].y; } blob((const double (*)[2])z, 8, w, OL); clip_blob((const double (*)[2])z, 8);

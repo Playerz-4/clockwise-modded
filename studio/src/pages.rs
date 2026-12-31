@@ -18,7 +18,47 @@ pub fn page(app: &mut App, ui: &mut Ui) {
         Tab::Physics => physics(app, ui),
         Tab::Gallery => gallery(app, ui),
         Tab::Creator => {}
+        Tab::Persona => persona(app, ui),
     }
+}
+
+/* what the pets' AI is told about one of them; yours instead of the built-in one */
+fn persona(app: &mut App, ui: &mut Ui) {
+    heading(ui, "Personality", |_| {});
+    let p = app.state["persed"].clone();
+    if !p.is_object() {
+        return;
+    }
+    let who = num(&p["who"]);
+    let id = egui::Id::new("persona");
+    let mut held: (i64, String) = ui.data_mut(|d| d.get_temp(id)).unwrap_or((-1, String::new()));
+    if held.0 != who {
+        held = (who, text(&p["text"]).to_owned());
+    }
+    card().show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        egui::ComboBox::from_id_salt("persona who").selected_text(text(&p["name"])).show_ui(ui, |ui| {
+            for f in app.state["friends"].as_array().into_iter().flatten() {
+                if ui.selectable_label(num(&f["who"]) == who, text(&f["name"])).clicked() {
+                    app.link.send(format!("aipedit {}", num(&f["who"])));
+                }
+            }
+        });
+        ui.label("How they talk and act when Pet AI is on. Their ready-made lines stay the same.");
+        ui.add(egui::TextEdit::multiline(&mut held.1).char_limit(600).desired_rows(10).desired_width(f32::INFINITY));
+        ui.horizontal(|ui| {
+            if ui.button("Save").clicked() {
+                app.link.send(format!("aipsave {who}\n{}", held.1));
+                app.toast("Saved");
+            }
+            if ui.button("Reset").clicked() {
+                app.link.send(format!("aipsave {who}\n"));
+                held.0 = -1;
+                app.toast("Back to the original");
+            }
+        });
+    });
+    ui.data_mut(|d| d.insert_temp(id, held));
 }
 
 pub fn heading(ui: &mut Ui, title: &str, right: impl FnOnce(&mut Ui)) {
@@ -78,6 +118,10 @@ fn friends(app: &mut App, ui: &mut Ui) {
                             if ui.button(label).clicked() {
                                 app.cmd(app.id(id), who);
                             }
+                        }
+                        if ui.button("Edit personality").clicked() {
+                            app.link.send(format!("aipedit {who}"));
+                            app.tab = Tab::Persona;
                         }
                         if choice(ui, f["def"] == 1, "Starts with app").clicked() {
                             app.cmd(app.id("def"), who);

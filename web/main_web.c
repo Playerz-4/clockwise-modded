@@ -64,14 +64,14 @@ static void wc2u8(const wchar_t *w, char *o, int cap)
 }
 
 /* ------------------------------------------------------------------ settings: key=value lines kept in the page's localStorage */
-static struct { char k[96]; char v[300]; } g_kv[96]; static int g_nkv;
+static struct { char k[96]; char v[300]; } g_kv[1024]; static int g_nkv;
 static void kv_key(const wchar_t *sec, const wchar_t *key, char *o)
 {
     char a[64], b[64]; wc2u8(sec, a, 64); wc2u8(key, b, 64); snprintf(o, 96, "%s.%s", a, b);
 }
 static void ini_save(void)
 {
-    static char buf[96 * 400];
+    static char buf[1024 * 400];
     int n = 0;
     for (int i = 0; i < g_nkv && n < (int)sizeof(buf) - 420; i++) n += snprintf(buf + n, sizeof(buf) - n, "%s=%s\n", g_kv[i].k, g_kv[i].v);
     buf[n] = 0;
@@ -79,11 +79,11 @@ static void ini_save(void)
 }
 static void ini_load(void)
 {
-    static char buf[96 * 400];
+    static char buf[1024 * 400];
     int n = js_load(buf, (int)sizeof(buf) - 1);
     if (n <= 0) return;
     buf[n] = 0;
-    for (char *line = strtok(buf, "\n"); line && g_nkv < 96; line = strtok(NULL, "\n")) {
+    for (char *line = strtok(buf, "\n"); line && g_nkv < 1024; line = strtok(NULL, "\n")) {
         char *eq = strchr(line, '='); if (!eq) continue;
         *eq = 0;
         snprintf(g_kv[g_nkv].k, 96, "%s", line); snprintf(g_kv[g_nkv].v, 300, "%s", eq + 1); g_nkv++;
@@ -93,7 +93,7 @@ static const char *kv_find(const char *k) { for (int i = 0; i < g_nkv; i++) if (
 static void kv_set(const char *k, const char *v)
 {
     for (int i = 0; i < g_nkv; i++) if (!strcmp(g_kv[i].k, k)) { snprintf(g_kv[i].v, 300, "%s", v); ini_save(); return; }
-    if (g_nkv < 96) { snprintf(g_kv[g_nkv].k, 96, "%s", k); snprintf(g_kv[g_nkv].v, 300, "%s", v); g_nkv++; ini_save(); }
+    if (g_nkv < 1024) { snprintf(g_kv[g_nkv].k, 96, "%s", k); snprintf(g_kv[g_nkv].v, 300, "%s", v); g_nkv++; ini_save(); }
 }
 static int ini_get(const wchar_t *sec, const wchar_t *key, int def)
 {
@@ -498,7 +498,7 @@ static Menu *build_menu(Pet *p)
         LABEL(m, CHARS[p->who].name);
         SEP(m);
         if (p->nwounds) { swprintf(buf, 128, L"Patch up %ls", CHARS[p->who].name); ITEM(m, buf, IDM_PATCH, 0); }
-        { wchar_t tb[128]; swprintf(tb, 128, L"Talk to %ls...", CHARS[p->who].name); ITEM(m, tb, IDM_TALKTO, 0); ITEM(m, L"Talk to everyone...", IDM_TALKALL, 0); }
+        { wchar_t tb[128]; swprintf(tb, 128, L"Talk to %ls...", CHARS[p->who].name); ITEM(m, tb, IDM_TALKTO, 0); ITEM(m, L"Talk to everyone...", IDM_TALKALL, 0); ITEM(m, L"Edit personality...", IDM_PERSONA, 0); }
         if (p->who == WHO_VERITY) ITEM(m, L"Say his voice line", IDM_HELLO, 0);
         if (can_rampage(p)) ITEM(m, L"Go on a rampage (cheese pull)", IDM_RAMPAGE, 0);
         ITEM(m, L"RKO somebody", IDM_RKO, 0);

@@ -141,7 +141,7 @@ enum { IDM_SAY = 100, IDM_WAVE, IDM_SIT, IDM_FOLLOW, IDM_HEAD, IDM_TINY, IDM_MED
        IDM_BYE_ONE, IDM_BYE_ALL, IDM_JUMP, IDM_HANG, IDM_EDGE, IDM_ACC_CLEAR, IDM_CUSTOM_LOAD, IDM_CUSTOM_DEL,
        IDM_GUN, IDM_GUNSND, IDM_CLEAN, IDM_REVIVE, IDM_PATCH, IDM_REVIVE_ALL, IDM_CGRAB,
        IDM_BRING = 200, IDM_SET = 300, IDM_ACC = 500, IDM_CSLOT = 600, IDM_CSIZE = 610, IDM_WEAPON = 620, IDM_BYE_OTHERS = 701, IDM_MAKE_DEFAULT = 702, IDM_DISCORD = 703, IDM_STUDIO = 704, IDM_QUIT = 705,   /* 704: the front ends open the settings window */
-       IDM_TALKTO = 710, IDM_AISTOP = 711, IDM_VOICE = 712, IDM_TALKALL = 713, IDM_CHEESE = 714, IDM_RAMPAGE = 715, IDM_ROLL = 716, IDM_BOUNCE = 717, IDM_ZAP = 718, IDM_ZAPNOW = 719, IDM_KILL = 720, IDM_KILLNOW = 721, IDM_THRU = 722, IDM_THRUTHROW = 723, IDM_ZANDRO = 724, IDM_RKO = 725, IDM_BONES = 726, IDM_GASTER = 727, IDM_HELLO = 728,
+       IDM_TALKTO = 710, IDM_AISTOP = 711, IDM_VOICE = 712, IDM_TALKALL = 713, IDM_CHEESE = 714, IDM_RAMPAGE = 715, IDM_ROLL = 716, IDM_BOUNCE = 717, IDM_ZAP = 718, IDM_ZAPNOW = 719, IDM_KILL = 720, IDM_KILLNOW = 721, IDM_THRU = 722, IDM_THRUTHROW = 723, IDM_ZANDRO = 724, IDM_RKO = 725, IDM_BONES = 726, IDM_GASTER = 727, IDM_HELLO = 728, IDM_PERSONA = 729,
        /* these have one or more for everybody, so they are kept far apart */
        IDM_ACT = 2000 /* + who * 4 + kind */, IDM_WITH = 2500 /* + who */, IDM_WITH_N = 2600 /* + 2,3,4, or 0 for a lot */, IDM_MOD = 2700 /* + a menu line of a mod */ };     /* (700 is the front ends' "bring all") */
 #define IDM_ROPE 2400            /* + who: tie / untie that friend to the cursor */
@@ -2293,6 +2293,7 @@ static int seg_contains(Plat *q, double x) { return q && x >= q->x0 - 2 && x <= 
 static int steady(const Pet *p); static int hunting(const Pet *p);
 #ifdef CW_AI
 static void ai_menu_all(Pet *p);
+static void ai_menu_persona(Pet *p);
 static void ai_end(void);
 #endif
 static void pet_knock(Pet *v, double vx, double vy, Window keep);
@@ -4753,6 +4754,7 @@ static void handle_cmd(Pet *p, int cmd)
 {
 #ifdef CW_AI
     if (cmd == IDM_TALKALL) { ai_menu_all(p); return; }
+    if (cmd == IDM_PERSONA) { if (p) ai_menu_persona(p); return; }
 #endif
     if (cmd == IDM_DISCORD) { g_discord_on = !g_discord_on; ini_put(L"General", L"discord", g_discord_on); return; }
     if (p && cmd >= IDM_WITH && cmd < IDM_WITH + WHO_COUNT) { evil_touch(p); hang_with(p, cmd - IDM_WITH); return; }

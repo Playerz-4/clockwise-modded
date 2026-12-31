@@ -29,6 +29,7 @@ pub enum Tab {
     Mods,
     Updates,
     Credits,
+    Persona,
 }
 
 const TABS: [(Tab, &str); 11] = [
