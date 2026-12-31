@@ -2424,22 +2424,24 @@ static void flight_physics(Pet *p, int locked, RBStats *st)
        bouncing. Track the body's overall motion and, after a hard impact, give it back a proper rebound
        (a fraction of the approach speed) as a plain translation -- joints stay intact, and the spin
        and part-by-part tumbling from the pixel-accurate contacts are kept. */
-    double V0x = 0, V0y = 0, Mtot = 0;
+    double V0[2][3] = { { 0 } };                       /* (pulled in half: each piece for itself) */
     RBStats loc; if (!st) st = &loc;
-    if (p->limbs && !locked) for (int i = 0; i < p->nrb; i++) { double m = 1.0 / p->rb[i].inv_m; V0x += m * p->rb[i].vx; V0y += m * p->rb[i].vy; Mtot += m; }
+#define PIECE(i) (p->cut == 2 && cut_low(p, i))
+    if (p->limbs && !locked) for (int i = 0; i < p->nrb; i++) { double m = 1.0 / p->rb[i].inv_m, *v = V0[PIECE(i)]; v[0] += m * p->rb[i].vx; v[1] += m * p->rb[i].vy; v[2] += m; }
     rb_step(p->rb, p->nrb, p->rj, p->limbs ? p->nrj : 0, sf, ns, &w, NULL, FRAME_DT, st);
-    if (p->limbs && !locked && Mtot > 0 && st->impact > 450 && fabs(st->hit_ny) < 0.7) {     /* walls and ceiling only: the floor already bounces */
-        V0x /= Mtot; V0y /= Mtot;
+    for (int g = 0; g < 2; g++) if (V0[g][2] > 0 && st->impact > 450 && fabs(st->hit_ny) < 0.7) {     /* walls and ceiling only: the floor already bounces */
+        double Mtot = V0[g][2], V0x = V0[g][0] / Mtot, V0y = V0[g][1] / Mtot;
         double nx = st->hit_nx, ny = st->hit_ny, vn0 = V0x * nx + V0y * ny;
         double V1x = 0, V1y = 0;
-        for (int i = 0; i < p->nrb; i++) { double m = 1.0 / p->rb[i].inv_m; V1x += m * p->rb[i].vx; V1y += m * p->rb[i].vy; }
+        for (int i = 0; i < p->nrb; i++) if (PIECE(i) == g) { double m = 1.0 / p->rb[i].inv_m; V1x += m * p->rb[i].vx; V1y += m * p->rb[i].vy; }
         double vn1 = (V1x * nx + V1y * ny) / Mtot;
         double want = -rb_clamp(0.32 * g_bounce, 0.0, 0.85) * vn0;                         /* e = 0.32 for the body as a whole */
         if (vn0 < -450 && vn1 < want) {
             double d = want - vn1;
-            for (int i = 0; i < p->nrb; i++) { p->rb[i].vx += d * nx; p->rb[i].vy += d * ny; }
+            for (int i = 0; i < p->nrb; i++) if (PIECE(i) == g) { p->rb[i].vx += d * nx; p->rb[i].vy += d * ny; }
         }
     }
+#undef PIECE
     b->inv_I = saveI;
     rb_sync_pet(p);
 }
@@ -2580,7 +2582,7 @@ static void ragdoll_frame(Pet *p)
     if (g_debug && ((int)lround(p->pt * 60)) % 6 == 0)
         fprintf(stderr, "[f%u] ragdoll t=%.2f anchor=%.0f,%.0f v=%.0f,%.0f w=%.2f phi=%.2f touch=%d imp=%.0f hit=%d\n", g_frame, p->pt, p->px, p->py, b->vx, b->vy, b->w, b->phi, st.touching, st.impact, st.hit_id);
     if (st.touching && speed < 90 && spin < 2.5)         /* rolling resistance */
-        for (int i = 0; i < p->nrb; i++) { p->rb[i].vx *= 0.93; p->rb[i].vy *= 0.93; p->rb[i].w *= 0.90; }
+        for (int i = 0; i < p->nrb; i++) if (p->cut != 2 || hypot(p->rb[i].vx, p->rb[i].vy) < 90) { p->rb[i].vx *= 0.93; p->rb[i].vy *= 0.93; p->rb[i].w *= 0.90; }
     /* friends in a heap keep nudging each other: the longer it takes, the less still he has to lie */
     double calm = p->limbs ? 40 : 22;
     if (!p->dead && p->pt > 1.5) calm += clampd((p->pt - 1.5) * 80, 0, 260);
@@ -2727,6 +2729,8 @@ static void classify_grab(Pet *p, double wx, double wy)
 
 /* caught in mid-air: no pose change and no waiting -- he is held right where the cursor touched him,
    keeping the (limp or stiff) body he had and whatever motion he had */
+static int body_at(Pet *p, double x, double y);
+static int pc_inside(const RBody *b, double x, double y, double *d, double *nx, double *ny);
 static void catch_in_air(Pet *p)
 {
     p->dragging = 1; p->popping = p->jumping = 0;
@@ -2737,6 +2741,10 @@ static void catch_in_air(Pet *p)
             double d = (b->wx[k] - p->down_x) * (b->wx[k] - p->down_x) + (b->wy[k] - p->down_y) * (b->wy[k] - p->down_y);
             if (d < best) { best = d; bi = i; bk = k; }
         }
+    }
+    if (p->cut == 2) {                                 /* two pieces that lie close together: the one under the pointer, not the one with the nearest edge */
+        int at = body_at(p, p->down_x, p->down_y); if (p->eaten && !cut_low(p, at)) for (int i = 0; i < p->nrb; i++) if (cut_low(p, i)) at = i;
+        if (at != bi) { bi = at; best = 1e18; for (int k = 0; k < p->rb[bi].n; k++) { double d = hypot(p->rb[bi].wx[k] - p->down_x, p->rb[bi].wy[k] - p->down_y); if (d * d < best) { best = d * d; bk = k; } } double d, nx, ny; if (pc_inside(&p->rb[bi], p->down_x, p->down_y, &d, &nx, &ny)) best = 0; }
     }
     RBody *b = &p->rb[bi];
     double dx = p->down_x - b->x, dy = p->down_y - b->y, c = cos(b->phi), s = sin(b->phi);
@@ -2759,6 +2767,7 @@ static int stretch_hold(Pet *p);
 static void cut_undo(Pet *p);
 /* pulled in half: the piece you hold is the one that moves */
 static int in_hand(const Pet *p, int body) { return p->cut != 2 || cut_low(p, body) == cut_low(p, p->pin.body); }
+static RBody *held_body(Pet *p) { return &p->rb[p->cut == 2 && p->pin.body < p->nrb ? p->pin.body : 0]; }
 static void begin_drag(Pet *p)
 {
     cut_undo(p); tail_grab(p);
@@ -3218,9 +3227,10 @@ static void throw_grace(Pet *p)
     for (int i = 0; i < n; i++) if (hand_speed(p, i, &bx, &by) >= best * 0.7) break;
     sp = hypot(bx, by); if (top < sp * 0.5) top = sp * 0.5;
     if (sp > top) { bx *= top / sp; by *= top / sp; sp = top; }                            /* about as fast as he was really going */
-    if ((p->rb[0].vx * bx + p->rb[0].vy * by) / sp > sp * 0.7) return;                     /* he still has that speed himself */
-    double ox = p->rb[0].vx, oy = p->rb[0].vy;
-    for (int i = 0; i < p->nrb; i++) { p->rb[i].vx = bx + 0.3 * (p->rb[i].vx - ox); p->rb[i].vy = by + 0.3 * (p->rb[i].vy - oy); p->rb[i].w *= 0.5; }
+    const RBody *h = held_body(p);
+    if ((h->vx * bx + h->vy * by) / sp > sp * 0.7) return;                     /* he still has that speed himself */
+    double ox = h->vx, oy = h->vy;
+    for (int i = 0; i < p->nrb; i++) if (in_hand(p, i)) { p->rb[i].vx = bx + 0.3 * (p->rb[i].vx - ox); p->rb[i].vy = by + 0.3 * (p->rb[i].vy - oy); p->rb[i].w *= 0.5; }
 }
 static void end_drag(Pet *p)
 {
@@ -3230,14 +3240,14 @@ static void end_drag(Pet *p)
     p->dragging = 0; p->cg = 0;
     if (!p->rb_on) { set_state(p, ST_FALL, 0); return; }
     throw_grace(p);
-    RBody *b = &p->rb[p->cut == 2 && p->pin.body < p->nrb ? p->pin.body : 0];
+    RBody *b = held_body(p);
     /* let go: the body simply keeps the momentum it has (hand velocity + swing) -- clamped to what a hand can do */
     double sp = hypot(b->vx, b->vy);
-    if (sp > 3000) for (int i = 0; i < p->nrb; i++) { p->rb[i].vx *= 3000 / sp; p->rb[i].vy *= 3000 / sp; }
+    if (sp > 3000) for (int i = 0; i < p->nrb; i++) if (in_hand(p, i)) { p->rb[i].vx *= 3000 / sp; p->rb[i].vy *= 3000 / sp; }
     if (sp > 3000) sp = 3000;
     if (g_throwp != 1.0 && sp > 150) {                           /* "throw power" setting */
         double k = g_throwp; if (sp * k > 3300) k = 3300 / sp;
-        for (int i = 0; i < p->nrb; i++) { p->rb[i].vx *= k; p->rb[i].vy *= k; p->rb[i].w *= (k > 1 ? 1 + (k - 1) * 0.5 : k); }
+        for (int i = 0; i < p->nrb; i++) if (in_hand(p, i)) { p->rb[i].vx *= k; p->rb[i].vy *= k; p->rb[i].w *= (k > 1 ? 1 + (k - 1) * 0.5 : k); }
         sp *= k;
     }
     memset(p->dec_st, 0, sizeof p->dec_st);

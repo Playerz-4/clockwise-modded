@@ -128,6 +128,7 @@ jobs:
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -DCW_AI -DCW_CURSOR_GRAB -Isrc tests/web_test.c $R -o web_test &
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -DCW_AI -DCW_CURSOR_GRAB -Isrc tests/keep_test.c $R -o keep &
           cc -O2 -w -Isrc tests/cheese_test.c $R -o cheese &
+          cc -O2 -w -Isrc tests/halves_test.c $R -o halves &
           cc -O2 -w -Isrc tests/rampage_test.c $R -o ramp &
           cc -O2 -w -Isrc tests/moves_test.c $R -o moves &
           cc -O2 -w -DCW_CURSOR_GRAB -Isrc tests/monitors_test.c $R -o monitors &
@@ -170,6 +171,7 @@ jobs:
           ./evilgurt 3 > evilgurt.log || { grep -av '^\[' evilgurt.log; exit 1; }
           seq 1 2 | ASAN_OPTIONS=detect_leaks=0 xargs -P 2 -I{} sh -c './cattail {} > cattail{}.log' || { grep -ahv '^\[' cattail*.log; exit 1; }
           ./tail > tail.log || { grep -av '^\[' tail.log; exit 1; }
+          ./halves > halves.log || { grep -av '^\[' halves.log; exit 1; }
           ./ears > ears.log || { grep -av '^\[' ears.log; exit 1; }
           ./sunds > sunds.log || { grep -a 'FAIL\|bad\|rror' sunds.log; exit 1; }
           seq 1 2 | xargs -P 2 -I{} sh -c './ramp {} 5 > duel{}.log' || { grep -ah 'seed\|duels' duel*.log; exit 1; }
@@ -474,7 +476,8 @@ jobs:
           - **Mods: things you can drag**, with the mouse or a finger, onto pets or onto each other, and a thing notices when you put a pet on it
           - **Mods can ask you to type something** in the box above a pet
           - **Pet AI reacts**: throw a pet around or shoot at them, and they have something of their own to say about it (a switch in Pet AI)
-          - **Android**: talking to a pet no longer closes the app
+          - **Android**: talking to a pet no longer closes the app, and saying no to an update leaves everything as it was
+          - **Pets in two halves**: you drag the half you grab, and the other one stays where it is
           - **Pet AI keeps private things private**: the pets don't repeat or remember emails, phone numbers and the like unless you specifically ask them to, and the saved chats leave them out
           - **Pet AI**: the pets no longer use em dashes
           - **Singus** has a new look, drawn by Singus

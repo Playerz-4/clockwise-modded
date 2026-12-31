@@ -24,10 +24,14 @@ public class Updater extends BroadcastReceiver {
 
     private static File file(Context c) { return new File(c.getCacheDir(), "update.apk"); }
 
+    /** Which address the file that is here came from: after a "no" (or when Android has ended the app in between) it is not downloaded again. */
+    private static android.content.SharedPreferences notes(Context c) { return c.getSharedPreferences("update", 0); }
+
     static void get(Context c, String url) {
         if (busy) return;
-        busy = true;
         Context app = c.getApplicationContext();
+        if (file(app).length() > 0 && file(app).length() == notes(app).getLong("size", 0) && url.equals(notes(app).getString("url", ""))) { Log.i("Clockwise", "update is here already"); Overlay.updating(0, 1, 1); install(app); return; }
+        busy = true;
         new Thread(() -> {
             boolean ok = false;
             File part = new File(app.getCacheDir(), "update.part");
@@ -48,6 +52,7 @@ public class Updater extends BroadcastReceiver {
                     }
                     if (size > 0 && got != size) throw new IOException("only " + got + " of " + size);
                     ok = part.renameTo(file(app));
+                    if (ok) notes(app).edit().putString("url", url).putLong("size", file(app).length()).apply();
                 } catch (Exception e) { Log.w("Clockwise", "update: " + e); }
                 finally { if (w != null) w.disconnect(); }
             }
@@ -81,6 +86,7 @@ public class Updater extends BroadcastReceiver {
                 }
             } catch (Exception e) {
                 Log.w("Clockwise", "install: " + e);
+                notes(app).edit().clear().apply();      // the next press downloads it anew
                 if (id >= 0) try { pi.abandonSession(id); } catch (RuntimeException x) { /* never mind */ }
                 Overlay.updating(-1, 0, 0);
             } finally { copying = false; }
@@ -91,7 +97,7 @@ public class Updater extends BroadcastReceiver {
         String what = String.valueOf(i.getAction());
         switch (what) {
             case Intent.ACTION_MY_PACKAGE_REPLACED:          // this is the new version: if they were out, they come out again
-                file(c).delete();
+                file(c).delete(); notes(c).edit().clear().apply();
                 Log.i("Clockwise", "updated, they were out: " + PetService.out(c).getBoolean("out", false));
                 if (PetService.out(c).getBoolean("out", false) && android.provider.Settings.canDrawOverlays(c))
                     try { c.startForegroundService(new Intent(c, PetService.class).putExtra("display", PetService.out(c).getInt("display", 0))); } catch (RuntimeException e) { Log.w("Clockwise", "back: " + e); }
@@ -108,9 +114,10 @@ public class Updater extends BroadcastReceiver {
                     Toast.makeText(c, "This copy of Clockwise has a different signature. Delete it once and install the new one from GitHub.", Toast.LENGTH_LONG).show();
                     Overlay.updating(-1, 0, 0);
                 } else if (st == PackageInstaller.STATUS_FAILURE_ABORTED) {      // told no: the button is there to ask again
-                    if (!copying) Overlay.updating(1, 0, 0);
+                    if (!copying) Overlay.updating(2, 0, 0);
                 } else if (st != PackageInstaller.STATUS_SUCCESS) {
                     Toast.makeText(c, "Android did not install the update.", Toast.LENGTH_LONG).show();
+                    notes(c).edit().clear().apply();
                     Overlay.updating(-1, 0, 0);
                 }
                 break;

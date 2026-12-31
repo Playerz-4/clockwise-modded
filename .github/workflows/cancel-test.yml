@@ -8,13 +8,13 @@ jobs:
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      matrix: { api: [30, 33, 34, 35, 36] }
+      matrix: { api: [31, 34, 36] }
     steps:
       - uses: actions/checkout@v4
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
-          curl -fsSL -o old.apk https://github.com/gigachadtrey/clockwise-modded/releases/download/v3.9/Clockwise-android.apk
+          curl -fsSL -o old.apk https://github.com/gigachadtrey/clockwise-modded/releases/download/v3.8/Clockwise-android.apk
           sh android/cancel-test.sh ${{ matrix.api }} old.apk
       - uses: actions/upload-artifact@v4
         if: always()

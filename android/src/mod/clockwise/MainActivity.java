@@ -41,6 +41,12 @@ public class MainActivity extends Activity {
         web.getSettings().setAllowFileAccess(false);
         web.setWebViewClient(new WebViewClient() {          // only our own page, nowhere else
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return true; }
+            /** Android took the page's own process away (little memory, or WebView itself was updated): that would end the whole app. The page starts anew instead. */
+            @Override public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) {
+                Log.w("Clockwise", "the page went away");
+                if (v == web) { web = null; ((android.view.ViewGroup) v.getParent()).removeView(v); v.destroy(); recreate(); }
+                return true;
+            }
         });
         web.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> done, FileChooserParams p) {

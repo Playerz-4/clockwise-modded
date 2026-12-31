@@ -800,7 +800,7 @@ JNI(void, menu)(JNIEnv *env, jclass cls, jint who)     /* long press */
     stop_firing();
     if (p->st != ST_BYE) show_menu(p, 0, 0);
 }
-JNI(void, updateAt)(JNIEnv *env, jclass cls, jint st, jlong got, jlong size) { (void)cls; g_env = env; if (st) g_up.st = st > 0 ? UP_READY : UP_FAILED; else { g_up.got = got; if (size > 0) g_up.size = size; } }
+JNI(void, updateAt)(JNIEnv *env, jclass cls, jint st, jlong got, jlong size) { (void)cls; g_env = env; if (st) g_up.st = st == 2 ? UP_NEW : st > 0 ? UP_READY : UP_FAILED; else { g_up.got = got; if (size > 0) g_up.size = size; } }
 JNI(void, httpDone)(JNIEnv *env, jclass cls, jint tag, jint status, jbyteArray text) { (void)cls; g_env = env; char *t = cbytes(env, text); cw_http_done(tag, status, t); free(t); }
 JNI(void, aiKeys)(JNIEnv *env, jclass cls, jbyteArray lines) { (void)cls; g_env = env; char *t = cbytes(env, lines); ai_keys(t); free(t); }
 JNI(void, aiSeen)(JNIEnv *env, jclass cls, jbyteArray lines) { (void)cls; g_env = env; char *t = cbytes(env, lines); ai_seen(t); free(t); }

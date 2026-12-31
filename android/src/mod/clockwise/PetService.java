@@ -13,6 +13,7 @@ import android.content.pm.ServiceInfo;
 import android.content.res.Configuration;
 import android.os.Build;
 import android.os.IBinder;
+import android.util.Log;
 
 /** Keeps the pets alive while other apps are in front. */
 public class PetService extends Service {
@@ -28,6 +29,7 @@ public class PetService extends Service {
 
     @Override public int onStartCommand(Intent intent, int flags, int id) {
         if (intent != null && "stop".equals(intent.getAction())) { stopSelf(); return START_NOT_STICKY; }
+        if (intent == null) Log.i("Clockwise", "Android ended the app, they come back");
         NotificationManager nm = getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel("pets", "Pets", NotificationManager.IMPORTANCE_LOW));
         PendingIntent stop = PendingIntent.getService(this, 0, new Intent(this, PetService.class).setAction("stop"), PendingIntent.FLAG_IMMUTABLE);
@@ -41,16 +43,17 @@ public class PetService extends Service {
                 .build();
         if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         else startForeground(1, n);
+        if (!android.provider.Settings.canDrawOverlays(this)) { stopSelf(); return START_NOT_STICKY; }
         if (!running) {
             running = true;
             IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_OFF);
             f.addAction(Intent.ACTION_SCREEN_ON);
             registerReceiver(screen, f);
-            int display = intent == null ? 0 : intent.getIntExtra("display", 0);
+            int display = intent == null ? out(this).getInt("display", 0) : intent.getIntExtra("display", 0);
             out(this).edit().putBoolean("out", true).putInt("display", display).apply();
             Overlay.start(this, display);
         }
-        return START_NOT_STICKY;
+        return START_STICKY;            // allowing "install unknown apps" ends the app, for example: without this they were simply gone
     }
 
     @Override public void onConfigurationChanged(Configuration c) { if (running) Overlay.measure(); }

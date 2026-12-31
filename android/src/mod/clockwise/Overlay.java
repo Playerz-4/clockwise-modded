@@ -999,7 +999,7 @@ final class Overlay {
 
     /** An empty address: the one that is here already is offered again. */
     static void update(byte[] url) { if (url.length > 0) Updater.get(service, str(url)); else Updater.install(service); }
-    /** 0 so much of it is here, 1 all of it, -1 it did not work. */
+    /** 0 so much of it is here, 1 all of it, 2 the user said no: as before, the button is there again, -1 it did not work. */
     static void updating(int state, long got, long size) { ui.post(() -> { if (running()) updateAt(state, got, size); }); }
 
     static void notice(byte[] title, byte[] text) {

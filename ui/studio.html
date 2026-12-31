@@ -662,7 +662,7 @@ function pageUpdates() {
         (u.st === 3 || u.st === 7) && el('button', { className: 'pri', onclick: () => send('upget') }, 'Update to ' + u.latest),
         u.st === 6 && el('button', { className: 'pri', onclick: () => send('uprestart') }, window.cwAndroid ? 'Install' : 'Restart now'),
         el('button', { onclick: () => send('uppage') }, 'Open on GitHub')),
-      window.cwAndroid && u.st === 3 && el('p', { className: 'dim' }, 'Android asks whether to update, and the first time also whether Clockwise may install apps: allow it. Your settings and characters stay.')),
+      window.cwAndroid && u.st === 3 && el('p', { className: 'dim' }, 'Android asks whether to update, and the first time also whether Clockwise may install apps: allow it. (Android then closes Clockwise once. Open it again and press the button once more, nothing is downloaded twice.) Your settings and characters stay.')),
     u.news && u.news.length > 0 && el('h4', {}, (u.st === 2 && u.version ? 'New in the version you have, ' : 'New in ') + u.latest),
     u.news && u.news.length > 0 && el('ul', { className: 'card news' }, u.news.map(t => el('li', {}, t))),
     el('div', { className: 'card list' }, sw('Tell me when a new version is out', u.notify, () => send('upnotify'))),
