@@ -21,6 +21,11 @@ nav button[data-tab=mods].note i{background:#ff4d4d;color:#fff}
 nav button i{display:none;margin-left:auto;min-width:18px;height:18px;border-radius:9px;background:var(--strong);color:var(--on-strong);font:700 11.5px/18px system-ui,sans-serif;text-align:center}
 nav button.note i{display:block}
 #permtab{display:none}
+#dltab{display:none}
+#dltab.show{display:flex}
+#dltab.note i{background:#e5383b;color:#fff}
+a.dlbig{display:block;text-align:center;background:var(--strong);color:var(--on-strong);font-weight:700;text-decoration:none;border-radius:9px;padding:12px;margin-bottom:8px}
+.dllist a{display:block;padding:5px 0;color:#6db3ff;text-decoration:none}
 #permtab.show{display:flex}
 #permtab.note{color:#ffb4b4;background:#4a1a1a;animation:glow 1.5s ease-in-out infinite}
 #permtab.note i{background:#ff4d4d;color:#fff}
@@ -213,6 +218,7 @@ nav h1,nav button svg{display:none}nav button{white-space:nowrap}main{padding:14
   <button data-tab="updates"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 3v5h-5"/></svg>Updates<i>1</i></button>
   <button data-tab="credits"><svg viewBox="0 0 24 24"><path d="M12 20s-8-4.7-8-10.5A4.5 4.5 0 0 1 12 6.700a4.500 4.500 0 0 1 8 2.800C20 15.300 12 20 12 20z"/></svg>Credits</button>
   <button id="close">Close</button>
+  <button data-tab="download" id="dltab"><svg viewBox="0 0 24 24"><path d="M12 3v11M7 10l5 5 5-5M4 20h16"/></svg>Download<i>1</i></button>
 </nav>
 <main id="main"></main>
 <div id="toast"></div>
@@ -667,6 +673,39 @@ function pageUpdates() {
     u.news && u.news.length > 0 && el('ul', { className: 'card news' }, u.news.map(t => el('li', {}, t))),
     el('div', { className: 'card list' }, sw('Tell me when a new version is out', u.notify, () => send('upnotify'))),
     el('p', { className: 'dim' }, 'Clockwise checks every hour and whenever you come back to this window.')];
+}
+/* the web version only: the newest build for this computer or phone, and the others (GitHub's "latest release" links) */
+const DL = 'https://github.com/gigachadtrey/clockwise-modded/releases/latest';
+const DLS = {
+  windows: ['Windows', 'Clockwise-windows-x64.zip', 'Unzip it and run Clockwise.exe'],
+  mac: ['Mac', 'Clockwise-macos-universal-intel-arm.dmg', 'Drag it into Applications, then right-click it there and choose Open'],
+  linux: ['Linux', 'Clockwise-linux-x64-debian-arch.AppImage', 'chmod +x it, then run it'],
+  android: ['Android and DeX', 'Clockwise-android.apk', 'Allow installing from your browser, then open it'],
+  winarm: ['Windows on ARM', 'Clockwise-windows-arm64.zip', 'Unzip it and run Clockwise.exe'],
+  msi: ['Windows installer (x64)', 'Clockwise-windows-installer-x64.zip', 'Unzip it and run the installer'],
+  msiarm: ['Windows installer (ARM)', 'Clockwise-windows-installer-arm64.zip', 'Unzip it and run the installer'],
+  haiku: ['Haiku', 'Clockwise-Haiku.zip', 'Unzip it and run it'],
+  wp: ['Windows Phone', 'Clockwise-windows-phone-arm.appx', 'Needs sideloading'],
+};
+function myOS() {
+  const ua = navigator.userAgent || '';
+  if (/Windows Phone/i.test(ua)) return 'wp';
+  if (/Android/i.test(ua)) return 'android';
+  if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'ios';
+  if (/Windows/i.test(ua)) return /ARM64|aarch64/i.test(ua) ? 'winarm' : 'windows';
+  if (/Mac OS X|Macintosh/i.test(ua)) return 'mac';
+  if (/Haiku/i.test(ua)) return 'haiku';
+  if (/Linux|X11/i.test(ua) && !/CrOS/.test(ua)) return 'linux';
+  return '';
+}
+const dlLink = (href, className, text) => el('a', { href, className, target: '_blank', rel: 'noopener' }, text);
+function pageDownload() {
+  const mine = myOS(), m = DLS[mine];
+  return [head('Download'),
+    el('div', { className: 'card' }, m ? [dlLink(DL + '/download/' + m[1], 'dlbig', 'Download for ' + m[0]), el('div', { className: 'dim' }, m[2])]
+      : el('div', { className: 'dim' }, mine === 'ios' ? 'There is no app for iPhone or iPad. The friends on this page are the web version.' : 'Pick your system below.')),
+    el('h4', {}, m ? 'Other systems' : 'All downloads'),
+    el('div', { className: 'card dllist' }, Object.keys(DLS).filter(k => k !== mine).map(k => dlLink(DL + '/download/' + DLS[k][1], '', DLS[k][0])), dlLink(DL, '', 'Release notes and all files'))];
 }
 function pageCredits() {
   const who = n => S && S.friends.find(f => f.name === n), pic = n => who(n) ? face(who(n).who) : '';
@@ -1211,10 +1250,10 @@ function updatesSame(m) {
 function render() {
   const m = $('#main'), y = m.scrollTop;
   if (window.cwAndroid && !(A && A.running) && tab !== 'perms' && tab !== 'credits') { if (A) m.replaceChildren(el('div', { className: 'wrap' }, pageOff())); return; }
-  if (!S && tab !== 'perms' && tab !== 'credits') return;
+  if (!S && tab !== 'perms' && tab !== 'credits' && tab !== 'download') return;
   if (tab === 'ai' && S.ai && $('#ai')) { aiSync(); return; }
   if (tab === 'updates' && updatesSame(m)) return;
-  const page = { friends: pageFriends, general: pageGeneral, play: pagePlay, physics: pagePhysics, gallery: pageGallery, creator: pageCreator, ai: pageAI, updates: pageUpdates, mods: pageMods, credits: pageCredits, perms: pagePerms }[tab];
+  const page = { friends: pageFriends, general: pageGeneral, play: pagePlay, physics: pagePhysics, gallery: pageGallery, creator: pageCreator, ai: pageAI, updates: pageUpdates, mods: pageMods, credits: pageCredits, download: pageDownload, perms: pagePerms }[tab];
   m.replaceChildren(tab === 'creator' ? page() : el('div', { className: 'wrap' }, page()));
   if (tab === 'updates' && m.firstChild) m.firstChild.upKey = updatesSame.key;
   m.scrollTop = y;
@@ -1223,10 +1262,19 @@ function render() {
 function show(name) {
   tab = name;
   document.querySelectorAll('nav button').forEach(o => o.classList.toggle('on', o.dataset.tab === name));
-  if (S || A) { $('#main').replaceChildren(); render(); $('#main').scrollTop = 0; }
+  if (S || A || name === 'download') { $('#main').replaceChildren(); render(); $('#main').scrollTop = 0; }
 }
 document.querySelectorAll('nav button[data-tab]').forEach(b => b.onclick = () => { justSaved = -1; modLog = null; show(b.dataset.tab); if (!A || A.running) send('state'); });
 if (embedded) { const c = $('#close'); c.style.display = 'block'; c.onclick = () => window.parent.cwCloseMenu(); }
+if (embedded) {                                        /* the Download tab: its red 1 is there until it has been opened once for this release */
+  const b = $('#dltab'), KEY = 'cw-dl-seen', seen = () => { try { return localStorage.getItem(KEY); } catch (e) { return null; } };
+  let newest = '';
+  b.classList.add('show'); b.classList.toggle('note', !seen());
+  b.addEventListener('click', () => { try { localStorage.setItem(KEY, newest || 'any'); } catch (e) {} b.classList.remove('note'); });
+  fetch('https://api.github.com/repos/gigachadtrey/clockwise-modded/releases/latest').then(r => r.ok ? r.json() : null).then(r => {
+    if (r && r.tag_name) { newest = r.tag_name; if (seen() !== newest) b.classList.add('note'); }
+  }).catch(() => {});
+}
 if (window.cwAndroid) { android(); setInterval(() => document.hidden || android(), 1200); } else send('state');
 window.addEventListener('focus', () => { if (S && S.up) send('upfocus'); });
 let resized = 0, lastWidth = innerWidth;
