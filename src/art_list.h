@@ -52,7 +52,7 @@
     X(47, SUNDS, "res/art/sunds.bin", 1036730, 658742) \
     X(48, KETCHUP, "res/art/ketchup.bin", 1083900, 792460) \
     X(49, FLOPPA, "res/art/floppa.bin", 1240983, 815340) \
-    X(50, RUBY, "res/art/ruby.bin", 1417206, 849466) \
+    X(50, RUBY, "res/art/ruby.bin", 1650086, 930426) \
     X(51, JOHN, "res/art/john.bin", 1566192, 867086) \
     X(52, MANGOS, "res/art/mangos.bin", 1031325, 621316) \
     X(53, GURTB, "res/art/gurtb.bin", 1673361, 942758) \

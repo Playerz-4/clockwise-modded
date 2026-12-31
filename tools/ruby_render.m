@@ -68,7 +68,7 @@ typedef struct {
     double rot, pivy; int heart, wave;
 } Pose;
 typedef struct { V neck, sh[2], el[2], wr[2], glove[2], hipj[2], knee[2], ank[2], hc; double hang; V axis, perp; } Skel;
-static const double TORSO = 35, UARM = 14, FARM = 11, THIGH = 20.5, SHIN = 20.5, HK = 1.24;
+static const double TORSO = 35, UARM = 14, FARM = 11, THIGH = 20.5, SHIN = 20.5, HK = 1.2;
 
 static void ik(V hip, V t, V *knee)
 {
@@ -84,13 +84,13 @@ static void skel(const Pose *p, Skel *s)
     s->axis = (V){ -sn, -c }; s->perp = (V){ c, -sn };
     s->neck = vadd(p->hip, s->axis, TORSO);
     V base = vadd(s->neck, s->axis, -7);
-    s->sh[0] = vadd(base, s->perp, -14); s->sh[1] = vadd(base, s->perp, 14.8);
+    s->sh[0] = vadd(base, s->perp, -9.8); s->sh[1] = vadd(base, s->perp, 10.4);
     for (int i = 0; i < 2; i++) {
         s->el[i] = vadd(s->sh[i], dirv(p->arm[i][0]), UARM);
         s->wr[i] = vadd(s->el[i], dirv(p->arm[i][1]), FARM);
         s->glove[i] = vadd(s->wr[i], dirv(p->arm[i][1]), 4.5);
     }
-    s->hipj[0] = vadd(p->hip, s->perp, -6.6); s->hipj[1] = vadd(p->hip, s->perp, 6.6);
+    s->hipj[0] = vadd(p->hip, s->perp, -4.8); s->hipj[1] = vadd(p->hip, s->perp, 5);
     for (int i = 0; i < 2; i++) {
         if (p->leg_ik[i]) { ik(s->hipj[i], p->ank[i], &s->knee[i]); s->ank[i] = p->ank[i]; }
         else { s->knee[i] = vadd(s->hipj[i], dirv(p->th[i]), THIGH); s->ank[i] = vadd(s->knee[i], dirv(p->sh[i]), SHIN); }
@@ -156,89 +156,125 @@ static void oval(double x, double y, double rx, double ry, uint32_t c, double o)
 static void at(V p, double ang) { CGContextSaveGState(C); CGContextTranslateCTM(C, p.x, p.y); CGContextRotateCTM(C, -ang); }
 static void spikes(const double (*p)[2], int n, uint32_t c, double o)        /* straight edges, sharp ends */
 { V v[40]; for (int i = 0; i < n; i++) v[i] = (V){ p[i][0], p[i][1] }; if (o > 0) poly(v, n, c, o); else { path_poly(v, n); fillc(c); CGContextFillPath(C); } }
-/* a lock of hair with a red end */
+static void clip_blob(const double (*p)[2], int n)
+{
+    CGContextSaveGState(C); CGContextBeginPath(C); CGContextMoveToPoint(C, p[0][0], p[0][1]);
+    for (int i = 0; i < n; i++) { const double *a = p[(i + n - 1) % n], *b = p[i], *d = p[(i + 1) % n], *e = p[(i + 2) % n]; CGContextAddCurveToPoint(C, b[0] + (d[0] - a[0]) / 6, b[1] + (d[1] - a[1]) / 6, d[0] - (e[0] - b[0]) / 6, d[1] - (e[1] - b[1]) / 6, d[0], d[1]); }
+    CGContextClosePath(C); CGContextClip(C);
+}
+
+/* an arm or a leg that gets slimmer */
+static void taper(V a, V b, double wa, double wb, uint32_t c, double o)
+{
+    double dx = b.x - a.x, dy = b.y - a.y, l = hypot(dx, dy); if (l < 0.01) return; double nx = -dy / l, ny = dx / l;
+    for (int pass = o > 0 ? 0 : 1; pass < 2; pass++) { double g = pass ? 0 : o, p = wa / 2 + g, q = wb / 2 + g; V v[4] = { { a.x + nx * p, a.y + ny * p }, { b.x + nx * q, b.y + ny * q }, { b.x - nx * q, b.y - ny * q }, { a.x - nx * p, a.y - ny * p } }; path_poly(v, 4); fillc(pass ? c : C_OUT); CGContextFillPath(C);
+        CGContextFillEllipseInRect(C, CGRectMake(a.x - p, a.y - p, 2 * p, 2 * p)); CGContextFillEllipseInRect(C, CGRectMake(b.x - q, b.y - q, 2 * q, 2 * q)); }
+}
+/* locks of hair that turn red towards the end */
 static void tipped(const Lock *k, int n, double ol, double from)
 {
     locks(k, n, ol);
-    for (int i = 0; i < n; i++) { double bx = k[i].x + (k[i].tx - k[i].x) * from, by = k[i].y + (k[i].ty - k[i].y) * from; Lock q = { bx, by, k[i].tx, k[i].ty, k[i].w * (1 - from) * 1.15, k[i].bend * 0.3, C_TIP }; locks(&q, 1, 0); }
+    for (int i = 0; i < n; i++) {
+        double dx = k[i].tx - k[i].x, dy = k[i].ty - k[i].y, d = hypot(dx, dy); dx /= d; dy /= d; static const uint32_t G[4] = { 0x43151f, 0x641620, 0x861824, 0xa81c2c };
+        CGContextSaveGState(C); lock_path(&k[i]); CGContextClip(C);
+        for (int g = 0; g < 4; g++) { double t = d * (from + (1 - from) * g * 0.2); V a = { k[i].x + dx * t, k[i].y + dy * t }, v[4] = { { a.x - dy * 9, a.y + dx * 9 }, { a.x - dy * 9 + dx * 20, a.y + dx * 9 + dy * 20 }, { a.x + dy * 9 + dx * 20, a.y - dx * 9 + dy * 20 }, { a.x + dy * 9, a.y - dx * 9 } }; path_poly(v, 4); fillc(G[g]); CGContextFillPath(C); }
+        CGContextRestoreGState(C);
+    }
 }
 static void draw_back(const Pose *P, const Skel *s)
 {
-    if (ONLY < 0 || ONLY == P_TORSO) {                  /* the cloak: to the calves, torn at the bottom */
-        at(P->hip, P->lean * 0.4);
-        double c[][2] = { { -8, -37 }, { 8, -37 }, { 14, -22 }, { 18, -2 }, { 22, 16 }, { 23, 26 }, { 18.6, 22 }, { 16, 29 }, { 11.4, 23 }, { 7, 30 }, { 2, 24 }, { -3, 30 }, { -7.4, 23.4 }, { -12, 28.6 }, { -15, 22 }, { -19, 25 }, { -18.4, 15 }, { -15.6, -2 }, { -13, -22 } }; int sits = !P->leg_ik[0] && P->th[0] > 1.2; double fl = 10; if (sits) for (int i = 0; i < 19; i++) if (c[i][1] > fl) { c[i][1] = fl - (i & 1) * 2.4; c[i][0] += 3; }      /* sitting: it lies on the floor */
-        spikes(c, 19, C_CLOAK2, OL);
-        if (!sits) { strand(12, -14, 15, 2, 17.6, 17, 1.2, 0xa91524); strand(-11.4, -12, -13.4, 2, -15.4, 16, 1.2, 0xa91524); strand(1, 2, 0, 10, 1.4, 19, 1.1, 0x74101c); }
+    if (ONLY < 0 || ONLY == P_TORSO) {                  /* the cloak: it blows back a little, torn at the bottom */
+        int sits = !P->leg_ik[0] && P->th[0] > 1.2; at(P->hip, P->lean * 0.4);
+        if (sits) { static const double c[][2] = { { -7, -36 }, { 8, -36 }, { 15, -20 }, { 20, -4 }, { 29, 5 }, { 31, 9.4 }, { 24, 9 }, { 10, 9.4 }, { -4, 8 }, { -9, -10 } }; blob(c, 10, C_CLOAK2, OL); strand(12, -20, 15, -6, 25, 6, 1.6, 0xae1624); strand(8, -14, 10, 0, 17, 7, 1.2, 0x6c0c18); }
+        else {
+            static const double c[][2] = { { -7, -37 }, { 8, -37 }, { 13, -26 }, { 16, -10 }, { 20.6, 6 }, { 27, 20 }, { 29.4, 26 }, { 24, 24.4 }, { 24.4, 30 }, { 18.6, 26 }, { 17, 32 }, { 11.6, 26.4 }, { 7.6, 31 }, { 3, 25 }, { -2, 28.4 }, { -6, 22 }, { -11, 24 }, { -13.4, 15 }, { -12, -4 }, { -10, -24 } }; spikes(c, 20, C_CLOAK2, OL);
+            static const double l1[][2] = { { 10, -28 }, { 13, -12 }, { 17, 6 }, { 22.4, 21 }, { 18, 18 }, { 12.6, 0 } }, l2[][2] = { { -9, -14 }, { -9.6, 4 }, { -9.4, 20 }, { -11.6, 14 }, { -11, -2 } }; blob(l1, 6, 0xb11826, 0); blob(l2, 5, 0xb11826, 0);
+            strand(3, 6, 4, 14, 8, 26, 1.4, 0x660b17); strand(12, 8, 14, 16, 17.4, 25, 1.2, 0x660b17); strand(-4, 8, -4.6, 14, -4, 21, 1.1, 0x660b17);
+        }
         CGContextRestoreGState(C);
     }
     if (ONLY >= 0 && ONLY != P_HEAD) return;
-    in_head(s);
-    static const Lock k[] = { { 9, 0, 19.6, 11, 9, 2.4, C_HAIR }, { 10, -4, 20.6, 5, 9, 2, C_HAIR }, { 7, 3, 15, 15, 9, 1.6, C_HAIR }, { -7, 3, -15.4, 14.6, 8.6, -1.6, C_HAIR }, { -8, 0, -17.8, 9.4, 8, -2, C_HAIR } };
-    tipped(k, 5, OL, 0.56); CGContextRestoreGState(C);
+    in_head(s);                                         /* chin-length, choppy, and the ends flick out */
+    static const Lock k[] = { { 9.6, -3, 21.4, 4.4, 8, 2, C_HAIR }, { 9.4, 0, 20.6, 9.8, 8, 2, C_HAIR }, { 8, 3, 17, 14.6, 8, 1.6, C_HAIR }, { 4, 6, 10, 16.4, 8, 1, C_HAIR }, { -9.4, -1, -19.4, 7, 7, -2, C_HAIR }, { -8.6, 2, -17, 12.4, 7.6, -1.6, C_HAIR }, { -5, 6, -11, 15.6, 7.6, -1, C_HAIR } };
+    static const double nape[][2] = { { -12, -4 }, { 12.6, -4 }, { 11.6, 7 }, { 5, 11.6 }, { -5, 11.6 }, { -11, 7 } }; blob(nape, 6, C_HAIR, OL);
+    tipped(k, 7, OL, 0.5); blob(nape, 6, 0x1c1219, 0); CGContextRestoreGState(C);
 }
 static void draw_head(const Pose *P, const Skel *s)
 {
     if (ONLY >= 0 && ONLY != P_HEAD) return;
     if (ONLY == P_HEAD) draw_back(P, s);
-    in_head(s); int e = P->expr;
-    static const double cap[][2] = { { -13.6, 1 }, { -14.4, -6 }, { -9, -14 }, { 0, -16.6 }, { 9, -14.6 }, { 14.6, -7 }, { 14.2, 2 }, { 0, 5 } }; blob(cap, 8, C_HAIR, OL);
-    static const double h[][2] = { { -11.4, -7 }, { 0, -11.6 }, { 11.4, -7 }, { 12.8, 1.6 }, { 9.2, 9 }, { 1, 12.6 }, { -7.2, 10.2 }, { -12.4, 2.8 } }; blob(h, 8, C_SKIN, OL);
-    oval(-8.4, 6.2, 2.4, 1.3, 0xf7bcb4, 0); oval(5.4, 6.4, 2.6, 1.3, 0xf7bcb4, 0);
-    for (int k = 0; k < 2; k++) {                       /* big silver eyes */
-        double x = k ? 4 : -7, w = k ? 3.5 : 3;
-        if (e == 4 || e == 6) { strand(x - w, 0.6, x, 3.4, x + w, 0.6, 1.5, C_OUT); continue; }
-        if (e == 5) { strand(x - w, 2.6, x, -2.4, x + w, 2.6, 1.6, C_OUT); continue; }
-        if (e == 2) { double d = k ? 1 : -1; line((V){ x + d * w, -2 }, (V){ x - d * w * 0.8, 0.8 }, 1.5, C_OUT); line((V){ x - d * w * 0.8, 0.8 }, (V){ x + d * w, 3.4 }, 1.5, C_OUT); continue; }
-        double g = e == 1 ? 4.8 : 4.2; oval(x, 1, w, g, 0xffffff, 0.8); oval(x - 0.3, 1.3, w * 0.72, g * 0.8, 0x7c8594, 0); oval(x - 0.3, 2.4, w * 0.6, g * 0.48, C_EYE, 0); oval(x - 0.3, 1.2, 1, 1.6, 0x2c2e38, 0); oval(x + 0.6, -0.5, 1, 1, 0xffffff, 0);
-        strand(x - w - 0.5, -1.4, x, -4.6, x + w + 0.6, -1.4, 1.5, C_OUT);
-        double by = e == 1 ? -7 : -6; strand(x - w * 0.7, by + (e == 3 && k ? 1 : 0), x, by - 0.9, x + w * 0.7, by + (e == 3 && !k ? 1 : 0), 0.9, C_HAIR);
+    in_head(s); int e = P->expr; const uint32_t shine = 0x4d3542;
+    static const double cap[][2] = { { -13, 2 }, { -13.8, -5 }, { -10, -12.2 }, { -1, -15.6 }, { 8.8, -13.6 }, { 13.8, -6.4 }, { 13.2, 3 }, { 0, 6 } }; blob(cap, 8, C_HAIR, OL);
+    static const double h[][2] = { { -10.8, -6 }, { 0, -11 }, { 10.8, -6 }, { 11.2, 1.6 }, { 8.2, 7.6 }, { 2.4, 11.6 }, { -1.6, 12.6 }, { -5.6, 10.8 }, { -10, 6 }, { -11.4, 1 } }; blob(h, 10, C_SKIN, OL * 0.9);
+    clip_blob(h, 10); static const double sh[][2] = { { -14, -12 }, { 14, -12 }, { 13.4, -0.6 }, { 6, -3.4 }, { -2, -2.6 }, { -13, 2 } }; blob(sh, 6, C_SKIN2, 0); CGContextRestoreGState(C);      /* the shadow of the fringe */
+    oval(-7.6, 6.4, 2.4, 1, 0xf9c3b9, 0); oval(6, 6.4, 2.6, 1, 0xf9c3b9, 0);
+    for (int k = 0; k < 2; k++) {                       /* big, soft, silver */
+        double x = k ? 4.6 : -6.1, w = k ? 3 : 2.6, o = k ? 1 : -1;
+        if (e == 4 || e == 6) { strand(x - w, 1.6, x, 4.2, x + w, 1.6, 1.2, C_OUT); line((V){ x + o * w, 1.6 }, (V){ x + o * (w + 1), 1 }, 0.9, C_OUT); continue; }
+        if (e == 5) { strand(x - w, 3.2, x, -1.4, x + w, 3.2, 1.3, C_OUT); continue; }
+        if (e == 2) { line((V){ x + o * w, -1.2 }, (V){ x - o * w * 0.8, 1.4 }, 1.2, C_OUT); line((V){ x - o * w * 0.8, 1.4 }, (V){ x + o * w, 3.8 }, 1.2, C_OUT); continue; }
+        double g = e == 1 ? 4.4 : 3.7; oval(x, 1.8, w, g, 0xffffff, 0);
+        oval(x - 0.2, 2, w * 0.86, g * 0.94, 0x3c434f, 0); oval(x - 0.2, 2.8, w * 0.72, g * 0.72, 0x8b95a6, 0); oval(x - 0.2, 4, w * 0.52, g * 0.36, 0xdfe6ef, 0); oval(x - 0.2, 1.8, 0.95, 1.5, 0x171a22, 0);
+        oval(x - 1, 0.2, 1, 1.1, 0xffffff, 0); oval(x + 0.9, 3.7, 0.5, 0.55, 0xffffff, 0);
+        strand(x - w - 0.2, 0.8, x - o * 0.4, -3.6 - (e == 1 ? 0.9 : 0), x + w + 0.2, 0.8, 1.4, C_OUT); line((V){ x + o * (w + 0.1), 0.7 }, (V){ x + o * (w + 1.2), -0.2 }, 1, C_OUT); strand(x - w * 0.6, 5.5, x, 6, x + w * 0.6, 5.5, 0.5, 0x8a5a58);
+        double by = e == 1 ? -5.4 : -4.1; strand(x - w * 0.9, by + (k ? 0.1 : 0.7) + (e == 3 && k ? 0 : 0), x, by - 0.7 - (e == 3 ? 0.6 : 0), x + w * 0.9, by + (k ? 0.7 : 0.1), 0.8, C_HAIR);
     }
-    line((V){ -2.8, 5 }, (V){ -3, 5.5 }, 0.9, C_SKIN2);
-    if (e == 1) oval(-1.6, 9, 2, 2.1, 0x7c2430, 0.9);
-    else if (e == 5) { static const double q[][2] = { { -4.8, 7.4 }, { -1.6, 8 }, { 1.8, 7.2 }, { -0.4, 10.6 }, { -2.8, 10.6 } }; blob(q, 5, 0x7c2430, 0.9); }
-    else { double c = e == 2 || e == 3 ? -1 : e == 4 ? 0.4 : 1.4; strand(-4.6, 8.4 - c * 0.3, -1.6, 8.8 + c, 1.8, 8.2 - c * 0.3, 1.1, C_OUT); }
-    /* parted on one side: a long swoop over the forehead, red at the ends */
-    static const Lock f[] = { { 6, -11.4, 14.8, 4.6, 7, 2.6, C_HAIR }, { -6, -10, -14.4, 7.4, 7.4, -2.4, C_HAIR }, { 4.4, -12, -11, -1.6, 7.4, -3, C_HAIR }, { 4, -12, -4.6, -2.6, 7, -2, C_HAIR }, { 6, -12, 10, -3.4, 6, 1.6, C_HAIR } };
-    strand(-12.6, -7, -13.6, -2, -13.4, 3, 3, C_HAIR); strand(12.8, -7, 14, -2, 13.8, 2, 3, C_HAIR); tipped(f, 5, 0.8, 0.74);
-    static const Lock top[] = { { 0, -13, -7, -18, 6, 1.4, C_HAIR }, { 7, -12, 12.6, -16.8, 5, -1.4, C_HAIR } }; locks(top, 2, 0.8);
-    static const double cr[][2] = { { -9, -11.4 }, { 0, -15 }, { 9, -12 }, { 6, -9 }, { -4, -9.6 } }; blob(cr, 5, C_HAIR, 0); strand(-7, -11.6, 0, -14, 6.4, -12.4, 1.1, 0x4c3642);
+    line((V){ -1.9, 6.7 }, (V){ -2.2, 7.1 }, 0.7, 0xdc9f94);
+    if (e == 1) oval(-1.2, 9.5, 1.3, 1.4, 0x8a2433, 0.6);
+    else if (e == 5) { static const double q[][2] = { { -3.8, 8.4 }, { -1.2, 8.8 }, { 1.6, 8.2 }, { 0, 10.8 }, { -2.2, 10.9 } }; blob(q, 5, 0x8a2433, 0.6); }
+    else { double c = e == 2 || e == 3 ? -0.8 : e == 4 ? 0.3 : 0.9; strand(-3.4, 9.1 - c * 0.3, -1.2, 9.4 + c, 1.2, 8.9 - c * 0.4, 0.95, 0x9c3f48); }
+    /* parted on one side; it falls past the cheeks */
+    static const Lock side[] = { { -11.4, -5, -12.8, 11.4, 5, 1.5, C_HAIR }, { 11.6, -5, 13.6, 11, 5, -1.5, C_HAIR } }; tipped(side, 2, 0.8, 0.5);
+    static const Lock f[] = { { 2.4, -11, -12.8, 4.4, 7, 4, C_HAIR }, { 3, -11.4, -9, 0.4, 7, 3, C_HAIR }, { 3.6, -11.8, -4, -0.8, 6.4, 2, C_HAIR }, { 5, -11.4, 12.8, 2.8, 7, -3.4, C_HAIR }, { 4.8, -11.8, 9, -1.8, 5.4, -1.6, C_HAIR } }; tipped(f, 5, 0.8, 0.72);
+    static const double cr[][2] = { { -12.4, -5.4 }, { -9.4, -11.6 }, { -1, -14.8 }, { 8.4, -13 }, { 12.8, -6.6 }, { 9.4, -8.6 }, { 4.4, -10.6 }, { -2, -8.6 }, { -8, -5 } }; blob(cr, 9, C_HAIR, 0);
+    static const Lock top[] = { { 1, -13.4, -6.4, -17.4, 4.6, 1.2, C_HAIR }, { 4, -13, 9.8, -17, 4.4, -1.2, C_HAIR } }; locks(top, 2, 0.8); static const double jn[][2] = { { -3, -13 }, { 2, -14.6 }, { 7, -13 }, { 4, -10.8 }, { -1, -11 } }; blob(jn, 5, C_HAIR, 0);
+    strand(4, -13, -4, -11, -9.6, -4.6, 0.6, 0x120a0f); strand(4.6, -13, 9, -10, 11, -4.6, 0.6, 0x120a0f); strand(1, -13.2, -6.4, -11.6, -10.4, -6.4, 1.3, shine); strand(6.6, -12.4, 9.6, -10.6, 11.4, -7, 1.1, shine); strand(0, -10.4, -4, -8.6, -6.4, -5, 0.8, shine);
     CGContextRestoreGState(C);
 }
 static void draw_torso(const Pose *P, const Skel *s)
 {
     if (ONLY >= 0 && ONLY != P_TORSO) return;
     if (ONLY == P_TORSO) draw_back(P, s);
-    at(P->hip, P->lean);
-    static const double sk[][2] = { { -8.4, -12 }, { 8.6, -12 }, { 13, 3 }, { 14.4, 9.6 }, { 5, 11.4 }, { -4.6, 11.4 }, { -14, 9.6 }, { -12.4, 3 } }; blob(sk, 8, C_SKIRT, OL);
-    strand(-5.6, -6, -7, 2, -8, 10, 1, C_SKIRT2); strand(0.6, -6, 0.4, 2, 0.4, 10.6, 1, C_SKIRT2); strand(6.4, -6, 7.6, 2, 8.6, 10, 1, C_SKIRT2);
-    static const double up[][2] = { { -8.6, -36.4 }, { 8.8, -36.4 }, { 10, -28 }, { -9.8, -28 } }; blob(up, 4, C_SLEEVE, OL);
-    static const double b[][2] = { { -9.8, -31.4 }, { -3.6, -32 }, { 0, -30.6 }, { 3.8, -32 }, { 10, -31.4 }, { 9.6, -20 }, { 9.4, -10 }, { 0, -8.4 }, { -9.2, -10 }, { -9.4, -20 } }; blob(b, 10, C_CORS, OL);
-    static const double r[][2] = { { -2.8, -30 }, { 2.8, -30 }, { 2.2, -11.4 }, { -2.2, -11.4 } }; spikes(r, 4, C_CLOAK, 0);
-    for (int i = 0; i < 4; i++) { double y = -28.4 + i * 4.4; line((V){ -2.8, y }, (V){ 2.8, y + 3.4 }, 0.9, C_CORS); line((V){ 2.8, y }, (V){ -2.8, y + 3.4 }, 0.9, C_CORS); oval(-4.2, y, 0.6, 0.6, C_METAL, 0); oval(4.2, y, 0.6, 0.6, C_METAL, 0); }
+    at(P->hip, P->lean); int sits = !P->leg_ik[0] && P->th[0] > 1.2;
+    double sk[][2] = { { -6.4, -11 }, { 6.8, -11 }, { 10.4, -2 }, { 14.6, 7.4 }, { 9.6, 9.4 }, { 5, 8.6 }, { 0, 10 }, { -5, 8.6 }, { -9.4, 9.4 }, { -14, 7.4 }, { -10, -2 } };
+    if (sits) { static const double q[][2] = { { 11, 6 }, { 6, 8.6 }, { 0, 9 }, { -6, 8.6 }, { -12.4, 7 }, { -16, 1 }, { -9.4, -6 } }; for (int i = 0; i < 7; i++) { sk[4 + i][0] = q[i][0]; sk[4 + i][1] = q[i][1]; } sk[3][0] = 11; sk[3][1] = 2; }
+    blob((const double (*)[2])sk, 11, 0x9c1626, OL); clip_blob((const double (*)[2])sk, 11);      /* a pleated skirt */
+    if (!sits) for (int i = 0; i < 4; i++) { double t = -1.05 + i * 0.7, x = t * 13; V v[3] = { { t * 5, -10 }, { x - 0.6, 12 }, { x + 3, 12 } }; path_poly(v, 3); fillc(0x6e0e1b); CGContextFillPath(C); }
+    strand(-9, -8, 0, -4.4, 10, -5.4, 3, 0x5a0a16); CGContextRestoreGState(C);
+    /* neck, the dark mesh above it, and the corset: taken in at the waist */
+    line((V){ 0, -40 }, (V){ 0, -34 }, 5 + 2 * OL, C_OUT); line((V){ 0, -40 }, (V){ 0, -34 }, 5, C_SKIN2);
+    static const double up[][2] = { { -7.6, -34.6 }, { 0, -35.6 }, { 8, -34.6 }, { 8.8, -29 }, { 8, -23 }, { -7.8, -23 }, { -8.6, -29 } }; blob(up, 7, 0x6b474f, OL);
+    static const double b[][2] = { { -8.4, -28.6 }, { -4.4, -30.4 }, { 0, -27.6 }, { 4.6, -30.4 }, { 8.8, -28.6 }, { 8, -22 }, { 6.4, -15 }, { 7.2, -9.6 }, { 0, -8.4 }, { -6.8, -9.6 }, { -6, -15 }, { -7.6, -22 } }; blob(b, 12, C_CORS, OL * 0.9); clip_blob(b, 12);
+    strand(8.6, -28, 6.6, -18, 7.6, -9, 3, 0x1a1218); strand(-6.4, -27, -5, -19, -5.2, -13, 1, 0x4a3843); CGContextRestoreGState(C);
+    static const double r[][2] = { { -2.4, -28.6 }, { 0, -27.2 }, { 2.6, -28.6 }, { 2, -10.6 }, { -1.8, -10.6 } }; spikes(r, 5, C_CLOAK, 0);
+    for (int i = 0; i < 4; i++) { double y = -26 + i * 3.9; line((V){ -2.2, y }, (V){ 2.4, y + 2.8 }, 0.75, C_OUT); line((V){ 2.4, y }, (V){ -2.2, y + 2.8 }, 0.75, C_OUT); oval(-3.4, y, 0.5, 0.5, C_METAL, 0); oval(3.6, y, 0.5, 0.5, C_METAL, 0); }
     /* the belt sits askew, with a buckle and the silver rose */
-    line((V){ -10, -9.6 }, (V){ 10.8, -5.6 }, 3.6 + 1.6, C_OUT); line((V){ -10, -9.6 }, (V){ 10.8, -5.6 }, 3.6, C_STRAP); oval(-1, -7.8, 2, 2, C_METAL, 0.6); oval(-1, -7.8, 0.9, 0.9, C_STRAP, 0);
-    oval(8, -5.8, 2.9, 2.9, C_METAL, 0.8); strand(6.6, -5.4, 8, -8, 9.4, -5.6, 0.7, 0x7d818c); strand(7, -4.6, 8.4, -3.4, 9.2, -5, 0.7, 0x7d818c);
-    /* the hood lies round the neck like a scarf */
-    static const double hd[][2] = { { -13, -34.6 }, { -9, -39.4 }, { 0, -40.8 }, { 9, -39.4 }, { 13, -34.6 }, { 8, -30.4 }, { 0, -28.8 }, { -8, -30.4 } }; blob(hd, 8, C_CLOAK, OL * 0.9);
-    strand(-9.6, -35, -1, -31.4, 8.6, -34.6, 1.1, C_CLOAK2); strand(-6.4, -37.4, 1, -34.8, 9, -37, 1.1, C_CLOAK2);
+    strand(-7.4, -12.4, 0, -7.6, 9.6, -6.4, 3.2 + 1.6, C_OUT); strand(-7.4, -12.4, 0, -7.6, 9.6, -6.4, 3.2, C_STRAP); strand(-7.2, -13, 0, -8.4, 9.4, -7.2, 0.7, 0x9d5f50);
+    at((V){ -0.6, -9 }, D2R(-20)); CGContextSetLineWidth(C, 1); strokec(C_METAL); { V v[4] = { { -1.7, -1.9 }, { 1.7, -1.9 }, { 1.7, 1.9 }, { -1.7, 1.9 } }; path_poly(v, 4); CGContextStrokePath(C); } CGContextRestoreGState(C);
+    oval(7.4, -6.4, 2.7, 2.7, C_METAL, 0.7); strand(5.8, -6.4, 7.2, -9.2, 9, -6.6, 0.6, 0x747986); strand(6.2, -5.4, 8, -3.8, 9, -5.6, 0.6, 0x747986); oval(7.4, -6.5, 0.8, 0.8, 0x747986, 0);
+    /* the hood lies round her neck in folds */
+    static const double hd[][2] = { { -10.4, -33.4 }, { -9.6, -37 }, { -4, -39 }, { 4, -39.2 }, { 10, -37.4 }, { 11.6, -33.6 }, { 8, -30.6 }, { 1, -30 }, { -6, -30.4 } }; blob(hd, 9, C_CLOAK, OL * 0.9); clip_blob(hd, 9);
+    strand(-10, -31.4, 0, -28.6, 11, -31.6, 2.2, 0xa01421); strand(-10.4, -35.6, -2, -31.8, 8, -35.8, 0.9, C_CLOAK2); strand(-6, -38, 3, -33.8, 11.6, -35, 0.9, C_CLOAK2); strand(-8, -36.6, -2, -34, 3, -34.6, 0.9, 0xe64350); CGContextRestoreGState(C);
     CGContextRestoreGState(C);
 }
 static void draw_arm(const Pose *P, const Skel *s, int i)
 {
     if (ONLY >= 0 && ONLY != P_ARMF + i) return;
-    V u = dirv(P->arm[i][0]), f = dirv(P->arm[i][1]), q = { f.y, -f.x }; uint32_t c = i ? C_SLEEVE : C_SLEEVE2, g0 = i ? C_CORS : 0x20171d; V g = vadd(s->wr[i], f, 4.2), th = vadd(vadd(g, f, -0.6), q, i ? 2.4 : -2.4);
-    line(g, vadd(g, f, 2.4), 5.2 + 2 * OL, C_OUT); line(th, vadd(th, f, 2.2), 2.2 + 2 * OL * 0.7, C_OUT); line(g, vadd(g, f, 2.4), 5.2, C_SKIN); line(th, vadd(th, f, 2.2), 2.2, C_SKIN);
-    block(vadd(s->el[i], f, -2.6), vadd(s->wr[i], f, -4), 6.6, 3, c, OL); block(vadd(s->sh[i], u, -3), vadd(s->el[i], u, 2), 6.8, 3.2, c, OL); block(vadd(s->el[i], f, -2.2), vadd(s->wr[i], f, -4), 6.6, 3, c, 0);
-    block(vadd(s->wr[i], f, -7), vadd(s->wr[i], f, 4.6), 7, 2, g0, OL * 0.9); block(vadd(s->wr[i], f, -0.6), vadd(s->wr[i], f, 1), 7, 0.4, C_STRAP, 0);      /* long black gloves without fingers */
+    V u = dirv(P->arm[i][0]), f = dirv(P->arm[i][1]), q = { f.y, -f.x }; uint32_t c = i ? C_SLEEVE : C_SLEEVE2, g0 = i ? C_CORS : 0x20171d; V g = vadd(s->wr[i], f, 4.4), th = vadd(vadd(g, f, -0.8), q, i ? 1.9 : -1.9), a = vadd(s->sh[i], u, -1), el = s->el[i], w = vadd(s->wr[i], f, -4);
+    line(g, vadd(g, f, 2.2), 4.2 + 2 * OL, C_OUT); line(th, vadd(th, f, 2), 1.7 + 2 * OL * 0.7, C_OUT); line(g, vadd(g, f, 2.2), 4.2, C_SKIN); line(th, vadd(th, f, 2), 1.7, C_SKIN);
+    taper(a, el, 6.4, 5.4, c, OL); taper(el, w, 5.4, 5.2, c, OL); taper(a, el, 6.4, 5.4, c, 0); V o = vadd(el, q, -1.4); strand(vadd(a, q, 0).x + 1.4, a.y + 3, o.x + 1, o.y, w.x + 1.4, w.y, 1.1, i ? 0xc9c3d2 : 0xaca5b8);
+    taper(vadd(s->wr[i], f, -5.4), vadd(s->wr[i], f, 3.6), 6.8, 5, g0, OL * 0.9); V p1 = vadd(vadd(s->wr[i], f, 0.8), q, 2.8), p2 = vadd(vadd(s->wr[i], f, 0.8), q, -2.8); line(p1, p2, 1.3, C_STRAP);      /* long black gloves without fingers */
 }
 static void draw_leg(const Pose *P, const Skel *s, int i)
 {
     if (ONLY >= 0 && ONLY != P_LEGF + i) return;
-    V a = s->hipj[i], k = s->knee[i], n = s->ank[i], t = { k.x - a.x, k.y - a.y }, d = { n.x - k.x, n.y - k.y }; double lt = hypot(t.x, t.y), ld = hypot(d.x, d.y); t.x /= lt; t.y /= lt; d.x /= ld; d.y /= ld;
-    double f = P->foot[i], cf = cos(f), sf = sin(f); V heel = { n.x + 3.8 * cf + 0.6 * sf, n.y + 0.8 + 3.8 * sf }, toe = { n.x - 7.6 * cf, n.y + 0.8 - 7.6 * sf }, up = { sf, -cf }; uint32_t c = i ? 0x5a3f48 : 0x4a333b, bt = i ? C_LEG : C_LEG2;
-    block(vadd(k, d, -2.4), vadd(n, d, 0), 7.4, 3, bt, OL); block(heel, toe, 7, 3.2, bt, OL); line(vadd(vadd(heel, up, -3), (V){ -cf, -sf }, 1.4), vadd(vadd(toe, up, -3), (V){ cf, sf }, 1.6), 1.6, C_CLOAK);
-    block(vadd(a, t, ONLY >= 0 ? 4 : i ? 1 : -1), vadd(k, t, 1.4), 7.8, 3.4, c, OL); block(vadd(k, d, -2), vadd(n, d, 0.6), 7.4, 3, bt, 0);
-    block(vadd(k, d, -1.8), vadd(k, d, 1.2), 8, 0.8, C_STRAP, 0.8); V m = vadd(k, d, -0.3); oval(m.x, m.y, 1.2, 1.2, C_METAL, 0); block(vadd(n, d, -4.4), vadd(n, d, -2.8), 7.6, 0.4, 0x54363c, 0);
+    V a = s->hipj[i], k = s->knee[i], n = s->ank[i], t = { k.x - a.x, k.y - a.y }, d = { n.x - k.x, n.y - k.y }; double lt = hypot(t.x, t.y), ld = hypot(d.x, d.y); t.x /= lt; t.y /= lt; d.x /= ld; d.y /= ld; V q = { d.y, -d.x };
+    double f = P->foot[i], cf = cos(f), sf = sin(f); V heel = { n.x + 1.6 * cf + 1.2 * sf, n.y + 1.2 + 1.6 * sf }, toe = { n.x - 5.4 * cf, n.y + 1.6 - 5.4 * sf }, dn = { -sf, cf }; uint32_t c = i ? 0x6b474f : 0x583a42, bt = i ? C_LEG : C_LEG2;
+    taper(k, vadd(n, d, -1), 6.8, 5.4, bt, OL); taper(heel, toe, 6, 4.4, bt, OL); line(vadd(vadd(heel, dn, 2.6), (V){ cf, sf }, 1), vadd(vadd(toe, dn, 1.8), (V){ -cf, -sf }, 1), 1.5, C_CLOAK);
+    taper(vadd(a, t, ONLY >= 0 ? 4 : 1), vadd(k, t, -1), 7.6, 6.6, c, OL); taper(k, vadd(n, d, 0), 6.8, 5.4, bt, 0); V b1 = vadd(k, t, -3.4); taper(b1, k, 6.8, 6.8, bt, 0);
+    strand(k.x + q.x * -1.8, k.y + q.y * -1.8, (k.x + n.x) / 2 - q.x * 1.8, (k.y + n.y) / 2 - q.y * 1.8, n.x - q.x * 1.3, n.y - q.y * 1.3 - 2, 0.8, 0x5c4650);
+    V m = vadd(k, t, -4.6), tq = { t.y, -t.x }; line(vadd(m, tq, 3.4), vadd(m, tq, -3.4), 2.8 + 1.4, C_OUT); line(vadd(m, tq, 3.4), vadd(m, tq, -3.4), 2.8, C_STRAP); oval(m.x, m.y, 1.3, 1.1, C_METAL, 0); oval(m.x, m.y, 0.6, 0.5, C_STRAP, 0);
+    V z = vadd(n, d, -3.4); line(vadd(z, q, 2.6), vadd(z, q, -2.6), 1, 0x54404a); z = vadd(n, d, -5.4); line(vadd(z, q, 2.6), vadd(z, q, -2.6), 0.8, 0x54404a);
 }
 static void draw_all(const Pose *P)
 {
@@ -269,7 +305,7 @@ static void base_stand(Pose *p)
     memset(p, 0, sizeof *p);
     p->hip = (V){ 60, 100.2 }; p->lean = D2R(-1.5); p->pivy = 28;
     p->arm[0][0] = D2R(9); p->arm[0][1] = D2R(11); p->arm[1][0] = D2R(-8); p->arm[1][1] = D2R(-5);
-    p->leg_ik[0] = p->leg_ik[1] = 1; p->ank[0] = (V){ 51.5, ANK_Y }; p->ank[1] = (V){ 68.5, ANK_Y };
+    p->leg_ik[0] = p->leg_ik[1] = 1; p->ank[0] = (V){ 54.4, ANK_Y }; p->ank[1] = (V){ 66.4, ANK_Y };
 }
 static void frame_pose(int f, Pose *p)
 {
