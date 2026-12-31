@@ -10,6 +10,7 @@
 #define MEM_MAX 8000                                     /* a notebook: all of it goes along every time */
 static int mem_path(int who, const char *what, char *path, int cap)       /* what: "memory", "chat" */
 {
+    who = who_orig(who);                                 /* (a copy remembers what he does) */
     if (!CHARS[who].name || !plat_custom_file(0, path, cap)) return 0;       /* (an empty custom slot has no name) */
     char *cut = strrchr(path, '/'), *back = strrchr(path, '\\'); if (back > cut) cut = back;
     if (!cut || cut - path > cap - 60) return 0;
@@ -25,7 +26,7 @@ static int mem_path(int who, const char *what, char *path, int cap)       /* wha
 static void wc2u8(const wchar_t *s, char *o, int cap);
 static char *plat_mem_load(const char *name);                             /* free it; NULL: nothing there */
 static int plat_mem_save(const char *name, const char *s, int add);
-static int mem_name(int who, const char *what, char *n, int cap) { char nm[80]; if (!CHARS[who].name) return 0; if (who >= WHO_CUSTOM0) snprintf(nm, sizeof nm, "custom%d", who - WHO_CUSTOM0 + 1); else wc2u8(CHARS[who].name, nm, sizeof nm); snprintf(n, (size_t)cap, "%s-%s", nm, what); return 1; }
+static int mem_name(int who, const char *what, char *n, int cap) { char nm[80]; who = who_orig(who); if (!CHARS[who].name) return 0; if (who >= WHO_CUSTOM0) snprintf(nm, sizeof nm, "custom%d", who - WHO_CUSTOM0 + 1); else wc2u8(CHARS[who].name, nm, sizeof nm); snprintf(n, (size_t)cap, "%s-%s", nm, what); return 1; }
 static char *mem_read(int who, const char *what, long most)
 {
     char n[100], *s = mem_name(who, what, n, sizeof n) ? plat_mem_load(n) : NULL;

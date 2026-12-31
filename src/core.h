@@ -459,7 +459,10 @@ static Pet *evil_wearer(void) { for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i
 static void evil_touch(Pet *p) { if (p->alive && !p->evil && !p->popping && p->st != ST_BYE && evil_wearer()) g_zapq |= (uint64_t)1 << p->who; }
 #define CW_SETS (SET_COUNT + CW_CUSTOM)
 #include "custom.h"
-static int who_exists(int who) { return who >= 0 && who < WHO_COUNT && CHARS[who].name != NULL; }
+static int g_copy[WHO_COUNT];                            /* a second one of somebody (mods): who + 1. It lives in a free custom slot and is gone for good when it leaves */
+static double g_big[WHO_COUNT];                          /* bigger or smaller than usual (mods); 0: as always */
+static int who_orig(int who) { return who >= 0 && who < WHO_COUNT && g_copy[who] ? g_copy[who] - 1 : who; }
+static int who_exists(int who) { return who >= 0 && who < WHO_COUNT && CHARS[who].name != NULL && !g_copy[who]; }
 /* the order they are listed in: Websim Bot right after Trey. The numbers themselves are saved, so those stay */
 static int who_nth(int n) { return n <= WHO_TREY || n > WHO_WEBSIM ? n : n == WHO_TREY + 1 ? WHO_WEBSIM : n - 1; }
 static uint32_t *g_words[CW_SETS];
@@ -865,7 +868,7 @@ static uint32_t *scale_padded(const uint32_t *src, int fw, int fh, Taps *tx, Tap
 static void half_free(Pet *p) { for (int i = 0; i < 2; i++) { free(p->half[i]); p->half[i] = NULL; rb_free(&p->hpart[i]); } p->halved = 0; }
 static void rescale(Pet *p)
 {
-    p->s = g_size * (p->dpi_k > 0 ? p->dpi_k : 1.0) * (p->who >= WHO_CUSTOM0 && g_cust[p->who - WHO_CUSTOM0].used ? g_cust[p->who - WHO_CUSTOM0].size / 100.0 : 1.0) * (p->set == SET_VERITYM ? 1.35 : 1.0);
+    p->s = g_size * (p->dpi_k > 0 ? p->dpi_k : 1.0) * (p->set >= SET_COUNT ? g_cust[p->set - SET_COUNT].size / 100.0 : 1.0) * (g_big[p->who] > 0 ? g_big[p->who] : 1.0) * (p->set == SET_VERITYM ? 1.35 : 1.0);
     int fw = (int)lround(CV_W * p->s), fh = (int)lround(CV_H * p->s);
     if (fw < 8) fw = 8; if (fh < 8) fh = 8;
     const uint32_t *words = set_words(p->set);
@@ -4370,10 +4373,22 @@ static void bring_tick(void)
     for (int i = 0; i < WHO_COUNT; i++) if (!g_pets[i].alive && who_exists(i)) { spawn(i, NULL); return; }
     g_bring = 0;
 }
+/* one more of him: it does and says what he does, in the first custom slot nobody uses. NULL: all of them are taken */
+static int own_action(Pet *p);
+static Pet *copy_of(Pet *p)
+{
+    static wchar_t name[CW_CUSTOM][48]; int src = who_orig(p->who), slot = -1, nr = 2;
+    for (int i = 0; i < CW_CUSTOM; i++) { int w = WHO_CUSTOM0 + i; if (g_copy[w] == src + 1) nr++; if (slot < 0 && !g_cust[i].used && !g_pets[w].alive) slot = i; }
+    if (slot < 0 || !p->alive || !CHARS[src].name) return NULL;
+    int who = WHO_CUSTOM0 + slot; const wchar_t *n = CHARS[src].name; int k = 0; while (n[k] && k < 40) { name[slot][k] = n[k]; k++; } name[slot][k++] = L' '; name[slot][k++] = (wchar_t)(L'0' + nr % 10); name[slot][k] = 0;
+    CHARS[who] = CHARS[src]; CHARS[who].name = name[slot]; g_copy[who] = 0;
+    g_cust[slot].action = src >= WHO_CUSTOM0 ? g_cust[src - WHO_CUSTOM0].action : own_action(&g_pets[src]); g_cust[slot].count[CW_CATS - 1] = 0;
+    g_big[who] = g_big[p->who]; spawn(who, p); g_copy[who] = src + 1; return &g_pets[who];
+}
 static void despawn(Pet *p)
 {
     if (!p->alive) return;
-    p->alive = 0;
+    p->alive = 0; g_big[p->who] = 0;
     for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive && g_pets[i].partner == p->who) { g_pets[i].partner = -1; if (on_ground(&g_pets[i])) set_state(&g_pets[i], ST_STAND, 40); }
     plat_blood_release(p);
     plat_pet_destroy(p);
@@ -4848,7 +4863,7 @@ static void custom_apply(int slot)
 {
     CwCustom *c = &g_cust[slot];
     CharDef *d = &CHARS[WHO_CUSTOM0 + slot];
-    memset(d, 0, sizeof *d);
+    memset(d, 0, sizeof *d); g_copy[WHO_CUSTOM0 + slot] = 0;
     free(g_fsc[SET_COUNT + slot]); g_fsc[SET_COUNT + slot] = NULL;
     if (!c->used) return;
     d->name = c->name; d->set = SET_COUNT + slot;

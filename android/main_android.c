@@ -32,7 +32,7 @@ static int g_draw = 1;
 
 /* ------------------------------------------------------------------ calls into Java (Overlay.java) */
 static JNIEnv *g_env; static jclass g_cls;
-static jmethodID m_present, m_move, m_gone, m_bubble, m_bubbleAt, m_bubbleHide, m_rope, m_blood, m_bloodClear,
+static jmethodID m_tap, m_present, m_move, m_gone, m_bubble, m_bubbleAt, m_bubbleHide, m_rope, m_blood, m_bloodClear,
                  m_store, m_load, m_soundLoad, m_soundPlay, m_menu, m_quit, m_side, m_tilt,
                  m_http, m_caps, m_look, m_shot, m_save, m_click, m_pen, m_type, m_keys, m_flash, m_key, m_front, m_talk, m_confirm, m_hideBox, m_settings, m_open, m_update, m_notice, m_modNotice;
 #define CALL(m, ...) (*g_env)->CallStaticVoidMethod(g_env, g_cls, m, ##__VA_ARGS__)
@@ -233,6 +233,7 @@ static void plat_pet_create(Pet *p)
     p->pdat = calloc(1, sizeof(PetWin));
     p->wnd = (Window)(0x7000 + p->who); p->bub = (Window)(0x7100 + p->who);
 }
+static void plat_ghost_touch(Pet *p, int on) { if (g_env) CALL(m_tap, p->who, (jboolean)(on != 0)); }
 static void plat_pet_destroy(Pet *p)
 {
     PetWin *w = PW(p);
@@ -482,7 +483,7 @@ static Menu *build_menu(Pet *p)
         if (p->who == WHO_SUNDS) ITEM(m, L"Gaster blasters (with green hats)", IDM_GASTER, 0);
         if (g_kill && p->who == WHO_CLOCKWISE) ITEM(m, L"Kill somebody (for real)", IDM_KILLNOW, 0);
         if (ai_busy()) ITEM(m, L"Stop what you're doing", IDM_AISTOP, 0);
-        for (int i = 0, n = mod_menus(); i < n; i++) { int c, on; const wchar_t *t = mod_menu_line(i, &c, &on); ITEM(m, t, c, on); }
+        for (int i = 0, n = mod_menu_build(p); i < n; ) { int g = g_mline[i].g; Menu *to = g ? mnew() : m; for (; i < n && g_mline[i].g == g; i++) ITEM(to, g_mline[i].t, g_mline[i].cmd, g_mline[i].on); if (g) SUB(m, g_mline_g[g], to); }
         ITEM(m, L"Say something", IDM_SAY, 0);
         ITEM(m, L"Wave", IDM_WAVE, 0);
         ITEM(m, L"Sit down", IDM_SIT, 0);
@@ -704,7 +705,7 @@ JNI(void, boot)(JNIEnv *env, jclass cls, jint w, jint h, jfloat scale, jint slop
     g_env = env;
     if (!g_cls) g_cls = (jclass)(*env)->NewGlobalRef(env, cls);
 #define M(var, name, sig) var = (*env)->GetStaticMethodID(env, g_cls, name, sig)
-    M(m_present, "present", "(I[IIIIII)V"); M(m_move, "move", "(IIII)V"); M(m_gone, "petGone", "(I)V");
+    M(m_present, "present", "(I[IIIIII)V"); M(m_move, "move", "(IIII)V"); M(m_gone, "petGone", "(I)V"); M(m_tap, "tap", "(IZ)V");
     M(m_bubble, "bubble", "(ILjava/lang/String;)I"); M(m_bubbleAt, "bubbleAt", "(IIII)V"); M(m_bubbleHide, "bubbleHide", "(I)V");
     M(m_rope, "rope", "(I[I)V"); M(m_blood, "blood", "([IIIII)V"); M(m_bloodClear, "bloodClear", "()V");
     M(m_store, "store", "([B)V"); M(m_load, "load", "()[B"); M(m_soundLoad, "soundLoad", "(I[B)V"); M(m_soundPlay, "soundPlay", "(I)V");
@@ -764,6 +765,7 @@ JNI(void, sense)(JNIEnv *env, jclass cls, jfloat x, jfloat y, jdouble t) { (void
 JNI(jboolean, down)(JNIEnv *env, jclass cls, jint who, jint x, jint y, jboolean dbl)
 {
     (void)cls; g_env = env;
+    if (who >= GHOST0) { thing_click(who, x, y, 1); return 1; }
     if (who < 0 || who >= WHO_COUNT) return 0;
     g_px = x; g_py = y; g_pdown = 1; g_ex = x; g_ey = y; g_off = 0;
     Pet *p = &g_pets[who];

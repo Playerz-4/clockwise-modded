@@ -12,6 +12,8 @@ Desktop pets for Windows, macOS, Linux, Android and the web. Download the latest
 
 Emoticon is a character from LapFox Trax by Em Essex (Halley Labs), drawn here as a fan version. The Basic Cat is from The Battle Cats by PONOS, and the Basic Bee is drawn after Bee Swarm Simulator by Onett.
 
+**What is Clockwise Studio?** The settings window that comes with the app, nothing extra to download. You pick your friends there, make your own characters, add mods, set up Pet AI and get updates.
+
 ## Pet AI
 
 Settings > Pet AI takes any OpenAI-style API address, a key and a model. "Need a free API?" shows how to get a key. Then right-click a friend (press and hold on Android) and pick "Talk to": a text box opens above their head, Enter sends it, and they answer in their speech bubble. Everyone has their own personality (`src/persona.h`).

@@ -522,6 +522,7 @@ static void plat_pet_create(Pet *p)
     p->wnd = g_next_wid++; p->bub = g_next_wid++;
     [PANEL(w->wnd) orderFrontRegardless];
 }
+static void plat_ghost_touch(Pet *p, int on) { PetWin *w = PW(p); if (w && !on) PANEL(w->wnd).ignoresMouseEvents = YES; }      /* (on: only while the pointer is over it, see poll_pointer) */
 static void plat_pet_destroy(Pet *p)
 {
     PetWin *w = PW(p);
@@ -987,7 +988,11 @@ static NSMenu *build_menu(Pet *p)
         if (p->who == WHO_SUNDS) add_item(m, @"Gaster blasters (with green hats)", IDM_GASTER, 0);
         if (g_kill && p->who == WHO_CLOCKWISE) add_item(m, @"Kill somebody (for real)", IDM_KILLNOW, 0);
         if (ai_busy()) add_item(m, @"Stop what you're doing", IDM_AISTOP, 0);
-        for (int i = 0, n = mod_menus(); i < n; i++) { int c, on; const wchar_t *t = mod_menu_line(i, &c, &on); add_item(m, wstr(t), c, on); }
+        for (int i = 0, n = mod_menu_build(p); i < n; ) {
+            int g = g_mline[i].g; NSMenu *to = g ? new_menu() : m;
+            for (; i < n && g_mline[i].g == g; i++) add_item(to, wstr(g_mline[i].t), g_mline[i].cmd, g_mline[i].on);
+            if (g) add_sub(m, wstr(g_mline_g[g]), to);
+        }
         add_item(m, @"Say something", IDM_SAY, 0);
         add_item(m, @"Wave", IDM_WAVE, 0);
         add_item(m, @"Sit down", IDM_SIT, 0);
@@ -1192,6 +1197,7 @@ static void open_studio(void)
 
 static void queue_menu(int who)
 {
+    if (who >= GHOST0) { int x, y; pointer_pos(&x, &y); thing_click(who, x, y, 2); return; }
     dispatch_async(dispatch_get_main_queue(), ^{ show_menu(who >= 0 ? &g_pets[who] : NULL); });
 }
 
@@ -1199,6 +1205,7 @@ static void queue_menu(int who)
 static void pet_mouse_down(int who, int clicks)
 {
     if (who < 0) return;
+    if (who >= GHOST0) { int x, y; pointer_pos(&x, &y); thing_click(who, x, y, 1); return; }
     Pet *p = &g_pets[who];
     if (!p->alive || p->st == ST_BYE) return;
     if (g_gun) { g_firing = 1; g_fire_t = 0; g_fire_who = who; fire(); return; }
@@ -1210,7 +1217,7 @@ static void pet_mouse_down(int who, int clicks)
 }
 static void pet_mouse_dragged(int who)
 {
-    if (who < 0) return;
+    if (who < 0 || who >= GHOST0) return;
     Pet *p = &g_pets[who];
     if (!p->alive || !p->pressed || p->dragging) return;
     int x, y; pointer_pos(&x, &y);
@@ -1219,7 +1226,7 @@ static void pet_mouse_dragged(int who)
 static void pet_mouse_up(int who)
 {
     if (g_firing) { stop_firing(); return; }
-    if (who < 0) return;
+    if (who < 0 || who >= GHOST0) return;
     Pet *p = &g_pets[who];
     if (!p->alive) return;
     if (p->dragging) end_drag(p);
@@ -1249,6 +1256,9 @@ static void poll_pointer(void)
         if (!p->alive || !p->pdat) continue;
         BOOL through = !(p == over || p->pressed || (p->dragging && !p->rope && p->cg != 1) || g_fire_who == i);   /* (a friend on a rope or hanging from the pointer only takes clicks on his own pixels) */
         if (PANEL(PW(p)->wnd).ignoresMouseEvents != through) PANEL(PW(p)->wnd).ignoresMouseEvents = through;
+    }
+    for (int k = 0; k < MOD_THINGS; k++) if (g_thing[k].m && g_thing[k].tap && g_thing[k].w.pdat) {      /* what a mod lets you click */
+        BOOL through = over || !pet_opaque_at(&g_thing[k].w, x, y); if (PANEL(PW(&g_thing[k].w)->wnd).ignoresMouseEvents != through) PANEL(PW(&g_thing[k].w)->wnd).ignoresMouseEvents = through;
     }
     if (over && !down && (x != lx || y != ly)) rub(over, x, y);
     lx = x; ly = y;

@@ -43,7 +43,7 @@ for i = 0, C.count() - 1 do objects[i] = setmetatable({ id = i }, meta) end
 
 local function simple(name) return M(function(p) return C.act(idof(p), name) end) end
 for _, n in ipairs { "free", "wave", "follow", "jump", "sit", "hang", "edge", "climb_up", "climb_down", "boost", "ceiling", "underside", "shake", "pull", "stretch",
-                     "group", "trick", "unique", "dance", "ragdoll", "shoot", "revive", "patch", "undress", "sleep", "wake", "stand", "bye", "chatter", "evil", "poke" } do Pet[n] = simple(n) end
+                     "group", "trick", "unique", "dance", "ragdoll", "shoot", "revive", "patch", "undress", "sleep", "wake", "stand", "bye", "chatter", "transform", "poke" } do Pet[n] = simple(n) end
 function Pet.say(p, text, seconds) idof(p); if C.busy() then local t = tostring(text); later[#later + 1] = function() C.say(p.id, t, seconds or 3) end return true end return C.say(p.id, tostring(text), seconds or 3) end
 Pet.walk_to = M(function(p, to, run) if type(to) == "table" then return C.act(idof(p), "visit", idof(to)) end return C.act(idof(p), run and "run_to" or "walk_to", need(to, "number", "where to walk")) end)
 Pet.walk = M(function(p, steps, run) return C.act(idof(p), run and "run_to" or "walk_to", C.get(idof(p), "x") + need(steps, "number", "how far")) end)
@@ -51,6 +51,17 @@ Pet.throw = M(function(p, right, up) return C.act(idof(p), "throw", right or 0, 
 Pet.leap = M(function(p, x, y) return C.act(idof(p), "leap", need(x, "number", "x"), need(y, "number", "y")) end)
 Pet.teleport = M(function(p, x, y) return C.act(idof(p), "teleport", need(x, "number", "x"), y or -1e9) end)
 for _, n in ipairs { "talk", "hug", "tag", "greet", "laser" } do Pet[n] = M(function(p, o) return C.act(idof(p), n, idof(o, "the other one")) end) end
+Pet.evil = M(function(p, on) if on ~= nil and (on and true or false) == C.get(idof(p), "is_evil") then return true end return C.act(idof(p), "evil") end)
+-- one more of the same: a real pet of its own. nil if all the places are taken
+function Pet.duplicate(p) if C.busy() then error("pet:duplicate does not work inside draw, say or step; use cw.after(0, function() ... end)", 2) end return wrap(C.copy(idof(p))) end
+Pet.resize = M(function(p, k) return C.resize(idof(p), k or 1) or false end)
+-- their own move on others, one after another: "" (what only this one can do), "rko", "throw", "bones", "blasters", "pounce", "smack"
+Pet.special = M(function(p, who, how)
+  if type(who) == "string" then who, how = nil, who end
+  local l = {}; if who ~= nil then if rawget(who, "id") then l[1] = who.id else for i, o in ipairs(who) do l[i] = idof(o, "the other one") end end end
+  return C.special(idof(p), how or "", unpack(l)) or false
+end)
+Pet.rko = function(p, o) return p:special(o, "rko") end
 Pet.look_at = M(function(p, to) C.set(idof(p), "facing", (type(to) == "table" and to.x or to) < p.x and -1 or 1) end)
 Pet.wear = M(function(p, what) return C.wear(idof(p), need(what, "string", "what to wear"), true) end)
 Pet.take_off = M(function(p, what) return C.wear(idof(p), need(what, "string", "what to take off"), false) end)
@@ -75,6 +86,15 @@ Pet.act = M(function(p, a)
   if a.start then a.start(p) end
   return true
 end)
+-- the same inside cw.run, and it comes back when the performance is over: true if nothing came in between, nil if they were busy
+function Pet.perform(p, a)
+  local _, main = co_running(); if main then error("pet:perform only works inside cw.run(function() ... end)", 2) end
+  if type(a) == "function" then a = { step = a } end; need(a, "table", "the performance")
+  local over, how, b = false, false, {}; for k, v in pairs(a) do b[k] = v end
+  b.done = function(q, fine) over, how = true, fine; if a.done then a.done(q, fine) end end
+  if not p:act(b) then return nil end
+  while not over do co_yield(0.03) end return how
+end
 function Pet.stop(p) local id = idof(p); if acts[id] then acts[id].over = true return true end return false end
 function H.step(id, dt)
   local r = acts[id]; if not r or r.over then return false end
@@ -193,6 +213,12 @@ local function go(co, ...)
 end
 function cw.run(f, ...) go(co_new(need(f, "function", "what to do")), ...) end          -- a little film: inside it cw.wait(seconds) waits
 function cw.wait(s) local _, main = co_running(); if main then error("cw.wait only works inside cw.run(function() ... end)", 2) end co_yield(s or 1) end
+-- inside cw.run: until f() is true (returns what it returned), or the seconds are over (returns false)
+function cw.wait_until(f, seconds)
+  local _, main = co_running(); if main then error("cw.wait_until only works inside cw.run(function() ... end)", 2) end
+  need(f, "function", "what to wait for"); local till = now + (seconds or 30)
+  while true do local r = f(); if r then return r end if now >= till then return false end co_yield(0.05) end
+end
 function cw.time() return now end
 function cw.clock() local y, mo, d, h, mi, s, w = C.clock(); return { year = y, month = mo, day = d, hour = h, minute = mi, second = s, weekday = w } end
 
@@ -230,8 +256,10 @@ cw.thing = function(o)
   o.vx, o.vy, o.angle, o.t, o.size = o.vx or 0, o.vy or 0, o.angle or 0, 0, s
   need(o.x, "number", "x of the thing") need(o.y, "number", "y of the thing")
   o.id = C.thing(o.reach or 40, s); if not o.id then return nil end
+  if o.click then C.tap(o.id, true) end
   o.fresh = true; things[#things + 1] = setmetatable(o, Thing); return o
 end
+function H.clicked(id, x, y, b) for i = 1, #things do local o = things[i]; if o.id == id then if o.click and o:click(x * (o.side or 1), y, b == 2 and "right" or "left") == false then o:remove() end return end end end
 local function near(o, p) return C.get(p, "x"), C.get(p, "y") - 55 * o.size end          -- the middle of a pet
 function things_tick(dt)
   if #things == 0 then return end
@@ -313,6 +341,40 @@ function cw.explode(x, y, o)
   end
 end
 cw.explode = M(cw.explode)
+-- a ray of light from one place on the screen to another: { color, core, width, life }
+cw.beam = M(function(x1, y1, x2, y2, o)
+  o = o or {}; for _, v in ipairs { x1, y1, x2, y2 } do need(v, "number", "each end of the beam") end
+  local s = o.size or C.size(); local dx, dy = x2 - x1, y2 - y1; local far = (dx * dx + dy * dy) ^ 0.5; local w, life = o.width or 7, o.life or 0.35
+  local n = floor(far / (520 * s)) + 1; if n > 12 then n = 12 end
+  local hx, hy = dx / n / 2 / s, -dy / n / 2 / s; local reach = (hx * hx + hy * hy) ^ 0.5 + w + 4; if reach > 320 then reach = 320 end      -- (one picture is not big enough for all of it)
+  local c, core = o.color or "red", o.core or "white"
+  for i = 1, n do
+    cw.thing{ x = x1 + dx * (i - 0.5) / n, y = y1 + dy * (i - 0.5) / n, size = s, life = life, reach = reach, stays = true, solid = false, quiet = true,
+      step = function(it, t) local k = t > life * 0.75 and 0.35 or t > life * 0.5 and 0.7 or 1; if k ~= it.k then it.k = k it.fresh = true end end,
+      draw = function(q, _, it) local k = w * (it.k or 1); q.ink(-hx, -hy, hx, hy, c, k) q.ink(-hx, -hy, hx, hy, core, k * 0.4) end }
+  end
+  return true
+end)
+-- buttons to click: under the text, next to each other. f gets the text of the one, or nil after the seconds. follow: the pet it stays above
+local function ask(x, y, question, answers, f, o, follow)
+  need(question, "string", "the question"); need(answers, "table", "the answers"); need(f, "function", "what to do with the answer"); o = o or {}
+  local b, w, total = {}, 0, -8
+  for i = 1, 6 do if answers[i] == nil then break end local t = tostring(answers[i]); local bw = #t * 6 + 16; b[i] = { t = t, w = bw }; total = total + bw + 8 end
+  if #b == 0 then error("there has to be an answer", 3) end
+  w = math.max(total, #question * 6 + 4) + 20; local at = -total / 2; for i = 1, #b do b[i].x = at; at = at + b[i].w + 8 end
+  local said = false; local s = o.size or C.size()
+  if s < 0.8 then s = 0.8 end      -- (has to be readable)
+  return cw.thing{ x = x, y = y, size = s, life = o.seconds or 20, reach = math.min(320, w / 2 + 6), stays = true, solid = false, quiet = true,
+    step = function(it) if follow then if not follow.out then return false end it.x, it.y = follow.head_x, follow.head_y - 62 * follow.size end end,
+    draw = function(q)
+      q.box(-w / 2, -24, w, 48, o.color or "#fffaf0") q.text(0, 13, question, 1.5, "#2a2433")
+      for i = 1, #b do q.box(b[i].x, -18, b[i].w, 19, o.button or "#5a7cf0") q.text(b[i].x + b[i].w / 2, -8.5, b[i].t, 1.5, "white") end
+    end,
+    click = function(it, cx, cy) if cy > 2 or cy < -19 then return end for i = 1, #b do if cx >= b[i].x and cx <= b[i].x + b[i].w then said = true it:remove() f(answers[i], i) return end end end,
+    gone = function() if not said then said = true f(nil) end end }
+end
+function cw.ask(question, answers, f, o) o = o or {}; local l, t, r, d = C.screen(); return ask(o.x or (l + r) / 2, o.y or t + (d - t) * 0.4, question, answers, f, o) end
+function Pet.ask(p, question, answers, f, o) idof(p); if not p.out or p.dead then return nil end return ask(p.head_x, p.head_y - 62 * p.size, question, answers, f, o, p) end
 function cw.sound(name) return C.sound(need(name, "string", "the sound")) end
 
 -- health: only there once a mod hurts somebody. Everybody has 100
@@ -405,6 +467,29 @@ Pet.hold = M(function(p, what, o)
 end)
 function Pet.holding(p) return held[idof(p)] end
 
+-- a ray from their head (or from = "hand") at a pet, a place or straight ahead: { color, core, width, life, damage, knock (0: nobody falls), through, hit, sound }
+Pet.beam = M(function(p, at, o)
+  if type(at) == "table" and o == nil and not rawget(at, "id") and at.x == nil then at, o = nil, at end
+  o = o or {}; idof(p); if not p.out or p.dead then return false end
+  local s = p.size; local x, y = p.head_x, p.head_y; if o.from == "hand" then x, y = p.hand_x, p.hand_y elseif type(o.from) == "table" then x, y = o.from.x, o.from.y end
+  local tx, ty; local target = type(at) == "table" and rawget(at, "id") and at or nil
+  if target then if not at.out or at == p then return false end tx, ty = at.x, at.y - (at.dead and 12 or 58) * at.size elseif type(at) == "table" then tx, ty = at.x, at.y else tx, ty = x + p.facing * 3000, y end
+  if tx ~= x and o.turn ~= false then p:look_at(tx) end
+  local got = {}
+  if target and not o.stops then got[1] = target else local who, wx, wy = cw.ray(x, y, tx, ty, p); if who then got[1] = who if not o.through then tx, ty = wx, wy end end end
+  if o.through then got = {}; for _, q in ipairs(cw.pets()) do if q ~= p then local dx, dy = tx - x, ty - y; local k = dx * dx + dy * dy; local px, py = q.x, q.y - 55 * q.size; local u = k > 0 and ((px - x) * dx + (py - y) * dy) / k or 0; if u > 0 and u < 1 then local ax, ay = (x + dx * u - px) / (26 * q.size), (y + dy * u - py) / (55 * q.size); if ax * ax + ay * ay < 1 then got[#got + 1] = q end end end end end
+  cw.beam(x, y, tx, ty, { color = o.color, core = o.core, width = o.width, life = o.life, size = s })
+  if o.sound ~= false then C.sound(type(o.sound) == "string" and o.sound or "laser") end
+  for _, q in ipairs(got) do
+    if not (o.hit and o.hit(q) == false) then
+      if o.damage and o.damage > 0 then q:shot{ weapon = "pistol", damage = o.damage, from = p, stand = o.knock == 0 } end
+      local k = o.knock or 1; if k > 0 and not q.dead then q:push((q.x < p.x and -1 or 1) * 900 * k * s, 700 * k * s) end
+    end
+  end
+  return true, got[1]
+end)
+do local eyes = Pet.laser; Pet.laser = function(p, o, how) if how == nil then return eyes(p, o) end return p:beam(o, how) end end
+
 -- one shot from what they hold (or from the bare hand), at a pet, at { x =, y = } or just where it points
 Pet.fire = M(function(p, at, o)
   o = o or {}; idof(p); if not p.out or p.dead then return false end
@@ -479,15 +564,20 @@ function cw.speed(x) if x == nil then return C.world("speed") end C.world("speed
 function cw.notify(title, text) return C.notify(tostring(title), tostring(text or "")) end
 function cw.log(...) local t = pack(...); for i = 1, t.n do t[i] = tostring(t[i]) end C.log(concat(t, " ")) end
 print = cw.log
-cw.version, cw.api = C.version(), 4
+cw.version, cw.api = C.version(), 5
 
 ---------------------------------------------------------------- menu lines and AI tools
 local menus, tools = {}, {}
-function cw.menu(label, f)
-  need(f, "function", "what to do"); local n = C.menu(nil, tostring(label), false); if not n then error("too many menu lines", 2) end
-  menus[n] = f; local it, on = { }, false; label = tostring(label)
-  function it:label(t) label = tostring(t); C.menu(n, label, on) end
-  function it:check(v) on = v and true or false; C.menu(n, label, on) end
+-- o: { group = "a sub-menu", only = a pet or its name } and so on
+function cw.menu(label, f, o)
+  need(f, "function", "what to do"); o = o or {}; need(o, "table", "the third part"); label = tostring(label)
+  local only = o.only; if only ~= nil then local p = cw.pet(only); if not p then error('there is nobody called "' .. tostring(only) .. '"', 2) end only = p.id end
+  local group = o.group and tostring(o.group) or nil
+  local n = C.menu(nil, label, o.checked and true or false, group, only); if not n then error("too many menu lines", 2) end
+  menus[n] = f; local it, on = { }, o.checked and true or false
+  function it:label(t) label = tostring(t); C.menu(n, label, on, group, only) end
+  function it:check(v) on = v and true or false; C.menu(n, label, on, group, only) end
+  function it:checked() return on end
   function it:remove() menus[n] = nil; C.menu(n) end
   return it
 end

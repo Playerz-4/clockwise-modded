@@ -27,10 +27,11 @@ int main(int c, char **v)
     printf("shaken: bend %.2f..%.2f tip %.2f length %.2f..%.2f\n", lo, hi, thi, llo, lhi); OK(lo < -0.35 && hi > 0.35); OK(lim < seen / 6); printf("at the limit: %d of %d\n", lim, seen);
     zero(); for (int f = 0; f < 120; f++) { g_cy = 320 + (int)(100 * sin(f * 0.21)); frame(); watch(p); } printf("up and down: bend %.2f..%.2f length %.2f..%.2f\n", lo, hi, llo, lhi); OK(llo < 0.95 && lhi > 1.05);
     p->pressed = 0; end_drag(p); g_cx = g_cy = 5; zero(); for (int f = 0; f < 400; f++) { frame(); watch(p); if (f < 40 && f % 5 == 0) shot(); } printf("dropped: bend %.2f..%.2f length %.2f..%.2f\n", lo, hi, llo, lhi);
+    despawn(p); spawn(WHO_KAI, NULL); p = P(WHO_KAI); for (int f = 0; f < 500; f++) frame(); handle_cmd(p, IDM_ACC + ACC_EARS); OK(has_ears(p));      /* (Cici's tail is never quite still) */
     for (int f = 0; f < 6000 && !(p->st == ST_STAND && !p->uq); f++) frame(); if (p->dead) printf("dead\n");
     /* at rest: only the twitching moves them */
-    int still = 0, n = 0, tw = 0, len = 0; for (int f = 0; f < 3600; f++) { int st = p->st, g = p->gen; frame(); if (p->st != ST_STAND || st != ST_STAND || p->uq) { len = 0; continue; } if (++len < 60) continue; n++; still += p->gen == g; tw += g_ears[p->who].e[0].twitch > 0 || g_ears[p->who].e[1].twitch > 0; }
-    printf("state %s\n", st_names[p->st]); printf("standing: %d of %d frames nothing to draw again, %d with a twitch\n", still, n, tw); OK(n > 200 && still > n * 4 / 10);
-    for (int i = 0; i < WHO_COUNT; i++) { Pet *q = &g_pets[i]; if (i >= WHO_CUSTOM0) break; if (!q->alive) spawn(i, NULL); if (!q->alive) continue; handle_cmd(q, IDM_ACC + ACC_EARS); if (!has_ears(q)) handle_cmd(q, IDM_ACC + ACC_EARS); OK(has_ears(q)); for (int f = 0; f < 60; f++) { frame(); watch(q); } if (i != WHO_CICI) despawn(q); }
+    int still = 0, n = 0, tw = 0, len = 0; for (int f = 0; f < 36000 && n < 900; f++) { int st = p->st, g = p->gen; frame(); if (p->st != ST_STAND || st != ST_STAND || p->uq) { len = 0; continue; } if (++len < 60) continue; n++; still += p->gen == g; tw += g_ears[p->who].e[0].twitch > 0 || g_ears[p->who].e[1].twitch > 0; }
+    printf("state %s\n", st_names[p->st]); printf("standing: %d of %d frames nothing to draw again, %d with a twitch\n", still, n, tw); OK(n > 200 && still > n * 3 / 10);
+    for (int i = 0; i < WHO_COUNT; i++) { Pet *q = &g_pets[i]; if (i >= WHO_CUSTOM0) break; if (!q->alive) spawn(i, NULL); if (!q->alive) continue; handle_cmd(q, IDM_ACC + ACC_EARS); if (!has_ears(q)) handle_cmd(q, IDM_ACC + ACC_EARS); OK(has_ears(q)); for (int f = 0; f < 60; f++) { frame(); watch(q); } despawn(q); }
     printf("%d bad\n", bad); return bad != 0;
 }

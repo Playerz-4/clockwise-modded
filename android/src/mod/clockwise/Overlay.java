@@ -114,6 +114,7 @@ final class Overlay {
     private static final Handler ui = new Handler(Looper.getMainLooper());
     private static final SparseArray<Item> pets = new SparseArray<>(), bubbles = new SparseArray<>();
     private static final SparseArray<Touch> touches = new SparseArray<>();
+    private static final android.util.SparseBooleanArray tappable = new android.util.SparseBooleanArray();
     private static Layer layer;
     private static WindowManager layerWm;
     private static boolean dirty;
@@ -192,7 +193,7 @@ final class Overlay {
         if (menuBox != null) { menuBox.box.dismiss(); menuBox = null; }
         hideBox();
         for (int i = 0; i < touches.size(); i++) touches.valueAt(i).remove();
-        touches.clear(); pets.clear(); bubbles.clear(); flashes.clear();
+        touches.clear(); tappable.clear(); pets.clear(); bubbles.clear(); flashes.clear();
         if (layer != null) { layerWm.removeViewImmediate(layer); layer = null; }
     }
 
@@ -479,7 +480,7 @@ final class Overlay {
         int worstBy = 24;
         for (int i = 0; i < pets.size(); i++) {
             int id = pets.keyAt(i);
-            if (id >= 1000) continue;                       // only a picture in the air
+            if (id >= 1000 && !tappable.get(id)) continue;  // only a picture in the air
             Touch t = touches.get(id);
             if (t == null) touches.put(id, t = new Touch(id));
             int by = t.want(pets.valueAt(i));
@@ -493,7 +494,11 @@ final class Overlay {
         }
     }
 
+    /** A picture of a mod that can be tapped, like a button. */
+    static void tap(int id, boolean on) { if (on) tappable.put(id, true); else { tappable.delete(id); Touch t = touches.get(id); if (t != null) { t.remove(); touches.remove(id); } } }
+
     static void petGone(int id) {
+        tappable.delete(id);
         Touch t = touches.get(id);
         if (t != null) { if (t.held) pointer(-100000, -100000, false); t.remove(); touches.remove(id); }
         pets.remove(id);

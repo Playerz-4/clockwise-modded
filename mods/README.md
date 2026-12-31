@@ -102,17 +102,22 @@ Tell them what to do. Note the `:`. These answer `true` if they could and `false
 | `p:follow()` | follow the mouse |
 | `p:hug(o)` `p:talk(o)` `p:tag(o)` `p:greet(o)` | with another pet `o` on the same floor |
 | `p:chat(o, {"hi", "hello", "bye"})` | a conversation, line by line, up to 8 |
-| `p:laser(o)` | laser eyes |
+| `p:laser(o)` `p:laser(o, {color = "purple", damage = 30})` | laser eyes; with a second part it is a `p:beam` |
+| `p:beam(o, {...})` | a ray in any colour, see [Beams](#beams) |
+| `p:duplicate()` | **a real second one of them**, see [Copies](#copies-and-sizes) |
+| `p:resize(1.5)` | bigger or smaller, 0.4 to 2, until they leave |
+| `p:special(o)` `p:special(o, "rko")` `p:rko(o)` | their own move, on somebody: see [Their own moves](#their-own-moves-on-others) |
+| `p:transform()` | Gurt turns evil, Circuit into the Zandronum Demon, and back. `p.transformed` tells |
 | `p:shoot()` `p:patch()` `p:revive()` | gets shot; all better; alive again. More under [Weapons, blood and dying](#weapons-blood-and-dying) |
 | `p:push(right, up)` | a shove. Works in the air too, on top of the speed they have |
-| `p:evil()` | evil mode on or off |
+| `p:evil()` `p:evil(true)` | evil mode on or off, or exactly that. `p.is_evil` tells |
 | `p:wear("Crown")` `p:take_off("Crown")` `p:undress()` | a wrong name shows the list of everything there is. `p:wearing("Crown")` asks |
 | `p:look_at(o)` or `p:look_at(x)` | turn that way |
 | `p:poke()` `p:bye()` `p:spawn()` | |
 | `p:distance(o)` `p:is("Trey")` | |
 
 Look at them: `p.x` `p.y` (the feet; y grows downwards) `p.vx` `p.vy` `p.name` `p.state` `p.facing` (-1 left, 1 right) `p.out` `p.dead`
-`p.on_ground` `p.on_window` `p.floating` `p.sleeping` `p.held` `p.busy` `p.saying` `p.wounds` `p.evil` `p.partner` (a name)
+`p.on_ground` `p.on_window` `p.floating` `p.sleeping` `p.held` `p.busy` `p.saying` `p.wounds` `p.is_evil` `p.transformed` `p.scale` `p.copy_of` (a name, only for copies) `p.wearing_now` (a list) `p.partner` (a name)
 `p.head_x` `p.head_y` `p.hand_x` `p.hand_y` `p.hand_angle` (where the hand on the side they look to really is on the screen in any pose, also while tumbling, and which way that arm
 points: 0 ahead, 90 up, -90 down) `p.hp` (100 is healthy, 0 dead) `p.bleeding` `p.width` `p.height` `p.size` `p.left` `p.right` (how far they can walk here) `p.slot` (your own characters).
 `p.out` means that the pet **is on the screen** right now, so it is true for everybody you get from `cw.pets()`; it does not mean gone or knocked out (for that: `p.dead`, `p.held`, `not p.on_ground`).
@@ -155,6 +160,18 @@ cw.run(function()                      -- a little film
   a:say("watch this") cw.wait(2)
   a:throw(800, 1500)  cw.wait(3)
   b:say("ok wow")
+end)
+```
+
+Inside `cw.run` you can also wait for something instead of guessing how long it takes:
+
+```lua
+cw.run(function()
+  local p = cw.pet("Trey")
+  p:walk_to(300)
+  if not cw.wait_until(function() return p.x < 310 and p.on_ground end, 8) then return end     -- false after 8 seconds
+  local finished = p:perform{ pose = "point", seconds = 1 }     -- like p:act, and comes back when it is over. nil: they were busy
+  if finished then p:say("done") end
 end)
 ```
 
@@ -248,6 +265,66 @@ worn:remove()
 pictures; `pet:carry` returns nil if there are more. They are not shown while the pet tumbles about. 64 pictures per mod.
 They needn't all fit into memory: the ones nobody has drawn for a while are put away and come back by themselves.
 
+## Copies and sizes
+
+`p:duplicate()` brings out **one more of the same pet**: it walks, talks, fights and does its special move like the first one, and every function works on
+it. It is called "Kai 2" and answers to that name in `cw.pet`. `p.copy_of` is the name of the original.
+
+```lua
+cw.menu("Duplicate", function(pet)
+  local twin = pet:duplicate()                 -- nil if there is no room
+  if twin then twin:say("there are two of me now") twin:resize(0.6) else pet:say("too crowded") end
+end)
+```
+
+Copies take the places of characters of the user's own that are still free, so there are 8 at most, for everybody together. One that says bye is gone for good
+(`twin:bye()`), and none are there after a restart. It does not work inside `draw`, `step` or a `"say"` event: use `cw.after(0, function() ... end)`.
+
+## Their own moves on others
+
+`p:special(o)` is what the pet does best, done to somebody: it goes over, waits until they are free and does it. `o` may be a list, then it is one after another; without it the pet picks somebody.
+
+| | |
+|---|---|
+| `p:special(o)` | Kai takes them flying, Verity's monster grabs them, Trey's laser, Circuit's shotgun, Seth's book... |
+| `p:special(o, "rko")` or `p:rko(o)` | everybody can do that |
+| `p:special(o, "bones")` `p:special(o, "blasters")` | Loco Sunds |
+| `p:special(o, "pounce")` `p:special(o, "smack")` | Evil Gurt (`p:transform()` first) |
+
+`false` if they can't right now; only one pet at a time does this.
+
+## Beams
+
+```lua
+local oc = cw.pet("Elite Octagon")
+oc:beam(cw.pet("Trey"), { color = "purple", width = 12, life = 0.5, damage = 40 })
+oc:beam({ x = 500, y = 200 })                 -- at a place. Without anything: straight ahead
+cw.beam(100, 100, 900, 400, { color = "cyan" })     -- only light, from one place on the screen to another
+```
+
+`color` `core` (its middle) `width` `life` (seconds) `damage` (0 if you leave it out) `knock` (1; 0: nobody falls over) `from = "hand"` (or a place; else the head) `through = true` (everybody in the way)
+`stops = true` (the first one in the way gets it instead) `sound` `hit = function(who)` (return `false` and nothing happens to them). It comes at once: for a charging cannon do a `p:perform` first.
+
+## Things to click
+
+A `cw.thing` with `click = function(it, x, y, button) end` can be clicked (tapped on Android). `x, y` is where, measured like everything you draw in it: `0, 0` is its middle, y goes up. `button` is `"left"` or `"right"`. Return `false`
+and it is gone. Only what you have drawn takes clicks, what is see-through does not. So the user can play chess against a pet, press a button, pop a balloon:
+
+```lua
+cw.thing{ x = 400, y = 300, radius = 20, life = 30, vy = -40,
+  draw = function(g) g.disc(0, 0, 20, "red") end,
+  click = function(it) cw.burst(it.x, it.y, { color = "red" }) return false end }
+```
+
+Asking something is ready-made, with up to 6 buttons:
+
+```lua
+pet:ask("Play chess?", { "Yes", "No" }, function(answer) if answer == "Yes" then start(pet) end end, { seconds = 15 })
+cw.ask("Who wins?", { "Trey", "Kai" }, function(answer) end)      -- in the middle of the screen
+```
+
+`answer` is nil if nobody pressed anything. Your thing decides when to be drawn again if it has `quiet = true`: `it:draw_again()` (saves work with a big board).
+
 ## Something in their hand
 
 `p:hold(what)` puts a thing in the hand they stretch forward. It is always where the hand is and turns with the arm: walking, aiming, dancing, tumbling
@@ -328,6 +405,8 @@ cw.thing{
 cw.mod{ name = "My mod", about = "What it does", author = "you", version = "1" }
 
 local line = cw.menu("Do the thing", function(pet) pet:dance() end)   -- in everybody's right-click menu
+cw.menu("Laser this one", zap, { group = "Octagon" })        -- in a sub-menu. A mod with more than 4 lines gets one with its name by itself
+cw.menu("Eight sides", spin, { only = "Elite Octagon" })    -- only in this pet's menu (its copies count too)
 line:label("Do it again")  line:check(true)  line:remove()
 
 -- on the Mods page, under your mod. Each gives a function that returns the value, also cw.opt.speed and so on
@@ -362,7 +441,7 @@ Now "can you juggle?" works. **Pets can do things** has to be on in Pet AI. Up t
 | `cw.notify("title", "text")` | a notification, one a minute at most (not on Android) |
 | `cw.send(name, text)` | tells the other mods something: they get it with `cw.on("message", function(name, text, from) end)` |
 | `cw.log(...)` or `print(...)` | a line in the mod's log |
-| `cw.version` `cw.api` | of Clockwise; `cw.api` is 4 (pictures came with 2; flying, things, explosions, sounds and health with 3; hands, own poses, weapons, blood, `cw.near`, `cw.ray` and messages with 4) |
+| `cw.version` `cw.api` | of Clockwise; `cw.api` is 5 (pictures came with 2; flying, things, explosions, sounds and health with 3; hands, own poses, weapons, blood, `cw.near`, `cw.ray` and messages with 4; copies, sizes, clicks, beams, `p:special`, `p:perform`, `cw.wait_until` and sub-menus with 5) |
 
 From Lua itself there are `string`, `table`, `math`, `utf8`, `coroutine`, `pcall`, `load` for text, and so on, but no `io` or `os`.
 

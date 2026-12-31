@@ -578,6 +578,12 @@ static void plat_pet_create(Pet *p)
     p->wnd = w->wnd; p->bub = w->bub;
     ShowWindow(w->wnd, SW_SHOWNOACTIVATE);
 }
+/* a picture in the air that can be clicked (mods) */
+static void plat_ghost_touch(Pet *p, int on)
+{
+    PetWin *w = PW(p); if (!w) return; LONG_PTR ex = GetWindowLongPtrW(w->wnd, GWL_EXSTYLE);
+    SetWindowLongPtrW(w->wnd, GWL_EXSTYLE, on ? ex & ~(LONG_PTR)WS_EX_TRANSPARENT : ex | WS_EX_TRANSPARENT);
+}
 static void plat_pet_destroy(Pet *p)
 {
     PetWin *w = PW(p);
@@ -987,7 +993,11 @@ static void show_menu(Pet *p)
         if (p->who == WHO_SUNDS) AppendMenuW(m, MF_STRING, IDM_GASTER, L"Gaster blasters (with green hats)");
         if (g_kill && p->who == WHO_CLOCKWISE) AppendMenuW(m, MF_STRING, IDM_KILLNOW, L"Kill somebody (for real)");
         if (ai_busy()) AppendMenuW(m, MF_STRING, IDM_AISTOP, L"Stop what you're doing");
-        for (int i = 0, n = mod_menus(); i < n; i++) { int c, on; const wchar_t *t = mod_menu_line(i, &c, &on); AppendMenuW(m, MF_STRING | (on ? MF_CHECKED : 0), c, t); }
+        for (int i = 0, n = mod_menu_build(p); i < n; ) {
+            int g = g_mline[i].g; HMENU to = g ? CreatePopupMenu() : m;
+            for (; i < n && g_mline[i].g == g; i++) AppendMenuW(to, MF_STRING | (g_mline[i].on ? MF_CHECKED : 0), g_mline[i].cmd, g_mline[i].t);
+            if (g) AppendMenuW(m, MF_POPUP, (UINT_PTR)to, g_mline_g[g]);
+        }
         AppendMenuW(m, MF_STRING, IDM_SAY, L"Say something");
         AppendMenuW(m, MF_STRING, IDM_WAVE, L"Wave");
         AppendMenuW(m, MF_STRING, IDM_SIT, L"Sit down");
@@ -1115,6 +1125,10 @@ static LRESULT CALLBACK pet_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         return DefWindowProcW(h, msg, wp, lp);
     }
     Pet *p = (Pet *)GetWindowLongPtrW(h, GWLP_USERDATA);
+    if (p && p->who >= GHOST0) {
+        if (msg == WM_MOUSEACTIVATE) return MA_NOACTIVATE;
+        if (msg == WM_LBUTTONDOWN || msg == WM_LBUTTONDBLCLK || msg == WM_RBUTTONUP) { POINT q; GetCursorPos(&q); if (thing_click(p->who, q.x, q.y, msg == WM_RBUTTONUP ? 2 : 1)) return 0; }
+    }
     if (!p || !p->alive) return DefWindowProcW(h, msg, wp, lp);
     POINT c; GetCursorPos(&c);
     switch (msg) {

@@ -2,11 +2,13 @@
  * and wags it by herself (more when she is happy, all fluffed up when she is scared); limp, thrown or upside down it just goes along. The mouse
  * pushes it, and she notices when somebody touches it. Drawn behind her into her own picture. Included by core.h, after the bodies. */
 enum { FT_N = 9 };                                      /* joints after the root */
-static struct { int on, wag, rest, held; unsigned shown, cd, touch; double s, x[FT_N + 1], y[FT_N + 1], ox[FT_N + 1], oy[FT_N + 1], rx, ry, ph, amp, puff; int fi; } g_ft;      /* x, y: in the world. There is only one tail */
+static struct { int on, wag, rest, held; unsigned shown, cd, touch; double s, x[FT_N + 1], y[FT_N + 1], ox[FT_N + 1], oy[FT_N + 1], rx, ry, ph, amp, puff; int fi; } g_fts[WHO_COUNT];      /* x, y: in the world. There is only one tail */
+static int g_ft_i;                                      /* whose: has_tail picks it (there can be a second Cici, see copy_of) */
+#define g_ft g_fts[g_ft_i]
 static const double FT_REST[FT_N] = { 28, 50, 66, 70, 58, 34, 8, -18, -40 };      /* standing: degrees below straight back, away from the root */
 static const wchar_t *const FT_TOUCH[] = { L"eep!! my tail!! >_<", L"hey!! thats my TAIL :<", L"careful its fluffy!! :3", L"nyaa- i mean. HEY", L"tail is for looking not touching!!", L"hehe that tickles :3", L"did you just boop my tail", L"its soft right :3" },
     *const FT_PULL[] = { L"NOT THE TAIL NOT THE TAIL", L"OW OW OW let go of my tail ;-;", L"thats ATTACHED!!", L"my tail is not a handle >_<" }, *const FT_RUB[] = { L"hehehe okay thats nice :3", L"brushies!! :3", L"mmm fluffy tail pets", L"dont stop :3" };
-static int has_tail(const Pet *p) { return p->alive && p->who == WHO_CICI && p->set == SET_CICI && !p->halved; }
+static int has_tail(const Pet *p) { if (who_orig(p->who) != WHO_CICI) return 0; g_ft_i = p->who; return p->alive && p->set == SET_CICI && !p->halved; }
 static double ft_wide(double u)                         /* how thick it is, in grid units */
 {
     static const double K[8][2] = { { 0, 3.2 }, { 0.12, 5.6 }, { 0.30, 10 }, { 0.48, 12.2 }, { 0.64, 11.6 }, { 0.80, 7.6 }, { 0.92, 3.8 }, { 1, 0.4 } };
@@ -40,7 +42,7 @@ static int tail_poke(Pet *p)
     ft_flick(p, p->down_x, p->down_y, 7); if (p->st == ST_SIT && p->sit_sleep) p->sit_sleep = 0;
     say(p, FT_TOUCH[rand() % 8], 65); if (p->st == ST_STAND || p->st == ST_WALK || p->st == ST_SIT) { if (!p->uq && p->partner < 0) set_state(p, ST_SURPRISE, 24); } g_ft.cd = g_tick + 4 * TPS; return 1;
 }
-static void tail_grab(Pet *p) { g_ft.held = 0; if (has_tail(p) && (g_ft.held = ft_on(p, p->down_x, p->down_y))) { g_ft.puff = 1; say(p, FT_PULL[rand() % 4], 70); g_ft.cd = g_tick + 6 * TPS; } }
+static void tail_grab(Pet *p) { if (has_tail(p)) g_ft.held = 0; if (has_tail(p) && (g_ft.held = ft_on(p, p->down_x, p->down_y))) { g_ft.puff = 1; say(p, FT_PULL[rand() % 4], 70); g_ft.cd = g_tick + 6 * TPS; } }
 /* the mouse goes over it: stroking it is nice */
 static int tail_rub(Pet *p, int cx, int cy)
 {
@@ -49,7 +51,7 @@ static int tail_rub(Pet *p, int cx, int cy)
 }
 static void tail_tick(Pet *p)
 {
-    if (!has_tail(p)) { if (p->who == WHO_CICI) g_ft.on = 0; return; }
+    if (!has_tail(p)) { if (who_orig(p->who) == WHO_CICI) g_ft.on = 0; return; }
     double rx, ry, ux, uy, S = p->s, dt = FRAME_DT / 2, seg = 6.3 * S; int fi; if (dt <= 0) return; ft_root(p, &rx, &ry, &ux, &uy, &fi); double back = fi ? -1 : 1;
     if (!g_ft.on || g_ft.s != p->s) { memset(&g_ft, 0, sizeof g_ft); g_ft.on = 1; g_ft.s = p->s; for (int i = 0; i <= FT_N; i++) { g_ft.x[i] = g_ft.ox[i] = rx + back * i * seg * 0.7; g_ft.y[i] = g_ft.oy[i] = ry + i * seg * 0.5; } g_ft.rx = rx; g_ft.ry = ry; }
     double jx = rx - g_ft.rx, jy = ry - g_ft.ry; if (hypot(jx, jy) > 200 * S) for (int i = 0; i <= FT_N; i++) { g_ft.x[i] += jx; g_ft.ox[i] += jx; g_ft.y[i] += jy; g_ft.oy[i] += jy; }      /* (put somewhere else) */

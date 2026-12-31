@@ -462,7 +462,7 @@ static void plat_present(Pet *p, const uint32_t *bits, int W, int H, int x, int 
         XMoveResizeWindow(dpy, w->wnd, x, y, (unsigned)w->cw, (unsigned)w->ch);
     } else if (x != w->x || y != w->y) XMoveWindow(dpy, w->wnd, x, y);
     w->w = W; w->h = H; w->x = x; w->y = y;
-    set_shape(w->wnd, w->bits, W, H, p->who >= GHOST0);
+    set_shape(w->wnd, w->bits, W, H, p->who >= GHOST0 && !thing_tapped(p->who));
     set_opacity(w->wnd, &w->opa, alpha);
     if (!w->mapped) { raise_win(w->wnd); w->mapped = 1; }      /* first: drawing on a window that is not shown is lost */
     put_bits(w->wnd, w->bits, W, H, 0, 0, W, H);
@@ -575,6 +575,7 @@ static void plat_pet_create(Pet *p)
     XSelectInput(dpy, w->bub, ExposureMask);
     p->wnd = w->wnd; p->bub = w->bub;
 }
+static void plat_ghost_touch(Pet *p, int on) { (void)p; (void)on; }      /* (its next picture is cut out like that: thing_tapped) */
 static void plat_pet_destroy(Pet *p)
 {
     PetWin *w = PW(p);
@@ -1281,7 +1282,7 @@ static Menu *build_menu(Pet *p)
         if (p->who == WHO_SUNDS) ITEM(m, L"Gaster blasters (with green hats)", IDM_GASTER, 0);
         if (g_kill && p->who == WHO_CLOCKWISE) ITEM(m, L"Kill somebody (for real)", IDM_KILLNOW, 0);
         if (ai_busy()) ITEM(m, L"Stop what you're doing", IDM_AISTOP, 0);
-        for (int i = 0, n = mod_menus(); i < n; i++) { int c, on; const wchar_t *t = mod_menu_line(i, &c, &on); ITEM(m, t, c, on); }
+        for (int i = 0, n = mod_menu_build(p); i < n; ) { int g = g_mline[i].g; Menu *to = g ? mnew() : m; for (; i < n && g_mline[i].g == g; i++) ITEM(to, g_mline[i].t, g_mline[i].cmd, g_mline[i].on); if (g) SUB(m, g_mline_g[g], to); }
         ITEM(m, L"Say something", IDM_SAY, 0);
         ITEM(m, L"Wave", IDM_WAVE, 0);
         ITEM(m, L"Sit down", IDM_SIT, 0);
@@ -1578,6 +1579,7 @@ static void stop_firing(void) { g_firing = 0; g_fire_who = -1; }
 static void handle_press(XButtonEvent *e)
 {
     Pet *p = pet_of_window(e->window);
+    if (!p && (e->button == Button1 || e->button == Button3)) for (int k = 0; k < MOD_THINGS; k++) if (g_thing[k].m && g_thing[k].w.wnd == e->window) { thing_click(GHOST0 + k, e->x_root, e->y_root, e->button == Button3 ? 2 : 1); return; }
     if (!p || p->st == ST_BYE) return;
     if (e->button == Button3) { show_menu(p); return; }
     if (e->button != Button1) return;

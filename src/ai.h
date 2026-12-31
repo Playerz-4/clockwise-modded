@@ -136,7 +136,7 @@ enum { AIC_NAMES = 1, AIC_CONTENT = 2, AIC_ACT = 4, AIC_OPEN = 8, AIC_SEE = 16, 
 #endif
 #include "update.h"
 #include "persona.h"
-static const char *persona(int who) { return who >= WHO_CUSTOM0 ? NULL : zd_on(&g_pets[who]) ? who == WHO_GURT ? EG_WHO : ZD_WHO : PERSONA[who]; }
+static const char *persona(int who) { who = who_orig(who); return who >= WHO_CUSTOM0 ? NULL : zd_on(&g_pets[who]) ? who == WHO_GURT ? EG_WHO : ZD_WHO : PERSONA[who]; }
 
 #define AI_URL "https://www.freeai.com/api/v1"
 #define AI_MODEL "cheaperinference/beam-contributor"     /* the quickest to start answering there (1.6 s, others 6 to 18) and the best at actions */

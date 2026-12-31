@@ -66,6 +66,44 @@ static void gunfight(void)
     printf("gunfight: %d died, %d got up again, limp %d, %.0f px high\n", died, up, limp, high);
     OK(died >= 3); OK(up == 0); OK(limp < 60);      /* (a fifth of a second each, of six pets in five minutes) */
 }
+/* cw.api 5: copies, sizes, clicks, beams, their own moves, waiting, sub-menus */
+static void api5(int seed)
+{
+    static const char *const code =
+        "local function T(x) if type(x) ~= 'string' then x = tostring(x) end cw.store[x] = (cw.store[x] or 0) + 1 end\n"
+        "for i = 1, 3 do cw.menu('g' .. i, function() end, { group = 'Things' }) end cw.menu('only', function() end, { only = 'Kai' }) for i = 1, 5 do cw.menu('m' .. i, function() end) end\n"
+        "local box = cw.thing{ x = 300, y = 300, radius = 20, life = 60, reach = 40, draw = function(g) g.fill(-20, -20, 40, 40, 'red') end, click = function(it, x, y, b) if x > 5 and x < 15 and y > 5 and y < 15 then T('click ' .. b) end if b == 'right' then return false end end }\n"
+        "cw.run(function() local k, t = cw.pet('Kai'), cw.pet('Trey') local two = k:duplicate() assert(two and two ~= k and tostring(two) == 'Kai 2' and two.copy_of == 'Kai' and k.copy_of == nil and cw.pet('Kai 2') == two, 'copy')\n"
+        " cw.wait_until(function() return two.on_ground and not two.busy and k.on_ground and not k.busy end, 20) assert(two:say('hi')) T('copy')\n"
+        " local h = two.height assert(cw.wait_until(function() return two:resize(0.5) end, 20), 'resize') assert(math.abs(two.height / h - 0.5) < 0.1 and two.scale == 0.5) T('small')\n"
+        " assert(cw.wait_until(function() return two:free() or not two.busy end, 9)) assert(cw.wait_until(function() local r = two:perform{ pose = 'point', seconds = 0.5 } return r end, 30), 'perform') T('perform')\n"
+        " assert(cw.wait_until(function() return t:is('Trey') and t:evil(true) end, 9)) cw.wait(0.2) assert(t.is_evil == true, 'evil') t:evil(false) cw.wait(0.2) assert(t.is_evil == false) T('evil')\n"
+        " assert(cw.wait_until(function() return t.on_ground and not t.dead end, 30)) local hp = t.hp assert(k:beam(t, { color = 'purple', damage = 20 })) cw.wait(0.5) assert(t.hp < hp and not t.on_ground, 'beam') T('beam')\n"
+        " assert(k:beam()) assert(k:beam({ x = 100, y = 100 }, { through = true, from = 'hand' })) assert(cw.beam(0, 0, 1500, 700)) cw.wait(1)\n"
+        " assert(k:ask('Play?', { 'Yes', 'No' }, function(a) T('said ' .. tostring(a)) end, { seconds = 3 })) cw.ask('Who?', { 'A', 'B' }, function(a) T('who ' .. a) end, { x = 700, y = 200, size = 1 })\n"
+        " assert(cw.wait_until(function() return cw.pet('Kai'):rko(t) end, 30), 'rko') cw.wait(12) T('rko') two:bye() end)\n";
+    for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive) despawn(&g_pets[i]); for (int i = 0; i < g_nmod; i++) if (g_mod[i].on) { char q[100]; snprintf(q, sizeof q, "modtog\n%s", g_mod[i].id); free(cw_ui_call(q)); }
+    ready(WHO_KAI); ready(WHO_TREY); put("five", code); run(0.5); Mod *m = get("five"); if (m->err[0]) printf("api5: %s\n", m->err); OK(!m->err[0]);
+    { int n = mod_menu_build(&g_pets[WHO_KAI]), t = mod_menu_build(&g_pets[WHO_TREY]), th = 0, own = 0; OK(n == 9 && t == 8); for (int i = 0; i < t; i++) { th += !wcscmp(g_mline_g[g_mline[i].g], L"Things") && g_mline[i].g; own += g_mline[i].g && !wcscmp(g_mline_g[g_mline[i].g], L"five"); } OK(th == 3 && own == 5); }
+    int k = -1; for (int i = 0; i < MOD_THINGS; i++) if (g_thing[i].m == m && g_thing[i].tap) k = i; OK(k >= 0 && !thing_click(GHOST0 + MOD_THINGS - 1, 0, 0, 1) && !thing_click(3, 0, 0, 1));
+    if (k >= 0) { int d = (int)lround(10 * g_thing[k].s); OK(thing_click(GHOST0 + k, 300 + d, 300 - d, 1)); run(0.2); thing_click(GHOST0 + k, 300 + d, 300 - d, 2); run(0.2); OK(!g_thing[k].m); }
+    int twin = -1, asked = 0; for (int s = 0; s < 900 && m->L && !m->err[0]; s++) {
+        run(0.2); for (int i = WHO_CUSTOM0; i < WHO_COUNT; i++) if (g_pets[i].alive && g_copy[i]) twin = i; for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive && g_pets[i].dead) revive(&g_pets[i]);
+        for (int i = 0; i < MOD_THINGS && !asked; i++) if (g_thing[i].m == m && g_thing[i].tap && abs(g_thing[i].x + g_thing[i].n / 2 - 700) < 3) { asked = 1; thing_click(GHOST0 + i, 700 + 15, 200 + 8, 1); }
+        if (twin >= 0 && !g_pets[twin].alive) break;
+    }
+    if (m->err[0]) printf("api5: %s\n", m->err); OK(!m->err[0]); OK(twin >= 0 && !g_pets[twin].alive && !who_exists(twin)); { Pet *k = &g_pets[WHO_KAI]; OK(k->alive); }
+    if (mod_begin(m, "save")) mod_run(m, 0, 0, MOD_FUEL);
+    { char p[640]; size_t n; mod_data(m, p, sizeof p); char *t = mod_read(p, &n); static const char *const W[] = { "click left", "click right", "copy", "small", "perform", "evil", "beam", "said nil", "who B", "rko" }; for (int i = 0; i < 10; i++) if (!t || !strstr(t, W[i])) { printf("FAIL api5: no \"%s\"\n", W[i]); bad++; } free(t); }
+    put("five", NULL);
+    /* one more of everybody, doing what they do */
+    int most = 0, all = 0; for (int w = seed % 4; w < WHO_CUSTOM0; w += 4) { all++;
+        for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive) despawn(&g_pets[i]); spawn(w, NULL); spawn(w == WHO_KAI ? WHO_TREY : WHO_KAI, NULL); run(1.5); Pet *a = copy_of(&g_pets[w]), *b = copy_of(a ? a : &g_pets[w]); OK(a && b && a != b); if (!a || !b) continue; OK(!wcsncmp(CHARS[b->who].name, CHARS[w].name, wcslen(CHARS[w].name)));
+        run(1.5); int did = 0; for (int i = 0; i < 30 && !did; i++) { did = start_unique(a); run(0.2); } most += did; run(2.5); if (b->alive) begin_bye(b); if (w % 3 == 0) despawn(&g_pets[w]); run(1);
+    }
+    printf("copies: %d of %d did their own thing\n", most, all); OK(most > all / 2);
+    for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive) despawn(&g_pets[i]); spawn(WHO_KAI, NULL); run(1); int n = 0; while (n < 12 && copy_of(&g_pets[WHO_KAI])) n++; OK(n == CW_CUSTOM); run(3); for (int i = WHO_CUSTOM0; i < WHO_COUNT; i++) despawn(&g_pets[i]);
+}
 static void arms(void)
 {
 #define T3 "local function must(n,v) if not v then error('check '..n) end end local t,k,b=cw.pet('trey'),cw.pet('kai'),cw.pet('bread') cw.store.n=0 "
@@ -214,6 +252,7 @@ int main(int c, char **v)
     for (int i = 0; i < MOD_EXAMPLES; i++) { char q[20]; snprintf(q, sizeof q, "modex %d", i); u = cw_ui_call(q); OK(js_get(js_root(u), "mods") != NULL); free(u); }
     OK(!get("p80")->on); OK(get("guns-for-everyone") && !get("guns-for-everyone")->on); int planes = -mod_menus(); free(cw_ui_call("modtog\np80")); free(cw_ui_call("modtog\nguns-for-everyone")); planes += mod_menus(); OK(planes > 0);
     if (getenv("ONLYFIGHT")) { gunfight(); printf("%d bad\n", bad); return bad != 0; }
+    if (getenv("ONLYAPI")) { api5(c > 2 ? atoi(v[2]) : 1); printf("%d bad\n", bad); return bad != 0; }
     if (getenv("ONLYMAN")) { managing(); printf("%d bad\n", bad); return bad != 0; }
     run(1); for (int i = 0; i < g_nmod; i++) { if (g_mod[i].err[0]) printf("%s: %s\n", g_mod[i].id, g_mod[i].err); OK(g_mod[i].L && !g_mod[i].err[0]); }
     OK(g_nmod == MOD_EXAMPLES && mod_menus() == 6 + planes);
@@ -240,7 +279,7 @@ int main(int c, char **v)
       put("t1", "local function must(n,v) if not v then error('check '..n) end end local s=cw.store must(14,s.a[3].b=='x\\ny\"' and s.timer and s.film and s.spawned=='Mina' and s.left=='Mina' and s.click=='Kai')"); if (get("t1")->err[0]) printf("t1: %s\n", get("t1")->err); OK(!get("t1")->err[0]); }
     put("t1", "local i=0 cw.on('say',function(p,t) i=i+1 if t=='abc' then return 'changed' end if t=='quiet' then return false end end) cw.after(0.1,function() assert(i>=2) end)");
     { wchar_t b[300]; OK(!wcscmp(mod_say(&g_pets[0], L"abc", b, 300), L"changed")); OK(!mod_say(&g_pets[0], L"quiet", b, 300)); OK(!wcscmp(mod_say(&g_pets[0], L"other", b, 300), L"other")); } run(0.5); OK(!get("t1")->err[0]); put("t1", NULL);
-    arms(); packs(seed); crowd(); fails();
+    arms(); api5(seed); packs(seed); crowd(); fails();
     /* mods that misbehave */
     hostile("while true do end", "took too long");
     hostile("while true do pcall(function() while true do end end) end", "took too long");

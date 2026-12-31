@@ -32,7 +32,7 @@ static struct { Mod *m; int img, at, cols, rows, cell, flip, behind; double x, y
 static void mod_unwear(int who, int k) { if (g_mworn[who][k].m) { g_mworn[who][k].m = NULL; g_pets[who].gen++; } }
 static Mod g_mod[MOD_MAX]; static int g_nmod, g_mod_depth, g_mod_sync, g_mod_wants;
 static Mod *g_mod_cur;
-static struct { Mod *m; int id, on; wchar_t t[64]; } g_mmenu[48]; static int g_mmenu_id;
+static struct { Mod *m; int id, on, only; wchar_t t[64], grp[40]; } g_mmenu[48];       /* only: who + 1, 0 for everybody. grp: the sub-menu it is in */ static int g_mmenu_id;
 static struct { Mod *m; char name[32], about[200]; } g_mtool[16];
 /* the log: what the mods print, what went wrong and when they start and stop. The same thing again only counts up */
 #define MOD_LOGS 240
@@ -40,7 +40,9 @@ typedef struct { char mod[64], t[340], fn[100], trace[900], at[20]; int err, n; 
 static ModLog g_mod_log[MOD_LOGS]; static int g_mod_logn;
 static char g_mod_fn[100], g_mod_tb[900];                           /* which function of the mod failed, and how it got there */
 #define MOD_THINGS 96
-static struct { Mod *m; Pet w; uint32_t *px; int n, who, x, y; double s, hx, hy; } g_thing[MOD_THINGS];     /* free pictures in the air, each in a window of its own */
+static struct { Mod *m; Pet w; uint32_t *px; int n, who, x, y, tap; double s, hx, hy; } g_thing[MOD_THINGS];     /* free pictures in the air, each in a window of its own */
+static void plat_ghost_touch(Pet *w, int on);                       /* clicks on its picture reach us from now on: thing_click */
+static struct { int k, x, y, b; } g_thing_clicks[16]; static int g_thing_nclicks;
 static struct { Pet w; int who; } g_twin[4];                        /* who + 1, 0: free */
 #define MOD_SOUNDS 24
 static struct { Mod *m; char name[80]; unsigned char *d; size_t n; } g_msound[MOD_SOUNDS]; static unsigned g_msound_at; static int g_msound_n;
@@ -262,7 +264,7 @@ static int mc_who(lua_State *L)                                     /* a name, h
     for (; *s && n < 63; s++) { int c = *s >= 'A' && *s <= 'Z' ? *s + 32 : (unsigned char)*s; if (c != ' ' && c != '-' && c != '_') a[n++] = (char)c; }
     a[n] = 0; if (!n) return 0;
     for (int i = 0; i < WHO_COUNT; i++) {
-        if (!who_exists(i)) continue;
+        if (!who_exists(i) && !(g_copy[i] && g_pets[i].alive)) continue;
         UiStr u = { NULL, 0, 0 }; ai_w8(&u, CHARS[i].name); int k = 0, same = 1;
         for (const char *c = u.s; c && *c; c++) { int q = *c >= 'A' && *c <= 'Z' ? *c + 32 : (unsigned char)*c; if (q == ' ' || q == '-' || q == '_') continue; if (k < n && (char)q != a[k]) { same = 0; break; } k++; }
         free(u.s);
@@ -323,7 +325,11 @@ static int mc_get(lua_State *L)
     else if (K("left") || K("right")) { double l, r; int a, b; walk_bounds(p, &l, &r, &a, &b); lua_pushnumber(L, K("left") ? l : r); }
     else if (K("saying")) lua_pushboolean(L, p->b_life > 0);
     else if (K("wounds")) lua_pushinteger(L, p->nwounds);
-    else if (K("evil")) lua_pushboolean(L, p->evil);
+    else if (K("evil") || K("is_evil")) lua_pushboolean(L, p->evil);
+    else if (K("transformed")) lua_pushboolean(L, zd_on(p) || p->set == SET_VERITYM);
+    else if (K("copy_of")) { if (!g_copy[who]) return 0; mod_w8(L, CHARS[g_copy[who] - 1].name); }
+    else if (K("scale")) lua_pushnumber(L, g_big[who] > 0 ? g_big[who] : 1);
+    else if (K("wearing_now")) { lua_newtable(L); int n = 0; for (int i = 0; i < SLOT_COUNT; i++) if (p->acc[i] >= 0) { mod_w8(L, cw_acc[p->acc[i]].name); lua_rawseti(L, -2, ++n); } }
     else if (K("partner")) { if (p->partner < 0) return 0; mod_w8(L, CHARS[p->partner].name); }
     else if (K("head_x") || K("head_y")) { double x, y; head_center(p, &x, &y); lua_pushnumber(L, K("head_x") ? x : y); }
     else if (K("hidden")) lua_pushboolean(L, p->alpha == 0);
@@ -375,7 +381,7 @@ static int mod_act(lua_State *L, Pet *p, const char *k)
 {
     static const struct { const char *n; int cmd; } CMD[] = { { "wave", IDM_WAVE }, { "follow", IDM_FOLLOW }, { "jump", IDM_JUMP }, { "sit", IDM_SIT }, { "hang", IDM_HANG }, { "edge", IDM_EDGE },
         { "climb_up", IDM_CLIMB_UP }, { "climb_down", IDM_CLIMB_DOWN }, { "boost", IDM_BOOST }, { "ceiling", IDM_CEIL }, { "underside", IDM_BOTTOM }, { "shake", IDM_SHAKE }, { "pull", IDM_PULL },
-        { "stretch", IDM_STRETCH }, { "group", IDM_GROUP }, { "trick", IDM_TRICK }, { "chatter", IDM_SAY }, { "evil", IDM_EVIL } };
+        { "stretch", IDM_STRETCH }, { "group", IDM_GROUP }, { "trick", IDM_TRICK }, { "chatter", IDM_SAY }, { "evil", IDM_EVIL }, { "transform", IDM_ZANDRO } };
     if (K("spawn")) { if (p->alive) return 1; if (g_mod_depth > 1) return 0; spawn((int)(p - g_pets), NULL); return p->alive; }
     if (!mod_here(p)) return 0;
     if (K("bye")) { begin_bye(p); return 1; }
@@ -396,6 +402,7 @@ static int mod_act(lua_State *L, Pet *p, const char *k)
     if (K("free")) return p->uq != UQ_MOD && mod_loose(p);
     if (K("shoot")) { double x, y; if (!mod_can(p)) return 0; mod_free(p); head_center(p, &x, &y); shoot_pet(p, x, y + 30 * p->s); return 1; }
     if (!mod_can(p)) return 0;
+    if (K("transform") && !alter_item(p)) return 0;
     for (int i = 0; i < (int)(sizeof CMD / sizeof CMD[0]); i++) if (K(CMD[i].n)) { if (p->uq) uq_end(p); g_mod_going[p->who] = 0; if (p->st == ST_SIT) set_state(p, ST_STAND, 40); handle_cmd(p, CMD[i].cmd); return 1; }
     if (K("undress")) { for (int i = 0; i < SLOT_COUNT; i++) p->acc[i] = -1; p->cworn = 0; acc_rebuild(p); return 1; }
     if (K("ragdoll")) { mod_free(p); force_ragdoll(p); return 1; }
@@ -435,6 +442,29 @@ static int mod_act(lua_State *L, Pet *p, const char *k)
     if (K("sleep")) { mod_free(p); set_state(p, ST_SIT, 1500); p->sit_sleep = 1; return 1; }
     if (K("dance") || K("unique")) { mod_free(p); set_state(p, ST_STAND, 40); return k[0] == 'd' ? start_bop(p) : start_unique(p); }
     return 0;
+}
+static int mc_copy(lua_State *L)                                    /* (pet) one more of him; its number, or nothing */
+{
+    Pet *p = &g_pets[mod_who(L, 1)], *q; if (!mod_here(p) || g_mod_depth > 1 || !(q = copy_of(p))) return 0;
+    lua_pushinteger(L, q->who); return 1;
+}
+static int mc_resize(lua_State *L)                                  /* (pet, times his usual size) until he leaves */
+{
+    Pet *p = &g_pets[mod_who(L, 1)]; double k = mod_num(L, 2, 0.4, 2);
+    if (!mod_here(p) || p->dead || p->rb_on || p->dragging || p->pressed || p->popping || p->cut || p->halved || p->set == SET_VERITYM) return 0;
+    if (fabs(k - (g_big[p->who] > 0 ? g_big[p->who] : 1)) > 0.004) { g_big[p->who] = k; rescale(p); if (on_ground(p)) p->py = ground_y(p) - frame_low(p, p->frame); p->b_life = p->b_life > 0 ? 1 : 0; p->gen++; }
+    lua_pushboolean(L, 1); return 1;
+}
+/* (pet, how, others...) his own move on them, as the AI has it done: walks over, waits until they are free, one after another */
+static int mc_special(lua_State *L)
+{
+    static const struct { const char *n; int toss, who; } HOW[] = { { "", 0, -1 }, { "throw", 1, -1 }, { "rko", 6, -1 }, { "bones", 7, WHO_SUNDS }, { "blasters", 8, WHO_SUNDS }, { "pounce", 9, WHO_GURT }, { "smack", 10, WHO_GURT } };
+    Pet *p = &g_pets[mod_who(L, 1)]; const char *k = luaL_checkstring(L, 2); int m[WHO_COUNT], n = 0, h = -1;
+    for (int i = 0; i < (int)(sizeof HOW / sizeof HOW[0]); i++) if (!strcmp(HOW[i].n, k)) h = i;
+    if (h < 0) return luaL_error(L, "there is no special move \"%s\" (throw, rko, bones, blasters, pounce, smack, or none for the pet's own)", k);
+    if (!mod_can(p) || p->rb_on || g_sp.on || (HOW[h].who >= 0 && who_orig(p->who) != HOW[h].who) || (HOW[h].toss > 8 && !zd_on(p))) return 0;
+    for (int i = 3; i <= lua_gettop(L) && n < WHO_COUNT; i++) m[n++] = mod_who(L, i);
+    mod_free(p); if (!sp_start(p, m, n)) return 0; g_sp.toss = HOW[h].toss; lua_pushboolean(L, 1); return 1;
 }
 static int mc_act(lua_State *L) { Pet *p = &g_pets[mod_who(L, 1)]; lua_pushboolean(L, mod_act(L, p, luaL_checkstring(L, 2))); return 1; }
 /* (pet, weapon, damage or -1, x, y, side it comes from, stand) the real thing: a wound where it hits, blood, a stagger or a fall, and death. The dead
@@ -540,6 +570,8 @@ static int mc_menu(lua_State *L)                                    /* (nil, lab
     if (id && lua_isnoneornil(L, 2)) { g_mmenu[at].m = NULL; return 0; }
     if (!id) { g_mmenu[at].m = g_mod_cur; g_mmenu[at].id = ++g_mmenu_id; }
     ai_u2w(luaL_checkstring(L, 2), g_mmenu[at].t, 60); g_mmenu[at].on = lua_toboolean(L, 3);
+    g_mmenu[at].grp[0] = 0; if (!lua_isnoneornil(L, 4)) ai_u2w(luaL_checkstring(L, 4), g_mmenu[at].grp, 36);
+    g_mmenu[at].only = lua_isnoneornil(L, 5) ? 0 : mod_who(L, 5) + 1;
     lua_pushinteger(L, g_mmenu[at].id); return 1;
 }
 static int mc_tool(lua_State *L)
@@ -679,6 +711,20 @@ static void mod_worn_on(Pet *p, uint32_t *buf, int fr) { Pic c = { buf, p->fw + 
 /* ---- things of their own in the air: a mod moves them (mods.lua), this only shows them */
 static void ghost_open(Pet *w, int k) { memset(w, 0, sizeof *w); w->who = GHOST0 + k; w->alpha = 255; plat_pet_create(w); }
 static void thing_gone(int k) { if (!g_thing[k].m) return; plat_pet_destroy(&g_thing[k].w); free(g_thing[k].px); memset(&g_thing[k], 0, sizeof g_thing[k]); }
+/* the user clicked on one of them (front ends). b: 1 left, 2 right. 1 = that was one */
+static int thing_tapped(int who) { return who >= GHOST0 && who < GHOST0 + MOD_THINGS && g_thing[who - GHOST0].m && g_thing[who - GHOST0].tap; }
+static int thing_click(int who, int x, int y, int b)
+{
+    if (!thing_tapped(who)) return 0;
+    if (g_thing_nclicks < 16) { g_thing_clicks[g_thing_nclicks].k = who - GHOST0; g_thing_clicks[g_thing_nclicks].x = x; g_thing_clicks[g_thing_nclicks].y = y; g_thing_clicks[g_thing_nclicks++].b = b; }
+    return 1;
+}
+static int mc_tap(lua_State *L)                                     /* (number, on) it wants to be clicked */
+{
+    int k = (int)luaL_checkinteger(L, 1) - 1, on = lua_toboolean(L, 2); if (k < 0 || k >= MOD_THINGS || g_thing[k].m != g_mod_cur) return 0;
+    if (g_thing[k].tap != on) { g_thing[k].tap = on; plat_ghost_touch(&g_thing[k].w, on); }
+    return 0;
+}
 static int mc_thing(lua_State *L)                                   /* (reach, size) a new one: its number; (number) gone; (number, x, y, side, alpha[, draw]) here it is */
 {
     if (lua_gettop(L) == 2) {
@@ -764,7 +810,7 @@ static int mod_boot(lua_State *L)                                   /* (protecte
     static const luaL_Reg F[] = { { "count", mc_count }, { "name", mc_name }, { "id", mc_id }, { "busy", mc_busy }, { "version", mc_version }, { "who", mc_who }, { "list", mc_list }, { "known", mc_known }, { "settable", mc_settable },
         { "get", mc_get }, { "set", mc_set }, { "say", mc_say }, { "act", mc_act }, { "shot", mc_shot }, { "blood", mc_blood }, { "send", mc_send }, { "wear", mc_wear }, { "chat", mc_chat }, { "screen", mc_screen }, { "mouse", mc_mouse }, { "windows", mc_windows }, { "clock", mc_clock }, { "log", mc_log },
         { "json", mc_json }, { "world", mc_world }, { "notify", mc_notify }, { "want", mc_want }, { "menu", mc_menu }, { "tool", mc_tool }, { "save", mc_save }, { "saved", mc_saved }, { "file", mc_file }, { "draw", mc_draw }, { "text", mc_text },
-        { "pixels", mc_pixels }, { "body", mc_body }, { "image", mc_image }, { "picture", mc_picture }, { "attach", mc_attach }, { "failed", mc_failed }, { "thing", mc_thing }, { "sound", mc_sound }, { "size", mc_size }, { "named", mc_named }, { NULL, NULL } };
+        { "pixels", mc_pixels }, { "body", mc_body }, { "image", mc_image }, { "picture", mc_picture }, { "attach", mc_attach }, { "failed", mc_failed }, { "thing", mc_thing }, { "tap", mc_tap }, { "copy", mc_copy }, { "resize", mc_resize }, { "special", mc_special }, { "sound", mc_sound }, { "size", mc_size }, { "named", mc_named }, { NULL, NULL } };
     for (const luaL_Reg *l = LIB; l->func; l++) { luaL_requiref(L, l->name, l->func, 1); lua_pop(L, 1); }
     static const char *const GONE[] = { "dofile", "loadfile", "collectgarbage", "warn", NULL };
     for (int i = 0; GONE[i]; i++) { lua_pushnil(L); lua_setglobal(L, GONE[i]); }
@@ -959,6 +1005,25 @@ static void mod_over(Pet *p)
 /* the menu: line i of all the mods' (as many as mod_menus()) */
 static int mod_menus(void) { int n = 0; for (int i = 0; i < 48; i++) n += g_mmenu[i].m != NULL; return n; }
 static const wchar_t *mod_menu_line(int i, int *cmd, int *on) { for (int k = 0; k < 48; k++) if (g_mmenu[k].m && !i--) { *cmd = IDM_MOD + k; *on = g_mmenu[k].on; return g_mmenu[k].t; } return L""; }
+/* the same for the menu of one pet, in groups: lines with the same g > 0 belong into a sub-menu called mod_menu_grp(g). Returns how many. A mod with
+ * more than four lines gets a sub-menu of its own without asking for one */
+typedef struct { const wchar_t *t; int cmd, on, g; } ModLine;
+static ModLine g_mline[48]; static wchar_t g_mline_g[49][64];
+static int mod_menu_build(const Pet *p)
+{
+    int n = 0, G = 0, used[48], g[48];
+    for (int k = 0; k < 48; k++) { g[k] = 0; used[k] = g_mmenu[k].m && (!g_mmenu[k].only || (p && who_orig(p->who) == who_orig(g_mmenu[k].only - 1))); }
+    for (int k = 0; k < 48; k++) if (used[k]) {
+        wchar_t w[64]; w[0] = 0;
+        if (g_mmenu[k].grp[0]) wcscpy(w, g_mmenu[k].grp);
+        else { int lines = 0; for (int i = 0; i < 48; i++) lines += used[i] && g_mmenu[i].m == g_mmenu[k].m && !g_mmenu[i].grp[0]; if (lines > 4) ai_u2w(g_mmenu[k].m->name[0] ? g_mmenu[k].m->name : g_mmenu[k].m->id, w, 60); }
+        if (!w[0]) continue;
+        for (int i = 1; i <= G && !g[k]; i++) if (!wcscmp(g_mline_g[i], w)) g[k] = i;
+        if (!g[k]) { wcscpy(g_mline_g[++G], w); g[k] = G; }
+    }
+    for (int i = 0; i <= G; i++) for (int k = 0; k < 48; k++) if (used[k] && g[k] == i) { g_mline[n].t = g_mmenu[k].t; g_mline[n].cmd = IDM_MOD + k; g_mline[n].on = g_mmenu[k].on; g_mline[n++].g = i; }
+    return n;
+}
 static struct { int id, who; Mod *m; unsigned at; } g_mod_pick[8]; static int g_mod_picks;
 /* somebody was asked for something: he drops what he is up to, and gets a moment to land and stand up. 1 = go ahead */
 static int mod_ready(int who, const Mod *m, unsigned at)
@@ -1020,6 +1085,11 @@ static void mods_tick(void)                                         /* every 30 
       memmove(g_mod_msg, g_mod_msg + n, sizeof g_mod_msg[0] * (size_t)(g_mod_msgs - n)); g_mod_msgs -= n; }
     for (int i = 0; i < g_mod_clicks; i++) mod_event("click", g_mod_click[i].who, NULL, NULL);
     g_mod_clicks = 0;
+    for (int i = 0; i < g_thing_nclicks; i++) {
+        int k = g_thing_clicks[i].k; Mod *m = g_thing[k].m; if (!m || !g_thing[k].tap || !mod_begin(m, "clicked")) continue;
+        double s = g_thing[k].s, h = g_thing[k].n * 0.5; lua_pushinteger(m->L, k + 1); lua_pushnumber(m->L, (g_thing_clicks[i].x - g_thing[k].x - h) / s); lua_pushnumber(m->L, (g_thing[k].y + h - g_thing_clicks[i].y) / s); lua_pushinteger(m->L, g_thing_clicks[i].b); mod_run(m, 4, 0, MOD_FUEL);
+    }
+    g_thing_nclicks = 0;
     int keep = 0;
     for (int i = 0; i < g_mod_picks; i++) if (!mod_ready(g_mod_pick[i].who, g_mod_pick[i].m, g_mod_pick[i].at)) g_mod_pick[keep++] = g_mod_pick[i]; else if (mod_begin(g_mod_pick[i].m, "menu")) { Mod *m = g_mod_pick[i].m; lua_pushinteger(m->L, g_mod_pick[i].id); lua_pushinteger(m->L, g_mod_pick[i].who); mod_run(m, 2, 0, MOD_FUEL); }
     g_mod_picks = keep; keep = 0;
