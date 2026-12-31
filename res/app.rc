@@ -57,6 +57,7 @@
 154 RCDATA "art/gurtb.bin"
 155 RCDATA "art/jessa.bin"
 156 RCDATA "art/snokus.bin"
+157 RCDATA "art/crazed.bin"
 1 24 "app.manifest"
 1 VERSIONINFO
 FILEVERSION 1,0,0,0
@@ -73,8 +74,8 @@ BEGIN
       VALUE "InternalName", "Clockwise"
       VALUE "LegalCopyright", "Clockwise and family (c) Cici"
       VALUE "ProductName", "Clockwise"
-      VALUE "FileVersion", "4.0"
-      VALUE "ProductVersion", "4.0"
+      VALUE "FileVersion", "4.1"
+      VALUE "ProductVersion", "4.1"
       VALUE "OriginalFilename", "Clockwise.exe"
     END
   END

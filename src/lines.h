@@ -1259,7 +1259,7 @@ static const wchar_t *SG_PATCH[] = { L"thanks", L"ok better", L"patched", L"good
 
 /* ============================================================ conversations
  * a starts, b answers; `who` says who speaks each line ('a' or 'b'). Any pair can also be started by b (roles swap). */
-enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_JASON, WHO_SETH, WHO_MACE, WHO_AFFECTION, WHO_ELENA, WHO_PINK, WHO_PLUM, WHO_SEBITA, WHO_BAD, WHO_COCO, WHO_AIDEN, WHO_CRYOGEN, WHO_OCTAGON, WHO_NORMAL, WHO_GURT, WHO_SKULL, WHO_BREAD, WHO_SBUTTON, WHO_WEBSIM, WHO_SARAH, WHO_VERITY, WHO_AKA, WHO_JUMPLINE, WHO_RFM, WHO_TAPHINE, WHO_EMOTICON, WHO_JANIX, WHO_RUDOLPH, WHO_SUNDS, WHO_KETCHUP, WHO_FLOPPA, WHO_RUBY, WHO_JOHN, WHO_MANGOS, WHO_JESSA, WHO_SNOKUS, WHO_CUSTOM0,
+enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_JASON, WHO_SETH, WHO_MACE, WHO_AFFECTION, WHO_ELENA, WHO_PINK, WHO_PLUM, WHO_SEBITA, WHO_BAD, WHO_COCO, WHO_AIDEN, WHO_CRYOGEN, WHO_OCTAGON, WHO_NORMAL, WHO_GURT, WHO_SKULL, WHO_BREAD, WHO_SBUTTON, WHO_WEBSIM, WHO_SARAH, WHO_VERITY, WHO_AKA, WHO_JUMPLINE, WHO_RFM, WHO_TAPHINE, WHO_EMOTICON, WHO_JANIX, WHO_RUDOLPH, WHO_SUNDS, WHO_KETCHUP, WHO_FLOPPA, WHO_RUBY, WHO_JOHN, WHO_MANGOS, WHO_JESSA, WHO_SNOKUS, WHO_CRAZED, WHO_CUSTOM0,
        WHO_COUNT = WHO_CUSTOM0 + CW_CUSTOM };      /* the last ones are the user's own characters (custom.h) */
 typedef struct { int a, b; const char *who; const wchar_t *l[6]; } Convo;
 
@@ -1681,6 +1681,13 @@ static const Convo CONVOS[] = {
     { WHO_SUNDS, WHO_MANGOS, "abab", { L"jarona jarona jarona mango", L"i hate ur mangos", L"magno mango?", L"im burning your mouse 🤑🤑" } },
     { WHO_MANGOS, WHO_FLOPPA, "abab", { L"is that a gubbeh", L"Nope", L"r u sure", L"Is floppa" } },
     { WHO_GURT, WHO_MANGOS, "abab", { L"yo", L"heyos", L"is that true", L"quack 🤑" } },
+    { WHO_CRAZED, WHO_VERITY, "abab", { L"sa is four", L"I know everything! That is... correct!", L"27869", L"...I don't know that one." } },
+    { WHO_CRAZED, WHO_TREY, "abab", { L"i have interesting family trees", L"like what", L"one of them is a tree", L"bro" } },
+    { WHO_BRANDON, WHO_CRAZED, "aba", { L"dude what happened to your arm", L"my arm?? buddeh i have no arm [except the skeleton]", L"...okay." } },
+    { WHO_CRAZED, WHO_SUNDS, "abab", { L"nice bones", L"heh. nice bone. singular", L"want to swap", L"loco. i like it" } },
+    { WHO_CRAZED, WHO_SNOKUS, "abab", { L"nice hat", L"yours too :3", L"does yours talk", L"mrow?" } },
+    { WHO_CRAZED, WHO_MANGOS, "aba", { L"is that a duck", L"is that a gubbeh", L"we understand each other buddeh" } },
+    { WHO_JESSA, WHO_CRAZED, "aba", { L"Is that a SKULL on your shoulder?", L"it says you look nice", L"...It has TASTE." } },
     { WHO_SNOKUS, WHO_CICI, "abab", { L"can i pet you? :3", L"only if i can pet YOU", L"nya", L"mrow :3" } },
     { WHO_SNOKUS, WHO_TREY, "aba", { L"your smart", L"wait really", L"mhm :3" } },
     { WHO_SNOKUS, WHO_JUMPLINE, "abab", { L"wanna play obbies?", L"how hard", L"ht15 :3", L"...im good" } },
@@ -2888,6 +2895,37 @@ static const wchar_t *JSB_MOURN[] = { L"You were NOT supposed to go.", L"I will 
 static const wchar_t *JSB_REVIVE[] = { L"I am BACK. Hold the applause.", L"Death did not have a dress code." };
 static const wchar_t *JSB_PATCH[] = { L"Thank you. REALLY.", L"Good as new. Better, even." };
 
+/* ============================================================ the Crazed Man: a straw hat, a blue nose, a skeleton arm and a sword of big pixels */
+static const wchar_t *CRZ_IDLE[] = { L"i will cut you apart until the very sparks cry for mercy", L"sa is four", L"i have interesting family trees", L"27869. That's sussy", L"my arm?? buddeh i have no arm [except the skeleton]", L"the skull on my shoulder disagrees with you", L"one leg is a robot. one leg is a pole. both are legs", L"do you hear the sparks buddeh", L"my hat knows things", L"i counted the pixels in my sword. sussy", L"dont look at the nose", L"four is sa. i checked twice", L"my grandpa is a tree. interesting one", L"hehehehehe", L"i am very calm. look how calm" };
+static const wchar_t *CRZ_CLICK[] = { L"my arm?? buddeh i have no arm [except the skeleton]", L"sa is four", L"27869. That's sussy", L"you poked the crazed man. brave", L"buddeh.", L"do that again and the sparks will know" };
+static const wchar_t *CRZ_DRAG[] = { L"BUDDEH WHERE", L"not by the skeleton arm it comes off", L"my hat. MY HAT", L"i will cut you apart until the very sparks cry for mercy" };
+static const wchar_t *CRZ_THROWN[] = { L"HEHEHEHEHE", L"SA IS FOOOOUR", L"THE SPARKS", L"BUDDEHHHH" };
+static const wchar_t *CRZ_LAND[] = { L"landed on the robot leg. good leg", L"clonk", L"the pole leg felt nothing" };
+static const wchar_t *CRZ_GETUP[] = { L"all my parts are here. one extra", L"up. crazier now", L"you call that a throw buddeh" };
+static const wchar_t *CRZ_WAKE[] = { L"i dreamt of 27869", L"i was awake. the hat was asleep", L"who moved my skull" };
+static const wchar_t *CRZ_PET[] = { L"...nobody pets the crazed man. go on", L"the skull wants some too", L"hehe. buddeh", L"careful. straw" };
+static const wchar_t *CRZ_WAVE[] = { L"*waves with the bones*", L"HEY BUDDEH", L"over here. i brought a sword" };
+static const wchar_t *CRZ_HI[] = { L"i am the crazed man", L"buddeh! sit. dont sit", L"sa is four. hello" };
+static const wchar_t *CRZ_BYE[] = { L"the sparks call me", L"bye buddeh. keep the arm", L"i go to my family trees" };
+static const wchar_t *CRZ_ZZZ[] = { L"zzz.. sa.. four..", L"zzz.. mercy.. no.." };
+static const wchar_t *CRZ_WINDOW[] = { L"high ground. good for a crazed man", L"i can see my family trees from here", L"this edge is sharp. i like it" };
+static const wchar_t *CRZ_RIDE[] = { L"IT MOVES BUDDEH", L"faster. the sparks are behind us" };
+static const wchar_t *CRZ_STARE[] = { L"i see you. all four of you. sa", L"*grins with too many teeth*" };
+static const wchar_t *CRZ_HOP[] = { L"robot leg GO", L"boing. clonk" };
+static const wchar_t *CRZ_MORNING[] = { L"morning buddeh. i did not sleep. i counted", L"the sun is just a big spark" };
+static const wchar_t *CRZ_NIGHT[] = { L"night. the skull keeps watch. sleep buddeh", L"its late. thats when the numbers get sussy" };
+static const wchar_t *CRZ_COMFORT[] = { L"buddeh. borrow my arm. the good one [skeleton]", L"i will cut the sad apart until it cries for mercy" };
+static const wchar_t *CRZ_TAG[] = { L"tagged by bones. counts double", L"RUN BUDDEH" };
+static const wchar_t *CRZ_CATCH[] = { L"GOT YOU. hehehe", L"you cannot outrun a pole leg" };
+static const wchar_t *CRZ_TAGEND[] = { L"i won. in my family tree everybody wins", L"enough. the robot leg is hot" };
+static const wchar_t *CRZ_KNOCK[] = { L"BUDDEH", L"that was my good bone" };
+static const wchar_t *CRZ_HUG[] = { L"hug the crazed man. mind the sword", L"bring it in buddeh. bones and all" };
+static const wchar_t *CRZ_HUGBACK[] = { L"...the sparks are quiet now", L"warm. sussy. nice" };
+static const wchar_t *CRZ_SHOT[] = { L"a hole. put it with the others", L"HEHEHE THAT TICKLES", L"wrong arm buddeh. that one is bone already" };
+static const wchar_t *CRZ_SCARED[] = { L"EVEN I THINK THIS IS CRAZY", L"hide behind the hat. everybody" };
+static const wchar_t *CRZ_MOURN[] = { L"buddeh? get up. i was only joking about the cutting", L"another branch falls off the tree" };
+static const wchar_t *CRZ_REVIVE[] = { L"death was sussy. i left", L"back. still crazed" };
+static const wchar_t *CRZ_PATCH[] = { L"good. now do the skull", L"thank you buddeh. leave the bones out" };
 /* ============================================================ Snokus: a cat in a Santa hat, minesweeper and hard obbies */
 static const wchar_t *SNO_IDLE[] = { L"get good sleep today kay?", L"hiii", L"mrow", L"nya", L"the way you move your mouse is cute :3", L"have fun today kay?", L"what?? meow", L"you look like candy today :3", L"have a good day kay?", L"my best obby is a ht15 :3", L"minesweeper is easy if you listen to the numbers", L"my ears are warm. the hat helps", L"you are doing so good today :3", L"dont forget to eat something kay?", L"mrow? mrow.", L"one more try and then i sleep. one more" };
 static const wchar_t *SNO_CLICK[] = { L"hiii :3", L"mrow?", L"nya!", L"what?? meow", L"that was a boop" };
@@ -3116,5 +3154,6 @@ static const wchar_t *const LONELY[WHO_COUNT][24] = {
     /* john */ { L"Table for one, then", L"All this bread and nobody to break it with", L"I talk to the sourdough. It is a good starter", L"Dough ho... ho", L"The kitchen is quiet. Too quiet", L"More crust for me" },
     /* mangos */ { L"nobody here. not even a gubbeh", L"heyos? ...heyos?", L"just me and the mouse 🤑", L"i even miss the mangos. no i dont", L"quack. (echo)", L"HeY iTs NoBoDy" },
     /* jessa */ { L"A gala of ONE. Fine.", L"All dressed up and NOBODY to refuse", L"I could dance. Nobody would see. ...I am dancing", L"At least the pearls are here", L"It is quiet. I do NOT miss them. I might", L"One glass of water, please. For me, this time" },
-    /* snokus */ { L"mrow?", L"nobody to pet.. nya", L"its quiet. minesweeper then :3", L"i hope everyone is ok today", L"meow. ...meow.", L"one obby and then ill look for them" }
+    /* snokus */ { L"mrow?", L"nobody to pet.. nya", L"its quiet. minesweeper then :3", L"i hope everyone is ok today", L"meow. ...meow.", L"one obby and then ill look for them" },
+    /* crazed */ { L"where did everybody go. i only sharpened it a little", L"just me and the skull. it says hi", L"nobody to cut. the air then", L"sa is four. nobody to tell", L"i counted everybody. zero. thats sussy", L"the quiet has sparks in it" }
 };

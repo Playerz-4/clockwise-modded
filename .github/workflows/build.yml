@@ -129,6 +129,7 @@ jobs:
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -DCW_AI -DCW_CURSOR_GRAB -Isrc tests/keep_test.c $R -o keep &
           cc -O2 -w -Isrc tests/cheese_test.c $R -o cheese &
           cc -O2 -w -Isrc tests/halves_test.c $R -o halves &
+          cc -O2 -w -Isrc tests/tailgrab_test.c $R -o tailgrab &
           cc -O2 -w -Isrc tests/rampage_test.c $R -o ramp &
           cc -O2 -w -Isrc tests/moves_test.c $R -o moves &
           cc -O2 -w -DCW_CURSOR_GRAB -Isrc tests/monitors_test.c $R -o monitors &
@@ -171,6 +172,7 @@ jobs:
           ./evilgurt 3 > evilgurt.log || { grep -av '^\[' evilgurt.log; exit 1; }
           seq 1 2 | ASAN_OPTIONS=detect_leaks=0 xargs -P 2 -I{} sh -c './cattail {} > cattail{}.log' || { grep -ahv '^\[' cattail*.log; exit 1; }
           ./tail > tail.log || { grep -av '^\[' tail.log; exit 1; }
+          seq 0 3 | xargs -P 4 -I{} sh -c './tailgrab {} > tailgrab{}.log' || { grep -ahv '^\[' tailgrab*.log; exit 1; }
           ./halves > halves.log || { grep -av '^\[' halves.log; exit 1; }
           ./ears > ears.log || { grep -av '^\[' ears.log; exit 1; }
           ./sunds > sunds.log || { grep -a 'FAIL\|bad\|rror' sunds.log; exit 1; }
@@ -470,18 +472,9 @@ jobs:
           - Others: [Windows on ARM](URL/Clockwise-windows-arm64.zip), Windows installer [x64](URL/Clockwise-windows-installer-x64.zip) or [ARM](URL/Clockwise-windows-installer-arm64.zip), [Haiku](URL/Clockwise-Haiku.zip), [web](URL/Clockwise-web-wasm.zip), [Windows Phone](URL/Clockwise-windows-phone-arm.appx) (needs sideloading)
 
           **New in this version**
-          - **New friends**: **Snokus** (a cat in a Santa hat: mrow, minesweeper and very hard obbies) and **Jessa Stebbins** (red dress, white gloves, and a glass of water for whoever is too thirsty)
-          - **Verity cheese pull** can go further (still off until you switch it on in Settings, General): now and then the monster bashes a head against the side of a window instead, sometimes stomps on them after it, and sometimes eats the upper half of somebody it pulled apart. With Pet AI you can ask for it
-          - **Cat tail** (Accessories, Back): anybody can wear one, in their own hair colour. It swings and bounces along, flicks, goes up when you come near, puffs up when they are scared, and they notice when you touch it
-          - **Mods: things you can drag**, with the mouse or a finger, onto pets or onto each other, and a thing notices when you put a pet on it
-          - **Mods can ask you to type something** in the box above a pet
-          - **Pet AI reacts**: throw a pet around or shoot at them, and they have something of their own to say about it (a switch in Pet AI)
-          - **Android**: talking to a pet no longer closes the app, and saying no to an update leaves everything as it was
-          - **Pets in two halves**: you drag the half you grab, and the other one stays where it is
-          - **Pet AI keeps private things private**: the pets don't repeat or remember emails, phone numbers and the like unless you specifically ask them to, and the saved chats leave them out
-          - **Pet AI**: the pets no longer use em dashes
-          - **Singus** has a new look, drawn by Singus
-          - From 3.9: **Floppa**, **John Dough**, **Heyos Mangos** and **Ruby Rose**, **Evil Gurt**, springy cat ears, Cici's tail, and a much bigger mod API
+          - **New friend**: **the Crazed Man** (straw hat, one skeleton arm, a robot leg and a pixel sword he cuts the air with until the sparks cry for mercy)
+          - **Grab them by the tail**: anyone who has a tail can be picked up by it, whatever they are doing, and they dangle from it: Cici, Yottsu, Kai, Gurt, Ketchup, Emoticon, Cryogen, the Zandronum Demon, and whoever wears the cat tail
+          - From 4.0: **Snokus** and **Jessa Stebbins**, the reactive **cat tail**, a new look for **Singus**, pets that react when you throw them around (Pet AI), mods with things you can drag and boxes to type in, and Android fixes for talking to pets and for updating
 
           **First run**
           - Android: allow installing from that source, open the app and press Allow in the red Permissions tab. Coming from 3.5 or older, uninstall that one first, one last time: from now on it updates itself.

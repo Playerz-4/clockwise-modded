@@ -82,7 +82,7 @@ static int ai_granted(void)                              /* allowed once for as 
 static int ai_stopped(void)                              /* somebody of them was picked up: that is the end of it, at once */
 {
     if (!g_ai.keep) return 0;
-    for (int i = 0; i < WHO_COUNT; i++) if ((i == g_ai.who || (g_ai.crew >> i & 1)) && g_pets[i].alive && (g_pets[i].pressed || g_pets[i].dragging)) {
+    for (int i = 0; i < WHO_COUNT; i++) if ((i == g_ai.who || crew_has(&g_ai.crew, i)) && g_pets[i].alive && (g_pets[i].pressed || g_pets[i].dragging)) {
         ai_logged(0, g_ai.who, "(stopped: you picked them up)"); ai_end(); g_ai.ntalk = g_ai.talki = 0; ai_say(&g_pets[i], "okay okay, stopping!"); return 1;
     }
     return 0;

@@ -112,6 +112,7 @@ static double g_dt = 1.0 / 60.0;     /* simulated seconds per frame (slow motion
 #include "gurtb_data.h"
 #include "jessa_data.h"
 #include "snokus_data.h"
+#include "crazed_data.h"
 #include "aiden_data.h"   /* tools/aiden_render.m */
 #include "playerz_data.h"  /* Playerz: tools/playerz_render.m */
 #include "dew_data.h"      /* Dew: tools/dew_render.m */
@@ -243,6 +244,7 @@ static CharDef CHARS[WHO_COUNT] = {       /* custom ones are filled in by custom
     { L"Heyos Mangos", SET_MANGOS, CHAR_LINES(MGO) },
     { L"Jessa Stebbins", SET_JESSA, CHAR_LINES(JSB) },
     { L"Snokus", SET_SNOKUS, CHAR_LINES(SNO) },
+    { L"The Crazed Man", SET_CRAZED, CHAR_LINES(CRZ) },
 };
 static const wchar_t *EVIL_LINES[WHO_COUNT] = {
     L"i'm j,ust a ch,ill g,uy wh,o c,an im,prove y,our ch,ess g,ame.",
@@ -407,7 +409,7 @@ typedef struct Pet {
     int big, big_b[4];                               /* his canvas is the whole screen; the part of it that was drawn on last time */
     int rd_valid, rd_ox, rd_oy;                      /* limb canvas origin: the X window stays put and only its picture changes */
     int lpose;                                       /* limb ragdoll built from the sitting pose (1) or the falling pose (0) */
-    int grab_kind, grab_limb, grab_both, weld_on, hang_phase; double hang_t;   /* hang_phase: 1 pulling himself up to the cursor, 2 hanging from it by his arms */ double grab_t, grab_sx, grab_sy, grab_hx, grab_hy;   /* where he was picked up: 0 head, 1 torso, 2 limb */
+    int grab_kind, grab_limb, grab_both, weld_on, hang_phase; int grab_tail; double hang_t;   /* hang_phase: 1 pulling himself up to the cursor, 2 hanging from it by his arms */ double grab_t, grab_sx, grab_sy, grab_hx, grab_hy;   /* where he was picked up: 0 head, 1 torso, 2 limb */
     Window dec_win[12]; char dec_st[12];             /* thrown: per-window catch decision (1 catches, 2 lets him through) */
     double rg_t, calm_t, still_t, hang_fx, hang_fy;                             /* reassembly progress before getting up; calm timer while held */
     RBody rb[RB_MAXB]; int nrb, rb_on, rb_frame, rb_fi;
@@ -457,10 +459,16 @@ typedef struct Pet {
 static double g_size = 0.72;
 static int g_debug;
 static Pet g_pets[WHO_COUNT];
-static uint64_t g_zapq;                                 /* friends touched this frame, to be zapped */
+/* a set of friends: there are more of them than bits in a number */
+typedef struct { uint64_t w[(WHO_COUNT + 63) / 64]; } Crew;
+static int crew_has(const Crew *c, int i) { return (int)(c->w[i / 64] >> (i % 64) & 1); }
+static void crew_add(Crew *c, int i) { c->w[i / 64] |= (uint64_t)1 << (i % 64); }
+static void crew_off(Crew *c, int i) { c->w[i / 64] &= ~((uint64_t)1 << (i % 64)); }
+static void crew_none(Crew *c) { memset(c, 0, sizeof *c); }
+static Crew g_zapq;                                 /* friends touched this frame, to be zapped */
 static Pet *evil_wearer(void) { for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive && !g_pets[i].dead && g_pets[i].evil && g_pets[i].st != ST_BYE) return &g_pets[i]; return NULL; }
 /* somebody touched / picked up / told this friend something: whoever wears the head zaps them */
-static void evil_touch(Pet *p) { if (p->alive && !p->evil && !p->popping && p->st != ST_BYE && evil_wearer()) g_zapq |= (uint64_t)1 << p->who; }
+static void evil_touch(Pet *p) { if (p->alive && !p->evil && !p->popping && p->st != ST_BYE && evil_wearer()) crew_add(&g_zapq, p->who); }
 #define CW_SETS (SET_COUNT + CW_CUSTOM)
 #include "custom.h"
 static int g_copy[WHO_COUNT];                            /* a second one of somebody (mods): who + 1. It lives in a free custom slot and is gone for good when it leaves */
@@ -484,7 +492,7 @@ static int alive_count(void) { int n = 0; for (int i = 0; i < WHO_COUNT; i++) n 
 #define CV_W (CW_GRID_W + 2 * CW_PADX)          /* the canvas pets are drawn on */
 #define CV_H (CW_GRID_H + CW_PADT + CW_PADB)
 #define CV_GROUND (CW_GROUND_Y + CW_PADT)
-static const FrameSet *fs_raw(int set) { return set >= SET_COUNT ? &g_cust[set - SET_COUNT].fs : set == SET_TREY ? &TREY_FS : set == SET_BRANDON ? &BRANDON_FS : set == SET_CRYOGEN ? &CRYOGEN_FS : set == SET_OCTAGON ? &OCTAGON_FS : set == SET_NORMALGUY ? &NORMALGUY_FS : set == SET_GURT ? &GURT_FS : set == SET_GURTB ? &GURTB_FS : set == SET_SKULLDUDE ? &SKULLDUDE_FS : set == SET_BREAD ? &BREAD_FS : set == SET_SBUTTON ? &SBUTTON_FS : set == SET_WEBSIMBOT ? &WEBSIMBOT_FS : set == SET_SARAH ? &SARAH_FS : set == SET_VERITY ? &VERITY_FS : set == SET_VERITYM ? &VERITYM_FS : set == SET_AKA99 ? &AKA99_FS : set == SET_AKA99RED ? &AKA99RED_FS : set == SET_JUMPLINE ? &JUMPLINE_FS : set == SET_RFM ? &RFM_FS : set == SET_TAPHINE ? &TAPHINE_FS : set == SET_EMOTICON ? &EMOTICON_FS : set == SET_JANIX ? &JANIX_FS : set == SET_RUDOLPH ? &RUDOLPH_FS : set == SET_RUDOLPHB ? &RUDOLPHB_FS : set == SET_SUNDS ? &SUNDS_FS : set == SET_KETCHUP ? &KETCHUP_FS : set == SET_FLOPPA ? &FLOPPA_FS : set == SET_RUBY ? &RUBY_FS : set == SET_JOHN ? &JOHN_FS : set == SET_MANGOS ? &MANGOS_FS : set == SET_JESSA ? &JESSA_FS : set == SET_SNOKUS ? &SNOKUS_FS : set == SET_ZANDRO ? &ZANDRO_FS : set == SET_ZANDROB ? &ZANDROB_FS : set == SET_CIRCUIT ? &CIRCUIT_FS : set == SET_PIERRE ? &PIERRE_FS : set == SET_ROCK ? &ROCK_FS : set == SET_KAI ? &KAI_FS : set == SET_PLAYERZ ? &PLAYERZ_FS : set == SET_DEW ? &DEW_FS : set == SET_MAXI ? &MAXI_FS : set == SET_AADEN ? &AADEN_FS : set == SET_SINGUS ? &SINGUS_FS : set == SET_BURRITO ? &BURRITO_FS : set == SET_JASON ? &JASON_FS : set == SET_SETH ? &SETH_FS : set == SET_MACE ? &MACE_FS : set == SET_AFFECTION ? &AFFECTION_FS : set == SET_ELENA ? &ELENA_FS : set == SET_CICI ? &CICI_FS : set == SET_GABRIELLE ? &GABRIELLE_FS : set == SET_PINK ? &PINK_FS : set == SET_PLUMGUBBY ? &PLUMGUBBY_FS : set == SET_SEBITA ? &SEBITA_FS : set == SET_BADTHINGS ? &BADTHINGS_FS : set == SET_COCONUT ? &COCONUT_FS : set == SET_AIDEN ? &AIDEN_FS : &cw_sets[set]; }
+static const FrameSet *fs_raw(int set) { return set >= SET_COUNT ? &g_cust[set - SET_COUNT].fs : set == SET_TREY ? &TREY_FS : set == SET_BRANDON ? &BRANDON_FS : set == SET_CRYOGEN ? &CRYOGEN_FS : set == SET_OCTAGON ? &OCTAGON_FS : set == SET_NORMALGUY ? &NORMALGUY_FS : set == SET_GURT ? &GURT_FS : set == SET_GURTB ? &GURTB_FS : set == SET_SKULLDUDE ? &SKULLDUDE_FS : set == SET_BREAD ? &BREAD_FS : set == SET_SBUTTON ? &SBUTTON_FS : set == SET_WEBSIMBOT ? &WEBSIMBOT_FS : set == SET_SARAH ? &SARAH_FS : set == SET_VERITY ? &VERITY_FS : set == SET_VERITYM ? &VERITYM_FS : set == SET_AKA99 ? &AKA99_FS : set == SET_AKA99RED ? &AKA99RED_FS : set == SET_JUMPLINE ? &JUMPLINE_FS : set == SET_RFM ? &RFM_FS : set == SET_TAPHINE ? &TAPHINE_FS : set == SET_EMOTICON ? &EMOTICON_FS : set == SET_JANIX ? &JANIX_FS : set == SET_RUDOLPH ? &RUDOLPH_FS : set == SET_RUDOLPHB ? &RUDOLPHB_FS : set == SET_SUNDS ? &SUNDS_FS : set == SET_KETCHUP ? &KETCHUP_FS : set == SET_FLOPPA ? &FLOPPA_FS : set == SET_RUBY ? &RUBY_FS : set == SET_JOHN ? &JOHN_FS : set == SET_MANGOS ? &MANGOS_FS : set == SET_JESSA ? &JESSA_FS : set == SET_SNOKUS ? &SNOKUS_FS : set == SET_CRAZED ? &CRAZED_FS : set == SET_ZANDRO ? &ZANDRO_FS : set == SET_ZANDROB ? &ZANDROB_FS : set == SET_CIRCUIT ? &CIRCUIT_FS : set == SET_PIERRE ? &PIERRE_FS : set == SET_ROCK ? &ROCK_FS : set == SET_KAI ? &KAI_FS : set == SET_PLAYERZ ? &PLAYERZ_FS : set == SET_DEW ? &DEW_FS : set == SET_MAXI ? &MAXI_FS : set == SET_AADEN ? &AADEN_FS : set == SET_SINGUS ? &SINGUS_FS : set == SET_BURRITO ? &BURRITO_FS : set == SET_JASON ? &JASON_FS : set == SET_SETH ? &SETH_FS : set == SET_MACE ? &MACE_FS : set == SET_AFFECTION ? &AFFECTION_FS : set == SET_ELENA ? &ELENA_FS : set == SET_CICI ? &CICI_FS : set == SET_GABRIELLE ? &GABRIELLE_FS : set == SET_PINK ? &PINK_FS : set == SET_PLUMGUBBY ? &PLUMGUBBY_FS : set == SET_SEBITA ? &SEBITA_FS : set == SET_BADTHINGS ? &BADTHINGS_FS : set == SET_COCONUT ? &COCONUT_FS : set == SET_AIDEN ? &AIDEN_FS : &cw_sets[set]; }
 static void fs_shift(short *xy) { xy[0] += CW_PADX * 10; xy[1] += CW_PADT * 10; }
 static FrameSet *g_fsc[CW_SETS];
 static const FrameSet *fs_of(int set)          /* the set with every picture coordinate moved onto the canvas */
@@ -847,8 +855,8 @@ static const uint32_t *set_words(int set)
 {
     if (set >= SET_COUNT) return g_cust[set - SET_COUNT].words;
     if (!g_words[set]) {
-        static const int own[] = { SET_TREY, SET_CIRCUIT, SET_PIERRE, SET_ROCK, SET_KAI, SET_PLAYERZ, SET_DEW, SET_MAXI, SET_AADEN, SET_SINGUS, SET_BURRITO, SET_JASON, SET_SETH, SET_MACE, SET_AFFECTION, SET_ELENA, SET_CICI, SET_GABRIELLE, SET_PINK, SET_PLUMGUBBY, SET_SEBITA, SET_BADTHINGS, SET_COCONUT, SET_AIDEN, SET_BRANDON, SET_CRYOGEN, SET_OCTAGON, SET_NORMALGUY, SET_GURT, SET_SKULLDUDE, SET_BREAD, SET_SBUTTON, SET_WEBSIMBOT, SET_SARAH, SET_VERITY, SET_VERITYM, SET_AKA99, SET_AKA99RED, SET_JUMPLINE, SET_RFM, SET_TAPHINE, SET_EMOTICON, SET_JANIX, SET_RUDOLPH, SET_RUDOLPHB, SET_ZANDRO, SET_ZANDROB, SET_SUNDS, SET_KETCHUP, SET_FLOPPA, SET_RUBY, SET_JOHN, SET_MANGOS, SET_GURTB, SET_JESSA, SET_SNOKUS };   /* res/art/*.bin */
-        static const unsigned long count[] = { TREY_WORDS, CIRCUIT_WORDS, PIERRE_WORDS, ROCK_WORDS, KAI_WORDS, PLAYERZ_WORDS, DEW_WORDS, MAXI_WORDS, AADEN_WORDS, SINGUS_WORDS, BURRITO_WORDS, JASON_WORDS, SETH_WORDS, MACE_WORDS, AFFECTION_WORDS, ELENA_WORDS, CICI_WORDS, GABRIELLE_WORDS, PINK_WORDS, PLUMGUBBY_WORDS, SEBITA_WORDS, BADTHINGS_WORDS, COCONUT_WORDS, AIDEN_WORDS, BRANDON_WORDS, CRYOGEN_WORDS, OCTAGON_WORDS, NORMALGUY_WORDS, GURT_WORDS, SKULLDUDE_WORDS, BREAD_WORDS, SBUTTON_WORDS, WEBSIMBOT_WORDS, SARAH_WORDS, VERITY_WORDS, VERITYM_WORDS, AKA99_WORDS, AKA99RED_WORDS, JUMPLINE_WORDS, RFM_WORDS, TAPHINE_WORDS, EMOTICON_WORDS, JANIX_WORDS, RUDOLPH_WORDS, RUDOLPHB_WORDS, ZANDRO_WORDS, ZANDROB_WORDS, SUNDS_WORDS, KETCHUP_WORDS, FLOPPA_WORDS, RUBY_WORDS, JOHN_WORDS, MANGOS_WORDS, GURTB_WORDS, JESSA_WORDS, SNOKUS_WORDS };
+        static const int own[] = { SET_TREY, SET_CIRCUIT, SET_PIERRE, SET_ROCK, SET_KAI, SET_PLAYERZ, SET_DEW, SET_MAXI, SET_AADEN, SET_SINGUS, SET_BURRITO, SET_JASON, SET_SETH, SET_MACE, SET_AFFECTION, SET_ELENA, SET_CICI, SET_GABRIELLE, SET_PINK, SET_PLUMGUBBY, SET_SEBITA, SET_BADTHINGS, SET_COCONUT, SET_AIDEN, SET_BRANDON, SET_CRYOGEN, SET_OCTAGON, SET_NORMALGUY, SET_GURT, SET_SKULLDUDE, SET_BREAD, SET_SBUTTON, SET_WEBSIMBOT, SET_SARAH, SET_VERITY, SET_VERITYM, SET_AKA99, SET_AKA99RED, SET_JUMPLINE, SET_RFM, SET_TAPHINE, SET_EMOTICON, SET_JANIX, SET_RUDOLPH, SET_RUDOLPHB, SET_ZANDRO, SET_ZANDROB, SET_SUNDS, SET_KETCHUP, SET_FLOPPA, SET_RUBY, SET_JOHN, SET_MANGOS, SET_GURTB, SET_JESSA, SET_SNOKUS, SET_CRAZED };   /* res/art/*.bin */
+        static const unsigned long count[] = { TREY_WORDS, CIRCUIT_WORDS, PIERRE_WORDS, ROCK_WORDS, KAI_WORDS, PLAYERZ_WORDS, DEW_WORDS, MAXI_WORDS, AADEN_WORDS, SINGUS_WORDS, BURRITO_WORDS, JASON_WORDS, SETH_WORDS, MACE_WORDS, AFFECTION_WORDS, ELENA_WORDS, CICI_WORDS, GABRIELLE_WORDS, PINK_WORDS, PLUMGUBBY_WORDS, SEBITA_WORDS, BADTHINGS_WORDS, COCONUT_WORDS, AIDEN_WORDS, BRANDON_WORDS, CRYOGEN_WORDS, OCTAGON_WORDS, NORMALGUY_WORDS, GURT_WORDS, SKULLDUDE_WORDS, BREAD_WORDS, SBUTTON_WORDS, WEBSIMBOT_WORDS, SARAH_WORDS, VERITY_WORDS, VERITYM_WORDS, AKA99_WORDS, AKA99RED_WORDS, JUMPLINE_WORDS, RFM_WORDS, TAPHINE_WORDS, EMOTICON_WORDS, JANIX_WORDS, RUDOLPH_WORDS, RUDOLPHB_WORDS, ZANDRO_WORDS, ZANDROB_WORDS, SUNDS_WORDS, KETCHUP_WORDS, FLOPPA_WORDS, RUBY_WORDS, JOHN_WORDS, MANGOS_WORDS, GURTB_WORDS, JESSA_WORDS, SNOKUS_WORDS, CRAZED_WORDS };
         for (int i = 0; i < (int)(sizeof own / sizeof own[0]); i++) if (set == own[i]) {
             unsigned long dlen = count[i] * 4, slen = 0;
             const unsigned char *z = cw_blob(i, &slen);
@@ -2706,6 +2714,19 @@ static void pin_setup(Pet *p)
     }
 }
 
+/* tails that are part of the picture (Cici's and the one from the accessories move by themselves: foxtail.h): behind the body, and neither an arm nor a leg. (sx, sy): in his picture */
+static double seg_far(const short a[2], const short b[2], double x, double y) { double dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy, t = l > 0 ? clampd(((x - a[0]) * dx + (y - a[1]) * dy) / l, 0, 1.25) : 0; return hypot(x - a[0] - t * dx, y - a[1] - t * dy); }
+static int tail_spot(const Pet *p, int fi, int fr, double sx, double sy)
+{
+    static const int own[] = { SET_YOTTSU, SET_KAI, SET_GURT, SET_GURTB, SET_KETCHUP, SET_EMOTICON, SET_CRYOGEN, SET_ZANDRO, SET_ZANDROB }; int has = 0; for (size_t i = 0; i < sizeof own / sizeof *own; i++) has |= p->set == own[i]; if (!has) return 0;
+    const FrameSet *fs = FS(p); const short (*j)[2] = fs->joint[fi][TBL(fr)]; double x = sx / p->s * 10, y = sy / p->s * 10;      /* tenths of a grid unit, like the tables */
+    double ax = j[J_N][0] - j[J_P][0], ay = j[J_N][1] - j[J_P][1], l = hypot(ax, ay); if (l < 1) return 0; ax /= l; ay /= l; double dx = x - j[J_P][0], dy = y - j[J_P][1], up = dx * ax + dy * ay, back = (dx * -ay + dy * ax) * (fi ? -1 : 1);
+    if (p->set == SET_YOTTSU ? back < 85 || up > 0 : back < (up > l * 0.7 ? 175 : 138)) return 0;
+    if (up < -330 || up > l + 40) return 0;
+    if (hypot(x - fs->head[fi][TBL(fr)][0], y - fs->head[fi][TBL(fr)][1]) < fs->head_r10 * 1.1) return 0;
+    short sh[2] = { (short)(j[J_N][0] - ax * 70 - ay * 95 * (fi ? -1 : 1)), (short)(j[J_N][1] - ay * 70 + ax * 95 * (fi ? -1 : 1)) };
+    return seg_far(sh, j[J_EN], x, y) > 60 && seg_far(j[J_EN], j[J_WN], x, y) > 62 && seg_far(j[J_EF], j[J_WF], x, y) > 62 && seg_far(j[J_KN], j[J_AN], x, y) > 75 && seg_far(j[J_KF], j[J_AF], x, y) > 75;
+}
 /* what did the press land on? (pose-independent proportions: head circle, legs low, arms out to the side) */
 static void classify_grab(Pet *p, double wx, double wy)
 {
@@ -2717,6 +2738,7 @@ static void classify_grab(Pet *p, double wx, double wy)
     double u = (sy - hy) / span, v = fabs(sx - hx) / span;
     p->grab_sx = sx; p->grab_sy = sy; p->grab_hx = hx; p->grab_hy = hy; p->grab_both = 0;
     if (has_tail(p) && g_ft.held) { p->grab_kind = 1; return; }      /* by the tail */
+    if (tail_spot(p, fi, p->frame, sx, sy)) { p->grab_kind = 1; p->grab_tail = 1; return; }
     int near_side = (sx - hx) * (fi ? 1 : -1) >= 0;
     if ((sx - hx) * (sx - hx) + (sy - hy) * (sy - hy) < hr * hr) { p->grab_kind = 0; return; }
     if (u > 0.60) { p->grab_kind = 2; p->grab_limb = near_side ? L_LEG_NEAR : L_LEG_FAR; p->grab_t = rb_clamp((u - 0.55) / 0.45, 0.25, 1.0); }
@@ -2749,6 +2771,9 @@ static void catch_in_air(Pet *p)
     RBody *b = &p->rb[bi];
     double dx = p->down_x - b->x, dy = p->down_y - b->y, c = cos(b->phi), s = sin(b->phi);
     double lx = dx * c + dy * s, ly = -dx * s + dy * c;
+    if (has_tail(p) && g_ft.held && p->cut != 2) {     /* by the tail: he hangs from it, he does not jump into the hand */
+        int t = p->limbs && p->bidx[L_TORSO] >= 0 ? p->bidx[L_TORSO] : 0; b = &p->rb[bi = t]; dx = p->down_x - b->x; dy = p->down_y - b->y; c = cos(b->phi); s = sin(b->phi); lx = dx * c + dy * s; ly = -dx * s + dy * c; best = 0;
+    }
     if (best > 36) { lx = b->lx[bk]; ly = b->ly[bk]; }                 /* off the body: nearest point on it */
     p->pin.body = bi; p->pin.lx = lx; p->pin.ly = ly;
     p->pin.freq = 40; p->pin.zeta = 1.0; p->pin.max_f = 1e9;
@@ -2770,7 +2795,7 @@ static int in_hand(const Pet *p, int body) { return p->cut != 2 || cut_low(p, bo
 static RBody *held_body(Pet *p) { return &p->rb[p->cut == 2 && p->pin.body < p->nrb ? p->pin.body : 0]; }
 static void begin_drag(Pet *p)
 {
-    cut_undo(p); tail_grab(p);
+    cut_undo(p); tail_grab(p); p->grab_tail = has_tail(p) && g_ft.held ? 2 : 0;      /* (by the tail he dangles, he does not pull himself up) */
     p->hand_n = 0;
     if (stretch_hold(p)) return;
     evil_touch(p);
@@ -2812,7 +2837,8 @@ static void begin_drag(Pet *p)
     p->frame = p->rb_frame;
     if (g_debug) fprintf(stderr, "grab kind=%d limb=%d both=%d t=%.2f at %d,%d\n", p->grab_kind, p->grab_limb, p->grab_both, p->grab_t, p->down_x, p->down_y);
     if (p->grab_kind == 2) drag_limbs_on(p);         /* grabbed by a limb: limp from the start */
-    if (!(has_tail(p) && g_ft.held) && rnd(0, 99) < 40) say(p, pick(CHARS[p->who].drag), 60);
+    if (p->grab_tail == 1 && !p->dead && rnd(0, 1)) say(p, CT_PULL[rand() % 3], 70);
+    else if (!(has_tail(p) && g_ft.held) && rnd(0, 99) < 40) say(p, pick(CHARS[p->who].drag), 60);
 }
 
 /* limp but hanging like he stood: arms and legs straight down from the torso (the limb art is the
@@ -3177,7 +3203,7 @@ static void drag_frame(Pet *p)
         if (!sit_body(p) && (spin > 5.0 / g_sens || spd > 1400 / g_sens)) drag_limbs_on(p);
         else if (spin < 3.0 && spd < 400) {
             p->still_t += FRAME_DT;
-            if (p->still_t > 2.2 && !sit_body(p)) { p->still_t = 0; drag_limbs_on(p); if (p->limbs) hang_begin(p); }    /* held still: he pulls himself up to the cursor */
+            if (p->still_t > 2.2 && !sit_body(p)) { p->still_t = 0; drag_limbs_on(p); if (p->limbs && !p->grab_tail) hang_begin(p); }    /* held still: he pulls himself up to the cursor */
         }
     } else if (p->hang_phase == 1) {
         p->hang_t += FRAME_DT;
@@ -3188,7 +3214,7 @@ static void drag_frame(Pet *p)
     } else {
         if (p->rope) { p->calm_t = 0; p->still_t = 0; }                                  /* on a rope he stays limp: never pulls himself up or stands */
         else if (spin < 3.0 && spd < 400) { p->calm_t += FRAME_DT; p->still_t += FRAME_DT; } else { p->calm_t = 0; p->still_t = 0; }
-        if (p->still_t > 2.2) { p->still_t = 0; hang_begin(p); }                                           /* limp and nearly still for a while: he swings up and grabs the cursor */
+        if (p->still_t > 2.2 && !p->grab_tail) { p->still_t = 0; hang_begin(p); }                                           /* limp and nearly still for a while: he swings up and grabs the cursor */
         else if (p->calm_t > 0.6 && p->grab_kind != 2 && p->grab_kind != 3) drag_limbs_off(p);
     }
     if (g_debug && p->limbs && getenv("CLOCKWISE_DEBUG_LIMB") && g_frame % 6 == 0) {
@@ -4980,8 +5006,8 @@ static void zap(Pet *w, Pet *v)
 }
 static void fx_frame(void)
 {
-    for (int i = 0; g_zapq && i < WHO_COUNT; i++) if (g_zapq & ((uint64_t)1 << i)) {
-        g_zapq &= ~((uint64_t)1 << i);
+    for (int i = 0; i < WHO_COUNT; i++) if (crew_has(&g_zapq, i)) {
+        crew_off(&g_zapq, i);
         Pet *w = evil_wearer();
         if (w && g_pets[i].alive && !g_pets[i].evil) zap(w, &g_pets[i]);
     }
