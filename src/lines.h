@@ -1259,7 +1259,7 @@ static const wchar_t *SG_PATCH[] = { L"thanks", L"ok better", L"patched", L"good
 
 /* ============================================================ conversations
  * a starts, b answers; `who` says who speaks each line ('a' or 'b'). Any pair can also be started by b (roles swap). */
-enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_JASON, WHO_SETH, WHO_MACE, WHO_AFFECTION, WHO_ELENA, WHO_PINK, WHO_PLUM, WHO_SEBITA, WHO_BAD, WHO_COCO, WHO_AIDEN, WHO_CRYOGEN, WHO_OCTAGON, WHO_NORMAL, WHO_GURT, WHO_SKULL, WHO_BREAD, WHO_SBUTTON, WHO_WEBSIM, WHO_SARAH, WHO_VERITY, WHO_AKA, WHO_JUMPLINE, WHO_RFM, WHO_TAPHINE, WHO_EMOTICON, WHO_JANIX, WHO_RUDOLPH, WHO_SUNDS, WHO_KETCHUP, WHO_FLOPPA, WHO_RUBY, WHO_JOHN, WHO_CUSTOM0,
+enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_JASON, WHO_SETH, WHO_MACE, WHO_AFFECTION, WHO_ELENA, WHO_PINK, WHO_PLUM, WHO_SEBITA, WHO_BAD, WHO_COCO, WHO_AIDEN, WHO_CRYOGEN, WHO_OCTAGON, WHO_NORMAL, WHO_GURT, WHO_SKULL, WHO_BREAD, WHO_SBUTTON, WHO_WEBSIM, WHO_SARAH, WHO_VERITY, WHO_AKA, WHO_JUMPLINE, WHO_RFM, WHO_TAPHINE, WHO_EMOTICON, WHO_JANIX, WHO_RUDOLPH, WHO_SUNDS, WHO_KETCHUP, WHO_FLOPPA, WHO_RUBY, WHO_JOHN, WHO_MANGOS, WHO_CUSTOM0,
        WHO_COUNT = WHO_CUSTOM0 + CW_CUSTOM };      /* the last ones are the user's own characters (custom.h) */
 typedef struct { int a, b; const char *who; const wchar_t *l[6]; } Convo;
 
@@ -1675,6 +1675,12 @@ static const Convo CONVOS[] = {
     { WHO_SETH, WHO_RUBY, "abab", { L"I am reading.", L"ooh! is it about heroes?", L"It is about schedules.", L"...do they fight monsters" } },
     { WHO_RUBY, WHO_SUNDS, "abab", { L"are those bones real?", L"heh. want one", L"does it transform", L"into a smaller bone" } },
     { WHO_VERITY, WHO_RUBY, "abab", { L"I know everything!", L"where are the cookies", L"Top shelf!", L"i can't reach the top shelf" } },
+    { WHO_MANGOS, WHO_TREY, "abab", { L"i hate ur mangos", L"bro they're literally so good", L"im gonna burn your mouse now 🤑🤑🤑", L"NOT THE MOUSE" } },
+    { WHO_MANGOS, WHO_VERITY, "abab", { L"HeY iTs VeRiTy", L"Hello! I'm Verity!", L"HeLlO iM vErItY", L"I don't think I like this game." } },
+    { WHO_MANGOS, WHO_PLUM, "aba", { L"is that a gubbeh", L"...", L"THAT IS A GUBBEH 🤑" } },
+    { WHO_SUNDS, WHO_MANGOS, "abab", { L"jarona jarona jarona mango", L"i hate ur mangos", L"magno mango?", L"im burning your mouse 🤑🤑" } },
+    { WHO_MANGOS, WHO_FLOPPA, "abab", { L"is that a gubbeh", L"Nope", L"r u sure", L"Is floppa" } },
+    { WHO_GURT, WHO_MANGOS, "abab", { L"yo", L"heyos", L"is that true", L"quack 🤑" } },
     { WHO_JOHN, WHO_BREAD, "abab", { L"You are beautiful.", L"do you give free robux", L"Who baked you?", L"thats a personal question" } },
     { WHO_BREAD, WHO_JOHN, "aba", { L"dad?", L"I do not remember baking you.", L"dad." } },
     { WHO_JOHN, WHO_RUBY, "abab", { L"Cookies. Straight from the oven.", L"i would die for you", L"Take two.", L"COOKIES!!" } },
@@ -2804,6 +2810,38 @@ static const wchar_t *DOH_SCARED[] = { L"Put that down and take a croissant.", L
 static const wchar_t *DOH_MOURN[] = { L"Who turned off the oven?", L"No. Rise. You have to rise.", L"I had a roll with your name on it." };
 static const wchar_t *DOH_REVIVE[] = { L"RISEN! LIKE GOOD DOUGH!", L"Second proof complete.", L"This was YOUR last CHIVES, not mine!", L"Freshly baked. Again!" };
 static const wchar_t *DOH_PATCH[] = { L"A bit of flour and water and it holds.", L"Good as fresh!", L"Merci. A roll on the house.", L"The crust is closing nicely." };
+
+/* ============================================================ Heyos Mangos: a blocky duck in a hat of three colours who hates mangos and wants to burn your mouse */
+static const wchar_t *MGO_IDLE[] = { L"i hate ur mangos im gonna burn your mouse now 🤑🤑🤑🤑🤑🤑", L"is that a gubbeh", L"HeY iTs VeRiTy", L"heyos", L"heyos mangos", L"quack 🤑", L"your cursor smells like mangos", L"i can smell a mango from here. i hate it", L"is THAT a gubbeh", L"one more mango and the mouse gets it 🤑", L"my hat has three colors. count them", L"waddle waddle 🤑🤑", L"who brought mangos", L"i am not a duck. ok i am a duck", L"mouse status: flammable 🤑" };
+static const wchar_t *MGO_CLICK[] = { L"heyos", L"that is the mouse isnt it 🤑", L"click me again and it burns 🤑🤑🤑", L"quack??" };
+static const wchar_t *MGO_DRAG[] = { L"PUT THE DUCK DOWN", L"this mouse is SO getting burned 🤑", L"my hat!!" };
+static const wchar_t *MGO_THROWN[] = { L"I HATE UR MANGOOOOS", L"QUAAAACK", L"ducks CAN fly 🤑🤑" };
+static const wchar_t *MGO_LAND[] = { L"ow. quack", L"landed on a mango. of course", L"floor is not a gubbeh" };
+static const wchar_t *MGO_GETUP[] = { L"heyos again", L"the hat is fine 🤑", L"quack. im up" };
+static const wchar_t *MGO_WAKE[] = { L"is that a gubbeh", L"huh. i dreamt of mangos. awful", L"heyos" };
+static const wchar_t *MGO_PET[] = { L"quack :)", L"ok ur mouse lives. for now 🤑", L"careful with the hat" };
+static const wchar_t *MGO_WAVE[] = { L"heyos!", L"heyos mangos!" };
+static const wchar_t *MGO_HI[] = { L"heyos mangos 🤑", L"heyos", L"HeY iTs mE" };
+static const wchar_t *MGO_BYE[] = { L"byos mangos", L"byos 🤑" };
+static const wchar_t *MGO_ZZZ[] = { L"zzz.. burn.. mouse..", L"zzz.. gubbeh..", L"zzz" };
+static const wchar_t *MGO_WINDOW[] = { L"no mangos up here. good", L"i can see the mouse from here 🤑" };
+static const wchar_t *MGO_RIDE[] = { L"duck taxi 🤑", L"waddle but FASTER" };
+static const wchar_t *MGO_STARE[] = { L"is that a gubbeh", L"do u have mangos. be honest", L"👁️ quack 👁️" };
+static const wchar_t *MGO_HOP[] = { L"quack!", L"flap flap 🤑" };
+static const wchar_t *MGO_MORNING[] = { L"heyos. who had mangos for breakfast", L"good morning gubbeh" };
+static const wchar_t *MGO_NIGHT[] = { L"perfect night to burn a mouse 🤑", L"too dark for mangos. good" };
+static const wchar_t *MGO_COMFORT[] = { L"dont cry. have a non mango", L"heyos. it ok gubbeh" };
+static const wchar_t *MGO_TAG[] = { L"tag. ur the mango", L"quack tag 🤑" };
+static const wchar_t *MGO_CATCH[] = { L"got u mango lover 🤑", L"caught a gubbeh" };
+static const wchar_t *MGO_TAGEND[] = { L"my orange legs are tired", L"gg mangos" };
+static const wchar_t *MGO_KNOCK[] = { L"move mango", L"waddling here!!" };
+static const wchar_t *MGO_HUG[] = { L"heyos hug", L"come here gubbeh" };
+static const wchar_t *MGO_HUGBACK[] = { L"quack 🤑", L"u smell like mangos. its ok" };
+static const wchar_t *MGO_SHOT[] = { L"OW MY FEATHERS", L"U SHOT THE DUCK 🤑🤑???" };
+static const wchar_t *MGO_SCARED[] = { L"ok ok i LOVE mangos", L"heyos lets talk about this" };
+static const wchar_t *MGO_MOURN[] = { L"noo not the gubbeh", L"ill put a mango on ur grave. out of hate" };
+static const wchar_t *MGO_REVIVE[] = { L"heyos im back 🤑🤑", L"did anyone burn the mouse while i was gone" };
+static const wchar_t *MGO_PATCH[] = { L"thx gubbeh", L"good as new. quack" };
 /* ============================================================ Floppa: a caracal. Real name Gosha. Calm, few words, wants shrimps */
 static const wchar_t *FP_IDLE[] = { L"Peaceful here when there's no Bingus", L"i need shrimps", L"Ok yes", L"i am sitting here. peaceful", L"my ears hear a shrimp bag. somewhere", L"real name is Gosha. but Floppa is ok", L"no Bingus today. good day", L"big ears. big thoughts", L"shrimps?", L"Okai", L"i was looking at the wall. good wall", L"somebody has shrimps. i know it", L"flop", L"i do nothing and i am very good at it" };
 static const wchar_t *FP_CLICK[] = { L"Hi", L"Privet", L"Ok yes", L"Okai", L"Yea", L"Nope", L"do you have shrimps", L"do not touch the ears" };
@@ -2998,5 +3036,6 @@ static const wchar_t *const LONELY[WHO_COUNT][24] = {
     /* ketchup */ { L"its so quiet. who do i roast", L"im hilarious and nobody is here to see it", L"aaden? hello?", L"ok ill be nice to myself then. looking good", L"more trash for me", L"lonely raccoon hours" },
     /* floppa */ { L"so peaceful. too peaceful", L"even Bingus would be ok now", L"no.", L"shrimps for one", L"i talk to my ears. they listen", L"Privet? ...Privet" },
     /* ruby */ { L"just me and Crescent Rose", L"hello? team?", L"practicing my hero pose. nobody look", L"more cookies for me i guess", L"i miss Yang", L"talking to yourself is normal. right, Ruby? right" },
-    /* john */ { L"Table for one, then", L"All this bread and nobody to break it with", L"I talk to the sourdough. It is a good starter", L"Dough ho... ho", L"The kitchen is quiet. Too quiet", L"More crust for me" }
+    /* john */ { L"Table for one, then", L"All this bread and nobody to break it with", L"I talk to the sourdough. It is a good starter", L"Dough ho... ho", L"The kitchen is quiet. Too quiet", L"More crust for me" },
+    /* mangos */ { L"nobody here. not even a gubbeh", L"heyos? ...heyos?", L"just me and the mouse 🤑", L"i even miss the mangos. no i dont", L"quack. (echo)", L"HeY iTs NoBoDy" }
 };

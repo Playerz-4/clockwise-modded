@@ -922,7 +922,7 @@ static int mod_talk(int who, const char *text)                      /* the user 
 }
 static int mod_step(Pet *p)                                         /* one tick of a performance; 0 = it is over */
 {
-    static const struct { const char *n; int f, k; } POSE[] = { { "stand", F_STAND, 1 }, { "walk", F_WALK0, 6 }, { "run", XF_SPRINT0, 8 }, { "conga", XF_CONGA0, 8 }, { "sit", F_SIT, 1 }, { "sleep", F_SLEEP, 1 }, { "wave", F_WAVE0, 2 }, { "fall", F_FALL0, 1 }, { "leap", XF_LEAP, 1 },
+    static const struct { const char *n; int f, k; } POSE[] = { { "stand", F_STAND, 1 }, { "walk", F_WALK0, 6 }, { "run", XF_SPRINT0, 8 }, { "fours", XF_ANIM(AN_FOURS, 0), 4 }, { "conga", XF_CONGA0, 8 }, { "sit", F_SIT, 1 }, { "sleep", F_SLEEP, 1 }, { "wave", F_WAVE0, 2 }, { "fall", F_FALL0, 1 }, { "leap", XF_LEAP, 1 },
         { "clap", XF_ANIM(AN_CLAP, 0), 2 }, { "cheer", XF_ANIM(AN_CHEER, 0), 2 }, { "balance", XF_ANIM(AN_BALANCE, 0), 2 }, { "jacks", XF_ANIM(AN_JACKS, 0), 2 }, { "point", XF_ANIM(AN_POINT, 0), 2 }, { "dab", XF_ANIM(AN_DAB, 0), 2 }, { "flex", XF_ANIM(AN_FLEX, 0), 2 },
         { "kick", XF_ANIM(AN_KICK, 0), 2 }, { "punch", XF_ANIM(AN_PUNCH, 0), 2 }, { "shrug", XF_ANIM(AN_SHRUG, 0), 2 }, { "guitar", XF_ANIM(AN_GUITAR, 0), 2 }, { "march", XF_ANIM(AN_MARCH, 0), 2 }, { "stretch", XF_ANIM(AN_STRETCH, 0), 2 }, { "disco", XF_ANIM(AN_DISCO, 0), 2 },
         { "sneeze", XF_ANIM(AN_SNEEZE, 0), 2 }, { "shiver", XF_ANIM(AN_SHIVER, 0), 2 }, { "pull", XF_ANIM(AN_PULL, 0), 2 }, { "swing", XF_ANIM(AN_SWING, 0), 2 }, { "hold", XF_ANIM(AN_HOLD, 0), 2 }, { "sip", XF_ANIM(AN_SIP, 0), 2 }, { "broom", XF_ANIM(AN_BROOM, 0), 2 }, { "bop", XF_ANIM(AN_BOP, 0), 4 }, { "think", XF_ANIM(AN_THINK, 0), 2 } };

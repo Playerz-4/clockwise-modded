@@ -1273,7 +1273,7 @@ static Menu *build_menu(Pet *p)
         if (p->who == WHO_VERITY) ITEM(m, L"Say his voice line", IDM_HELLO, 0);
         if (can_rampage(p)) ITEM(m, L"Go on a rampage (cheese pull)", IDM_RAMPAGE, 0);
         ITEM(m, L"RKO somebody", IDM_RKO, 0);
-        if (p->who == WHO_CIRCUIT) ITEM(m, zd_on(p) ? L"Turn back into Circuit" : L"Turn into the Zandronum Demon", IDM_ZANDRO, 0);
+        if (alter_item(p)) ITEM(m, alter_item(p), IDM_ZANDRO, 0);
         if (round_one(p)) ITEM(m, L"Roll super fast", IDM_ROLL, 0);
         if (round_one(p)) ITEM(m, L"Bounce all over the screen", IDM_BOUNCE, 0);
         if (g_zap && p->who == WHO_BREAD) ITEM(m, L"Zap somebody (toaster)", IDM_ZAPNOW, 0);

@@ -979,7 +979,7 @@ static void show_menu(Pet *p)
         if (p->who == WHO_VERITY) AppendMenuW(m, MF_STRING, IDM_HELLO, L"Say his voice line");
         if (can_rampage(p)) AppendMenuW(m, MF_STRING, IDM_RAMPAGE, L"Go on a rampage (cheese pull)");
         AppendMenuW(m, MF_STRING, IDM_RKO, L"RKO somebody");
-        if (p->who == WHO_CIRCUIT) AppendMenuW(m, MF_STRING, IDM_ZANDRO, zd_on(p) ? L"Turn back into Circuit" : L"Turn into the Zandronum Demon");
+        if (alter_item(p)) AppendMenuW(m, MF_STRING, IDM_ZANDRO, alter_item(p));
         if (round_one(p)) AppendMenuW(m, MF_STRING, IDM_ROLL, L"Roll super fast");
         if (round_one(p)) AppendMenuW(m, MF_STRING, IDM_BOUNCE, L"Bounce all over the screen");
         if (g_zap && p->who == WHO_BREAD) AppendMenuW(m, MF_STRING, IDM_ZAPNOW, L"Zap somebody (toaster)");

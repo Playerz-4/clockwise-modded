@@ -1,10 +1,11 @@
 /* "Circuit, shoot everyone", "Kai, take Rock and Mina flying": a character's own move, on the ones that were asked for, one after another.
  * The moves themselves are in gangs.h, uniques.h and wings.h; g_sp_at tells them whom. Used by the Pet AI. */
 #pragma once
-enum { SPK_OWN, SPK_SHOOT, SPK_YAMS, SPK_LAPTOP, SPK_TABLET, SPK_BOOK, SPK_SWIRL, SPK_GRAB, SPK_LASER, SPK_FLY, SPK_ZAP, SPK_SUNDS, SPK_KILL, SPK_RKO };        /* the ones after OWN need somebody */
+enum { SPK_OWN, SPK_SHOOT, SPK_YAMS, SPK_LAPTOP, SPK_TABLET, SPK_BOOK, SPK_SWIRL, SPK_GRAB, SPK_LASER, SPK_FLY, SPK_ZAP, SPK_SUNDS, SPK_KILL, SPK_RKO, SPK_HUNT };        /* the ones after OWN need somebody */
 static int sp_kind(Pet *p)
 {
     if (p->who == WHO_KAI) return SPK_FLY;
+    if (p->who == WHO_GURT && zd_on(p)) return SPK_HUNT;
     if (p->who == WHO_TREY) return SPK_LASER;
     if (p->who == WHO_ELENA) return SPK_TABLET;
     if (p->who == WHO_BREAD && g_zap) return SPK_ZAP;
@@ -117,7 +118,7 @@ static void sp_step(void)
     if (!uq_free(p)) return;
     if (g_sp.t < sec / 3) return;                       /* a breath in between */
     if (!g_sp.n) {
-        if (kind == SPK_RKO ? rko_begin(p, -1) : kind == SPK_ZAP ? zap_begin(p, -1) : kind == SPK_SUNDS ? sp_sunds(p, -1) : kind == SPK_KILL ? kill_begin(p, -1) : kind == SPK_LASER || kind == SPK_OWN ? start_unique(p) : kind == SPK_FLY ? start_fly(p) : start_unique(p)) g_sp.busy = 1;
+        if (kind == SPK_HUNT ? hunt_begin(p, -1, g_sp.toss == 9 || g_sp.toss == 1 ? 1 : g_sp.toss == 10 ? 2 : 0) : kind == SPK_RKO ? rko_begin(p, -1) : kind == SPK_ZAP ? zap_begin(p, -1) : kind == SPK_SUNDS ? sp_sunds(p, -1) : kind == SPK_KILL ? kill_begin(p, -1) : kind == SPK_LASER || kind == SPK_OWN ? start_unique(p) : kind == SPK_FLY ? start_fly(p) : start_unique(p)) g_sp.busy = 1;
         else if (g_sp.t > 3 * sec) { if (kind == SPK_SHOOT || kind == SPK_YAMS || kind == SPK_LAPTOP) say(p, L"nobody close enough", 50); sp_stop(); }
         return;
     }
@@ -155,7 +156,8 @@ static void sp_step(void)
         if (!start_gang(kind == SPK_SHOOT ? GX_SHOT : kind == SPK_YAMS ? GX_YAMS : GX_LAPTOP, p->who)) { g_sp_at = -1; return; }
         if (kind == SPK_LAPTOP && g_sp.i) g_ga.phase = 1;          /* it did not boot the first time either */
         else if (!g_sp.i) say(p, kind == SPK_SHOOT ? (p->who == WHO_JUMPLINE ? L"you didnt wishlist did you" : L"free lunch bro") : kind == SPK_YAMS ? L"YAM TIME!!" : L"booting RockOS...", 45);
-    } else if (kind == SPK_RKO) { if (!rko_begin(p, o->who)) { g_sp_at = -1; return; } }
+    } else if (kind == SPK_HUNT) { if (!hunt_begin(p, o->who, g_sp.toss == 10 || (g_sp.toss != 9 && g_sp.toss != 1 && rnd(0, 1)) ? 2 : 1)) { g_sp_at = -1; return; } }
+    else if (kind == SPK_RKO) { if (!rko_begin(p, o->who)) { g_sp_at = -1; return; } }
     else if (kind == SPK_SUNDS) { if (!sp_sunds(p, o->who)) { g_sp_at = -1; return; } }
     else if (kind == SPK_ZAP || kind == SPK_KILL) { if (!(kind == SPK_ZAP ? zap_begin(p, o->who) : kill_begin(p, o->who))) { g_sp_at = -1; return; } }
     else {

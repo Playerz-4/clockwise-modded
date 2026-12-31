@@ -135,6 +135,7 @@ jobs:
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -Isrc tests/zandro_test.c $R -o zandro &
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -Isrc tests/ears_test.c $R -o ears &
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -Isrc tests/tail_test.c $R -o tail &
+          cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -Isrc tests/evilgurt_test.c $R -o evilgurt &
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -Isrc tests/rko_test.c $R -o rko &
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -Isrc tests/sunds_test.c $R -o sunds &
           cc -O2 -w -DCW_AI -DCW_CURSOR_GRAB -Isrc tests/draw_test.c $R -o draws &
@@ -159,6 +160,7 @@ jobs:
           seq 0 6 | xargs -P 4 -I{} sh -c './monitors {} > monitors{}.log' || { grep -ahv '^\[' monitors*.log; exit 1; }
           ./pals > pals.log || { grep -a 'FAIL' pals.log; exit 1; }
           seq 0 3 | ASAN_OPTIONS=detect_leaks=0 xargs -P 4 -I{} sh -c './rko {} > rko{}.log' || { grep -ah 'FAIL\|rror' rko*.log; exit 1; }
+          ./evilgurt 3 > evilgurt.log || { grep -av '^\[' evilgurt.log; exit 1; }
           ./tail > tail.log || { grep -av '^\[' tail.log; exit 1; }
           ./ears > ears.log || { grep -av '^\[' ears.log; exit 1; }
           ./sunds > sunds.log || { grep -a 'FAIL\|bad\|rror' sunds.log; exit 1; }
@@ -458,7 +460,8 @@ jobs:
           - Others: [Windows on ARM](URL/Clockwise-windows-arm64.zip), Windows installer [x64](URL/Clockwise-windows-installer-x64.zip) or [ARM](URL/Clockwise-windows-installer-arm64.zip), [Haiku](URL/Clockwise-Haiku.zip), [web](URL/Clockwise-web-wasm.zip), [Windows Phone](URL/Clockwise-windows-phone-arm.appx) (needs sideloading)
 
           **New in this version**
-          - **New friends**: **Floppa** (needs shrimps, no Bingus), **John Dough** (a baker with a glowing eye, bread puns and a very long baguette) and **Ruby Rose** (cookies, the scythe Crescent Rose, and a dash across the screen as rose petals)
+          - **New friends**: **Floppa** (needs shrimps, no Bingus), **John Dough** (a baker with a glowing eye, bread puns and a very long baguette), **Heyos Mangos** (a blocky duck who hates mangos and burns mice) and **Ruby Rose** (cookies, the scythe Crescent Rose, and a dash across the screen as rose petals)
+          - **Evil Gurt**: now and then, or from his menu, Gurt loses his tie and gets red eyes. He runs on all fours, pounces on people and throws them, and smacks them across the screen
           - **Maxi** has a whole new look
           - **Loco Sunds** throws bones and calls gaster blasters in green hats, and has new lines
           - **Verity**: turns into the monster much faster, and the monster is brighter and closer to the real one. The ripping sound starts with the pull. The rampage finds everybody who is there

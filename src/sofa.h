@@ -1,7 +1,7 @@
 /* A sofa for watching something together: up to five who are on the same floor walk over, it pops up, they sit down on it and stay until somebody
  * puts it away. Everybody paints the piece they sit on, behind themselves (and the empty places next to it), so the windows of the pets can lie in
  * any order. Whoever is picked up or knocked off is simply gone; the others go on watching. What they say comes from ai.h. */
-#define UQ_SOFA 72
+#define UQ_SOFA 74
 #define SOFA_N 5
 #define SOFA_W 62.0                                     /* one place */
 #define SOFA_UP 15.0                                    /* how high they sit (the pictures end 16 below the feet) */

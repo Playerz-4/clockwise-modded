@@ -136,7 +136,7 @@ enum { AIC_NAMES = 1, AIC_CONTENT = 2, AIC_ACT = 4, AIC_OPEN = 8, AIC_SEE = 16, 
 #endif
 #include "update.h"
 #include "persona.h"
-static const char *persona(int who) { return who >= WHO_CUSTOM0 ? NULL : who == WHO_CIRCUIT && zd_on(&g_pets[who]) ? ZD_WHO : PERSONA[who]; }
+static const char *persona(int who) { return who >= WHO_CUSTOM0 ? NULL : zd_on(&g_pets[who]) ? who == WHO_GURT ? EG_WHO : ZD_WHO : PERSONA[who]; }
 
 #define AI_URL "https://www.freeai.com/api/v1"
 #define AI_MODEL "cheaperinference/beam-contributor"     /* the quickest to start answering there (1.6 s, others 6 to 18) and the best at actions */
@@ -585,6 +585,7 @@ static void ai_ask(void)
         if (what) ui_add(&s, "Your special move: you %s. It is slapstick%s. {\"do\":\"special\",\"to\":[\"Name\",\"Name\"]} does it to these friends one after another, \"to\":\"everyone\" to all of them, and without \"to\" %s. Once is enough for the whole list. Do it when the user asks for it, in whatever words.\n", what, k == SPK_KILL ? "" : ", everybody gets up again", k == SPK_FLY ? "you fly alone or with whoever is near" : "somebody nearby gets it");
         if (k == SPK_GRAB && !g_cheese) ui_add(&s, "You cannot pull anybody in half right now: for that the user switches on \"Verity cheese pull\" on the General page. Asked for a cheese pull, say so and throw them instead.\n");
         if (q->who == WHO_CLOCKWISE && !g_kill) ui_add(&s, "You cannot really kill anybody right now: for that the user switches on \"Clockwise can actually kill\" on the General page. Asked for it, say so and do your special move instead.\n");
+        if (q->who == WHO_GURT) ui_add(&s, zd_on(q) ? "You are on all fours half the time: {\"do\":\"special\",\"how\":\"pounce\",\"to\":[\"Name\"]} runs over, jumps on them and throws them, \"how\":\"smack\" smacks them across the screen (also \"to\":\"everyone\"). You can turn back into Gurt: {\"do\":\"special\",\"how\":\"transform\"}.\n" : "You can also turn into Evil Gurt: {\"do\":\"special\",\"how\":\"transform\"}.\n");
         if (q->who == WHO_CIRCUIT) ui_add(&s, zd_on(q) ? "You can turn back into Circuit: {\"do\":\"special\",\"how\":\"transform\"}.\n" : "You can also turn into your alter ego, the Zandronum Demon: {\"do\":\"special\",\"how\":\"transform\"}.\n");
         ui_add(&s, "Everybody here can also RKO friends, the wrestling move out of nowhere (nobody gets hurt): {\"do\":\"special\",\"how\":\"rko\",\"to\":[\"Name\"]}, or \"to\":\"everyone\". Do it when the user asks for an RKO.\n");
         if (round_one(q)) ui_add(&s, "You are round, so you can also roll super fast across the screen, {\"do\":\"special\",\"how\":\"roll\"}, or bounce all over it, {\"do\":\"special\",\"how\":\"bounce\"}. Friends in the way are bowled over.\n");
@@ -1035,7 +1036,7 @@ static void ai_answer(int round, int status, const char *text)
                 if (q < 0 || all) break;
             }
             if (asked && !n) continue;
-            { char how[16] = ""; js_str(js_get(a, "how"), how, sizeof how); g_ai.spt[g_ai.nsp] = !strcmp(how, "throw") ? 1 : !strcmp(how, "rampage") ? 2 : !strcmp(how, "roll") ? 3 : !strcmp(how, "bounce") ? 4 : !strcmp(how, "transform") ? 5 : !strcmp(how, "rko") ? 6 : !strcmp(how, "bones") ? 7 : !strcmp(how, "blasters") ? 8 : 0; }
+            { char how[16] = ""; js_str(js_get(a, "how"), how, sizeof how); g_ai.spt[g_ai.nsp] = !strcmp(how, "throw") ? 1 : !strcmp(how, "rampage") ? 2 : !strcmp(how, "roll") ? 3 : !strcmp(how, "bounce") ? 4 : !strcmp(how, "transform") ? 5 : !strcmp(how, "rko") ? 6 : !strcmp(how, "bones") ? 7 : !strcmp(how, "blasters") ? 8 : !strcmp(how, "pounce") ? 9 : !strcmp(how, "smack") ? 10 : 0; }
             if (g_ai.spt[g_ai.nsp] == 2 && !n) for (int w = 0; w < WHO_COUNT; w++) if (g_pets[w].alive && w != p->who) m[n++] = w;
             g_ai.spn[g_ai.nsp] = n; g_ai.act[g_ai.nact].x = g_ai.nsp++;
         }
@@ -1547,7 +1548,7 @@ static void ai_do(void)
     case AA_STACK: next = ai_tower(p); break;
     case AA_SPECIAL:
         if (g_ai.spt[g_ai.act[g_ai.at].x] == 5) {
-            if (!g_ai.sub) { if (zandro_begin(p)) { g_ai.sub = 1; g_ai.t0 = g_tick; } else if (p->who != WHO_CIRCUIT || t > 8 * TPS) next = 1; else if (t % 8 == 0) ai_ready(p); }
+            if (!g_ai.sub) { if (zandro_begin(p)) { g_ai.sub = 1; g_ai.t0 = g_tick; } else if (!alter_of(p) || t > 8 * TPS) next = 1; else if (t % 8 == 0) ai_ready(p); }
             else next = p->uq != UQ_ZANDRO;
             break;
         }

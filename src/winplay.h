@@ -300,7 +300,7 @@ static void wp_tick(void)
     stunt_tick();
     tricks_tick();
     tower_tick();
-    monster_tick(); zandro_tick(); crush_tick();
+    monster_tick(); zandro_tick(); hunt_tick(); crush_tick();
     jumpline_tick();
     stretch_tick();
     uq_tick();
