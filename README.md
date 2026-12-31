@@ -6,6 +6,7 @@ Desktop pets for Windows, macOS, Linux, Android and the web. Download the latest
 - **Android and DeX**: [Clockwise-android.apk](https://github.com/gigachadtrey/clockwise-modded/releases/latest/download/Clockwise-android.apk)
 - **Mac**: [Clockwise-macos-universal-intel-arm.dmg](https://github.com/gigachadtrey/clockwise-modded/releases/latest/download/Clockwise-macos-universal-intel-arm.dmg)
 - **Linux**: [Clockwise-linux-x64-debian-arch.AppImage](https://github.com/gigachadtrey/clockwise-modded/releases/latest/download/Clockwise-linux-x64-debian-arch.AppImage)
+- **PS4** (homebrew, jailbroken consoles): [Clockwise-ps4.pkg](https://github.com/gigachadtrey/clockwise-modded/releases/latest/download/Clockwise-ps4.pkg), from 4.3 on. Port by `@mcfurrying` on Discord, see [ps4/README.md](ps4/README.md)
 - [Everything else](https://github.com/gigachadtrey/clockwise-modded/releases/latest)
 
 **Clockwise is by Cici. This mod is by Trey6383, with more by [PrinceSingus](https://github.com/PrinceSingus/clockwise-modded).**

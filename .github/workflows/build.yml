@@ -442,10 +442,37 @@ jobs:
           name: Clockwise-Haiku
           path: Clockwise-Haiku.zip
 
+  ps4:                                        # homebrew for jailbroken consoles (ps4/, by mcfurrying)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the latest OpenOrbis toolchain and its samples
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p oo/sdk
+          gh release download -R OpenOrbis/OpenOrbis-PS4-Toolchain -p '*.tar.gz' -D oo/dl
+          for f in oo/dl/*.tar.gz; do tar -xzf "$f" -C oo/sdk; done
+          git clone --depth 1 https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain oo/repo
+          link=$(find oo/sdk -name link.x | head -1)
+          test -n "$link" || { ls -R oo/dl oo/sdk | head -50; exit 1; }
+          chmod -R +x "$(dirname "$link")/bin"
+          echo "TC=$(dirname "$link")" >> "$GITHUB_ENV"
+      - name: Build
+        run: docker run --rm -u root -e DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 -e OO_PS4_TOOLCHAIN="/w/$TC" -v "$PWD":/w -w /w openorbisofficial/toolchain:latest make -f ps4/Makefile
+      - run: sudo cp ./*.pkg Clockwise-ps4.pkg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Clockwise-PS4
+          path: Clockwise-ps4.pkg
+          if-no-files-found: error
+
   release:                                    # a version number on main that has no release yet is published, and so is a pushed v* tag
     if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
     concurrency: release
-    needs: [windows, windows-try, windows-msi, linux, macos, web, windows-phone, android, android-emulator, android-older, haiku]
+    needs: [windows, windows-try, windows-msi, linux, macos, web, windows-phone, android, android-emulator, android-older, haiku, ps4]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -476,6 +503,7 @@ jobs:
           - Others: [Windows on ARM](URL/Clockwise-windows-arm64.zip), Windows installer [x64](URL/Clockwise-windows-installer-x64.zip) or [ARM](URL/Clockwise-windows-installer-arm64.zip), [Haiku](URL/Clockwise-Haiku.zip), [web](URL/Clockwise-web-wasm.zip), [Windows Phone](URL/Clockwise-windows-phone-arm.appx) (needs sideloading)
 
           **New in this version**
+          - **New: PS4** (homebrew, for jailbroken consoles), by mcfurrying on Discord: [Clockwise-ps4.pkg](URL/Clockwise-ps4.pkg). It runs as its own screen, without mods or Pet AI
           - **Mod API**: sound volume, `g.alpha`, `cw.shake`, and mods can unlock new characters for good
           - **Cen's helmet cracks** when a weapon hits it, and mends after a couple of minutes
           - **Android and DeX**: pets stand and walk on top of your windows (needs the accessibility permission)
@@ -502,6 +530,7 @@ jobs:
             art/Clockwise-windows-installer-arm64.zip \
             art/Clockwise-macos-universal-intel-arm.zip \
             art/Clockwise-macos-universal-intel-arm.dmg \
+            art/Clockwise-ps4.pkg \
             art/Clockwise-linux-*.AppImage \
             art/Clockwise-android.apk \
             art/Clockwise-Haiku.zip \
