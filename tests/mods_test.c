@@ -190,13 +190,14 @@ static void crowd(void)
     const char *name[7] = { "main.lua", "t/1.png", "t/2.png", "t/3.png", "t/4.png", "t/5.png", "t/6.png" }; const unsigned char *d[7]; size_t len[7]; d[0] = TXT(CODE); len[0] = sizeof CODE - 1; for (int i = 1; i < 7; i++) { d[i] = (unsigned char *)png; len[i] = un; }
     int w, h; const char *why; uint32_t *px = png_read((unsigned char *)png, un, &w, &h, &why); free(px); size_t one = (size_t)w * h * 6, was = g_img_most; g_img_most = one * 5 / 2;
     ready(WHO_TREY); free(give("crowd.zip", z, zip_of(z, 7, name, d, len))); Mod *m = get("crowd"); OK(m && m->L && !m->err[0] && m->nimg == 6); if (!m || !m->L) { g_img_most = was; return; }
-    int on, cmd, back = 0, small = 0, seen[6] = { 0 }; size_t most = 0; run(2.5); ready(WHO_TREY); for (int i = 0; i < mod_menus(); i++) if (!wcscmp(mod_menu_line(i, &cmd, &on), L"crowd")) break; handle_cmd(&g_pets[WHO_TREY], cmd);
+    int on, cmd, back = 0, small = 0, seen[6] = { 0 }; size_t most = 0; static unsigned char out[WHO_COUNT]; for (int i = 0; i < WHO_COUNT; i++) if ((out[i] = i != WHO_TREY && g_pets[i].alive)) despawn(&g_pets[i]);      /* (nobody who runs him over in the middle of it) */
+    run(2.5); ready(WHO_TREY); for (int i = 0; i < mod_menus(); i++) if (!wcscmp(mod_menu_line(i, &cmd, &on), L"crowd")) break; handle_cmd(&g_pets[WHO_TREY], cmd);
     for (int f = 0; f < 20 / FRAME_DT; f++) {
         int had[6]; for (int i = 0; i < 6; i++) had[i] = m->img[i]->n && !m->img[i]->lo; frame(); size_t sum = 0;
         for (int i = 0; i < 6; i++) { ModImg *q = m->img[i]; if (q->n) sum += img_mem(q, q->lo); if (!had[i] && q->n && !q->lo) back++; if (q->n && q->lo) small++; seen[i] |= q->n > 0; OK(!q->n || q->px[q->lo]); if (bad > 5) return; }
         OK(sum == m->imgmem); if (sum > most) most = sum; if (bad > 5) return;
     }
-    OK(!m->err[0]); if (m->err[0]) printf("%s\n", m->err); for (int i = 0; i < 6; i++) OK(seen[i]); OK(back >= 2 && small > 0 && most <= g_img_most + one);
+    OK(!m->err[0]); if (m->err[0]) printf("%s\n", m->err); for (int i = 0; i < 6; i++) OK(seen[i]); OK(back >= 2 && small > 0 && most <= g_img_most + one); for (int i = 0; i < WHO_COUNT; i++) if (out[i] && !g_pets[i].alive) spawn(i, NULL);
     printf("crowd: %d came back, at most %.1f pictures in memory\n", back, (double)most / one); g_img_most = was; free(png); free(cw_ui_call("moddel\ncrowd")); run(0.2); OK(!get("crowd")->L);
 }
 static void packs(int seed)
