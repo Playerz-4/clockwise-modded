@@ -251,11 +251,17 @@ static void draw_arm(const Pose *P, const Skel *s, int i)
     static const double A[] = { -1.45, 1.45, -0.62, 0.62, -0.21, 0.21 };
     for (int pass = 0; pass < 2; pass++) for (int k = 0; k < 6; k++) { V r = dirv(a + A[k]); toe(vadd(palm, r, k < 2 ? 3.4 : 4), a + A[k], 1.55, k < 2 ? 1.9 : 2.7, c, pass ? 0 : OL * 0.65); }
     for (int k = 0; k < 6; k++) { V r = dirv(a + A[k]); toe(vadd(palm, r, k < 2 ? 3 : 3.6), a + A[k], 1.55, k < 2 ? 1.9 : 2.7, c, 0); } oval(palm.x, palm.y, 4, 3.8, c, 0);
-    for (int k = 0; k < 5; k++) if (k != 1) line(vadd(palm, dirv(a + (k == 0 ? -0.42 : k == 2 ? 0 : k == 3 ? 0.42 : 0)), 4.4), vadd(palm, dirv(a + (k == 0 ? -0.42 : k == 2 ? 0 : k == 3 ? 0.42 : 0)), 6.4), 0.55, C_OUT);
+    for (int k = 0; k < 5; k++) if (k != 1 && i) line(vadd(palm, dirv(a + (k == 0 ? -0.42 : k == 2 ? 0 : k == 3 ? 0.42 : 0)), 4.4), vadd(palm, dirv(a + (k == 0 ? -0.42 : k == 2 ? 0 : k == 3 ? 0.42 : 0)), 6.4), 0.55, C_OUT);
     V in = q.x * (i ? -1 : 1) < 0 ? vadd((V){ 0, 0 }, q, -1) : q;          /* toward the body: where the palm is turned */
+    if (!i) {                                       /* the far paw shows its front: the pad and four toe beans */
+        at(vadd(palm, f, -0.3), a); oval(0, 0, 2.3, 1.8, pad, 0); CGContextRestoreGState(C);
+        for (int k = 2; k < 6; k++) { at(vadd(palm, dirv(a + A[k] * 1.25), 4.3), a + A[k] * 1.25); oval(0, 0, 0.68, 0.92, pad, 0); CGContextRestoreGState(C); }
+        CGContextRestoreGState(C);
+    } else {
     at(vadd(palm, in, 3.7), a); oval(0, 0, 1.0, 2.5, pad, 0); CGContextRestoreGState(C);
     for (int k = 0; k < 2; k++) { at(vadd(vadd(palm, f, k ? 5.6 : 3.8), in, k ? 1.9 : 3.5), a); oval(0, 0, 0.75, 0.9, pad, 0); CGContextRestoreGState(C); }
     CGContextRestoreGState(C);
+    }
     /* a wide sleeve down to the elbow */
     V sl[] = { vadd(s->sh[i], uq, -4.2), vadd(vadd(s->el[i], up, -4), uq, -5.6), vadd(cuff, q, -5.4), vadd(vadd(cuff, f, 1.3), q, 0), vadd(cuff, q, 5.4), vadd(vadd(s->el[i], up, -4), uq, 5.6), vadd(s->sh[i], uq, 4.2), vadd(s->sh[i], up, -4) };
     double z[8][2]; for (int k = 0; k < 8; k++) { z[k][0] = sl[k].x; z[k][1] = sl[k].y; } blob((const double (*)[2])z, 8, w, OL); clip_blob((const double (*)[2])z, 8);

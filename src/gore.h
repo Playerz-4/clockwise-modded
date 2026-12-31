@@ -333,7 +333,8 @@ static int bl_draw(Blood *b, uint32_t *bits, int rect[4])
 
 /* ---------------------------------------------------------------- wounds that stay on the body */
 #define MAX_WOUNDS 12
-typedef struct { int k, fi; float along, perp, size, drip, dripmax; uint32_t seed; } Wound;
+typedef struct { int k, fi; float along, perp, size, drip, dripmax; uint32_t seed; int crack; } Wound;      /* crack: in Cen's helmet, no blood; drip counts its age */
+#define CRACK_LIFE 4000           /* ticks of 30 ms: two minutes */
 
 /* which joint each joint hangs off (gives every body part a direction): head->neck, neck->pelvis, ... */
 static const int RD_PARENT[11] = { 1, 2, 1, 1, 3, 1, 5, 2, 7, 2, 9 };
@@ -360,7 +361,7 @@ static void wound_make(Wound *w, const float pts[][2], int rigid, int fi, float 
     }
     float dx, dy; wound_axis(pts, rigid, k, &dx, &dy);
     float nx = -dy, ny = dx, rx = hx - pts[k][0], ry = hy - pts[k][1];
-    w->k = k; w->fi = fi;
+    w->k = k; w->fi = fi; w->crack = 0;
     w->along = (rx * dx + ry * dy) / s;
     w->perp = (rx * nx + ry * ny) / s;
     float lim = rigid ? 9.0f : (k == 0 ? head_r / s * 0.72f : (k <= 2 ? 7.5f : 2.2f));
@@ -385,6 +386,23 @@ static void wound_draw(uint32_t *dst, int stride, const int clip[4], const Wound
 {
     float r = fmaxf(2.1f * s * w->size, 1.7f);              /* never smaller than ~3 px across */
     float sd = fmaxf(s, 0.9f);
+    if (w->crack) {                                  /* jagged lines out from where it was hit, a light edge beside each */
+        int arms = 4 + (int)(w->seed % 2);
+        for (int i = 0; i < arms; i++) {
+            float ang = (i + bl_hash(w->seed, i) * 0.6f) * 6.2832f / arms, px = x, py = y, len = sd * (4.5f + bl_hash(w->seed, i + 9) * 4.5f) * w->size;
+            for (int seg = 0; seg < 3; seg++) {
+                float a = ang + (bl_hash(w->seed, i * 5 + seg + 20) - 0.5f) * 1.5f, l = len / 3;
+                for (float t = 0; t < l; t += 0.4f * sd) {
+                    float cx = px + cosf(a) * t, cy = py + sinf(a) * t, rr = sd * (0.6f - 0.11f * seg);
+                    bl_blood(dst, stride, clip, cx + sd * 0.5f, cy + sd * 0.5f, rr * 0.8f, rr * 0.8f, 255, 255, 255, 0.7f, 1);
+                    bl_blood(dst, stride, clip, cx, cy, rr, rr, 52, 56, 72, 0.95f, 1);
+                }
+                px += cosf(a) * l; py += sinf(a) * l;
+            }
+        }
+        bl_blood(dst, stride, clip, x, y, sd * 1.3f, sd * 1.2f, 40, 42, 56, 0.95f, 1);
+        return;
+    }
     for (int i = 0; i < 4; i++) {                    /* spatter around it */
         float ang = bl_hash(w->seed, i) * 6.2832f, dist = r * (1.3f + bl_hash(w->seed, i + 9) * 1.4f);
         float rr = sd * (0.35f + bl_hash(w->seed, i + 17) * 0.45f);
@@ -434,6 +452,7 @@ static int wounds_tick(Wound *ws, int n)
     int ch = 0;
     for (int i = 0; i < n; i++) {
         float o = ws[i].drip;
+        if (ws[i].crack) { ws[i].drip = o + 1; continue; }
         if (o >= ws[i].dripmax) continue;
         ws[i].drip = fminf(o + 0.045f, ws[i].dripmax);
         if ((int)(o * 2) != (int)(ws[i].drip * 2)) ch = 1;

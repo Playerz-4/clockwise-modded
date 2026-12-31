@@ -4557,6 +4557,7 @@ static int body_at(Pet *p, double x, double y)
 /* a hit that does not take him off his feet: into the arm or the body, by something small, while there is still some life in him.
  * He stumbles back from it and then gets away. A leg or the head always brings him down */
 static float g_shot_dmg = -1;                            /* a mod says how much this one takes */
+static int helmet_hit(Pet *p, const Wound *w) { return p->set == SET_CEN && !g_skin[SET_CEN] && w->k == 0 && !FS(p)->rigid; }
 static Weapon this_weapon(void) { Weapon w = WEAPONS[g_weapon]; if (g_shot_dmg >= 0) w.dmg = g_shot_dmg; return w; }
 static int stagger(Pet *p, double x, double y)
 {
@@ -4569,7 +4570,7 @@ static int stagger(Pet *p, double x, double y)
     double dir = x < p->px ? 1 : -1;
     end_inter(p); p->walk_to = -1; p->walk_follow = 0; p->pending = 0; p->climb_kind = 0; p->edge_pending = 0; p->run_t = 0;
     p->facing = dir > 0 ? -1 : 1; set_state(p, ST_SURPRISE, 26); p->stag_t = 16; p->stag_v = dir * (g_weapon == GUN_MACHINE ? 2.2 : 4.5) * p->s;
-    wound_add(p->wounds, &p->nwounds, &w); p->gen++;
+    w.crack = helmet_hit(p, &w); wound_add(p->wounds, &p->nwounds, &w); p->gen++;
     Blood *bl = pet_blood(p, &ox, &oy);
     if (bl) { bl->s = (float)p->s; bl->g = 0.62f * (float)p->s; bl_spray(bl, (float)x - ox, (float)y - oy, (float)dir, -0.25f, wp->drops, wp->power); }
     p->flash_t = g_weapon == GUN_KNIFE ? 6 : 3; p->flash_k = g_weapon; p->flash_x = x; p->flash_y = y; p->bleed_t = rnd(8, 25); p->bleed_left = 1300; p->fright = 1; p->hp -= wp->dmg;
@@ -4606,7 +4607,7 @@ static void shoot_pet(Pet *p, double x, double y)
         if (pel) { px_ += bl_frand(-9, 9) * (float)p->s; py_ += bl_frand(-9, 9) * (float)p->s; }
         Wound w; wound_make(&w, (const float(*)[2])pts, rigid, fi, (float)p->s, px_, py_, hr);
         if (pel == 0 && g_weapon == GUN_SHOTGUN) w.size *= 1.2f;
-        wound_add(p->wounds, &p->nwounds, &w);
+        w.crack = helmet_hit(p, &w); wound_add(p->wounds, &p->nwounds, &w);
         if (bl) bl_spray(bl, px_ - ox, py_ - oy, (float)dir, -0.25f, wp->drops + (head ? 8 : 0), wp->power);
     }
     p->gen++;
@@ -4665,15 +4666,19 @@ static void bleed_tick(Pet *p)
 {
     if (!p->nwounds || p->st == ST_BYE) return;
     if (wounds_tick(p->wounds, p->nwounds)) p->gen++;
+    for (int i = p->nwounds - 1; i >= 0; i--)          /* cracks mend, and are gone with the helmet */
+        if (p->wounds[i].crack && (p->set != SET_CEN || p->wounds[i].drip >= CRACK_LIFE)) { memmove(&p->wounds[i], &p->wounds[i + 1], sizeof(Wound) * (size_t)(--p->nwounds - i)); p->gen++; }
+    if (!p->nwounds) return;
     if (p->bleed_left > 0) p->bleed_left--;
     float ox = 0, oy = 0;
     if ((p->dead || p->bleed_left > 0) && --p->bleed_t <= 0) {
         p->bleed_t = p->dead ? rnd(6, 16) : rnd(30, 80);
-        Blood *b = pet_blood(p, &ox, &oy);
+        const Wound *hit = &p->wounds[rand() % p->nwounds];
+        Blood *b = hit->crack ? NULL : pet_blood(p, &ox, &oy);
         if (b) {
             float pts[11][2], x, y;
             int rigid = world_pts(p, pts), fi = (p->limbs && p->rb_on) ? (p->rb_fi & 1) : p->facing > 0;
-            wound_xy(&p->wounds[rand() % p->nwounds], (const float(*)[2])pts, rigid, fi, (float)p->s, &x, &y);
+            wound_xy(hit, (const float(*)[2])pts, rigid, fi, (float)p->s, &x, &y);
             b->s = (float)p->s; b->g = 0.62f * (float)p->s;
             bl_drip(b, x - ox, y - oy);
         }

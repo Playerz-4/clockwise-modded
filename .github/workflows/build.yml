@@ -476,18 +476,9 @@ jobs:
           - Others: [Windows on ARM](URL/Clockwise-windows-arm64.zip), Windows installer [x64](URL/Clockwise-windows-installer-x64.zip) or [ARM](URL/Clockwise-windows-installer-arm64.zip), [Haiku](URL/Clockwise-Haiku.zip), [web](URL/Clockwise-web-wasm.zip), [Windows Phone](URL/Clockwise-windows-phone-arm.appx) (needs sideloading)
 
           **New in this version**
-          - **New friend**: **Cen** (a round helmet with antennae and a glowing face, big paws, and Cici's company whenever possible). The helmet scans people, and you can take it off in the right-click menu. They will not like it
-          - Emoticon knows Rotteen is his daughter
-          - **Edit personality**: from a friend's right-click menu or the settings window, write how they talk and act with Pet AI
-          - Cen's paws turn inward, as they should
-          - **Pet AI**: a new switch at the bottom lets them know your computer username (off until you switch it on)
-          - **Sprite pack mods**: `cw.skin("Kai", "kai.clockchar")` gives a built-in character a new look
-          - **Mr. Saturn** is built in
-          - **Sharp on Retina Macs**: the pets are drawn in the screen's own pixels
-          - **C.U.C.E** by GooberSoyona comes built in (switch it on under Mods): Yamato Cannon, Clockwork Sentry, Clockwork Grapnel, Spark Coil, Giant Speakers
-          - **Mod API**: `p:nearest()`, `p:others()`, `p:freeze()`, `cw.loop()`, `cw.sound_stop()`, and `cw.sound` tells how long a sound is
-          - **Mods**: `cw.thing{ behind = true }` for things the pets stand in front of, and `pet:revive(true)` for coming back to life already standing
-          - From 4.1: **the Crazed Man**, picking pets up by the tail, a new look for **Ruby Rose**, Trey's cat ears and tail, and collapsible options on the Mods page
+          - **Cen's helmet cracks** when a weapon hits it, and mends after a couple of minutes
+          - Cen's far paw faces front, paw beans and all
+          - From 4.2: **Cen**, **Mr. Saturn**, C.U.C.E, sprite pack mods, **Edit personality**, and sharp pets on Retina Macs
 
           **First run**
           - Android: allow installing from that source, open the app and press Allow in the red Permissions tab. Coming from 3.5 or older, uninstall that one first, one last time: from now on it updates itself.
