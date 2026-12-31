@@ -264,6 +264,19 @@ static void managing(void)
     printf("managing: asked %d times in the middle of something, %d did it, %d were busy\n", asked, fr, bu); OK(asked > 10 && fr + bu > 10 && bu * 5 <= fr);
     free(cw_ui_call("moddel\nother")); free(cw_ui_call("moddel\ntwin")); run(0.2);
 }
+/* sounds that stop and repeat, the nearest pet, standing still; and every C.U.C.E device used once */
+static void newer(void)
+{
+    static const char CODE[] = "cw.menu('newapi', function(p) local o = p:nearest() assert(o and o.id ~= p.id and p:others()[1].id == o.id and #p:others(0) == 0) "
+        "local ok, long = cw.sound('s.wav') assert(long > 0.4 and long < 0.6, tostring(long)) local stop = cw.loop('s.wav') stop() cw.sound_stop() assert(p:freeze(1)) cw.save('fine', true) end) "
+        "cw.menu('cucetry', function(p) cw.send('cuce', 'give yamato Trey; use yamato Trey; wait 1; use yamato Trey; give turret Trey; use turret Trey; wait 1; give grapple Trey; use grapple Trey; wait 1; give sparkcoil Trey; spark Trey; speakers Trey') end)";
+    static unsigned char wav[44 + 4000] = "RIFF\xc4\x0f\0\0WAVEfmt \x10\0\0\0\1\0\1\0\x40\x1f\0\0\x40\x1f\0\0\1\0\x08\0" "data\xa0\x0f\0\0";
+    static unsigned char z[1 << 16]; const char *name[2] = { "main.lua", "s.wav" }; const unsigned char *d[2] = { (const unsigned char *)CODE, wav }; size_t len[2] = { sizeof CODE - 1, sizeof wav };
+    ready(WHO_TREY); if (get("cuce") && !get("cuce")->on) free(cw_ui_call("modtog\ncuce")); free(give("newer.zip", z, zip_of(z, 2, name, d, len))); Mod *m = get("newer"); OK(m && m->L && !m->err[0]); if (!m || !m->L) return;
+    const char *want[2] = { "newapi", "cucetry" };
+    for (int w = 0; w < 2; w++) { run(2); ready(WHO_TREY); int on, cmd = 0, i; for (i = 0; i < mod_menus(); i++) if (!wcsstr(mod_menu_line(i, &cmd, &on), L"newapi") == w && wcsstr(mod_menu_line(i, &cmd, &on), w ? L"cucetry" : L"newapi")) break; handle_cmd(&g_pets[WHO_TREY], cmd); run(w ? 15 : 3); (void)want; }
+    { Mod *c = get("cuce"); m = get("newer"); OK(m && !m->err[0] && c && c->L && !c->err[0]); if (m && m->err[0]) printf("%s\n", m->err); if (c && c->err[0]) printf("%s\n", c->err); }      /* (others are broken on purpose) */
+}
 int main(int c, char **v)
 {
     setvbuf(stdout, NULL, _IOLBF, 0); snprintf(g_dir, sizeof g_dir, "%s", c > 1 ? v[1] : "/tmp/cw-mods"); int seed = c > 2 ? atoi(v[2]) : 1, secs = c > 3 ? atoi(v[3]) : 20; char *u;
@@ -271,19 +284,21 @@ int main(int c, char **v)
     spawn(WHO_TREY, NULL); spawn(WHO_KAI, NULL); spawn(WHO_BREAD, NULL); run(6);
     OK(g_mod_ready);
     /* the built-in one is there from the start and switched off. Deleted, it stays away until it is asked for; an old one of ours is replaced, a changed one is not */
-    { Mod *b = get("p80"); char q[400]; size_t k; OK(g_nmod == 2 && b && !b->on && !b->L && strstr(b->name, "P-80")); mod_root(q, sizeof q, "p80.zip"); OK(mod_stamp(q));
-      free(cw_ui_call("moddel\np80")); mods_builtin(); mods_scan(); OK(!mod_stamp(q)); int x = -1, n = 0; for (int i = 0; i < MOD_EXAMPLES; i++) if (MOD_EXAMPLE[i].built) { x = i; n++; } OK(n == 2);
+    { Mod *b = get("p80"); char q[400]; size_t k; OK(g_nmod == 3 && b && !b->on && !b->L && strstr(b->name, "P-80")); mod_root(q, sizeof q, "p80.zip"); OK(mod_stamp(q));
+      free(cw_ui_call("moddel\np80")); mods_builtin(); mods_scan(); OK(!mod_stamp(q)); int x = -1, n = 0; for (int i = 0; i < MOD_EXAMPLES; i++) if (MOD_EXAMPLE[i].built) { x = i; n++; } OK(n == 3);
       ini_put(L"Mods", L"builtin_p80", mod_crc((const unsigned char *)"old", 3)); mod_write(q, "old", 3); mods_builtin(); char *f = mod_readn(q, MOD_ZIP, &k); OK(f && k == MOD_EXAMPLE[x].n && !memcmp(f, MOD_EXAMPLE[x].d, k) && mod_crc((unsigned char *)f, k) == MOD_EXAMPLE[x].built); free(f);
       ini_put(L"Mods", L"builtin_p80", 77); mod_write(q, "mine", 4); mods_builtin(); f = mod_readn(q, MOD_ZIP, &k); OK(f && k == 4); free(f); OK(ini_get(L"Mods", L"builtin_p80", 0) == MOD_EXAMPLE[x].built);
       remove(q); mods_scan(); }
     /* the settings window's side */
     for (int i = 0; i < MOD_EXAMPLES; i++) { char q[20]; snprintf(q, sizeof q, "modex %d", i); u = cw_ui_call(q); OK(js_get(js_root(u), "mods") != NULL); free(u); }
-    OK(!get("p80")->on); OK(get("guns-for-everyone") && !get("guns-for-everyone")->on); int planes = -mod_menus(); free(cw_ui_call("modtog\np80")); free(cw_ui_call("modtog\nguns-for-everyone")); planes += mod_menus(); OK(planes > 0);
+    OK(!get("p80")->on); OK(get("guns-for-everyone") && !get("guns-for-everyone")->on); int planes = -mod_menus(); free(cw_ui_call("modtog\np80")); free(cw_ui_call("modtog\nguns-for-everyone")); OK(get("cuce") && !get("cuce")->on); free(cw_ui_call("modtog\ncuce")); planes += mod_menus(); OK(planes > 0);
     if (getenv("ONLYFIGHT")) { gunfight(); printf("%d bad\n", bad); return bad != 0; }
     if (getenv("ONLYAPI")) { api5(c > 2 ? atoi(v[2]) : 1); printf("%d bad\n", bad); return bad != 0; }
+    if (getenv("ONLYNEW")) { run(1); newer(); printf("%d bad\n", bad); return bad != 0; }
     if (getenv("ONLYMAN")) { managing(); printf("%d bad\n", bad); return bad != 0; }
     run(1); for (int i = 0; i < g_nmod; i++) { if (g_mod[i].err[0]) printf("%s: %s\n", g_mod[i].id, g_mod[i].err); OK(g_mod[i].L && !g_mod[i].err[0]); }
     OK(g_nmod == MOD_EXAMPLES && mod_menus() == 6 + planes);
+    { int had = mod_menus(); free(cw_ui_call("modtog\ncuce")); planes -= had - mod_menus(); }       /* (it was on to see that it loads; off again until newer()) */
     u = cw_ui_call("modset\njuggler\nballs\n6"); OK(strstr(u, "\"value\":6")); free(u);
     u = cw_ui_call("modfold\njuggler"); OK(strstr(u, "\"fold\":1") && get("juggler")->fold && get("juggler")->L && !get("party")->fold); free(u); u = cw_ui_call("modfold\njuggler"); OK(!strstr(u, "\"fold\":1")); free(u); free(cw_ui_call("modfold\nnobody"));      /* its settings, collapsed */
     u = cw_ui_call("modtog\nparty"); OK(!get("party")->L && mod_menus() == 5 + planes); free(u); free(cw_ui_call("modtog\nparty")); OK(get("party")->L && mod_menus() == 6 + planes);
@@ -308,7 +323,7 @@ int main(int c, char **v)
       put("t1", "local function must(n,v) if not v then error('check '..n) end end local s=cw.store must(14,s.a[3].b=='x\\ny\"' and s.timer and s.film and s.spawned=='Mina' and s.left=='Mina' and s.click=='Kai')"); if (get("t1")->err[0]) printf("t1: %s\n", get("t1")->err); OK(!get("t1")->err[0]); }
     put("t1", "local i=0 cw.on('say',function(p,t) i=i+1 if t=='abc' then return 'changed' end if t=='quiet' then return false end end) cw.after(0.1,function() assert(i>=2) end)");
     { wchar_t b[300]; OK(!wcscmp(mod_say(&g_pets[0], L"abc", b, 300), L"changed")); OK(!mod_say(&g_pets[0], L"quiet", b, 300)); OK(!wcscmp(mod_say(&g_pets[0], L"other", b, 300), L"other")); } run(0.5); OK(!get("t1")->err[0]); put("t1", NULL);
-    arms(); api5(seed); packs(seed); crowd(); fails();
+    arms(); api5(seed); packs(seed); crowd(); newer(); fails();
     /* mods that misbehave */
     hostile("while true do end", "took too long");
     hostile("while true do pcall(function() while true do end end) end", "took too long");

@@ -240,18 +240,28 @@ static void wcopy(NSString *s, wchar_t *out, int cap)
     out[n < 0 ? 0 : n] = 0;
 }
 static CGFloat primary_height(void) { return NSScreen.screens.count ? NSScreen.screens[0].frame.size.height : 0; }
-static NSRect cocoa_rect(int x, int y, int w, int h) { return NSMakeRect(x, primary_height() - y - h, w, h); }
+/* The engine works in the screen's own pixels, so the pets are sharp on Retina; macOS counts in points. g_k pixels a point, everything
+   that crosses over is converted: here and in ai_mac.h. */
+static double mac_k(void)
+{
+    static double k;
+    if (!k && NSScreen.screens.count) { k = 1; for (NSScreen *s in NSScreen.screens) if (s.backingScaleFactor > k) k = s.backingScaleFactor; }
+    return k ? k : 1;
+}
+static NSRect cocoa_rect(int x, int y, int w, int h) { double k = mac_k(); return NSMakeRect(x / k, primary_height() - (y + h) / k, w / k, h / k); }
+static NSPoint cocoa_point(double x, double y) { double k = mac_k(); return NSMakePoint(x / k, primary_height() - y / k); }
+static CGPoint cg_point(double x, double y) { double k = mac_k(); return CGPointMake(x / k, y / k); }
 static void pointer_pos(int *x, int *y)
 {
     NSPoint m = [NSEvent mouseLocation];
-    *x = (int)lround(m.x);
-    *y = (int)lround(primary_height() - m.y);
+    *x = (int)lround(m.x * mac_k());
+    *y = (int)lround((primary_height() - m.y) * mac_k());
 }
 static void cursor_warp(int x, int y)
 {
     static int once;
     if (!once) { once = 1; CGSetLocalEventsSuppressionInterval(0.0); }   /* otherwise the mouse is dead for 0.25 s after a warp */
-    CGWarpMouseCursorPosition(CGPointMake(x, y));
+    CGWarpMouseCursorPosition(cg_point(x, y));
 }
 static int mouse_buttons(void) { return (int)[NSEvent pressedMouseButtons]; }
 /* premultiplied BGRA, row 0 = top */
@@ -369,7 +379,7 @@ static int pet_opaque_at(Pet *p, int x, int y)
 }
 static Pet *pet_at(int x, int y)
 {
-    NSInteger num = [NSWindow windowNumberAtPoint:NSMakePoint(x, primary_height() - y) belowWindowWithWindowNumber:0];
+    NSInteger num = [NSWindow windowNumberAtPoint:cocoa_point(x, y) belowWindowWithWindowNumber:0];
     Pet *first = NULL;
     for (int i = 0; i < WHO_COUNT; i++) {
         Pet *p = &g_pets[i];
@@ -446,7 +456,7 @@ static void plat_rope(int id, const int *xy, int cnt)
     }
     if (!cnt) { if (g_rope_view->n[id]) { g_rope_view->n[id] = 0; g_rope_dirty = 1; } return; }
     double H = primary_height();
-    for (int k = 0; k < cnt && k < ROPE_N; k++) g_rope_view->pt[id][k] = CGPointMake(xy[k * 2] - g_rope_frame.origin.x, (H - xy[k * 2 + 1]) - g_rope_frame.origin.y);
+    for (int k = 0; k < cnt && k < ROPE_N; k++) g_rope_view->pt[id][k] = CGPointMake(xy[k * 2] / mac_k() - g_rope_frame.origin.x, (H - xy[k * 2 + 1] / mac_k()) - g_rope_frame.origin.y);
     g_rope_view->n[id] = cnt; g_rope_dirty = 1;
 }
 
@@ -479,7 +489,7 @@ static void plat_say(Pet *p, const wchar_t *text, int ticks)
 {
     PetWin *w = PW(p);
     if (!w) return;
-    double sc = NSScreen.mainScreen ? NSScreen.mainScreen.backingScaleFactor : 1.0;      /* crisp text on Retina */
+    double sc = mac_k();                                                           /* crisp text on Retina */
     double fs = g_size < 0.9 ? 0.9 : (g_size > 1.2 ? 1.2 : g_size), k = sc;
     NSMutableParagraphStyle *ps = [NSMutableParagraphStyle new];
     ps.alignment = NSTextAlignmentCenter;
@@ -506,7 +516,7 @@ static void plat_say(Pet *p, const wchar_t *text, int ticks)
     [NSGraphicsContext restoreGraphicsState];
     CGContextRelease(cg);
     bubble_shape(w->bbits, W, H, m, bw, bh, k);
-    p->b_w = (int)ceil(W / sc); p->b_h = (int)ceil(H / sc); p->b_life = ticks * 3;    /* stays up 3x as long, or until the next line */
+    p->b_w = W; p->b_h = H; p->b_life = ticks * 3;    /* stays up 3x as long, or until the next line */
     panel_picture(PANEL(w->bub), w->bbits, W, H);
     plat_bubble_place(p);
     [PANEL(w->bub) orderFrontRegardless];
@@ -541,24 +551,25 @@ static void screen_rects(NSScreen *s, int out_work[4], int out_full[4])
     NSRect r[2] = { s.visibleFrame, s.frame };
     int *o[2] = { out_work, out_full };
     for (int i = 0; i < 2; i++) {
-        o[i][0] = (int)lround(r[i].origin.x);
-        o[i][1] = (int)lround(primary_height() - (r[i].origin.y + r[i].size.height));
-        o[i][2] = (int)lround(r[i].origin.x + r[i].size.width);
-        o[i][3] = (int)lround(primary_height() - r[i].origin.y);
+        double k = mac_k();
+        o[i][0] = (int)lround(r[i].origin.x * k);
+        o[i][1] = (int)lround((primary_height() - (r[i].origin.y + r[i].size.height)) * k);
+        o[i][2] = (int)lround((r[i].origin.x + r[i].size.width) * k);
+        o[i][3] = (int)lround((primary_height() - r[i].origin.y) * k);
     }
 }
 static int plat_mon_at(double x, double y, int work[4], int mon[4])
 {
-    NSPoint c = NSMakePoint(x, primary_height() - y);
+    NSPoint c = cocoa_point(x, y);
     for (NSScreen *s in NSScreen.screens) if (NSPointInRect(c, s.frame)) { screen_rects(s, work, mon); return 1; }
     return 0;
 }
 static void plat_pet_monitor(Pet *p)
 {
-    NSPoint c = NSMakePoint(p->px, primary_height() - (p->py - 60 * p->s));
+    NSPoint c = cocoa_point(p->px, p->py - 60 * p->s);
     NSScreen *best = NSScreen.screens.firstObject;
     for (NSScreen *s in NSScreen.screens) if (NSPointInRect(c, s.frame)) { best = s; break; }
-    p->dpi_k = 1;                                                  /* we work in points */
+    if (p->dpi_k != mac_k()) { p->dpi_k = mac_k(); if (p->pdat && p->s > 0) rescale(p); }       /* pixels a point, see mac_k */
     if (!best) return;
     int w[4], f[4]; screen_rects(best, w, f);
     p->work_l = w[0]; p->work_t = w[1]; p->work_r = w[2]; p->work_b = w[3];
@@ -572,8 +583,9 @@ static int info_rect(NSDictionary *d, int *x0, int *yt, int *x1, int *yb)
     CGRect r;
     CFDictionaryRef b = (__bridge CFDictionaryRef)d[(id)kCGWindowBounds];
     if (!b || !CGRectMakeWithDictionaryRepresentation(b, &r)) return 0;
-    *x0 = (int)lround(r.origin.x); *yt = (int)lround(r.origin.y);
-    *x1 = (int)lround(r.origin.x + r.size.width); *yb = (int)lround(r.origin.y + r.size.height);
+    double k = mac_k();
+    *x0 = (int)lround(r.origin.x * k); *yt = (int)lround(r.origin.y * k);
+    *x1 = (int)lround((r.origin.x + r.size.width) * k); *yb = (int)lround((r.origin.y + r.size.height) * k);
     return 1;
 }
 static int win_rect(Window w, int *x0, int *yt, int *x1, int *yb)
@@ -618,8 +630,8 @@ static void plat_win_nudge(Window w, int dx, int dy, int dw, int dh)
     if (AXUIElementCopyAttributeValue(el, kAXSizeAttribute, &sv) != kAXErrorSuccess) { CFRelease(pv); return; }
     AXValueGetValue((AXValueRef)pv, kAXValueCGPointType, &pt); AXValueGetValue((AXValueRef)sv, kAXValueCGSizeType, &sz);
     CFRelease(pv); CFRelease(sv);
-    if (dx || dy) { pt.x += dx; pt.y += dy; AXValueRef v = AXValueCreate(kAXValueCGPointType, &pt); AXUIElementSetAttributeValue(el, kAXPositionAttribute, v); CFRelease(v); }
-    if (dw || dh) { sz.width += dw; sz.height += dh; AXValueRef v = AXValueCreate(kAXValueCGSizeType, &sz); AXUIElementSetAttributeValue(el, kAXSizeAttribute, v); CFRelease(v); }
+    if (dx || dy) { pt.x += dx / mac_k(); pt.y += dy / mac_k(); AXValueRef v = AXValueCreate(kAXValueCGPointType, &pt); AXUIElementSetAttributeValue(el, kAXPositionAttribute, v); CFRelease(v); }
+    if (dw || dh) { sz.width += dw / mac_k(); sz.height += dh / mac_k(); AXValueRef v = AXValueCreate(kAXValueCGSizeType, &sz); AXUIElementSetAttributeValue(el, kAXSizeAttribute, v); CFRelease(v); }
 }
 /* Some games fill the screen with a window that sits above status windows, which hid the pets. While the app in front does that, go one
    step above it. (Apps in a fullscreen Space need nothing: new_panel lets the pets join those.) */
@@ -630,7 +642,7 @@ static NSInteger level_wanted(NSArray *list, pid_t front)
         int layer = [d[(id)kCGWindowLayer] intValue], x0, yt, x1, yb;
         if (layer < NSStatusWindowLevel - 1 || layer > CGShieldingWindowLevel() - 10 || [d[(id)kCGWindowOwnerPID] intValue] != front) continue;
         if ([d[(id)kCGWindowAlpha] doubleValue] < 0.5 || !info_rect(d, &x0, &yt, &x1, &yb)) continue;
-        for (NSScreen *s in NSScreen.screens) if (x1 - x0 >= s.frame.size.width && yb - yt >= s.frame.size.height - 40 && layer + 2 > want) want = layer + 2;     /* (+ 2: the blood goes above it too) */
+        for (NSScreen *s in NSScreen.screens) if (x1 - x0 >= s.frame.size.width * mac_k() && yb - yt >= (s.frame.size.height - 40) * mac_k() && layer + 2 > want) want = layer + 2;     /* (+ 2: the blood goes above it too) */
     }
     return want;
 }

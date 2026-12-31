@@ -112,6 +112,9 @@ Tell them what to do. Note the `:`. These answer `true` if they could and `false
 | `p:push(right, up)` | a shove. Works in the air too, on top of the speed they have |
 | `p:evil()` `p:evil(true)` | evil mode on or off, or exactly that. `p.is_evil` tells |
 | `p:wear("Crown")` `p:take_off("Crown")` `p:undress()` | a wrong name shows the list of everything there is. `p:wearing("Crown")` asks |
+| `p:nearest()` `p:others()` | the closest other pet; all of them, closest first. Both take a biggest distance |
+| `p:freeze(3)` | stands still for that many seconds |
+| `cw.loop("song.wav")` `cw.sound_stop()` | plays a sound of yours over and over; stops them (or one, by name). `cw.sound` also returns how long the sound is |
 | `p:look_at(o)` or `p:look_at(x)` | turn that way |
 | `p:poke()` `p:bye()` `p:spawn()` | |
 | `p:distance(o)` `p:is("Trey")` | |

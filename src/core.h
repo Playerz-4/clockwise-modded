@@ -4976,10 +4976,23 @@ static const char *cw_custom_set(int slot, const unsigned char *d, size_t n)
     }
     return NULL;
 }
+#include "saturn_data.h"
+/* Built in, in the last free place for your own characters. Put there once: deleted, he stays away. */
+static void custom_builtin(void)
+{
+    if (ini_get(L"General", L"saturn", 0)) return;
+    for (int i = CW_CUSTOM - 1; i >= 0; i--) {
+        if (g_cust[i].used) continue;
+        char path[1024]; int kept = plat_custom_file(i, path, (int)sizeof path);    /* (not kept in a file, the web: put there every time) */
+        if (!cw_custom_set(i, CW_SATURN, sizeof CW_SATURN) && kept) ini_put(L"General", L"saturn", 1);
+        return;
+    }
+}
 static void core_init(void)
 {
     world_init();
     custom_load_all();
+    custom_builtin();
     int sz = ini_get(L"General", L"size", 0);
     g_size = sz == 1 ? SIZE_MEDIUM : sz == 2 ? SIZE_BIG : SIZE_TINY;
     g_weapon = ini_get(L"Gun", L"weapon", GUN_PISTOL);

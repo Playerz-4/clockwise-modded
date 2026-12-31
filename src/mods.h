@@ -810,6 +810,17 @@ static void twin_present(Pet *p)
 }
 static void twins_tick(void) { for (int k = 0; k < 4; k++) if (g_twin[k].who) { Pet *p = &g_pets[g_twin[k].who - 1]; if (!p->alive || !g_wrap[p->who] || !soaring(p)) twin_close(k); } }
 /* sounds: the ones the app has, or a .wav of the mod */
+static double wav_seconds(const unsigned char *d, size_t n)        /* 0: can't tell */
+{
+    size_t at = 12; unsigned rate = 0;
+    while (at + 8 <= n) {
+        unsigned k = d[at + 4] | d[at + 5] << 8 | (unsigned)d[at + 6] << 16 | (unsigned)d[at + 7] << 24;
+        if (!memcmp(d + at, "fmt ", 4) && at + 20 <= n) rate = d[at + 16] | d[at + 17] << 8 | (unsigned)d[at + 18] << 16 | (unsigned)d[at + 19] << 24;
+        if (!memcmp(d + at, "data", 4)) { if (k > n - at - 8) k = (unsigned)(n - at - 8); return rate ? (double)k / rate : 0; }
+        if (k > n) break; at += 8 + k + (k & 1);
+    }
+    return 0;
+}
 static int mc_sound(lua_State *L)
 {
     const char *f = luaL_checkstring(L, 1); static const char *const OWN[] = { "pistol", "machine gun", "shotgun", "knife" }; static const int GUN[] = { GUN_PISTOL, GUN_MACHINE, GUN_SHOTGUN, GUN_KNIFE };
@@ -827,7 +838,13 @@ static int mc_sound(lua_State *L)
         g_msound[at].m = g_mod_cur; g_msound[at].d = d; g_msound[at].n = n; snprintf(g_msound[at].name, sizeof g_msound[at].name, "%s", f);
     }
     if (g_gun_sound) plat_mod_sound(at, g_msound[at].d, g_msound[at].n);
-    lua_pushboolean(L, g_gun_sound); return 1;
+    lua_pushboolean(L, g_gun_sound); lua_pushnumber(L, wav_seconds(g_msound[at].d, g_msound[at].n)); return 2;
+}
+static int mc_quiet(lua_State *L)                                   /* the mod's own sounds stop: one, or all of them */
+{
+    const char *f = luaL_optstring(L, 1, NULL);
+    for (int i = 0; i < MOD_SOUNDS; i++) if (g_msound[i].m == g_mod_cur && (!f || !strcmp(g_msound[i].name, f))) plat_mod_sound(i, NULL, 0);
+    return 0;
 }
 static int mc_size(lua_State *L) { double s = 1; for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive) { s = g_pets[i].s; break; } lua_pushnumber(L, s); return 1; }
 static int mc_body(lua_State *L)
@@ -857,7 +874,7 @@ static int mod_boot(lua_State *L)                                   /* (protecte
     static const luaL_Reg F[] = { { "count", mc_count }, { "name", mc_name }, { "id", mc_id }, { "busy", mc_busy }, { "version", mc_version }, { "who", mc_who }, { "list", mc_list }, { "known", mc_known }, { "settable", mc_settable },
         { "get", mc_get }, { "set", mc_set }, { "say", mc_say }, { "act", mc_act }, { "shot", mc_shot }, { "blood", mc_blood }, { "send", mc_send }, { "wear", mc_wear }, { "chat", mc_chat }, { "screen", mc_screen }, { "mouse", mc_mouse }, { "windows", mc_windows }, { "clock", mc_clock }, { "log", mc_log },
         { "json", mc_json }, { "world", mc_world }, { "notify", mc_notify }, { "want", mc_want }, { "menu", mc_menu }, { "tool", mc_tool }, { "save", mc_save }, { "saved", mc_saved }, { "file", mc_file }, { "draw", mc_draw }, { "text", mc_text },
-        { "pixels", mc_pixels }, { "body", mc_body }, { "image", mc_image }, { "picture", mc_picture }, { "attach", mc_attach }, { "failed", mc_failed }, { "thing", mc_thing }, { "tap", mc_tap }, { "input", mc_input }, { "copy", mc_copy }, { "resize", mc_resize }, { "special", mc_special }, { "sound", mc_sound }, { "size", mc_size }, { "named", mc_named }, { NULL, NULL } };
+        { "pixels", mc_pixels }, { "body", mc_body }, { "image", mc_image }, { "picture", mc_picture }, { "attach", mc_attach }, { "failed", mc_failed }, { "quiet", mc_quiet }, { "thing", mc_thing }, { "tap", mc_tap }, { "input", mc_input }, { "copy", mc_copy }, { "resize", mc_resize }, { "special", mc_special }, { "sound", mc_sound }, { "size", mc_size }, { "named", mc_named }, { NULL, NULL } };
     for (const luaL_Reg *l = LIB; l->func; l++) { luaL_requiref(L, l->name, l->func, 1); lua_pop(L, 1); }
     static const char *const GONE[] = { "dofile", "loadfile", "collectgarbage", "warn", NULL };
     for (int i = 0; GONE[i]; i++) { lua_pushnil(L); lua_setglobal(L, GONE[i]); }

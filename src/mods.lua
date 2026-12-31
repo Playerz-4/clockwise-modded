@@ -410,6 +410,28 @@ end
 function cw.ask(question, answers, f, o) o = o or {}; local l, t, r, d = C.screen(); return ask(o.x or (l + r) / 2, o.y or t + (d - t) * 0.4, question, answers, f, o) end
 function Pet.ask(p, question, answers, f, o) idof(p); if not p.out or p.dead then return nil end return ask(p.head_x, p.head_y - 62 * p.size, question, answers, f, o, p) end
 function cw.sound(name) return C.sound(need(name, "string", "the sound")) end
+local loops = {}
+function cw.sound_stop(name)
+  for n, off in pairs(loops) do if not name or n == name then off(); loops[n] = nil end end
+  C.quiet(name)
+end
+-- over and over until cw.sound_stop(name) or what it returns is called
+function cw.loop(name, seconds)
+  cw.sound_stop(need(name, "string", "the sound"))
+  local _, long = cw.sound(name)
+  long = seconds or (long and long > 0.05 and long) or 1
+  loops[name] = cw.every(long, function() cw.sound(name) end)
+  return function() cw.sound_stop(name) end
+end
+-- everybody else on the screen who is alive, the nearest first
+function Pet.others(p, max)
+  local l = {}
+  for _, o in ipairs(cw.pets()) do if o.id ~= p.id and not o.dead and (not max or p:distance(o) <= max) then l[#l + 1] = o end end
+  table.sort(l, function(a, b) return p:distance(a) < p:distance(b) end)
+  return l
+end
+function Pet.nearest(p, max) return p:others(max)[1] end
+function Pet.freeze(p, seconds) return p:act{ seconds = seconds or 2, steady = true } end
 
 -- health: only there once a mod hurts somebody. Everybody has 100
 local health, bars = {}, {}

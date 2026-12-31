@@ -247,7 +247,7 @@ static void mac_walk(AXUIElementRef e, NSMutableString *o, MacLook *l, int depth
         if (n.length) {
             [o appendFormat:@"E\t%s\t", role]; mac_clean(o, n, 90);
             if (box) { if (str(4).length) { [o appendString:@" (contains: "]; mac_clean(o, str(4), 80); [o appendString:@")"]; } else [o appendString:@" (empty)"]; }
-            [o appendFormat:@"\t%d\t%d\t%d\t%d\t%s\n", (int)r.origin.x, (int)r.origin.y, (int)r.size.width, (int)r.size.height, more]; l->out++;
+            [o appendFormat:@"\t%d\t%d\t%d\t%d\t%s\n", (int)(r.origin.x * mac_k()), (int)(r.origin.y * mac_k()), (int)(r.size.width * mac_k()), (int)(r.size.height * mac_k()), more]; l->out++;
             if (box && str(4).length && l->typed++ < 5) {        /* the end of it: what was typed last */
                 NSString *t = str(4); if (t.length > 600) t = [t substringFromIndex:[t rangeOfComposedCharacterSequenceAtIndex:t.length - 600].location];
                 [o appendString:@"T\t"]; mac_clean(o, t, 700); [o appendString:@"\n"];
@@ -291,7 +291,7 @@ static void mac_look(int content, NSDictionary *names)
             if (AXUIElementCopyAttributeValue(win, kAXPositionAttribute, &v) == kAXErrorSuccess && v) { AXValueGetValue(v, kAXValueTypeCGPoint, &at); CFRelease(v); v = NULL; }
             if (AXUIElementCopyAttributeValue(win, kAXSizeAttribute, &v) == kAXErrorSuccess && v) { AXValueGetValue(v, kAXValueTypeCGSize, &size); CFRelease(v); }
             MacLook l = { 0, 0, CFAbsoluteTimeGetCurrent() + 3, CGRectMake(at.x, at.y, size.width, size.height) };
-            [o appendFormat:@"R\t%d\t%d\t%d\t%d\n", (int)at.x, (int)at.y, (int)size.width, (int)size.height];
+            [o appendFormat:@"R\t%d\t%d\t%d\t%d\n", (int)(at.x * mac_k()), (int)(at.y * mac_k()), (int)(size.width * mac_k()), (int)(size.height * mac_k())];
             mac_walk(win, o, &l, 0); CFRelease(win);
         }
         CFRelease(app);
@@ -320,11 +320,11 @@ static int plat_ai_save(const unsigned char *png, size_t n, const char *name, ch
 static void plat_ai_shot(void)
 {
     Pet *p = ai_pet(); CGDirectDisplayID d = CGMainDisplayID(); uint32_t n = 0;
-    if (p) CGGetDisplaysWithPoint(CGPointMake((p->mon_l + p->mon_r) / 2.0, (p->mon_t + p->mon_b) / 2.0), 1, &d, &n);
+    if (p) CGGetDisplaysWithPoint(cg_point((p->mon_l + p->mon_r) / 2.0, (p->mon_t + p->mon_b) / 2.0), 1, &d, &n);
     CGRect r = CGDisplayBounds(d);
     if (mac_records_self()) {
         int w, h; uint32_t *px = mac_grab(d, &w, &h);
-        ai_shot(px, w, h, (int)r.origin.x, (int)r.origin.y, w, h); free(px);
+        ai_shot(px, w, h, (int)(r.origin.x * mac_k()), (int)(r.origin.y * mac_k()), (int)(w * mac_k()), (int)(h * mac_k())); free(px);
         return;
     }
     mac_ask_helper(@[ @"--mac-shot", [NSString stringWithFormat:@"%u", d] ], ^(NSData *got) {
@@ -332,7 +332,7 @@ static void plat_ai_shot(void)
         if (s[0] > 0 && s[1] > 0 && got.length == sizeof s + (size_t)s[0] * s[1] * 4) {
             g_rec_late = 1;
             uint32_t *px = malloc(got.length - sizeof s); memcpy(px, (const char *)got.bytes + sizeof s, got.length - sizeof s);
-            ai_shot(px, s[0], s[1], (int)r.origin.x, (int)r.origin.y, s[0], s[1]); free(px);
+            ai_shot(px, s[0], s[1], (int)(r.origin.x * mac_k()), (int)(r.origin.y * mac_k()), (int)(s[0] * mac_k()), (int)(s[1] * mac_k())); free(px);
             return;
         }
         g_rec_late = 0; g_rec_asked = CACurrentMediaTime();
@@ -349,7 +349,7 @@ static void plat_ai_click(int i, int x, int y)
 {
     (void)i;
     if (mouse_buttons()) return;                                       /* never while the user is holding a button */
-    CGPoint at = CGPointMake(x, y); int wx, wy; pointer_pos(&wx, &wy);
+    CGPoint at = cg_point(x, y); int wx, wy; pointer_pos(&wx, &wy);
     g_hands_off = CACurrentMediaTime() + 0.25;                           /* the pet is right on it: let the click through */
     for (int k = 0; k < WHO_COUNT; k++) if (g_pets[k].alive && g_pets[k].pdat) PANEL(PW(&g_pets[k])->wnd).ignoresMouseEvents = YES;
     int right = g_ai_right;                                              /* (the blocks run later) */
@@ -359,7 +359,7 @@ static void plat_ai_click(int i, int x, int y)
 }
 static int plat_ai_pen(int how, int x, int y)
 {
-    CGPoint at = CGPointMake(x, y);
+    CGPoint at = cg_point(x, y);
     if (how == PEN_DOWN && (mouse_buttons() || NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier != g_target)) return 0;
     if (how != PEN_UP) {                                 /* he stands on the line: let the pen through, for as long as the line is */
         g_hands_off = CACurrentMediaTime() + 0.25;
@@ -493,9 +493,9 @@ static void box_kill(void) { BOOL mine = g_box.panel.isKeyWindow; [g_box.panel o
 static void talk_open(Pet *p)
 {
     int W = 290, H = 47, x, y;
-    if (!ai_box_at(p->who, W, H, &x, &y)) return;
+    if (!ai_box_at(p->who, (int)(W * mac_k()), (int)(H * mac_k()), &x, &y)) return;
     CWBox *b = [CWBox new]; b->who = p->who; b->plan = NO;
-    NSPanel *w = [[CWTalkPanel alloc] initWithContentRect:cocoa_rect(x, y, W, H) styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
+    NSPanel *w = [[CWTalkPanel alloc] initWithContentRect:cocoa_rect(x, y, (int)(W * mac_k()), (int)(H * mac_k())) styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
     w.opaque = NO; w.backgroundColor = NSColor.clearColor; w.hasShadow = NO; w.level = g_level + 2; w.hidesOnDeactivate = NO; w.releasedWhenClosed = NO; w.delegate = b; b.panel = w;
     w.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorFullScreenAuxiliary;
     w.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
@@ -524,8 +524,8 @@ static void box_open(Pet *p, const char *plan)
     NSButton *yes = [NSButton buttonWithTitle:@"Do it" target:b action:@selector(yes:)], *no = [NSButton buttonWithTitle:@"No" target:b action:@selector(no:)];
     yes.keyEquivalent = @"\r"; no.keyEquivalent = @"\033";
     yes.frame = NSMakeRect(W - 106, 12, 92, 30); no.frame = NSMakeRect(W - 200, 12, 92, 30); [w.contentView addSubview:yes]; [w.contentView addSubview:no];
-    NSRect f = w.frame; f.origin.x = fmax(p->work_l + 8, fmin(p->work_r - 8 - f.size.width, p->px - f.size.width / 2));
-    f.origin.y = primary_height() - fmax(p->work_t + 8 + f.size.height, p->py - stand_height(p) - 60);
+    NSRect f = w.frame; f.origin.x = fmax(p->work_l / mac_k() + 8, fmin(p->work_r / mac_k() - 8 - f.size.width, p->px / mac_k() - f.size.width / 2));
+    f.origin.y = primary_height() - fmax(p->work_t / mac_k() + 8 + f.size.height, (p->py - stand_height(p)) / mac_k() - 60);
     [w setFrameOrigin:f.origin];
     g_box = b;
     if (!NSApp.mainMenu) add_edit_menu();
@@ -540,8 +540,8 @@ static void ai_mac_tick(void)
     if (g_box && g_box->plan && g_ai.phase != AP_CONFIRM) box_kill();        /* answered in the settings window */
     if (g_box && !g_box->plan) {                          /* the text box stays above him */
         NSRect f = g_box.panel.frame; int x, y;
-        if (!ai_box_at(g_box->who, (int)f.size.width, (int)f.size.height, &x, &y)) box_kill();
-        else { NSRect n = cocoa_rect(x, y, f.size.width, f.size.height); if (fabs(n.origin.x - f.origin.x) + fabs(n.origin.y - f.origin.y) > 2) [g_box.panel setFrameOrigin:n.origin]; }
+        if (!ai_box_at(g_box->who, (int)(f.size.width * mac_k()), (int)(f.size.height * mac_k()), &x, &y)) box_kill();
+        else { NSRect n = cocoa_rect(x, y, (int)(f.size.width * mac_k()), (int)(f.size.height * mac_k())); if (fabs(n.origin.x - f.origin.x) + fabs(n.origin.y - f.origin.y) > 2) [g_box.panel setFrameOrigin:n.origin]; }
     }
     static int asked, was; int on = (g_ai.sw & (AI_CONTENT | AI_ACT)) != 0;
     if (on && !was && !asked && !AXIsProcessTrusted()) { asked = 1; AXIsProcessTrustedWithOptions((__bridge CFDictionaryRef)@{ (__bridge id)kAXTrustedCheckOptionPrompt : @YES }); }     /* macOS shows where to allow it */
