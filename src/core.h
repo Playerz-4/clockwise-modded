@@ -552,6 +552,13 @@ static void mod_clicked(Pet *p); static void mod_menu(Pet *p, int k); static voi
 static int mod_step(Pet *p); static void mod_over(Pet *p);
 #endif
 static int g_say_action;       /* the one line a custom character may say while doing a borrowed action */
+/* what the user did to them lately, for the AI (ai_felt in ai.h): it lets them talk about it. new_: not talked about yet */
+static struct { short thrown, shot, killed, back, new_; unsigned t; const wchar_t *with; } g_felt[WHO_COUNT];
+static void felt(const Pet *p, short *what, const wchar_t *with)
+{
+    int w = p->who; if (g_felt[w].t && g_tick - g_felt[w].t > (unsigned)(10 * 60 * TPS)) { memset(&g_felt[w], 0, sizeof g_felt[w]); }       /* (that was long ago) */
+    if (*what < 999) ++*what; g_felt[w].new_ = 1; g_felt[w].t = g_tick; if (with) g_felt[w].with = with;
+}
 static unsigned g_say_keep[WHO_COUNT];                    /* until then he is saying what the AI answered: his other lines do not wipe it away */
 #define VOICE_SEC 6.6                                    /* how long that takes, and a moment to read the end */
 static unsigned g_voice_at;                              /* when he last said it out loud */
@@ -3261,7 +3268,7 @@ static void end_drag(Pet *p)
         if (p->mid && !p->dead) { g_say_keep[p->who] = 0; say(p, (p->who < WHO_CUSTOM0 ? MIDDLE[p->who] : MIDDLE_ANY)[rnd(0, 2)], 110); g_say_keep[p->who] = g_tick + 80; }
         p->mid = 0;
         if (sp > 700) {
-            p->was_thrown = 1;
+            p->was_thrown = 1; if (!p->dead) felt(p, &g_felt[p->who].thrown, NULL);
             if (!p->mid && rnd(0, 99) < 65) say(p, pick(CHARS[p->who].thrown), 50);
             for (int i = 0; i < WHO_COUNT; i++) {
                 Pet *o = &g_pets[i];
@@ -4555,7 +4562,8 @@ static void shoot_pet(Pet *p, double x, double y)
     p->was_thrown = 0; p->bleed_t = rnd(8, 25); p->bleed_left = 1300;
     if (p->dead) return;
     p->hp -= wp->dmg * (head ? 2.0f : 1.0f);
-    if (p->hp <= 0) { go_down(p); return; }
+    if (g_gun && (g_weapon != GUN_MACHINE || p->shot_cd <= 0)) felt(p, &g_felt[p->who].shot, WEAPONS[g_weapon].name);
+    if (p->hp <= 0) { if (g_gun) felt(p, &g_felt[p->who].killed, NULL); go_down(p); return; }
     if (g_weapon != GUN_MACHINE || p->shot_cd <= 0) { say(p, pick(CHARS[p->who].shot), 45); p->shot_cd = 30; }
     scare_others(p);
 }
@@ -4574,6 +4582,7 @@ static void revive(Pet *p)
         set_state(p, ST_GETUP, 0);
     }
     say(p, pick(CHARS[p->who].revive), 80);
+    if (g_felt[p->who].killed) felt(p, &g_felt[p->who].back, NULL);
     for (int i = 0; i < WHO_COUNT; i++) {
         Pet *o = &g_pets[i];
         if (o == p || !o->alive || o->dead || o->rb_on || o->st == ST_BYE) continue;

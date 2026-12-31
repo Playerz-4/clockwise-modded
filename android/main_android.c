@@ -592,7 +592,7 @@ static void plat_http(int tag, const char *url, const char *key, const char *bod
     CALL(m_http, tag, u, k, b); DROP(u); DROP(k); DROP(b);
 }
 static int plat_ai_caps(void) { return (*g_env)->CallStaticIntMethod(g_env, g_cls, m_caps); }
-static void plat_ai_look(int content) { CALL(m_look, (jboolean)(content != 0), (jboolean)((g_ai.sw & AI_ACT) && !g_ai.chatter && g_ai.notes != 1)); }
+static void plat_ai_look(int content) { CALL(m_look, (jboolean)(content != 0), (jint)(!(g_ai.sw & AI_ACT) || g_ai.chatter || g_ai.notes == 1 ? 0 : g_ai.leave ? 2 : 1)); }
 static void plat_ai_shot(void) { CALL(m_shot); }
 static int plat_ai_save(const unsigned char *png, size_t n, const char *name, char *where, size_t cap)
 {
@@ -711,7 +711,7 @@ JNI(void, boot)(JNIEnv *env, jclass cls, jint w, jint h, jfloat scale, jint slop
     M(m_bubble, "bubble", "(ILjava/lang/String;)I"); M(m_bubbleAt, "bubbleAt", "(IIII)V"); M(m_bubbleHide, "bubbleHide", "(I)V");
     M(m_rope, "rope", "(I[I)V"); M(m_blood, "blood", "([IIIII)V"); M(m_bloodClear, "bloodClear", "()V");
     M(m_store, "store", "([B)V"); M(m_load, "load", "()[B"); M(m_soundLoad, "soundLoad", "(I[B)V"); M(m_soundPlay, "soundPlay", "(I)V");
-    M(m_http, "http", "(I[B[B[B)V"); M(m_caps, "caps", "()I"); M(m_look, "look", "(ZZ)V"); M(m_shot, "shot", "()V"); M(m_save, "savePicture", "([B[B)Z"); M(m_click, "click", "(III)V"); M(m_pen, "pen", "(III)Z"); M(m_type, "type", "([B)Z"); M(m_keys, "keys", "()V"); M(m_flash, "flash", "(IIII)V"); M(m_key, "key", "([B)V"); M(m_front, "front", "(I[B)V");
+    M(m_http, "http", "(I[B[B[B)V"); M(m_caps, "caps", "()I"); M(m_look, "look", "(ZI)V"); M(m_shot, "shot", "()V"); M(m_save, "savePicture", "([B[B)Z"); M(m_click, "click", "(III)V"); M(m_pen, "pen", "(III)Z"); M(m_type, "type", "([B)Z"); M(m_keys, "keys", "()V"); M(m_flash, "flash", "(IIII)V"); M(m_key, "key", "([B)V"); M(m_front, "front", "(I[B)V");
     M(m_talk, "talk", "(I[B)V"); M(m_confirm, "confirm", "([B[B)V"); M(m_hideBox, "hideBox", "()V"); M(m_settings, "settings", "()V"); M(m_open, "open", "([B)V"); M(m_update, "update", "([B)V"); M(m_notice, "notice", "([B[B)V"); M(m_modNotice, "modNotice", "([B[B[B)V");
     M(m_menu, "menu", "([BI)V"); M(m_quit, "quit", "()V"); M(m_side, "side", "(I)V"); M(m_tilt, "tilt", "(Z)V");
     g_vw = w; g_vh = h; g_dpr = scale; g_slop = slop; g_quit = 0; g_bq_n = 0;

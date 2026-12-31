@@ -779,12 +779,15 @@ final class Overlay {
     static final int[] full = new int[2];                   // the size of the screen that the last picture shows
     static native void aiShot(int[] px, int w, int h, int x, int y, int sw, int sh);
 
-    static void look(boolean content, boolean act) {
+    /** act: 0 only looking, 1 the pet may want to do something, 2 it does: then our own screen, which hides all the others, gets out of the way. Not before:
+        somebody who is only talking to a pet wants to stay in the app. */
+    static void look(boolean content, int act) {
         SmoothService s = SmoothService.instance;
         if (s == null) { ui.post(() -> { if (running()) aiSeen(new byte[0]); }); return; }
-        boolean away = act && MainActivity.open != null;       // told from our own screen: get out of the way first
+        if (act == 1 && MainActivity.open != null) { ui.post(() -> { if (running()) aiSeen(bytes("O\n")); }); return; }
+        boolean away = act == 2 && MainActivity.open != null;
         if (away) MainActivity.open.moveTaskToBack(true);
-        ui.postDelayed(() -> { if (SmoothService.instance != null) SmoothService.instance.look(content); else aiSeen(new byte[0]); }, away ? 900 : 0);
+        ui.postDelayed(() -> { if (SmoothService.instance != null) SmoothService.instance.look(content); else if (running()) aiSeen(new byte[0]); }, away ? 900 : 0);
     }
     static void seen(String lines) { ui.post(() -> { if (running()) aiSeen(bytes(lines)); }); }
 

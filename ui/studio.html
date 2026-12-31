@@ -477,6 +477,7 @@ const AI_SW = [
   [1, 'You can talk to pets', (window.cwAndroid ? 'Press and hold one' : 'Right-click one') + ' and pick Talk to. Write in the box above them and press ' + (window.cwAndroid ? 'send' : 'Enter') + '. They answer in their bubble.'],
   [512, 'Pets talk to each other', 'Every few minutes two of them start a conversation the AI writes for them, and others join in when you talk to one.'],
   [32, 'Pets comment on their own', 'Every few minutes somebody has something to say.'],
+  [16384, 'Pets react to what you do to them', 'When you throw one around or shoot at them, they say something of their own about it once they are up again. Off: only their usual lines.'],
   [2, 'Pets can see window names', 'The titles of your open windows are sent along with what you say.'],
   [4, 'Pets can view window content', 'Buttons and text in the window in front are sent too. Never password boxes.'],
   [8, 'Pets can do things for you', 'Tell them what to do and they press buttons, type, copy and paste, press the right mouse button, and save screenshots. They only hold keys down after you say yes to it, also when you have switched the asking off. Ask them to play a game or react to a video and they keep going (and keep using your AI key) until you pick one of them up. Needs the two above.'],
@@ -489,9 +490,9 @@ const AI_SW = [
   [64, 'Memory', 'Each of them keeps a notebook of their own and sees the last 200 things you two said. Off: nothing is written down or looked at.'],
   [4096, 'Pets look at your screen on their own', "Now and then a random pet looks at your screen and says or does something about it. They look for their names, and tell a friend whose name they find. If you typed something for them, like \"trey open the calculator\", they do it, but always ask once first, because it could be somebody else's words. What is in the window in front goes to the API address, and a picture of the screen too if \"Pets can look at the screen\" is on. \"Turn everything on\" leaves this one alone."]];
 /* a web page cannot see or press anything outside of it: those switches are only in the app */
-const aiGroups = () => S.ai.web ? [['Talking', [1, 512, 32]], ['What they can do', [256, 8192]], ['Memory', [64]]] : AI_GROUPS;
+const aiGroups = () => S.ai.web ? [['Talking', [1, 512, 16384, 32]], ['What they can do', [256, 8192]], ['Memory', [64]]] : AI_GROUPS;
 const aiSw = () => { const bits = aiGroups().flatMap(g => g[1]); return AI_SW.filter(x => bits.includes(x[0])); };
-const AI_GROUPS = [['Talking', [1, 512, 32]], ['What they can see', [2, 4, 2048]], ['What they can do', [8, 16, 1024, 128, 256, 8192]], ['Memory', [64]], ['On their own', [4096]]];
+const AI_GROUPS = [['Talking', [1, 512, 16384, 32]], ['What they can see', [2, 4, 2048]], ['What they can do', [8, 16, 1024, 128, 256, 8192]], ['Memory', [64]], ['On their own', [4096]]];
 let aiSureT = 0;
 /* everything at once includes clicking without asking, so the first press only says so */
 async function aiAllOn() {

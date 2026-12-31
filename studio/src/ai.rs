@@ -11,6 +11,7 @@ const GROUPS: [(&str, &[Switch]); 5] = [
     ("Talking", &[
         (1, "You can talk to pets", "Right-click one and pick Talk to. Write in the box above them and press Enter. They answer in their bubble."),
         (512, "Pets talk to each other", "Every few minutes two of them start a conversation the AI writes for them, and others join in when you talk to one."),
+        (16384, "Pets react to what you do to them", "When you throw one around or shoot at them, they say something of their own about it once they are up again. Off: only their usual lines."),
         (32, "Pets comment on their own", "Every few minutes somebody has something to say."),
     ]),
     ("What they can see", &[
@@ -232,7 +233,7 @@ pub fn page(app: &mut App, ui: &mut Ui) {
             }
             let now = ui.input(|i| i.time);
             let sure = now < app.ai.sure_on;
-            if ui.add_enabled(on - ((sw & 4096 != 0) as usize) < 13, egui::Button::new(if sure { "Yes, everything" } else { "Turn everything on" })).clicked() {
+            if ui.add_enabled(on - ((sw & 4096 != 0) as usize) < 14, egui::Button::new(if sure { "Yes, everything" } else { "Turn everything on" })).clicked() {
                 if sure {
                     app.link.send("aiall 1");
                     app.toast("Everything is on");

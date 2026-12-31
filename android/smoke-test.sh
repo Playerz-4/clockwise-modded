@@ -129,6 +129,15 @@ for i in 1 2 3 4 5; do
 done
 grep -E "typing area|ANSWER" ai.txt | tail -12; log | grep "keyboard " | tail -2
 [ -n "$ran" ] || { echo "he could not type in the terminal"; exit 1; }
+# only talking: the app stays open while he answers
+adb shell input keyevent HOME; sleep 2; menu=
+for i in 1 2 3 4; do adb shell sh /data/local/tmp/hold.sh; sleep 1; python3 android/tap.py --once "Talk to*" && { menu=1; break; }; adb shell input keyevent BACK; done
+[ -n "$menu" ] || { echo "the menu did not open for talking"; exit 1; }
+sleep 3; for w in how%s are%s you; do adb shell input text "$w"; sleep 1; done
+python3 android/tap.py --awake --enter "how are you"; adb shell am start -W -n mod.clockwise/.MainActivity >/dev/null
+for i in $(seq 30); do sleep 2; grep -q "fine thanks" ai.txt && break; done; sleep 4; shot 6-talked-in-app
+grep -q "fine thanks" ai.txt || { echo "he did not answer"; exit 1; }
+adb shell dumpsys activity activities | grep -E "topResumedActivity" | grep -q "mod.clockwise" || { echo "talking to him closed the app"; exit 1; }
 # drawing: a closed shape starts and ends right under him. His own finger must not take hold of him
 adb shell input keyevent HOME; sleep 2; menu=
 for i in 1 2 3 4; do adb shell sh /data/local/tmp/hold.sh; sleep 1; python3 android/tap.py --once "Talk to*" && { menu=1; break; }; adb shell input keyevent BACK; done
