@@ -110,6 +110,8 @@ log | grep -E "keyboard |tapped a key" | tail -30
 # a terminal has no text box: he types there like a keyboard does, and presses Enter
 curl -fsSL -o termux.apk https://github.com/termux/termux-app/releases/download/v0.118.3/termux-app_v0.118.3+github-debug_x86_64.apk
 adb install termux.apk; adb shell am start -W -n com.termux/.app.TermuxActivity || true; sleep 25; shot 6-termux
+# (its own first start fails now and then, and it offers to try again)
+for i in 1 2 3; do python3 android/tap.py --once "TRY AGAIN" || break; echo "the terminal sets itself up again"; sleep 25; shot 6-termux; done
 adb shell input keyevent HOME; sleep 2
 adb shell ls /data/data/com.termux/files/home || true
 menu=
