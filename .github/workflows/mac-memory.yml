@@ -1,0 +1,21 @@
+name: Memory with one pet (Mac)
+on:
+  workflow_dispatch:
+  push:
+    paths: [.github/workflows/mac-memory.yml]
+jobs:
+  test:
+    runs-on: macos-15-intel
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: CLOCKWISE_ARCH=$(uname -m) VERSION=4.3 sh build-macos.sh
+      - name: Watch it for four minutes
+        run: |
+          ./Clockwise.app/Contents/MacOS/Clockwise >app.log 2>&1 & P=$!
+          for t in 20 80 140 200 260; do sleep $((t - ${last:-0})); last=$t; echo "== after $t s"; ps -o rss=,%cpu= -p $P; footprint -p $P 2>&1 | head -45; done
+          echo "== heap"; heap $P -s 2>&1 | head -30
+          echo "== regions"; vmmap --summary $P 2>&1 | head -60
+          echo "== leaks"; leaks $P 2>&1 | head -30 || true
+          screencapture -x mac.png || true; system_profiler SPDisplaysDataType | grep -i "resolution\|retina" || true
+          kill $P
