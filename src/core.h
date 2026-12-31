@@ -4980,6 +4980,9 @@ static const char *cw_custom_set(int slot, const unsigned char *d, size_t n)
 /* Built in, in the last free place for your own characters. Put there once: deleted, he stays away. */
 static void custom_builtin(void)
 {
+#ifdef CW_NO_BUILTIN_CHAR                                   /* the tests: they count on every place being free */
+    return;
+#endif
     if (ini_get(L"General", L"saturn", 0)) return;
     for (int i = CW_CUSTOM - 1; i >= 0; i--) {
         if (g_cust[i].used) continue;

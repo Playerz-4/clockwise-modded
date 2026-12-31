@@ -2,6 +2,7 @@
  * the sanitizers: cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -DCW_AI -DCW_MODS -DCW_CURSOR_GRAB -Isrc tests/mods_test.c
  *   src/frames_data.c src/art_blobs.c src/puff.c src/lua_all.c -lm -o /tmp/mt && /tmp/mt FOLDER SEED SECONDS   (FOLDER: empty, its own) */
 static char g_dir[400];
+#define CW_NO_BUILTIN_CHAR
 #include <wchar.h>
 #define OWN_INI                        /* what is on and off is remembered here */
 static struct { wchar_t k[64]; int v; } g_ini[64]; static int g_inin;

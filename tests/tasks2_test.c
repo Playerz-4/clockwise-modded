@@ -1,6 +1,7 @@
 /* What a pet can be asked for in a job: copying and pasting, screenshots, parkour and named moves, special moves in between, the last five pictures; and how long a step
  * takes, that nothing makes them ragdoll in the middle of it, and what they say when somebody throws them out of it.
  * cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -DCW_AI -DCW_CURSOR_GRAB -Isrc tests/tasks2_test.c src/frames_data.c src/art_blobs.c src/puff.c -lm */
+#define CW_NO_BUILTIN_CHAR
 #include <wchar.h>
 static wchar_t g_said[400]; static int g_nsaid; static void said(const wchar_t *t);
 #define SAY_HOOK(t) said(t);

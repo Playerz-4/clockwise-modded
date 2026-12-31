@@ -2,6 +2,7 @@
  * see-through for the mouse while somebody draws; "covers" says who depends on that.) Flags like ai_stress.c. */
 #define STRESS_MAIN stress_main
 #define STRESS_PEN
+#define CW_NO_BUILTIN_CHAR
 #include "ai_stress.c"
 static void press_seen(void) { }
 static int g_downs, g_ups, g_moves, g_cover, g_over;

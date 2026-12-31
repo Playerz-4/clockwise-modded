@@ -1,6 +1,7 @@
 /* Headless test of core.h: a fake 1280x720 desktop with app windows, a scripted cursor, everything rendered
  * to a video with ffmpeg. Speech goes to stdout.   cc -O2 -Isrc tests/test_core.c src/frames_data.c src/art_blobs.c src/puff.c -lm -o /tmp/tc && /tmp/tc /tmp/out.mp4 all */
 typedef unsigned long Window;
+#define CW_NO_BUILTIN_CHAR
 #include "core.h"
 
 #define SW 1280
