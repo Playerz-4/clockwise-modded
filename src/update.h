@@ -12,7 +12,7 @@
 #define CW_ASSET ""
 #endif
 enum { UP_IDLE, UP_CHECKING, UP_CURRENT, UP_NEW, UP_ERROR, UP_LOADING, UP_READY, UP_FAILED };
-static time_t now_s(void) { return time(NULL); }
+
 static struct { int st; char tag[32]; time_t begun, at, tried, opened; char *news; volatile long long got, size; } g_up;       /* news: what is new in tag, one thing on each line; got: bytes of the download so far, counted by plat_update */
 static const char *up_version(void);
 static int up_num(const char **s) { int v = 0; while (**s && (**s < '0' || **s > '9')) (*s)++; while (**s >= '0' && **s <= '9') v = v * 10 + *(*s)++ - '0'; return v; }
@@ -33,8 +33,8 @@ static void up_state(UiStr *u)
 {
 #if defined CW_AI && !defined CW_NO_UPDATES
 #ifdef __ANDROID__
-    if (g_up.st == UP_LOADING && g_up.size > 0 && g_up.got >= g_up.size && now_s() - g_up.begun > 90) g_up.st = UP_NEW;       /* Android never said what became of its question: the button comes back */
-    if (g_up.st == UP_LOADING && g_up.got < g_up.size) g_up.begun = now_s();
+    if (g_up.st == UP_LOADING && g_up.size > 0 && g_up.got >= g_up.size && time(NULL) - g_up.begun > 90) g_up.st = UP_NEW;       /* Android never said what became of its question: the button comes back */
+    if (g_up.st == UP_LOADING && g_up.got < g_up.size) g_up.begun = time(NULL);
 #endif
     int st = g_up.st == UP_CHECKING && g_up.tag[0] && up_version()[0] && up_newer(g_up.tag, up_version()) ? UP_NEW : g_up.st;       /* looking again: the button stays where it is */
     ui_add(u, "\"up\":{\"version\":\"%s\",\"latest\":\"%s\",\"st\":%d,\"ago\":%d,\"notify\":%d,\"pct\":%d,\"news\":[", up_version(), g_up.tag, st,
@@ -131,9 +131,9 @@ static const char *up_request(const char *req)
     else if (!strncmp(req, "upget", 5) && g_up.tag[0] && g_up.st != UP_LOADING && g_up.st != UP_READY) {
         char url[256]; snprintf(url, sizeof url, UP_REPO "/download/%s/%s", g_up.tag, CW_ASSET);
         g_up.got = 0;
-        if (plat_update(url)) { g_up.st = UP_LOADING; g_up.begun = now_s(); }
+        if (plat_update(url)) { g_up.st = UP_LOADING; g_up.begun = time(NULL); }
         else up_open(CW_ASSET[0] ? url : UP_REPO "/latest");
-    } else if (!strncmp(req, "uprestart", 9) && g_up.st == UP_READY) { g_up.st = UP_LOADING; g_up.begun = now_s(); plat_update(NULL); }       /* once: the installer would open again for every click */
+    } else if (!strncmp(req, "uprestart", 9) && g_up.st == UP_READY) { g_up.st = UP_LOADING; g_up.begun = time(NULL); plat_update(NULL); }       /* once: the installer would open again for every click */
     return NULL;
 }
 #endif
