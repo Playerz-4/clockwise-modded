@@ -136,6 +136,9 @@ jobs:
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -Isrc tests/ears_test.c $R -o ears &
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -Isrc tests/tail_test.c $R -o tail &
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -Isrc tests/evilgurt_test.c $R -o evilgurt &
+          cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -Isrc tests/jessa_test.c $R -o jessa &
+          cc -O2 -w -Isrc tests/bash_test.c $R -o bash_ &
+          cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -Isrc tests/bash_test.c $R -o bash_s &
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -Isrc tests/rko_test.c $R -o rko &
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -Isrc tests/sunds_test.c $R -o sunds &
           cc -O2 -w -DCW_AI -DCW_CURSOR_GRAB -Isrc tests/draw_test.c $R -o draws &
@@ -160,6 +163,9 @@ jobs:
           seq 0 6 | xargs -P 4 -I{} sh -c './monitors {} > monitors{}.log' || { grep -ahv '^\[' monitors*.log; exit 1; }
           ./pals > pals.log || { grep -a 'FAIL' pals.log; exit 1; }
           seq 0 3 | ASAN_OPTIONS=detect_leaks=0 xargs -P 4 -I{} sh -c './rko {} > rko{}.log' || { grep -ah 'FAIL\|rror' rko*.log; exit 1; }
+          seq 0 7 | xargs -P 4 -I{} sh -c './bash_ {} > bash{}.log' || { grep -ah 'FAIL\|bad' bash*.log; exit 1; }
+          (FEW=1 ./bash_s 5 > bashs.log || { grep -a 'FAIL\|bad\|rror' bashs.log; exit 1; }) & T=$!; ./jessa 6 > jessa.log || { grep -a 'FAIL\|bad\|rror' jessa.log; exit 1; }
+          wait $T
           ./evilgurt 3 > evilgurt.log || { grep -av '^\[' evilgurt.log; exit 1; }
           ./tail > tail.log || { grep -av '^\[' tail.log; exit 1; }
           ./ears > ears.log || { grep -av '^\[' ears.log; exit 1; }
@@ -460,23 +466,12 @@ jobs:
           - Others: [Windows on ARM](URL/Clockwise-windows-arm64.zip), Windows installer [x64](URL/Clockwise-windows-installer-x64.zip) or [ARM](URL/Clockwise-windows-installer-arm64.zip), [Haiku](URL/Clockwise-Haiku.zip), [web](URL/Clockwise-web-wasm.zip), [Windows Phone](URL/Clockwise-windows-phone-arm.appx) (needs sideloading)
 
           **New in this version**
-          - **New friends**: **Floppa** (needs shrimps, no Bingus), **John Dough** (a baker with a glowing eye, bread puns and a very long baguette), **Heyos Mangos** (a blocky duck who hates mangos and burns mice) and **Ruby Rose** (cookies, the scythe Crescent Rose, and a dash across the screen as rose petals)
-          - **Evil Gurt**: now and then, or from his menu, Gurt loses his tie and gets red eyes. He runs on all fours, pounces on people and throws them, and smacks them across the screen
-          - **Maxi** has a whole new look
-          - **Loco Sunds** throws bones and calls gaster blasters in green hats, and has new lines
-          - **Verity**: turns into the monster much faster, and the monster is brighter and closer to the real one. The ripping sound starts with the pull. The rampage finds everybody who is there
-          - **Verity's voice line** whenever you want it: right-click him and choose Say his voice line, or write "say your voice line" in Talk to
-          - **Much better cat ears**: in the wearer's own hair colour, with fluff inside, and springy: they flop, bounce, fold back in a fall and twitch
-          - **Cici's tail is a real limb now**: it has weight, swings when she walks or is thrown, wags by itself (faster when she is happy) and puffs up when she is scared. Touch it, stroke it or pull it: she notices
-          - **Seth against Verity**: Seth throws books and leaps out of the way. After five seconds Verity gets bored
-          - **Accessories** move with the head and body in every pose: dancing, ducking, thinking, reaching, wrestling
-          - **Bring all friends**: a full screen no longer makes the right click slow
-          - **Guns for Everyone**: Spawn gun gives only the pet you click a gun
-          - **Mods can do much more**: bring out a real second copy of any pet, make pets bigger or smaller, show things you can click (buttons, questions, games), fire beams in any colour, use every pet's own moves on others, and have sub-menus. The guide and the AI prompt on the Mods page know all of it
-          - **Mods**: a mod you switch off stays off, deleting works, and mod actions no longer answer "not right now" all the time
-          - **Friends may mess with your windows** in Settings, General (it was called Friends may move windows): switched off, nobody shakes, drags or stretches your windows any more, or tries to, and a stretched one gets its size back at once
-          - Pressing Enter in Talk to gives the keyboard back to the window you were in, and Circuit stays normal once turned back
-          - From before: **RKO** a friend, and **Guns for Everyone** as a built-in mod (Settings, Mods)
+          - **New friends**: **Snokus** (a cat in a Santa hat: mrow, minesweeper and very hard obbies) and **Jessa Stebbins** (red dress, white gloves, and a glass of water for whoever is too thirsty)
+          - **Verity cheese pull** can go further (still off until you switch it on in Settings, General): now and then the monster bashes a head against the side of a window instead, sometimes stomps on them after it, and sometimes eats the upper half of somebody it pulled apart. With Pet AI you can ask for it
+          - **Mods: things you can drag**, with the mouse or a finger, onto pets or onto each other, and a thing notices when you put a pet on it
+          - **Mods can ask you to type something** in the box above a pet
+          - **Pet AI**: the pets no longer use em dashes
+          - From 3.9: **Floppa**, **John Dough**, **Heyos Mangos** and **Ruby Rose**, **Evil Gurt**, springy cat ears, Cici's tail, and a much bigger mod API
 
           **First run**
           - Android: allow installing from that source, open the app and press Allow in the red Permissions tab. Coming from 3.5 or older, uninstall that one first, one last time: from now on it updates itself.

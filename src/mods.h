@@ -40,8 +40,12 @@ typedef struct { char mod[64], t[340], fn[100], trace[900], at[20]; int err, n; 
 static ModLog g_mod_log[MOD_LOGS]; static int g_mod_logn;
 static char g_mod_fn[100], g_mod_tb[900];                           /* which function of the mod failed, and how it got there */
 #define MOD_THINGS 96
-static struct { Mod *m; Pet w; uint32_t *px; int n, who, x, y, tap; double s, hx, hy; } g_thing[MOD_THINGS];     /* free pictures in the air, each in a window of its own */
+static struct { Mod *m; Pet w; uint32_t *px; int n, who, x, y, tap, drag; double s, hx, hy; } g_thing[MOD_THINGS];     /* free pictures in the air, each in a window of its own */
 static void plat_ghost_touch(Pet *w, int on);                       /* clicks on its picture reach us from now on: thing_click */
+static void plat_ghost_top(Pet *w);                                 /* it comes in front of the others */
+static int plat_button(void);                                      /* is the left button (or the finger) still down */
+static struct { int on, k, x0, y0, x, y, lx, ly, moved; double dx, dy; } g_thing_hold;         /* the one the user holds: where the pointer was at first and just now */
+static struct { Mod *m; int who; char t[160]; unsigned next; } g_ask;                          /* a mod asked for some words: the box above a pet is for it */
 static struct { int k, x, y, b; } g_thing_clicks[16]; static int g_thing_nclicks;
 static struct { Pet w; int who; } g_twin[4];                        /* who + 1, 0: free */
 #define MOD_SOUNDS 24
@@ -716,12 +720,41 @@ static int thing_tapped(int who) { return who >= GHOST0 && who < GHOST0 + MOD_TH
 static int thing_click(int who, int x, int y, int b)
 {
     if (!thing_tapped(who)) return 0;
+    if (b == 1 && g_thing[who - GHOST0].drag && !g_thing_hold.on) { int k = who - GHOST0; g_thing_hold.on = 1; g_thing_hold.k = k; g_thing_hold.x0 = g_thing_hold.x = g_thing_hold.lx = x; g_thing_hold.y0 = g_thing_hold.y = g_thing_hold.ly = y; g_thing_hold.moved = 0; g_thing_hold.dx = g_thing[k].x + g_thing[k].n * 0.5 - x; g_thing_hold.dy = g_thing[k].y + g_thing[k].n * 0.5 - y; return 1; }      /* a click or a drag: that shows (things_held) */
     if (g_thing_nclicks < 16) { g_thing_clicks[g_thing_nclicks].k = who - GHOST0; g_thing_clicks[g_thing_nclicks].x = x; g_thing_clicks[g_thing_nclicks].y = y; g_thing_clicks[g_thing_nclicks++].b = b; }
     return 1;
 }
-static int mc_tap(lua_State *L)                                     /* (number, on) it wants to be clicked */
+static int thing_drags(int who) { return thing_tapped(who) && g_thing[who - GHOST0].drag; }
+/* every tick: the held one goes where the pointer goes. The mod hears of it: 1 picked up, 2 moved, 3 let go */
+static void things_held(void)
 {
-    int k = (int)luaL_checkinteger(L, 1) - 1, on = lua_toboolean(L, 2); if (k < 0 || k >= MOD_THINGS || g_thing[k].m != g_mod_cur) return 0;
+    if (!g_thing_hold.on) return; int k = g_thing_hold.k, x, y, down = plat_button(); Mod *m = g_thing[k].m; if (!m || !thing_drags(GHOST0 + k)) { g_thing_hold.on = 0; return; }
+    if (down) { pointer_pos(&x, &y); if (x > -50000) { g_thing_hold.x = x; g_thing_hold.y = y; } }
+    int what = 0; if (!g_thing_hold.moved && abs(g_thing_hold.x - g_thing_hold.x0) + abs(g_thing_hold.y - g_thing_hold.y0) > 6) { g_thing_hold.moved = 1; what = 1; plat_ghost_top(&g_thing[k].w); }
+    else if (down && g_thing_hold.moved && (g_thing_hold.x != g_thing_hold.lx || g_thing_hold.y != g_thing_hold.ly)) what = 2;
+    g_thing_hold.lx = g_thing_hold.x; g_thing_hold.ly = g_thing_hold.y; if (!down) g_thing_hold.on = 0;
+    for (int i = 0; i < 2; i++, what = !down && g_thing_hold.moved && i == 1 ? 3 : 0) if (what && g_thing[k].m == m && mod_begin(m, "dragged")) {
+        lua_pushinteger(m->L, k + 1); lua_pushinteger(m->L, what); lua_pushnumber(m->L, g_thing_hold.x + g_thing_hold.dx); lua_pushnumber(m->L, g_thing_hold.y + g_thing_hold.dy); mod_run(m, 4, 0, MOD_FUEL); }
+    if (!down && !g_thing_hold.moved && g_thing_nclicks < 16) { g_thing_clicks[g_thing_nclicks].k = k; g_thing_clicks[g_thing_nclicks].x = g_thing_hold.x0; g_thing_clicks[g_thing_nclicks].y = g_thing_hold.y0; g_thing_clicks[g_thing_nclicks++].b = 1; }
+}
+/* (pet, question) a text box above him; the answer comes back through H.typed. false: not now */
+static int mc_input(lua_State *L)
+{
+    int who = mod_who(L, 1); const char *q = luaL_checkstring(L, 2); Pet *p = &g_pets[who]; Mod *m = g_mod_cur;
+    if (!m || g_ask.m || g_tick < g_ask.next || !mod_here(p) || p->dead || p->dragging || g_ai.writing || ai_busy()) return 0;
+    snprintf(g_ask.t, sizeof g_ask.t, "%.60s: %.90s", m->name[0] ? m->name : m->id, q); for (char *c = g_ask.t; *c; c++) if ((unsigned char)*c < 32) *c = ' ';
+    for (int n = (int)strlen(g_ask.t); n && ((unsigned char)g_ask.t[n - 1] & 0xC0) == 0x80 && n < 160; ) { int b = n - 1; while (b > 0 && ((unsigned char)g_ask.t[b] & 0xC0) == 0x80) b--; int c = (unsigned char)g_ask.t[b], need = c >= 0xF0 ? 4 : c >= 0xE0 ? 3 : c >= 0xC0 ? 2 : 1; if (n - b < need) g_ask.t[b] = 0; break; }
+    if (on_ground(p) && !p->rb_on && !p->uq) { end_inter(p); set_state(p, ST_STAND, 200); }
+    g_ask.m = m; g_ask.who = who; g_ai.writing = who + 1; g_ai.tip_who = 0; g_all.on = 0; plat_ai_talk(p); lua_pushboolean(L, 1); return 1;
+}
+static const char *mod_hint(void) { return g_ask.m ? g_ask.t : NULL; }
+static int mod_typed(int who, const char *text)                     /* what was written; "": closed */
+{
+    Mod *m = g_ask.m; if (!m) return 0; g_ask.m = NULL; g_ask.next = g_tick + (unsigned)TPS; if (mod_begin(m, "typed")) { lua_pushinteger(m->L, who); if (text[strspn(text, " \n\t")]) lua_pushstring(m->L, text); else lua_pushnil(m->L); mod_run(m, 2, 0, MOD_FUEL); } return 1;
+}
+static int mc_tap(lua_State *L)                                     /* (number, on[, drag]) it wants to be clicked, or dragged */
+{
+    int k = (int)luaL_checkinteger(L, 1) - 1, on = lua_toboolean(L, 2); if (k < 0 || k >= MOD_THINGS || g_thing[k].m != g_mod_cur) return 0; g_thing[k].drag = lua_toboolean(L, 3);
     if (g_thing[k].tap != on) { g_thing[k].tap = on; plat_ghost_touch(&g_thing[k].w, on); }
     return 0;
 }
@@ -810,7 +843,7 @@ static int mod_boot(lua_State *L)                                   /* (protecte
     static const luaL_Reg F[] = { { "count", mc_count }, { "name", mc_name }, { "id", mc_id }, { "busy", mc_busy }, { "version", mc_version }, { "who", mc_who }, { "list", mc_list }, { "known", mc_known }, { "settable", mc_settable },
         { "get", mc_get }, { "set", mc_set }, { "say", mc_say }, { "act", mc_act }, { "shot", mc_shot }, { "blood", mc_blood }, { "send", mc_send }, { "wear", mc_wear }, { "chat", mc_chat }, { "screen", mc_screen }, { "mouse", mc_mouse }, { "windows", mc_windows }, { "clock", mc_clock }, { "log", mc_log },
         { "json", mc_json }, { "world", mc_world }, { "notify", mc_notify }, { "want", mc_want }, { "menu", mc_menu }, { "tool", mc_tool }, { "save", mc_save }, { "saved", mc_saved }, { "file", mc_file }, { "draw", mc_draw }, { "text", mc_text },
-        { "pixels", mc_pixels }, { "body", mc_body }, { "image", mc_image }, { "picture", mc_picture }, { "attach", mc_attach }, { "failed", mc_failed }, { "thing", mc_thing }, { "tap", mc_tap }, { "copy", mc_copy }, { "resize", mc_resize }, { "special", mc_special }, { "sound", mc_sound }, { "size", mc_size }, { "named", mc_named }, { NULL, NULL } };
+        { "pixels", mc_pixels }, { "body", mc_body }, { "image", mc_image }, { "picture", mc_picture }, { "attach", mc_attach }, { "failed", mc_failed }, { "thing", mc_thing }, { "tap", mc_tap }, { "input", mc_input }, { "copy", mc_copy }, { "resize", mc_resize }, { "special", mc_special }, { "sound", mc_sound }, { "size", mc_size }, { "named", mc_named }, { NULL, NULL } };
     for (const luaL_Reg *l = LIB; l->func; l++) { luaL_requiref(L, l->name, l->func, 1); lua_pop(L, 1); }
     static const char *const GONE[] = { "dofile", "loadfile", "collectgarbage", "warn", NULL };
     for (int i = 0; GONE[i]; i++) { lua_pushnil(L); lua_setglobal(L, GONE[i]); }
@@ -837,6 +870,7 @@ static void mod_close(Mod *m)
     for (int i = 0; i < WHO_COUNT; i++) for (int k = 0; k < 6; k++) if (g_mworn[i][k].m == m) mod_unwear(i, k);
     for (int i = 0; i < MOD_SOUNDS; i++) if (g_msound[i].m == m) { plat_mod_sound(i, NULL, 0); free(g_msound[i].d); memset(&g_msound[i], 0, sizeof g_msound[i]); }
     for (int i = 0; i < MOD_THINGS; i++) if (g_thing[i].m == m) thing_gone(i);
+    if (g_ask.m == m) { g_ask.m = NULL; g_ai.writing = 0; }          /* its text box closes */
     if (!m->L) { mod_drop(m); return; }
     for (int i = 0; i < WHO_COUNT; i++) if (g_mod_of[i] == m) { if (g_pets[i].alive && g_pets[i].uq == UQ_MOD) { m->stop |= 2; uq_end(&g_pets[i]); m->stop &= ~2; } g_mod_of[i] = NULL; }
     if (mod_begin(m, "stop")) mod_run(m, 0, 0, MOD_FUEL);
@@ -1084,7 +1118,8 @@ static void mods_tick(void)                                         /* every 30 
     { int n = g_mod_msgs; for (int i = 0; i < n; i++) for (int q = 0; q < g_nmod; q++) if (strcmp(g_mod[q].id, g_mod_msg[i].from) && mod_begin(&g_mod[q], "message")) { lua_State *L = g_mod[q].L; lua_pushstring(L, g_mod_msg[i].name); lua_pushstring(L, g_mod_msg[i].text); lua_pushstring(L, g_mod_msg[i].from); mod_run(&g_mod[q], 3, 0, MOD_FUEL); }
       memmove(g_mod_msg, g_mod_msg + n, sizeof g_mod_msg[0] * (size_t)(g_mod_msgs - n)); g_mod_msgs -= n; }
     for (int i = 0; i < g_mod_clicks; i++) mod_event("click", g_mod_click[i].who, NULL, NULL);
-    g_mod_clicks = 0;
+    g_mod_clicks = 0; things_held();
+    if (g_ask.m && g_ai.writing != g_ask.who + 1) mod_typed(g_ask.who, "");      /* the box went away with him */
     for (int i = 0; i < g_thing_nclicks; i++) {
         int k = g_thing_clicks[i].k; Mod *m = g_thing[k].m; if (!m || !g_thing[k].tap || !mod_begin(m, "clicked")) continue;
         double s = g_thing[k].s, h = g_thing[k].n * 0.5; lua_pushinteger(m->L, k + 1); lua_pushnumber(m->L, (g_thing_clicks[i].x - g_thing[k].x - h) / s); lua_pushnumber(m->L, (g_thing[k].y + h - g_thing_clicks[i].y) / s); lua_pushinteger(m->L, g_thing_clicks[i].b); mod_run(m, 4, 0, MOD_FUEL);

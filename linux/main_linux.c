@@ -575,6 +575,9 @@ static void plat_pet_create(Pet *p)
     XSelectInput(dpy, w->bub, ExposureMask);
     p->wnd = w->wnd; p->bub = w->bub;
 }
+static int pointer_state(int *x, int *y);
+static int plat_button(void) { int x, y; return (pointer_state(&x, &y) & Button1Mask) != 0; }
+static void plat_ghost_top(Pet *p) { PetWin *w = PW(p); if (w && w->mapped) raise_win(w->wnd); }
 static void plat_ghost_touch(Pet *p, int on) { (void)p; (void)on; }      /* (its next picture is cut out like that: thing_tapped) */
 static void plat_pet_destroy(Pet *p)
 {

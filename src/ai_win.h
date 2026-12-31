@@ -527,7 +527,7 @@ static void box_open(Pet *p, const char *plan)
 #define DX(v) MulDiv(v, dpi, 96)
     if (fdpi != dpi) { if (font) DeleteObject(font); font = CreateFontW(-DX(15), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Segoe UI"); fdpi = dpi; }
     if (!plan) {
-        int W = DX(BUB_W), H = DX(BUB_H), x, y; wchar_t t[160]; swprintf(t, 160, L"Say something to %ls", CHARS[p->who].name);
+        int W = DX(BUB_W), H = DX(BUB_H), x, y; wchar_t t[200]; { char q[200]; box_hint(p, q, sizeof q); ai_u2w(q, t, 200); }
         if (!ai_box_at(p->who, W, H, &x, &y)) return;
         g_box_who = p->who; g_box_plan = 0;
         g_box = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, L"ClockwiseTalk", t, WS_POPUP | WS_CLIPCHILDREN, x, y, W, H, NULL, NULL, g_inst, NULL);

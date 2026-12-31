@@ -904,7 +904,7 @@ final class Overlay {
             @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
         });
         EditText e = new EditText(c);
-        e.setHint("Say something to " + str(name));
+        e.setHint(str(name));
         e.setTextSize(15); e.setTextColor(0xff221e2a); e.setHintTextColor(0xff77737f); e.setBackground(null); e.setPadding(0, pad / 2, 0, pad / 2);
         e.setSingleLine(true); e.setMaxLines(4); e.setHorizontallyScrolling(false);
         e.setImeOptions(EditorInfo.IME_ACTION_SEND | EditorInfo.IME_FLAG_NO_EXTRACT_UI);

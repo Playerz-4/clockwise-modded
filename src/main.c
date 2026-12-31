@@ -579,6 +579,8 @@ static void plat_pet_create(Pet *p)
     ShowWindow(w->wnd, SW_SHOWNOACTIVATE);
 }
 /* a picture in the air that can be clicked (mods) */
+static int plat_button(void) { return (GetAsyncKeyState(GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON) & 0x8000) != 0; }
+static void plat_ghost_top(Pet *p) { PetWin *w = PW(p); if (w && w->wnd) SetWindowPos(w->wnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); }
 static void plat_ghost_touch(Pet *p, int on)
 {
     PetWin *w = PW(p); if (!w) return; LONG_PTR ex = GetWindowLongPtrW(w->wnd, GWL_EXSTYLE);

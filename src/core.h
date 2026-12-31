@@ -401,7 +401,7 @@ typedef struct Pet {
     RBody part[6][L_COUNT];                          /* part shapes with real masses */
     double jnt[6][LJ_COUNT][2];                       /* neck / shoulders / hips in sprite px */
     int limbs;                                       /* ragdoll uses the jointed parts */
-    int cut, halved; double cut_x, cut_y, cut_r; uint32_t cut_col; uint32_t *half[2]; RBody hpart[2];       /* monster.h: 1 being pulled apart at the hips, 2 in two pieces (until he is revived). halved: he has no legs of his own, so it is his picture cut in two */
+    int cut, halved, eaten; double cut_x, cut_y, cut_r; uint32_t cut_col; uint32_t *half[2]; RBody hpart[2];       /* monster.h: 1 being pulled apart at the hips, 2 in two pieces (until he is revived). halved: he has no legs of his own, so it is his picture cut in two */
     int bidx[L_COUNT];                               /* layer -> body index (-1 if the character lacks it) */
     int rd_cw, rd_ch;                                /* limb canvas size (hysteresis, avoids resizing the window every frame) */
     int big, big_b[4];                               /* his canvas is the whole screen; the part of it that was drawn on last time */
@@ -788,7 +788,7 @@ static const uint32_t *dressed(Pet *p, int fi, int fr)
 /* what he is doing draws its props round him, and they can reach far past his own picture (a ball thrown high): then the
  * canvas gets bigger. It never gets smaller before the action is over, so his window is not resized all the time. */
 static int g_out[4];                                /* how far the last drawing went past the canvas, in pixels */
-static int soaring(const Pet *p), in_obby(const Pet *p);
+static int soaring(const Pet *p), in_obby(const Pet *p), cut_low(const Pet *p, int body);
 static Pet *g_twin_want; static const uint32_t *g_twin_bits;      /* mods.h: the other half of somebody who goes out on one side and comes in on the other */
 static void out_of(int x, int y, int w, int h)
 {
@@ -1775,7 +1775,7 @@ static void present_limbs(Pet *p)
     else memset(p->rot_buf, 0, (size_t)W * H * 4);
     for (int pass = 0; pass < 2; pass++) {
         for (int n = 0; n < L_COUNT; n++) {
-            int l = part_nth(p, n), bi = p->bidx[l]; if (bi < 0) continue;
+            int l = part_nth(p, n), bi = p->bidx[l]; if (bi < 0 || (p->cut == 2 && p->eaten && !cut_low(p, p->halved ? l != L_TORSO : bi))) continue;
             const uint32_t *src = p->cut && p->halved ? (pass ? p->half[l != L_TORSO] : NULL) : pass == 0 ? p->lhalo[fi][l] : p->lay[fi][l];
             if (!src) continue;
             RBody *b = &p->rb[bi];
@@ -2750,7 +2750,6 @@ static void catch_in_air(Pet *p)
 
 static int stretch_hold(Pet *p);
 static void cut_undo(Pet *p);
-static int cut_low(const Pet *p, int body);
 /* pulled in half: the piece you hold is the one that moves */
 static int in_hand(const Pet *p, int body) { return p->cut != 2 || cut_low(p, body) == cut_low(p, p->pin.body); }
 static void begin_drag(Pet *p)

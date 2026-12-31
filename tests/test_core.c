@@ -72,6 +72,8 @@ static int g_nudges;
 static void plat_win_nudge(Window w, int dx, int dy, int dw, int dh) { (void)w; (void)dx; (void)dy; (void)dw; (void)dh; g_nudges++; }
 static int g_sounds[8]; 
 #ifdef CW_MODS
+static int g_button; static int plat_button(void) { return g_button; }
+static void plat_ghost_top(Pet *w) { (void)w; }
 static int g_touchable; static void plat_ghost_touch(Pet *w, int on) { (void)w; g_touchable += on ? 1 : -1; }
 static int g_mod_played; static void plat_mod_sound(int slot, const unsigned char *wav, size_t n) { (void)slot; g_mod_played += wav && n > 0; }
 #endif

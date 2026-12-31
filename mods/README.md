@@ -316,6 +316,43 @@ cw.thing{ x = 400, y = 300, radius = 20, life = 30, vy = -40,
   click = function(it) cw.burst(it.x, it.y, { color = "red" }) return false end }
 ```
 
+## Things to drag
+
+A `cw.thing` with `drag = true` can be dragged, with the mouse or with a finger. While it is held it stays where the pointer is, does not fall and does not run out of `life`. A short press without moving is still a `click`.
+
+| | |
+|---|---|
+| `drag = true`, or `drag = function(it, x, y) end` | it can be dragged; the function runs at every move |
+| `grab = function(it) end` | picked up |
+| `drop = function(it, x, y, pet, thing) end` | let go: the pet it was let go on (or nil), and the thing with a `catch` it was let go on (or nil) |
+| `throw = true` | keeps flying when it is let go in a swing (a number: that much faster or slower) |
+| `catch = function(it, what) end` | something was let go on this one: another thing, or **a pet** the user dragged there (dead ones too). `wide` and `high` say how far it reaches from its middle, else it is `radius` |
+
+In all of them `return false` takes the thing away. `it.held` is true while it is held. A bed that heals whoever you put on it, and a pill to drag onto a pet:
+
+```lua
+cw.thing{ x = 400, y = cw.screen().bottom - 20, wide = 60, high = 30, reach = 70, life = 1e9, drag = true,
+  draw = function(g) g.fill(-55, -10, 110, 14, "white") g.fill(-55, 4, 24, 8, "skyblue") end,
+  catch = function(it, who) if who.heal then who:revive() who:heal() end end }
+
+cw.thing{ x = 700, y = 300, radius = 10, life = 1e9, drag = true,
+  draw = function(g) g.disc(0, 0, 9, "red") end,
+  drop = function(it, x, y, pet) if pet then pet:heal() pet:say("yum") return false end end }
+```
+
+## Let the user type something
+
+`pet:input(question, function(text, pet) end)` opens the text box above that pet, with the name of your mod and the question in it. `text` is what was typed, or `nil` if the box was closed. It returns `false` if it is not possible right now
+(another box is open, the pet is busy with a job or dead): only one at a time. `cw.input(question, f)` takes any pet. It works on Android too, and without an API key.
+
+```lua
+cw.menu("Name the patient", function(pet)
+  pet:input("What is the patient called?", function(name) if name then cw.store.patient = name pet:say("hello " .. name) end end)
+end)
+```
+
+## Ask with buttons
+
 Asking something is ready-made, with up to 6 buttons:
 
 ```lua

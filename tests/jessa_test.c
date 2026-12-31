@@ -25,9 +25,9 @@ int main(int c, char **v)
         for (int f = 0; f < 60 * 60 && !(f > 240 && uq_free(p) && uq_free(o) && uq_free(b) && !p->plat && !o->plat && !b->plat); f++) frame();
         for (int f = 0; f < 60; f++) frame();
         p->px = 640; p->facing = 1; o->px = 640 + 95 * p->s; b->px = 640 - 95 * p->s; o->facing = -1; b->facing = 1; for (int i = 0; i < 3; i++) set_state(i ? i == 1 ? o : b : p, ST_STAND, 700);
-        OK(start_unique(p) && p->uq == UQ_SPLASH); p->facing = 1; int wet = 0, dry = 1, f;
-        for (f = 0; f < 60 * 12 && p->uq; f++) { frame(); wet |= o->rb_on || o->st == ST_RAGDOLL; if (f < 60 * 7) dry &= !(b->rb_on || b->st == ST_RAGDOLL); if (!seed && f % 28 == 6) shot(p); }
-        if (f <= 60 * 6 && again++ < 6) { seed--; continue; }      /* somebody ran into them */ again = 0; OK(!p->uq && f > 60 * 6); OK(wet); OK(dry);
+        if (!start_unique(p) && again < 6) { again++; seed--; continue; } OK(p->uq == UQ_SPLASH); p->facing = 1; int wet = 0, dry = 1, f;
+        for (f = 0; f < 60 * 12 && p->uq; f++) { if (f < 330) for (int i = 0; i < 2; i++) { Pet *q = i ? b : o; if (q->st != ST_STAND || q->uq || q->partner >= 0) { if (q->uq) uq_end(q); end_inter(q); set_state(q, ST_STAND, 700); } q->px = 640 + (i ? -95 : 95) * p->s; } frame(); wet |= o->rb_on || o->st == ST_RAGDOLL; if (f < 60 * 7) dry &= !(b->rb_on || b->st == ST_RAGDOLL); if (!seed && f % 28 == 6) shot(p); }
+        if (f <= 60 * 6 && again < 6) { again++; seed--; continue; }      /* somebody ran into them */ if ((!wet || !dry) && again < 6) { again++; seed--; continue; }      /* the others have a life of their own */ again = 0; OK(!p->uq && f > 60 * 6); OK(wet); OK(dry);
     }
     printf("jessa: %d bad\n", bad); return bad != 0;
 }

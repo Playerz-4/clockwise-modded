@@ -522,6 +522,8 @@ static void plat_pet_create(Pet *p)
     p->wnd = g_next_wid++; p->bub = g_next_wid++;
     [PANEL(w->wnd) orderFrontRegardless];
 }
+static int plat_button(void) { return (NSEvent.pressedMouseButtons & 1) != 0; }
+static void plat_ghost_top(Pet *p) { PetWin *w = PW(p); if (w) [PANEL(w->wnd) orderFrontRegardless]; }
 static void plat_ghost_touch(Pet *p, int on) { PetWin *w = PW(p); if (w && !on) PANEL(w->wnd).ignoresMouseEvents = YES; }      /* (on: only while the pointer is over it, see poll_pointer) */
 static void plat_pet_destroy(Pet *p)
 {

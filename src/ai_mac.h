@@ -502,7 +502,7 @@ static void talk_open(Pet *p)
     w.contentView = [[CWBubble alloc] initWithFrame:NSMakeRect(0, 0, W, H)];
     NSTextField *f = [[NSTextField alloc] initWithFrame:NSMakeRect(11, 18, W - 42, 20)]; b.field = f;
     f.bezeled = NO; f.drawsBackground = NO; f.focusRingType = NSFocusRingTypeNone; f.font = [NSFont systemFontOfSize:13]; f.usesSingleLineMode = YES; f.cell.scrollable = YES; f.delegate = b;
-    f.placeholderString = [NSString stringWithFormat:@"Say something to %@", wstr(CHARS[p->who].name)];
+    { char q[200]; box_hint(p, q, sizeof q); NSString *hint = [NSString stringWithUTF8String:q]; f.placeholderString = hint ? hint : @""; }
     NSButton *no = [NSButton buttonWithTitle:@"\u00D7" target:b action:@selector(no:)]; no.bordered = NO; no.frame = NSMakeRect(W - 30, 17, 24, 22);
     [w.contentView addSubview:f]; [w.contentView addSubview:no];
     g_box = b;

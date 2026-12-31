@@ -151,7 +151,7 @@ static void sp_step(void)
         sp_over(p, o); return;
     }
     if (!uq_free(o)) return;
-    g_sp_at = o->who; g_cheese_now = kind == SPK_GRAB && !g_sp.toss;      /* asked for it: no luck involved (if it is switched on) */
+    g_sp_at = o->who; g_cheese_now = kind == SPK_GRAB && (!g_sp.toss || g_sp.toss == 12);      /* asked for it: no luck involved (if it is switched on) */
     if (kind == SPK_SHOOT || kind == SPK_YAMS || kind == SPK_LAPTOP) {
         if (!start_gang(kind == SPK_SHOOT ? GX_SHOT : kind == SPK_YAMS ? GX_YAMS : GX_LAPTOP, p->who)) { g_sp_at = -1; return; }
         if (kind == SPK_LAPTOP && g_sp.i) g_ga.phase = 1;          /* it did not boot the first time either */

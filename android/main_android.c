@@ -233,6 +233,8 @@ static void plat_pet_create(Pet *p)
     p->pdat = calloc(1, sizeof(PetWin));
     p->wnd = (Window)(0x7000 + p->who); p->bub = (Window)(0x7100 + p->who);
 }
+static int plat_button(void) { return g_pdown; }
+static void plat_ghost_top(Pet *p) { (void)p; }      /* (taking the view out and in again would end the touch) */
 static void plat_ghost_touch(Pet *p, int on) { if (g_env) CALL(m_tap, p->who, (jboolean)(on != 0)); }
 static void plat_pet_destroy(Pet *p)
 {
@@ -611,7 +613,7 @@ static void plat_key_flash(int x, int y, int w, int h) { CALL(m_flash, x, y, w, 
 static void plat_ai_front(int i, const char *name) { jbyteArray a = jbytes(name); CALL(m_front, i, a); DROP(a); }
 static int plat_ai_hold(const char *k, int down) { (void)down; return !k; }
 static void plat_ai_key(const char *k) { jbyteArray a = jbytes(k); CALL(m_key, a); DROP(a); }
-static void plat_ai_talk(Pet *p) { char n[80]; wc2u8(CHARS[p->who].name, n, sizeof n); jbyteArray a = jbytes(n); CALL(m_talk, p->who, a); DROP(a); }
+static void plat_ai_talk(Pet *p) { char n[200]; box_hint(p, n, sizeof n); jbyteArray a = jbytes(n); CALL(m_talk, p->who, a); DROP(a); }
 static int g_asking;
 static void plat_ai_confirm(const char *plan)
 {
@@ -765,7 +767,7 @@ JNI(void, sense)(JNIEnv *env, jclass cls, jfloat x, jfloat y, jdouble t) { (void
 JNI(jboolean, down)(JNIEnv *env, jclass cls, jint who, jint x, jint y, jboolean dbl)
 {
     (void)cls; g_env = env;
-    if (who >= GHOST0) { thing_click(who, x, y, 1); return 1; }
+    if (who >= GHOST0) { int d = thing_drags(who); if (d) { g_px = x; g_py = y; g_pdown = 1; g_ex = x; g_ey = y; g_off = 0; } thing_click(who, x, y, 1); return !d; }
     if (who < 0 || who >= WHO_COUNT) return 0;
     g_px = x; g_py = y; g_pdown = 1; g_ex = x; g_ey = y; g_off = 0;
     Pet *p = &g_pets[who];

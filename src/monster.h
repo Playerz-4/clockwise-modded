@@ -122,7 +122,7 @@ static void cut_rip(Pet *p, int dir)
         j->limit = 1; j->lo = -0.9; j->hi = 0.9;
     }
     p->nrj = n; p->weld_on = 0; p->pup = PUP_NONE; p->web = 0; p->plat = 0; p->jumping = p->popping = 0; p->hop = 0; p->flight = FLIGHT_ANY; p->tgt_kind = TGT_NONE; p->tgt_win = 0;
-    memset(p->dec_st, 0, sizeof p->dec_st); p->was_thrown = 0; p->rest_t = 0; p->cut = 2; g_cheesed.o = -1; set_state(p, ST_RAGDOLL, 0);
+    memset(p->dec_st, 0, sizeof p->dec_st); p->was_thrown = 0; p->rest_t = 0; p->cut = 2; p->eaten = 0; g_cheesed.o = -1; set_state(p, ST_RAGDOLL, 0);
     double u = rnd(200, 330) * p->s, v = rnd(180, 330) * p->s, w = rnd(20, 60) / 10.0;
     for (int i = 0; i < p->nrb; i++) { RBody *b = &p->rb[i]; int lo = cut_low(p, i); b->vx = (lo ? dir : -dir) * u; b->vy = -v * (lo ? 0.8 : 1); b->w = (lo ? -dir : dir) * w * (i && p->halved ? 1 : 0.6); }
     p->nwounds = 0; p->bleed_t = 4; p->bleed_left = 1300; p->fright = 1; p->gen++;
@@ -139,7 +139,7 @@ static void cut_draw(Pet *p, uint32_t *buf, int W, int H, int ox, int oy)
 {
     Pic c = { buf, W, H, 1, 0, 0, 1 }; double top[2], low[2][2], s = p->s, r = p->cut_r; cut_ends(p, top, low); top[0] -= ox; top[1] -= oy; for (int i = 0; i < 2; i++) { low[i][0] -= ox; low[i][1] -= oy; }
     if (p->cut == 2) {                                   /* what is left of it on both sides */
-        for (int i = 0; i < (p->halved ? 2 : 3); i++) {
+        for (int i = p->eaten ? 1 : 0; i < (p->halved ? 2 : 3); i++) {
             int lay = i ? p->halved || i == 2 ? L_LEG_NEAR : L_LEG_FAR : L_TORSO; const double *at = i ? low[i - 1] : top; RBody *b = &p->rb[p->bidx[lay] >= 0 ? p->bidx[lay] : 0]; double q = i && !p->halved ? r * 0.45 : r * 0.85, tx = cos(b->phi), ty = sin(b->phi);
             pic_blob(&c, at[0] - tx * q * 0.8, -(at[1] - ty * q * 0.8), at[0] + tx * q * 0.8, -(at[1] + ty * q * 0.8), 3.4 * s, 0xff6a0a12u); pic_blob(&c, at[0] - tx * q * 0.6, -(at[1] - ty * q * 0.6), at[0] + tx * q * 0.6, -(at[1] + ty * q * 0.6), 2 * s, 0xffc8202cu); pic_blob(&c, at[0], -at[1], at[0], -at[1], 1.4 * s, 0xfff2e6d8u);
         }
@@ -182,7 +182,7 @@ static void cut_draw(Pet *p, uint32_t *buf, int W, int H, int ox, int oy)
     }
 }
 /* how he turns: 0..1 trembling, arms come out of the ball, legs lift it up, then it is pulled long and is the monster. Seconds */
-enum { MON_BALL = 0, MON_GROW = 1, MON_BACK = 6, MON_DUEL = 10, MON_BASH = 11, MON_STOMP = 12 };
+enum { MON_BALL = 0, MON_GROW = 1, MON_BACK = 6, MON_DUEL = 10, MON_BASH = 11, MON_STOMP = 12, MON_EAT = 13 };
 static double mon_ease(double u) { u = clampd(u, 0, 1); return u * u * (3 - 2 * u); }
 static double mon_legs(double q) { double u = clampd((q - 1.5) / 0.6, 0, 1); return u <= 0 ? 0 : 54 * (mon_ease(u) + 0.14 * sin(u * M_PI)); }        /* how high they lift it */
 /* the picture that is there already, pulled wider or longer from the floor up, and torn sideways in stripes */
@@ -366,6 +366,8 @@ static int duel_step(Pet *p, int t)
 }
 /* sometimes instead of the pull (same switch): their head against the side of a window, or against its tabs if that is where he stands, or the
  * floor; three times, and then he jumps on what is left. All of it is undone by reviving them */
+static int g_mon_next = -1;                             /* (the tests: 1 always the stomp and the bite, 0 never. -1: as it comes) */
+static int mon_luck(int pc) { return g_mon_next >= 0 ? g_mon_next : rnd(0, 99) < pc; }
 static struct { int wall, dir, hits; double wx, x, y; } g_bash;
 static void bash_gore(Pet *o, double x, double y, double dx, int n)
 {
@@ -405,7 +407,7 @@ static int bash_step(Pet *p, int t, double l, double r)
         o->px = g_bash.x; o->py = g_bash.y; o->angle += (a - o->angle) * 0.45; o->frame = out ? F_FALL1 : XF_ANIM(AN_SHIVER, (g_tick / 3) % 2);
         if (p->uq_a && q == T * 8 / 10) { bash_gore(o, x + (g_bash.wall ? dir * h * 0.8 : 0), g_bash.wall ? y : fl - 6 * s, g_bash.wall ? -dir : rnd(0, 1) ? 1 : -1, 22); if (g_bash.hits != 1) say(p, HIT[rnd(0, 6)], 22); else say(o, OW[rnd(0, 5)], 22); }
         if (p->uq_a && q >= T - 1 && ++g_bash.hits >= 3) {
-            p->angle = 0;            pup_drop(o, -dir * (g_bash.wall ? 140 : -60) * o->s, -120 * o->s); if (o->rb_on) go_down(o); o->bleed_t = 4; o->bleed_left = 900; p->uq_ph = MON_STOMP; p->uq_t = 0; p->uq_a = 0; g_bash.hits = 0;
+            p->angle = 0;            pup_drop(o, -dir * (g_bash.wall ? 140 : -60) * o->s, -120 * o->s); if (o->rb_on) go_down(o); o->bleed_t = 4; o->bleed_left = 900; p->uq_t = 0; p->uq_a = 0; g_bash.hits = 0; p->uq_ph = MON_STOMP; if (!(g_sp_at >= 0 && g_sp.toss == 13) && !mon_luck(50)) { p->uq_ph = 4; p->uq_v += 1; g_mon_got = 1; say(p, END[rnd(0, 4)], 50); }
         }
         return 1;
     }
@@ -422,6 +424,34 @@ static int bash_step(Pet *p, int t, double l, double r)
     if (i >= 3) { p->hop = 0; say(p, END[rnd(0, 4)], 50); p->uq_v += 1; g_mon_got = 1; p->uq_ph = 4; p->uq_t = 0; return 1; }
     p->px += clampd(d, -3 * s, 3 * s); p->hop = -78 * s * 4 * u * (1 - u); p->frame = u < 0.12 ? F_LAND : u < 0.6 ? XF_LEAP : F_FALL0;
     if (q == T - 1) { p->hop = 0; bash_gore(o, p->uq_b + rnd(-10, 10) * s, fl - 8 * s, rnd(0, 1) ? 0.9 : -0.9, 26); for (int n = 0; n < o->nrb; n++) { o->rb[n].vy -= rnd(60, 150) * o->s; o->rb[n].vx += rnd(-70, 70) * o->s; } o->rest_t = 0; }
+    return 1;
+}
+/* and now and then, after a pull, he picks up the half with the head and it is gone in three bites. (Reviving brings all of it back) */
+static int eat_wants(Pet *o) { return g_sp_at >= 0 && g_sp.toss == 12 ? 1 : o->cut == 2 && !o->eaten && mon_luck(35); }
+static void eaten_tick(Pet *o)                                  /* what is not there any more goes where the rest is */
+{
+    if (o->cut != 2 || !o->eaten || !o->rb_on) return; int q = -1; for (int i = 0; i < o->nrb; i++) if (cut_low(o, i)) q = i; if (q < 0) return;
+    if (o->dragging && !cut_low(o, o->pin.body)) o->pin.body = q;
+    for (int i = 0; i < o->nrb; i++) if (!cut_low(o, i)) { o->rb[i].x = o->rb[q].x; o->rb[i].y = o->rb[q].y; o->rb[i].vx = o->rb[q].vx; o->rb[i].vy = o->rb[q].vy; o->rb[i].w = 0; }
+}
+static int eat_step(Pet *p, int t, double l, double r)
+{
+    int sec = TPS, a = sec * 6 / 10, B = sec * 45 / 100; double s = p->s; Pet *o = p->uq_with >= 0 ? &g_pets[p->uq_with] : NULL;
+    static const wchar_t *const YUM[] = { L"NEEDS SALT", L"MOZZARELLA", L"MMM. CLOCKWORK", L"I KNOW THE CALORIES", L"BEST PART FIRST", L"CRUNCHY" }, *const BURP[] = { L"*burp*", L"I ATE. I AM FULL. HELLO", L"FIVE STARS", L"YOU MAY KEEP THE LEGS", L"COMPLIMENTS TO THE CHEF. ME" };
+    if (!o || !o->alive || !o->dead || o->cut != 2 || !o->rb_on || o->pressed || o->dragging || t > 12 * sec) { p->uq_ph = 4; p->uq_t = 0; p->uq_a = 0; return 1; }
+    if (o->eaten) { p->frame = t - (int)p->uq_a < sec ? XF_ANIM(AN_SIP, (t / 4) % 2) : F_STAND; if (t - (int)p->uq_a == sec) say(p, BURP[rnd(0, 4)], 50); if (t - (int)p->uq_a < 2 * sec) return 1; p->uq_ph = 4; p->uq_t = 0; p->uq_a = 0; return 1; }
+    double x = 0, y = 0; int n = 0; for (int i = 0; i < o->nrb; i++) if (!cut_low(o, i)) { x += o->rb[i].x; y += o->rb[i].y; n++; } if (!n) { p->uq_ph = 4; p->uq_t = 0; return 1; } x /= n; y /= n;
+    if (!p->uq_a) {                                     /* over to it, once it has come down */
+        double d = clampd(x, l, r) - p->px; p->frame = F_STAND; if (t < sec) return 1; if (d) p->facing = d < 0 ? -1 : 1;
+        if (fabs(d) > 34 * s) { p->px += p->facing * fmin(fabs(d) - 30 * s, 12 * s * 30 / TPS); p->frame = XF_SPRINT0 + t % 8; if (t < 6 * sec) return 1; }
+        if (fabs(x - p->px) > 90 * s || fabs(y - p->py) > 170 * s) { p->uq_ph = 4; p->uq_t = 0; return 1; }
+        p->uq_a = t; return 1;
+    }
+    int k = t - (int)p->uq_a; double u = fmin(1, k / (double)a), hx = 0, hy = 0; u = u * u * (3 - 2 * u); int bite = k < a ? 0 : (k - a) / B, q = k < a ? 0 : (k - a) % B;
+    p->frame = k < a / 3 ? F_LAND : bite < 3 && q < B / 2 ? F_FALL0 : XF_ANIM(AN_SIP, (t / 3) % 2); hand_off(p, XF_ANIM(AN_SIP, 0), 0, &hx, &hy);
+    double tx = p->px + p->facing * 20 * s, ty = p->py + hy - 4 * s + (q < B / 2 ? 0 : -5 * s), vx = (tx - x) * (0.15 + 0.6 * u), vy = (ty - y) * (0.15 + 0.6 * u); o->rest_t = 0;
+    for (int i = 0; i < o->nrb; i++) if (!cut_low(o, i)) { o->rb[i].x += vx; o->rb[i].y += vy; o->rb[i].vx = o->rb[i].vy = 0; o->rb[i].w *= 0.5; }
+    if (k >= a && q == B / 2) { bash_gore(o, tx, ty, p->facing * 0.7, 16); if (bite == 0) say(p, YUM[rnd(0, 5)], 40); if (bite >= 2) { o->eaten = 1; eaten_tick(o); p->uq_a = t; o->gen++; } }
     return 1;
 }
 static int monster_step(Pet *p, int t, double l, double r)
@@ -454,6 +484,7 @@ static int monster_step(Pet *p, int t, double l, double r)
         return 1;
     }
     if (p->uq_ph == 2 && p->uq_with < 0 && g_ramp.on != p->who) { p->uq_with = mon_target(p); o = p->uq_with >= 0 ? &g_pets[p->uq_with] : NULL; }
+    if (p->uq_ph == MON_EAT) return eat_step(p, t, l, r);
     if (p->uq_ph == MON_BASH || p->uq_ph == MON_STOMP) return bash_step(p, t, l, r);
     if (p->uq_ph == 2) duel_begin(p, l, r);
     if (p->uq_ph == MON_DUEL) return duel_step(p, p->uq_t ? t : (p->uq_t = 1));
@@ -476,7 +507,7 @@ static int monster_step(Pet *p, int t, double l, double r)
         p->frame = XF_ANIM(AN_CHEER, 0); double u = fmin(1, t / (0.6 * sec)); u = u * u * (3 - 2 * u);
         mon_hold(p, o, u, t > sec ? 4 * s * sin(t * 1.7) : 0);
         if (t == sec) say(p, MINE[rnd(0, 11)], 45);
-        if (g_cheese && t == sec * 7 / 4 && !g_cheese_now && (g_sp_at < 0 ? rnd(0, 99) < 30 : g_sp.toss == 11)) { bash_begin(p, o, l, r); return 1; }
+        if (g_cheese && t == sec * 7 / 4 && !g_cheese_now && (g_sp_at < 0 ? rnd(0, 99) < 30 : g_sp.toss == 11 || g_sp.toss == 13)) { bash_begin(p, o, l, r); return 1; }
         if (g_cheese && t == sec * 7 / 4 && g_cheesed.o < 0 && (g_cheese_now || (g_sp_at < 0 && rnd(0, 99) < 60)) && cut_begin(o, (o->facing > 0 ? 1 : -1) * M_PI / 2)) { p->uq_ph = 8; p->uq_t = 0; rip_sound(o, 0); say(p, PULL[rnd(0, 7)], 45); return 1; }
         if (t < 2 * sec + sec / 3) return 1;
         p->facing = p->px - p->work_l > p->work_r - p->px ? -1 : 1; p->frame = XF_ANIM(AN_POINT, 0);       /* to where there is room */
@@ -490,7 +521,7 @@ static int monster_step(Pet *p, int t, double l, double r)
         cut_pull(o, dir, 46 * p->s * u, (int)(t * slow));
         if (t == sec / 3) say(o, HELP[rnd(0, 9)], 40); if (t == sec * 7 / 4) say(o, AAA[rnd(0, 4)], 40);
         if (q < 2.7) return 1;
-        cut_rip(o, dir); say(p, RIP[rnd(0, 6)], 55); p->uq_v += 1; g_mon_got = 1; p->uq_ph = 4; p->uq_t = 0; return 1;
+        cut_rip(o, dir); say(p, RIP[rnd(0, 6)], 55); p->uq_v += 1; g_mon_got = 1; p->uq_ph = eat_wants(o) ? MON_EAT : 4; p->uq_t = 0; p->uq_a = 0; return 1;
     }
     if (p->uq_ph == 4) {
         p->frame = t < sec / 2 ? XF_ANIM(AN_POINT, 0) : t % 8 < 4 ? F_SURPRISED : F_STAND;
@@ -546,7 +577,7 @@ static void monster_tick(void)
     zap_tick(); rko_tick();
     if (g_cheesed.o >= 0) { Pet *o = &g_pets[g_cheesed.o]; if (!o->alive || o->cut != 1 || !puppet_of(g_cheesed.o, PUP_MONSTER)) g_cheesed.o = -1; }
     for (int i = 0; i < WHO_COUNT; i++) {
-        Pet *p = &g_pets[i]; if (!p->alive) continue;
+        Pet *p = &g_pets[i]; if (!p->alive) continue; eaten_tick(p);
         if (p->st == ST_BRIDGE && p->pup == PUP_MONSTER) { Pet *m = &g_pets[p->uq_with]; if (!m->alive || m->uq != UQ_MONSTER || (m->uq_ph != 3 && m->uq_ph != 8 && m->uq_ph != MON_DUEL && m->uq_ph != MON_BASH) || m->uq_with != i) { cut_undo(p); p->angle = 0; pup_drop(p, 0, -80); } }
         if (p->set == SET_VERITYM && p->uq != UQ_MONSTER && !p->dead && !p->rb_on && on_ground(p) && (p->st == ST_STAND || p->st == ST_WALK || p->st == ST_SIT)) { set_look(p, SET_VERITY); say(p, L"Hm? Nothing happened!", 50); }
     }

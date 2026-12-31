@@ -481,7 +481,7 @@ static void bub_draw(void)
     XPoint p[40]; GC gc = XCreateGC(dpy, g_box.pm, 0, NULL); int n = bub_shape(p, 0), W = g_box.wd, H = g_box.ht - BX(9), up = g_mfont->ascent - g_mfont->descent, y = (H + up) / 2, room = W - BX(12) - BX(30);
     box_rect(0, 0, W, g_box.ht, 0x2C2838);
     n = bub_shape(p, BX(2)); XSetForeground(dpy, gc, WhitePixel(dpy, scr_n)); XFillPolygon(dpy, g_box.pm, gc, p, n, Nonconvex, CoordModeOrigin); XFreeGC(dpy, gc);
-    char nm[100], t[200]; wc2u8(CHARS[g_box.who].name, nm, sizeof nm, g_mfont); snprintf(t, sizeof t, "Say something to %s", nm);
+    char t[200]; box_hint(&g_pets[g_box.who], t, sizeof t); for (int l = (int)strlen(t); l > 0 && text_w(g_mfont, t, l) > room; ) { do l--; while (l > 0 && ((unsigned char)t[l] & 0xC0) == 0x80); t[l] = 0; }
     const char *s = g_box.text; int at = g_box.at;
     while (at > 0 && text_w(g_mfont, s, at) > room) { do { s++; at--; } while (((unsigned char)*s & 0xC0) == 0x80); }
     int l = (int)strlen(s); while (l > 0 && text_w(g_mfont, s, l) > room) { do l--; while (l > 0 && ((unsigned char)s[l] & 0xC0) == 0x80); }
@@ -529,7 +529,7 @@ static void box_open(Pet *p, const char *plan)
     XSetWindowAttributes at; at.background_pixmap = None; at.event_mask = ExposureMask | KeyPressMask | ButtonPressMask | FocusChangeMask | StructureNotifyMask;
     g_box.w = XCreateWindow(dpy, root_win, x, y, (unsigned)W, (unsigned)H, 0, CopyFromParent, InputOutput, CopyFromParent, CWBackPixmap | CWEventMask, &at);
     g_box.wd = W; g_box.ht = H; g_box.x = x; g_box.y = y; g_box.who = p->who; snprintf(g_box.plan, sizeof g_box.plan, "%s", plan ? plan : "");
-    char nm[100], t[130]; wc2u8(CHARS[p->who].name, nm, sizeof nm, NULL); snprintf(t, sizeof t, plan ? "%s asks" : g_all.on ? "Talk to everyone" : "Talk to %s", nm);
+    char nm[100], t[130]; wc2u8(CHARS[p->who].name, nm, sizeof nm, NULL); snprintf(t, sizeof t, plan ? "%s asks" : g_all.on & 1 ? "Talk to everyone" : "Talk to %s", nm);
     XStoreName(dpy, g_box.w, t); XChangeProperty(dpy, g_box.w, a_wm_name_net, XInternAtom(dpy, "UTF8_STRING", False), 8, PropModeReplace, (unsigned char *)t, (int)strlen(t));
     XClassHint ch = { (char *)"clockwise", (char *)"Clockwise" }; XSetClassHint(dpy, g_box.w, &ch);
     long pid = getpid(); XChangeProperty(dpy, g_box.w, XInternAtom(dpy, "_NET_WM_PID", False), XA_CARDINAL, 32, PropModeReplace, (unsigned char *)&pid, 1);

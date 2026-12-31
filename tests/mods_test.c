@@ -36,6 +36,7 @@ static size_t zip_of(unsigned char *o, int n, const char *const *name, const uns
 }
 static char *slurp(const char *f, size_t *n) { FILE *h = fopen(f, "rb"); char *o = malloc(1 << 20); *n = h ? fread(o, 1, 1 << 20, h) : 0; if (h) fclose(h); return o; }
 #define TXT(s) (const unsigned char *)(s), sizeof(s) - 1
+static int logged(const char *s) { int n = 0; for (int i = 0; i < g_mod_logn; i++) n += strstr(g_mod_log[i].t, s) != NULL; return n; }
 static int wears(int who, const char *id) { for (int k = 0; k < 6; k++) if (g_mworn[who][k].m && !strcmp(g_mworn[who][k].m->id, id)) return 1; return 0; }
 /* a mod that fails: one notification that says what, and a log for each mod */
 static void blames(const char *code, const char *fn, const char *what)
@@ -93,6 +94,21 @@ static void api5(int seed)
     { int n = mod_menu_build(&g_pets[WHO_KAI]), t = mod_menu_build(&g_pets[WHO_TREY]), th = 0, own = 0; OK(n == 9 && t == 8); for (int i = 0; i < t; i++) { th += !wcscmp(g_mline_g[g_mline[i].g], L"Things") && g_mline[i].g; own += g_mline[i].g && !wcscmp(g_mline_g[g_mline[i].g], L"five"); } OK(th == 3 && own == 5); }
     int k = -1; for (int i = 0; i < MOD_THINGS; i++) if (g_thing[i].m == m && g_thing[i].tap) k = i; OK(k >= 0 && !thing_click(GHOST0 + MOD_THINGS - 1, 0, 0, 1) && !thing_click(3, 0, 0, 1));
     if (k >= 0) { int d = (int)lround(10 * g_thing[k].s); OK(thing_click(GHOST0 + k, 300 + d, 300 - d, 1)); run(0.2); thing_click(GHOST0 + k, 300 + d, 300 - d, 2); run(0.2); OK(!g_thing[k].m); }
+    {   /* dragging, by mouse or finger, and typing */
+        const char *six = "local function T(s) cw.log('T ' .. s) end\n"
+            "bed = cw.thing{ x = 900, y = 300, wide = 60, high = 30, reach = 70, life = 1e9, draw = function(g) g.fill(-55, -10, 110, 14, 'white') end, catch = function(it, who) T('bed ' .. tostring(who.name or 'thing')) end }\n"
+            "pill = cw.thing{ x = 300, y = 300, radius = 10, life = 2, gravity = 1, stays = true, reach = 20, throw = true, drag = function(it, x, y) moved = (moved or 0) + 1 end, draw = function(g) g.fill(-10, -10, 20, 20, 'red') end,\n"
+            " step = function(it) if not it.held and not it.free then it.vy = 0 it.y = 300 end end, grab = function() T('grab') end, click = function() T('tap') end, drop = function(it, x, y, pet, on) it.free = false T('drop ' .. math.floor(x + 0.5) .. ' ' .. math.floor(y + 0.5) .. ' ' .. tostring(pet) .. ' ' .. tostring(on == bed)) end }\n"
+            "cw.on('second', function() if not asked then asked = cw.pet('Kai'):input('Name?', function(t, p) T('typed ' .. tostring(t) .. ' ' .. tostring(p)) if t then asked = false end end) assert(not cw.input('Again?', print)) end end)\n";
+        put("six", six); run(0.3); Mod *q = get("six"); if (q->err[0]) printf("api6: %s\n", q->err); OK(!q->err[0]); int h = -1; for (int i = 0; i < MOD_THINGS; i++) if (g_thing[i].m == q && g_thing[i].drag) h = i; OK(h >= 0 && thing_drags(GHOST0 + h));
+        if (h >= 0) {
+            g_button = 1; g_cx = 302; g_cy = 301; OK(thing_click(GHOST0 + h, 302, 301, 1)); run(0.2); g_button = 0; run(0.2); OK(logged("T tap") && !logged("T grab"));
+            g_button = 1; OK(thing_click(GHOST0 + h, 302, 301, 1)); run(0.1); for (int i = 1; i <= 10; i++) { g_cx = 302 + 60 * i; run(0.08); } run(3); OK(logged("T grab") && g_thing[h].m == q && abs(g_thing[h].x + g_thing[h].n / 2 - 900) < 3); g_button = 0; run(0.2); OK(logged("T drop 900 300 nil true") && logged("T bed thing")); OK(!g_thing_hold.on);
+        }
+        for (int i = 0; i < 40 && !g_ask.m; i++) run(0.5); OK(g_ask.m == q && g_ai.writing == WHO_KAI + 1 && strstr(mod_hint(), "Name?")); { char b[200]; box_hint(&g_pets[WHO_KAI], b, sizeof b); OK(strstr(b, "Name?")); } ai_talk(WHO_KAI, "Bob \"x\""); run(0.2); OK(logged("T typed Bob \"x\" Kai") && !g_ai.writing && !g_ask.m);
+        for (int i = 0; i < 40 && !g_ask.m; i++) run(0.5); OK(g_ask.m == q); ai_talk(WHO_KAI, ""); run(0.2); OK(logged("T typed nil Kai"));
+        OK(!q->err[0]); if (q->err[0]) printf("api6: %s\n", q->err); free(cw_ui_call("modtog\nsix")); run(0.3); g_cx = g_cy = 5;
+    }
     int twin = -1, asked = 0; for (int s = 0; s < 900 && m->L && !m->err[0]; s++) {
         run(0.2); for (int i = WHO_CUSTOM0; i < WHO_COUNT; i++) if (g_pets[i].alive && g_copy[i]) twin = i; for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive && g_pets[i].dead) revive(&g_pets[i]);
         for (int i = 0; i < MOD_THINGS && !asked; i++) if (g_thing[i].m == m && g_thing[i].tap && abs(g_thing[i].x + g_thing[i].n / 2 - 700) < 3) { asked = 1; thing_click(GHOST0 + i, 700 + 15, 200 + 8, 1); }

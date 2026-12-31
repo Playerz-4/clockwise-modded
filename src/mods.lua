@@ -111,7 +111,7 @@ function H.over(id) local r = acts[id]; acts[id] = nil; if r and r.a.done then r
 local g = {}
 local function color(c)
   if type(c) == "number" then return floor(c) end
-  local names = { black = 0x17141c, white = 0xffffff, red = 0xe0344a, orange = 0xf08a24, yellow = 0xffd23c, green = 0x4cb050, blue = 0x3c82e6, purple = 0x9650d2, pink = 0xff78b4, brown = 0x8a5a30, grey = 0x9098a4, gray = 0x9098a4, gold = 0xe8b830, cyan = 0x58c8ff }
+  local names = { black = 0x17141c, white = 0xffffff, red = 0xe0344a, orange = 0xf08a24, yellow = 0xffd23c, green = 0x4cb050, blue = 0x3c82e6, purple = 0x9650d2, pink = 0xff78b4, brown = 0x8a5a30, grey = 0x9098a4, gray = 0x9098a4, gold = 0xe8b830, cyan = 0x58c8ff, skyblue = 0x8fd0ff }
   if type(c) == "string" then return names[c] or tonumber((gsub(c, "^#", "")), 16) or 0xffffff end
   return 0xffffff
 end
@@ -190,7 +190,9 @@ function cw.on(name, f)
 end
 local function fire(name, ...) local l, n = EVENTS[name], 0; for i = 1, #l do local f = l[i]; if f then local r = f(...); if r ~= nil then return r end end end end
 local hit_by = {}                                          -- who did it, as far as this mod knows
+local caught_
 function H.event(name, a, b, c)
+  if name == "drop" then caught_(a) end
   if name == "shot" then fire(name, wrap(a), tonumber(b), hit_by[a]) return end
   if name == "die" then local by = hit_by[a]; hit_by[a] = nil; fire(name, wrap(a), by) return end
   if name == "revive" or name == "leave" then hit_by[a] = nil end
@@ -256,10 +258,41 @@ cw.thing = function(o)
   o.vx, o.vy, o.angle, o.t, o.size = o.vx or 0, o.vy or 0, o.angle or 0, 0, s
   need(o.x, "number", "x of the thing") need(o.y, "number", "y of the thing")
   o.id = C.thing(o.reach or 40, s); if not o.id then return nil end
-  if o.click then C.tap(o.id, true) end
+  if o.click or o.drag then C.tap(o.id, true, not not o.drag) end
   o.fresh = true; things[#things + 1] = setmetatable(o, Thing); return o
 end
 function H.clicked(id, x, y, b) for i = 1, #things do local o = things[i]; if o.id == id then if o.click and o:click(x * (o.side or 1), y, b == 2 and "right" or "left") == false then o:remove() end return end end end
+-- picked up (1), moved (2), let go (3)
+local function thing_of(id) for i = 1, #things do if things[i].id == id then return things[i] end end end
+local function on_it(o, x, y) local w, h = (o.wide or o.radius or 8) * o.size, (o.high or o.radius or 8) * o.size; return math.abs(x - o.x) <= w and math.abs(y - o.y) <= h end
+function H.dragged(id, what, x, y)
+  local o = thing_of(id); if not o then return end
+  if what < 3 then
+    if what == 1 then o.held = true; o.vx, o.vy, o.trail = 0, 0, {}; if o.grab and o:grab() == false then o:remove() return end end
+    o.x, o.y = x, y; local tr = o.trail; tr[#tr + 1] = { x, y, o.t }; if #tr > 5 then table.remove(tr, 1) end
+    if type(o.drag) == "function" and o:drag(x, y) == false then o:remove() end
+    return
+  end
+  local tr = o.trail or {}; o.held, o.trail = nil, nil; o.x, o.y = x, y
+  if o.throw and #tr > 1 and o.t - tr[#tr][3] < 0.1 then local a, b = tr[1], tr[#tr]; local d = b[3] - a[3]; if d > 0 then local k = (o.throw == true and 1 or o.throw) / d; o.vx, o.vy = (b[1] - a[1]) * k, (b[2] - a[2]) * k end end
+  local who, best; for _, p in ipairs(C.list(true)) do local px, py = C.get(p, "x"), C.get(p, "y"); local dx, dy = math.abs(px - x), math.abs(py - 55 * o.size - y); if dx < 45 * o.size and dy < 75 * o.size and (not best or dx < best) then who, best = objects[p], dx end end
+  local under; for i = #things, 1, -1 do local q = things[i]; if q ~= o and q.id and q.catch and on_it(q, x, y) then under = q break end end
+  if o.drop and o:drop(x, y, who, under) == false then o:remove() return end
+  if o.id and under and under.id and under:catch(o) == false then under:remove() end
+end
+-- a pet the user let go of: whatever it was put on hears of it
+local function caught(id)
+  local x, y = C.get(id, "x"), C.get(id, "y")
+  for i = #things, 1, -1 do local q = things[i]
+    if q and q.id and q.catch and (on_it(q, x, y - 50 * q.size) or on_it(q, x, y - 10 * q.size)) then if q:catch(objects[id]) == false then q:remove() end return end end
+end
+caught_ = caught
+-- words the user types in the box above a pet
+local typing
+function H.typed(id, text) local f = typing; typing = nil; if f then f(text, objects[id]) end end
+local function input(id, q, f) need(q, "string", "the question") need(f, "function", "what happens with the answer"); if typing then return false end if C.input(id, q) then typing = f return true end return false end
+function cw.input(q, f) for _, id in ipairs(C.list(true)) do if input(id, q, f) then return true end end return false end
+function Pet.input(p, q, f) return input(idof(p), q, f) end
 local function near(o, p) return C.get(p, "x"), C.get(p, "y") - 55 * o.size end          -- the middle of a pet
 function things_tick(dt)
   if #things == 0 then return end
@@ -268,7 +301,7 @@ function things_tick(dt)
     local o = things[i]
     if o.id then
       o.t = o.t + dt
-      if o.gravity then o.vy = o.vy + 2600 * o.size * (o.gravity == true and 1 or o.gravity) * dt end
+      if o.held then o.life = (o.life or 10) + dt o.vx, o.vy = 0, 0 elseif o.gravity then o.vy = o.vy + 2600 * o.size * (o.gravity == true and 1 or o.gravity) * dt end
       local ox, oy = o.x, o.y
       o.x, o.y, o.angle = o.x + o.vx * dt, o.y + o.vy * dt, o.angle + (o.spin or 0) * dt
       if o.step and o:step(o.t, dt) == false then o:remove() end
@@ -564,7 +597,7 @@ function cw.speed(x) if x == nil then return C.world("speed") end C.world("speed
 function cw.notify(title, text) return C.notify(tostring(title), tostring(text or "")) end
 function cw.log(...) local t = pack(...); for i = 1, t.n do t[i] = tostring(t[i]) end C.log(concat(t, " ")) end
 print = cw.log
-cw.version, cw.api = C.version(), 5
+cw.version, cw.api = C.version(), 6
 
 ---------------------------------------------------------------- menu lines and AI tools
 local menus, tools = {}, {}
