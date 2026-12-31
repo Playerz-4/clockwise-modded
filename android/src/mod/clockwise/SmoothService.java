@@ -49,6 +49,21 @@ public class SmoothService extends AccessibilityService {
         return s.substring(0, Character.isHighSurrogate(s.charAt(cap - 1)) ? cap - 1 : cap);
     }
 
+    /* ---------- where the windows are, for the pets to stand on: their edges only, nothing in them ---------- */
+    int[] windows(int display) {
+        try {
+            List<AccessibilityWindowInfo> all = Build.VERSION.SDK_INT >= 30 ? getWindowsOnAllDisplays().get(display) : getWindows();
+            if (all == null) return null;
+            int[] out = new int[all.size() * 5]; int n = 0; Rect r = new Rect();
+            for (AccessibilityWindowInfo w : all) {
+                if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+                w.getBoundsInScreen(r); int[] b = Overlay.toEngine(r);
+                out[n++] = w.getId(); out[n++] = b[0]; out[n++] = b[1]; out[n++] = b[0] + b[2]; out[n++] = b[1] + b[3];
+            }
+            return java.util.Arrays.copyOf(out, n);
+        } catch (RuntimeException e) { android.util.Log.w("Clockwise", "windows", e); return null; }
+    }
+
     /* ---------- looking ---------- */
     @android.annotation.TargetApi(30) void shot() {
         takeScreenshot(android.view.Display.DEFAULT_DISPLAY, back::post, new TakeScreenshotCallback() {

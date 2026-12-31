@@ -130,6 +130,7 @@ final class Overlay {
         DisplayManager dm = s.getSystemService(DisplayManager.class);
         Display d = dm.getDisplay(displayId);
         if (d == null) d = dm.getDisplay(Display.DEFAULT_DISPLAY);
+        shownOn = d.getDisplayId();
         Context dc = s.createDisplayContext(d);
         ctx = Build.VERSION.SDK_INT >= 30 ? dc.createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null) : dc;
         wm = (WindowManager) ctx.getSystemService(Context.WINDOW_SERVICE);
@@ -718,6 +719,13 @@ final class Overlay {
     private static byte[] bytes(String s) { return s.getBytes(StandardCharsets.UTF_8); }
 
     /** A place on the screen in the engine's pixels: x, y, width, height. */
+    private static int shownOn;                             // the display the pets are on (a DeX monitor is not the first one)
+    /** the windows there, front to back, as id, left, top, right, bottom; null without the accessibility permission */
+    static int[] windows() {
+        SmoothService s = SmoothService.instance;
+        return s == null ? null : s.windows(shownOn);
+    }
+
     static int[] toEngine(Rect r) {
         float l = r.left - offX, t = r.top - offY, rr = r.right - offX, b = r.bottom - offY;
         float ax = worldX(l, t), ay = worldY(l, t), bx = worldX(rr, b), by = worldY(rr, b);

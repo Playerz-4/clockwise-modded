@@ -32,7 +32,7 @@ static int g_draw = 1;
 
 /* ------------------------------------------------------------------ calls into Java (Overlay.java) */
 static JNIEnv *g_env; static jclass g_cls;
-static jmethodID m_under, m_tap, m_present, m_move, m_gone, m_bubble, m_bubbleAt, m_bubbleHide, m_rope, m_blood, m_bloodClear,
+static jmethodID m_under, m_tap, m_present, m_move, m_gone, m_bubble, m_bubbleAt, m_bubbleHide, m_windows, m_rope, m_blood, m_bloodClear,
                  m_store, m_load, m_soundLoad, m_soundPlay, m_menu, m_quit, m_side, m_tilt,
                  m_http, m_caps, m_look, m_shot, m_save, m_click, m_pen, m_type, m_keys, m_flash, m_key, m_front, m_talk, m_confirm, m_hideBox, m_settings, m_open, m_update, m_notice, m_modNotice;
 #define CALL(m, ...) (*g_env)->CallStaticVoidMethod(g_env, g_cls, m, ##__VA_ARGS__)
@@ -255,12 +255,42 @@ static void plat_pet_monitor(Pet *p)
 }
 
 /* there are no other windows to stand on */
-static int win_rect(Window w, int *x0, int *yt, int *x1, int *yb) { (void)w; (void)x0; (void)yt; (void)x1; (void)yb; return 0; }
+/* The other apps' windows (split screen, pop-up windows, DeX), known only with the accessibility permission. front to back: */
+#define AWINS 24
+static struct { Window id; int x0, yt, x1, yb; } g_awin[AWINS]; static int g_nawin, g_await;
+static int win_rect(Window w, int *x0, int *yt, int *x1, int *yb)
+{
+    for (int i = 0; i < g_nawin; i++) if (g_awin[i].id == w) { *x0 = g_awin[i].x0; *yt = g_awin[i].yt; *x1 = g_awin[i].x1; *yb = g_awin[i].yb; return 1; }
+    return 0;
+}
 static void plat_win_nudge(Window w, int dx, int dy, int dw, int dh) { (void)w; (void)dx; (void)dy; (void)dw; (void)dh; }
 static int g_bl_w;
 static void plat_side(int side, int w, int h) { g_vw = w; g_vh = h; g_bl_w = 0; CALL(m_side, side); }      /* (g_bl_w: the blood is wiped) */
 static void plat_tilt(int on) { CALL(m_tilt, (jboolean)on); }
-static void refresh_plats(void) { plats_begin(); work_l = 0; work_t = 0; work_r = g_vw; work_b = g_vh; }
+static void read_windows(void)
+{
+    g_nawin = 0;
+    if (!m_windows) return;
+    jintArray a = (jintArray)(*g_env)->CallStaticObjectMethod(g_env, g_cls, m_windows);
+    if (!a) return;
+    int n = (*g_env)->GetArrayLength(g_env, a) / 5;
+    for (int i = 0; i < n && g_nawin < AWINS; i++) {
+        jint v[5]; (*g_env)->GetIntArrayRegion(g_env, a, i * 5, 5, v);
+        if (v[3] - v[1] < 40 || v[4] - v[2] < 30) continue;
+        g_awin[g_nawin].id = (Window)v[0] + 1; g_awin[g_nawin].x0 = v[1]; g_awin[g_nawin].yt = v[2]; g_awin[g_nawin].x1 = v[3]; g_awin[g_nawin].yb = v[4]; g_nawin++;
+    }
+    (*g_env)->DeleteLocalRef(g_env, a);
+}
+static void refresh_plats(void)
+{
+    plats_begin(); work_l = 0; work_t = 0; work_r = g_vw; work_b = g_vh;
+    if (--g_await < 0) { g_await = 3; read_windows(); }        /* asking costs a little: not every time */
+    for (int i = 0; i < g_nawin; i++) {
+        int x0 = g_awin[i].x0, yt = g_awin[i].yt, x1 = g_awin[i].x1, yb = g_awin[i].yb;
+        if (x1 - x0 >= g_vw - 2 && yb - yt >= g_vh * 9 / 10) break;      /* a full-screen app: nothing behind it shows */
+        plats_window(g_awin[i].id, x0, yt, x1, yb, x1 - x0 >= 120 && yb - yt >= 80 && x0 < g_vw && x1 > 0 && yt > 0 && yt < g_vh);
+    }
+}
 
 static double g_ex = -100000, g_ey = -100000;
 static void pointer_pos(int *x, int *y) { *x = (int)lround(g_ex); *y = (int)lround(g_ey); }
@@ -714,6 +744,7 @@ JNI(void, boot)(JNIEnv *env, jclass cls, jint w, jint h, jfloat scale, jint slop
     M(m_store, "store", "([B)V"); M(m_load, "load", "()[B"); M(m_soundLoad, "soundLoad", "(I[B)V"); M(m_soundPlay, "soundPlay", "(I)V");
     M(m_http, "http", "(I[B[B[B)V"); M(m_caps, "caps", "()I"); M(m_look, "look", "(ZI)V"); M(m_shot, "shot", "()V"); M(m_save, "savePicture", "([B[B)Z"); M(m_click, "click", "(III)V"); M(m_pen, "pen", "(III)Z"); M(m_type, "type", "([B)Z"); M(m_keys, "keys", "()V"); M(m_flash, "flash", "(IIII)V"); M(m_key, "key", "([B)V"); M(m_front, "front", "(I[B)V");
     M(m_talk, "talk", "(I[B)V"); M(m_confirm, "confirm", "([B[B)V"); M(m_hideBox, "hideBox", "()V"); M(m_settings, "settings", "()V"); M(m_open, "open", "([B)V"); M(m_update, "update", "([B)V"); M(m_notice, "notice", "([B[B)V"); M(m_modNotice, "modNotice", "([B[B[B)V");
+    M(m_windows, "windows", "()[I");
     M(m_menu, "menu", "([BI)V"); M(m_quit, "quit", "()V"); M(m_side, "side", "(I)V"); M(m_tilt, "tilt", "(Z)V");
     g_vw = w; g_vh = h; g_dpr = scale; g_slop = slop; g_quit = 0; g_bq_n = 0;
     g_px = g_py = -100000; g_pdown = 0; g_ex = g_ey = -100000;

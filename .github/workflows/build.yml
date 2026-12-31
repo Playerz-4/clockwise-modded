@@ -477,6 +477,7 @@ jobs:
 
           **New in this version**
           - **Cen's helmet cracks** when a weapon hits it, and mends after a couple of minutes
+          - **Android and DeX**: pets stand and walk on top of your windows (needs the accessibility permission)
           - Cen's far paw faces front, paw beans and all
           - From 4.2: **Cen**, **Mr. Saturn**, C.U.C.E, sprite pack mods, **Edit personality**, and sharp pets on Retina Macs
 
