@@ -28,7 +28,7 @@ class H(BaseHTTPRequestHandler):
         a, b = find(press), find(box) if box else None
         if eyes and not os.path.exists(eyes):
             answer = {"say": "let me look", "actions": [{"do": "look"}], "done": False}
-        elif "how are you" in said.split("says: ")[-1]:
+        elif "how are you" in said and "draw a house" not in said:       # (later requests still have this one in their history)
             answer = {"say": "fine thanks", "actions": [], "done": True}
         elif "draw a house" in said and "run it" in said and "typing area" not in said.split("</screen>")[0].split("<screen>")[-1]:
             answer = {"say": "loading", "actions": [{"do": "wait", "after": 3}], "done": False}          # (the notebook still has "run it" in it: the terminal is what he draws on)
