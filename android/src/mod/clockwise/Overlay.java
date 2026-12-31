@@ -347,9 +347,9 @@ final class Overlay {
                 }
             }
             if (!flashes.isEmpty()) drawFlashes(c, p);
-            for (int i = 0; i < pets.size(); i++) {
+            for (int q = 0; q < 2; q++) for (int i = 0; i < pets.size(); i++) {      // first what the pets stand in front of
                 Item s = pets.valueAt(i);
-                if (!s.shown) continue;
+                if (!s.shown || under.get(pets.keyAt(i)) != (q == 0)) continue;
                 pic.setAlpha(s.alpha);
                 c.drawBitmap(s.bmp, s.x, s.y, pic);
             }
@@ -494,11 +494,14 @@ final class Overlay {
         }
     }
 
+    private static final android.util.SparseBooleanArray under = new android.util.SparseBooleanArray();
+    static void under(int id) { under.put(id, true); changed(); }
+
     /** A picture of a mod that can be tapped, like a button. */
     static void tap(int id, boolean on) { if (on) tappable.put(id, true); else { tappable.delete(id); Touch t = touches.get(id); if (t != null) { t.remove(); touches.remove(id); } } }
 
     static void petGone(int id) {
-        tappable.delete(id);
+        tappable.delete(id); under.delete(id);
         Touch t = touches.get(id);
         if (t != null) { if (t.held) pointer(-100000, -100000, false); t.remove(); touches.remove(id); }
         pets.remove(id);

@@ -32,7 +32,7 @@ static int g_draw = 1;
 
 /* ------------------------------------------------------------------ calls into Java (Overlay.java) */
 static JNIEnv *g_env; static jclass g_cls;
-static jmethodID m_tap, m_present, m_move, m_gone, m_bubble, m_bubbleAt, m_bubbleHide, m_rope, m_blood, m_bloodClear,
+static jmethodID m_under, m_tap, m_present, m_move, m_gone, m_bubble, m_bubbleAt, m_bubbleHide, m_rope, m_blood, m_bloodClear,
                  m_store, m_load, m_soundLoad, m_soundPlay, m_menu, m_quit, m_side, m_tilt,
                  m_http, m_caps, m_look, m_shot, m_save, m_click, m_pen, m_type, m_keys, m_flash, m_key, m_front, m_talk, m_confirm, m_hideBox, m_settings, m_open, m_update, m_notice, m_modNotice;
 #define CALL(m, ...) (*g_env)->CallStaticVoidMethod(g_env, g_cls, m, ##__VA_ARGS__)
@@ -235,6 +235,7 @@ static void plat_pet_create(Pet *p)
 }
 static int plat_button(void) { return g_pdown; }
 static void plat_ghost_top(Pet *p) { (void)p; }      /* (taking the view out and in again would end the touch) */
+static void plat_ghost_under(Pet *p) { if (g_env) CALL(m_under, p->who); }
 static void plat_ghost_touch(Pet *p, int on) { if (g_env) CALL(m_tap, p->who, (jboolean)(on != 0)); }
 static void plat_pet_destroy(Pet *p)
 {
@@ -707,7 +708,7 @@ JNI(void, boot)(JNIEnv *env, jclass cls, jint w, jint h, jfloat scale, jint slop
     g_env = env;
     if (!g_cls) g_cls = (jclass)(*env)->NewGlobalRef(env, cls);
 #define M(var, name, sig) var = (*env)->GetStaticMethodID(env, g_cls, name, sig)
-    M(m_present, "present", "(I[IIIIII)V"); M(m_move, "move", "(IIII)V"); M(m_gone, "petGone", "(I)V"); M(m_tap, "tap", "(IZ)V");
+    M(m_present, "present", "(I[IIIIII)V"); M(m_move, "move", "(IIII)V"); M(m_gone, "petGone", "(I)V"); M(m_tap, "tap", "(IZ)V"); M(m_under, "under", "(I)V");
     M(m_bubble, "bubble", "(ILjava/lang/String;)I"); M(m_bubbleAt, "bubbleAt", "(IIII)V"); M(m_bubbleHide, "bubbleHide", "(I)V");
     M(m_rope, "rope", "(I[I)V"); M(m_blood, "blood", "([IIIII)V"); M(m_bloodClear, "bloodClear", "()V");
     M(m_store, "store", "([B)V"); M(m_load, "load", "()[B"); M(m_soundLoad, "soundLoad", "(I[B)V"); M(m_soundPlay, "soundPlay", "(I)V");

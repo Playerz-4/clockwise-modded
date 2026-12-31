@@ -43,7 +43,8 @@ for i = 0, C.count() - 1 do objects[i] = setmetatable({ id = i }, meta) end
 
 local function simple(name) return M(function(p) return C.act(idof(p), name) end) end
 for _, n in ipairs { "free", "wave", "follow", "jump", "sit", "hang", "edge", "climb_up", "climb_down", "boost", "ceiling", "underside", "shake", "pull", "stretch",
-                     "group", "trick", "unique", "dance", "ragdoll", "shoot", "revive", "patch", "undress", "sleep", "wake", "stand", "bye", "chatter", "transform", "poke" } do Pet[n] = simple(n) end
+                     "group", "trick", "unique", "dance", "ragdoll", "shoot", "patch", "undress", "sleep", "wake", "stand", "bye", "chatter", "transform", "poke" } do Pet[n] = simple(n) end
+Pet.revive = M(function(p, instant) return C.act(idof(p), instant and "revive_now" or "revive") end)
 function Pet.say(p, text, seconds) idof(p); if C.busy() then local t = tostring(text); later[#later + 1] = function() C.say(p.id, t, seconds or 3) end return true end return C.say(p.id, tostring(text), seconds or 3) end
 Pet.walk_to = M(function(p, to, run) if type(to) == "table" then return C.act(idof(p), "visit", idof(to)) end return C.act(idof(p), run and "run_to" or "walk_to", need(to, "number", "where to walk")) end)
 Pet.walk = M(function(p, steps, run) return C.act(idof(p), run and "run_to" or "walk_to", C.get(idof(p), "x") + need(steps, "number", "how far")) end)
@@ -257,7 +258,7 @@ cw.thing = function(o)
   local s = tonumber(o.size) or C.size()
   o.vx, o.vy, o.angle, o.t, o.size = o.vx or 0, o.vy or 0, o.angle or 0, 0, s
   need(o.x, "number", "x of the thing") need(o.y, "number", "y of the thing")
-  o.id = C.thing(o.reach or 40, s); if not o.id then return nil end
+  o.id = C.thing(o.reach or 40, s, not not o.behind); if not o.id then return nil end
   if o.click or o.drag then C.tap(o.id, true, not not o.drag) end
   o.fresh = true; things[#things + 1] = setmetatable(o, Thing); return o
 end

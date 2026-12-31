@@ -149,6 +149,9 @@ static void arms(void)
     GOOD(0.1); OK(k->nwounds == w + 1 && drops() > 5); GOOD(1);
     put("t2", T3 "cw.on('die',function(p,by) must(15,p==k and by==t) cw.store.n=2 end) t:hold('shotgun') k:hold('knife') must(16,k:kill(t) and k.dead and k.hp==0) cw.after(1,function() must(17,cw.store.n==2 and not k:holding() and not k:kill()) must(18,k:shot()) k:revive() end) cw.after(1.5,function() must(19,not k.dead and k.hp==100) end)"); GOOD(3); OK(!k->dead);
     ready(WHO_TREY); ready(WHO_KAI); g_weapon = GUN_MACHINE; put("t2", T3 "local ok=k:damage(30,t) must(20,ok and k.hp>69 and k.hp<71) must(21,k:shot{weapon='shotgun',damage=5}) must(22,k:bleed(30) and b:bleed{count=5,angle=90} and cw.blood(400,300,{count=9,oil=true})) cw.clean() k:patch() must(23,k.hp==100)"); GOOD(0.2); OK(g_weapon == GUN_MACHINE && g_shot_dmg < 0); g_weapon = 0;
+    /* alive again at once, and a picture the pets stand in front of */
+    ready(WHO_TREY); ready(WHO_KAI); put("t2", T3 "k:kill() cw.after(3,function() must(30,k.dead) must(31,k:revive(true) and not k.dead and k.hp==100 and k.state=='stand') cw.store.n=30 end) cw.thing{x=300,y=300,behind=true,life=9,draw=function(g) g.disc(0,0,20,'red') end}"); GOOD(4); OK(!k->dead);
+    { int u = 0; for (int i = 0; i < MOD_THINGS; i++) u += g_thing[i].m && g_thing[i].behind && g_thing[i].under; OK(u == 1); } put("t2", NULL);
     /* a whole fight: aims, fires, and it hits */
     for (int q = 0, again = 0; q < 3; q++) {
         static const char *const W[] = { "pistol", "machine gun", "knife" }; char c[700]; handle_cmd(NULL, IDM_REVIVE_ALL); run(3); for (int i = 0; i < 9000 && !(uq_free(t) && uq_free(k) && uq_free(b)); i++) frame(); OK(uq_free(t) && uq_free(k)); t->plat = k->plat = 0; t->px = 500; k->px = 760; t->py = k->py = ground_y(t); set_state(k, ST_STAND, 400); set_state(t, ST_STAND, 400); patch_up(k); b->px = 1200; b->plat = 0; b->py = ground_y(b); set_state(b, ST_STAND, 400); frame();

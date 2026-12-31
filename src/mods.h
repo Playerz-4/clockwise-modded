@@ -40,7 +40,7 @@ typedef struct { char mod[64], t[340], fn[100], trace[900], at[20]; int err, n; 
 static ModLog g_mod_log[MOD_LOGS]; static int g_mod_logn;
 static char g_mod_fn[100], g_mod_tb[900];                           /* which function of the mod failed, and how it got there */
 #define MOD_THINGS 96
-static struct { Mod *m; Pet w; uint32_t *px; int n, who, x, y, tap, drag; double s, hx, hy; } g_thing[MOD_THINGS];     /* free pictures in the air, each in a window of its own */
+static struct { Mod *m; Pet w; uint32_t *px; int n, who, x, y, tap, drag, behind, under; double s, hx, hy; } g_thing[MOD_THINGS];     /* free pictures in the air, each in a window of its own */
 static void plat_ghost_touch(Pet *w, int on);                       /* clicks on its picture reach us from now on: thing_click */
 static void plat_ghost_top(Pet *w);                                 /* it comes in front of the others */
 static int plat_button(void);                                      /* is the left button (or the finger) still down */
@@ -391,6 +391,7 @@ static int mod_act(lua_State *L, Pet *p, const char *k)
     if (K("evil")) { handle_cmd(p, IDM_EVIL); return 1; }           /* (only how he looks: also in the middle of a game) */
     if (K("bye")) { begin_bye(p); return 1; }
     if (K("revive")) { revive(p); return 1; }
+    if (K("revive_now")) { revive_now(p); return 1; }
     if (K("patch")) { patch_up(p); return 1; }
     if (p->dead) return 0;
     if (K("poke")) { poke(p); return 1; }
@@ -714,6 +715,17 @@ static void mod_worn(Pet *p, Pic *c, int fr)
 }
 static void mod_worn_on(Pet *p, uint32_t *buf, int fr) { Pic c = { buf, p->fw + p->pad[0] + p->pad[2], p->fh + p->pad[1] + p->pad[3], p->s, p->fw * 0.5 + p->pad[0], CV_GROUND * p->s + p->pad[1], p->facing }; mod_worn(p, &c, fr); }
 /* ---- things of their own in the air: a mod moves them (mods.lua), this only shows them */
+/* "behind": the pets stand in front of this one (windows stack, so they come up over it, and the other things over them) */
+#ifdef __ANDROID__
+static void plat_ghost_under(Pet *w);
+static void thing_under(int k) { plat_ghost_under(&g_thing[k].w); }
+#else
+static void thing_under(int k)
+{
+    (void)k; for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive) plat_ghost_top(&g_pets[i]);
+    for (int i = 0; i < MOD_THINGS; i++) if (g_thing[i].m && !g_thing[i].behind) plat_ghost_top(&g_thing[i].w);
+}
+#endif
 static void ghost_open(Pet *w, int k) { memset(w, 0, sizeof *w); w->who = GHOST0 + k; w->alpha = 255; plat_pet_create(w); }
 static void thing_gone(int k) { if (!g_thing[k].m) return; plat_pet_destroy(&g_thing[k].w); free(g_thing[k].px); memset(&g_thing[k], 0, sizeof g_thing[k]); }
 /* the user clicked on one of them (front ends). b: 1 left, 2 right. 1 = that was one */
@@ -731,7 +743,7 @@ static void things_held(void)
 {
     if (!g_thing_hold.on) return; int k = g_thing_hold.k, x, y, down = plat_button(); Mod *m = g_thing[k].m; if (!m || !thing_drags(GHOST0 + k)) { g_thing_hold.on = 0; return; }
     if (down) { pointer_pos(&x, &y); if (x > -50000) { g_thing_hold.x = x; g_thing_hold.y = y; } }
-    int what = 0; if (!g_thing_hold.moved && abs(g_thing_hold.x - g_thing_hold.x0) + abs(g_thing_hold.y - g_thing_hold.y0) > 6) { g_thing_hold.moved = 1; what = 1; plat_ghost_top(&g_thing[k].w); }
+    int what = 0; if (!g_thing_hold.moved && abs(g_thing_hold.x - g_thing_hold.x0) + abs(g_thing_hold.y - g_thing_hold.y0) > 6) { g_thing_hold.moved = 1; what = 1; if (!g_thing[k].behind) plat_ghost_top(&g_thing[k].w); }
     else if (down && g_thing_hold.moved && (g_thing_hold.x != g_thing_hold.lx || g_thing_hold.y != g_thing_hold.ly)) what = 2;
     g_thing_hold.lx = g_thing_hold.x; g_thing_hold.ly = g_thing_hold.y; if (!down) g_thing_hold.on = 0;
     for (int i = 0; i < 2; i++, what = !down && g_thing_hold.moved && i == 1 ? 3 : 0) if (what && g_thing[k].m == m && mod_begin(m, "dragged")) {
@@ -761,11 +773,11 @@ static int mc_tap(lua_State *L)                                     /* (number, 
 }
 static int mc_thing(lua_State *L)                                   /* (reach, size) a new one: its number; (number) gone; (number, x, y, side, alpha[, draw]) here it is */
 {
-    if (lua_gettop(L) == 2) {
+    if (lua_gettop(L) == 2 || lua_gettop(L) == 3) {
         double r = mod_num(L, 1, 4, 320), s = mod_num(L, 2, 0.2, 6); int n = (int)ceil(2 * r * s); if (n > 1400) n = 1400;
         for (int k = 0; k < MOD_THINGS; k++) if (!g_thing[k].m) {
             if (!(g_thing[k].px = (uint32_t *)malloc((size_t)n * n * 4))) return 0;
-            ghost_open(&g_thing[k].w, k); g_thing[k].m = g_mod_cur; g_thing[k].n = n; g_thing[k].s = s; lua_pushinteger(L, k + 1); return 1;
+            ghost_open(&g_thing[k].w, k); g_thing[k].m = g_mod_cur; g_thing[k].n = n; g_thing[k].s = s; g_thing[k].behind = lua_toboolean(L, 3); lua_pushinteger(L, k + 1); return 1;
         }
         return 0;
     }
@@ -783,6 +795,7 @@ static int mc_thing(lua_State *L)                                   /* (reach, s
         uint32_t *o = (uint32_t *)calloc((size_t)n * n, 4); if (o) { Xf r = { cos(turn * c.dir), -sin(turn * c.dir), 0, 0 }; double m = n * 0.5; r.x = m - (r.c * m - r.s * m); r.y = m - (r.s * m + r.c * m); xf_draw(o, n, n, g_thing[k].px, r, 0, 0, 0, 0, -1e9, 1e9); free(g_thing[k].px); g_thing[k].px = o; cw_lua_fuel -= n * n / 10000; }
     }
     if (g_thing[k].m) plat_present(&g_thing[k].w, g_thing[k].px, n, n, x, y, a);
+    if (g_thing[k].m && g_thing[k].behind && !g_thing[k].under) { g_thing[k].under = 1; thing_under(k); }
     return 0;
 }
 static void twin_close(int k) { if (g_twin[k].who) { plat_pet_destroy(&g_twin[k].w); g_twin[k].who = 0; } }

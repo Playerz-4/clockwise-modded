@@ -108,7 +108,7 @@ Tell them what to do. Note the `:`. These answer `true` if they could and `false
 | `p:resize(1.5)` | bigger or smaller, 0.4 to 2, until they leave |
 | `p:special(o)` `p:special(o, "rko")` `p:rko(o)` | their own move, on somebody: see [Their own moves](#their-own-moves-on-others) |
 | `p:transform()` | Gurt turns evil, Circuit into the Zandronum Demon, and back. `p.transformed` tells |
-| `p:shoot()` `p:patch()` `p:revive()` | gets shot; all better; alive again. More under [Weapons, blood and dying](#weapons-blood-and-dying) |
+| `p:shoot()` `p:patch()` `p:revive()` | gets shot; all better; alive again (`p:revive(true)`: at once, on their feet, no getting up). More under [Weapons, blood and dying](#weapons-blood-and-dying) |
 | `p:push(right, up)` | a shove. Works in the air too, on top of the speed they have |
 | `p:evil()` `p:evil(true)` | evil mode on or off, or exactly that. `p.is_evil` tells |
 | `p:wear("Crown")` `p:take_off("Crown")` `p:undress()` | a wrong name shows the list of everything there is. `p:wearing("Crown")` asks |
@@ -408,7 +408,7 @@ A full example is `examples/guns.lua`.
 
 ## Things that fly around by themselves
 
-`cw.thing{ ... }` puts something on the screen that belongs to nobody: a ball, a bullet, a cloud. Up to 96 for all mods together. Only `x`, `y` and
+`cw.thing{ ... }` puts something on the screen that belongs to nobody: a ball, a bullet, a cloud. With `behind = true` the pets are drawn in front of it (a bed, a doorway, a background); without it, it is in front of them. Up to 96 for all mods together. Only `x`, `y` and
 `image` or `draw` are needed:
 
 ```lua

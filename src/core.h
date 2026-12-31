@@ -4631,6 +4631,16 @@ static void revive(Pet *p)
     }
 }
 
+/* (mods) alive again and already on his feet: no getting up */
+static void revive_now(Pet *p)
+{
+    if (!p->alive || !p->dead) return;
+    revive(p);
+    if (!p->rb_on || p->dragging) return;
+    p->rb_on = 0; p->limbs = p->cut = 0; half_free(p); p->angle = 0; p->angvel = 0; p->vx = p->vy = 0; p->py = ground_y(p);
+    p->frame = F_STAND; set_state(p, ST_STAND, 40);
+}
+
 static void patch_up(Pet *p)
 {
     if (!p->alive || p->dead) return;
