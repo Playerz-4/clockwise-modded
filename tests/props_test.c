@@ -26,12 +26,12 @@ int main(int argc, char **argv)
     srand(7); work_r = SW; work_b = WORK_B; nwins = 0; core_init(); g_size = SIZE_MEDIUM;
     bl_init(&g_blood, SW, WORK_B, 1.0f); refresh_plats(); g_cx = 5; g_cy = 5;
     for (int kind = UQ_REWIND; kind < GX_END; kind++) {
-        if (kind == UQ_PARTNER || kind == UQ_WINGS || (kind > UQ_WINGS && kind < GX_HIGHFIVE) || kind == GX_JUMPLINE || kind == GX_WISH) continue;
+        if (kind == UQ_HUNT || kind == UQ_PARTNER || kind == UQ_WINGS || (kind > UQ_WINGS && kind < GX_HIGHFIVE) || kind == GX_JUMPLINE || kind == GX_WISH) continue;
         int tries = 0;
     again:
         for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive) { if (g_pets[i].uq) uq_end(&g_pets[i]); despawn(&g_pets[i]); }
         g_ga.kind = 0;
-        int who[4] = { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_BRANDON }, n = kind >= GX_HIGHFIVE ? g_ga_count(kind) + (kind >= GX_LAPTOP) : kind == UQ_CASTLE ? 2 : 1, ok = 0, peak = 0;
+        int who[4] = { kind == UQ_ZANDRO ? WHO_GURT : WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_BRANDON }, n = kind >= GX_HIGHFIVE ? g_ga_count(kind) + (kind >= GX_LAPTOP) : kind == UQ_CASTLE ? 2 : 1, ok = 0, peak = 0;
         for (int i = 0; i < n; i++) spawn(who[i], NULL);
         for (int f = 0; f < 240; f++) frame();                                  /* until they have landed */
         for (int i = 0; i < n; i++) { Pet *p = P(who[i]); if (p->uq) uq_end(p); p->rb_on = 0; p->limbs = 0; p->px = 640 + (i - (n - 1) / 2.0) * 150; p->py = WORK_B; p->plat = 0; p->angle = p->angvel = 0; p->vx = p->vy = 0; set_state(p, ST_STAND, 400); }

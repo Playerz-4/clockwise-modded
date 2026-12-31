@@ -319,7 +319,7 @@ cw.thing{ x = 400, y = 300, radius = 20, life = 30, vy = -40,
 Asking something is ready-made, with up to 6 buttons:
 
 ```lua
-pet:ask("Play chess?", { "Yes", "No" }, function(answer) if answer == "Yes" then start(pet) end end, { seconds = 15 })
+cw.pet("Trey"):ask("Wanna dance?", { "Yes", "No" }, function(answer) if answer == "Yes" then cw.pet("Trey"):dance() end end, { seconds = 15 })
 cw.ask("Who wins?", { "Trey", "Kai" }, function(answer) end)      -- in the middle of the screen
 ```
 
@@ -405,8 +405,8 @@ cw.thing{
 cw.mod{ name = "My mod", about = "What it does", author = "you", version = "1" }
 
 local line = cw.menu("Do the thing", function(pet) pet:dance() end)   -- in everybody's right-click menu
-cw.menu("Laser this one", zap, { group = "Octagon" })        -- in a sub-menu. A mod with more than 4 lines gets one with its name by itself
-cw.menu("Eight sides", spin, { only = "Elite Octagon" })    -- only in this pet's menu (its copies count too)
+cw.menu("Laser this one", function(pet) cw.pet("Trey"):laser(pet) end, { group = "Octagon" })        -- in a sub-menu. A mod with more than 4 lines gets one with its name by itself
+cw.menu("Eight sides", function(pet) pet:trick() end, { only = "Elite Octagon" })    -- only in this pet's menu (its copies count too)
 line:label("Do it again")  line:check(true)  line:remove()
 
 -- on the Mods page, under your mod. Each gives a function that returns the value, also cw.opt.speed and so on
