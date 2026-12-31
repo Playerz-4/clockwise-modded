@@ -25,3 +25,4 @@ windowsphone/native/*.exe
 windowsphone/native/*.obj
 windowsphone/native/*.pdb
 windowsphone/native/priconfig.xml
+__pycache__/
