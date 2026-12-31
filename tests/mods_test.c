@@ -280,6 +280,7 @@ int main(int c, char **v)
     run(1); for (int i = 0; i < g_nmod; i++) { if (g_mod[i].err[0]) printf("%s: %s\n", g_mod[i].id, g_mod[i].err); OK(g_mod[i].L && !g_mod[i].err[0]); }
     OK(g_nmod == MOD_EXAMPLES && mod_menus() == 6 + planes);
     u = cw_ui_call("modset\njuggler\nballs\n6"); OK(strstr(u, "\"value\":6")); free(u);
+    u = cw_ui_call("modfold\njuggler"); OK(strstr(u, "\"fold\":1") && get("juggler")->fold && get("juggler")->L && !get("party")->fold); free(u); u = cw_ui_call("modfold\njuggler"); OK(!strstr(u, "\"fold\":1")); free(u); free(cw_ui_call("modfold\nnobody"));      /* its settings, collapsed */
     u = cw_ui_call("modtog\nparty"); OK(!get("party")->L && mod_menus() == 5 + planes); free(u); free(cw_ui_call("modtog\nparty")); OK(get("party")->L && mod_menus() == 6 + planes);
     OK(mod_talk(WHO_TREY, "hello, my name is Bob")); OK(!mod_talk(WHO_TREY, "what do you think about bread"));
     free(cw_ui_call("modreload")); u = NULL; OK(mod_talk(WHO_TREY, "who am i")); 

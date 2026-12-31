@@ -252,12 +252,17 @@ pub fn page(app: &mut App, ui: &mut Ui) {
             if on && !err.is_empty() {
                 ui.add(egui::Label::new(RichText::new(err).color(Color32::from_rgb(0xff, 0x8a, 0x8a))).wrap());
             }
-            if on {
+            let (opts, fold) = (m["opts"].as_array().map_or(0, Vec::len), num(&m["fold"]) == 1);
+            if on && !fold {
                 for o in m["opts"].as_array().into_iter().flatten() {
                     option(app, ui, &id, o);
                 }
             }
-            ui.horizontal(|ui| ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            ui.horizontal(|ui| {
+                if on && opts > 0 && ui.button(if fold { format!("Show options ({opts})") } else { "Hide options".to_owned() }).clicked() {
+                    app.link.send(format!("modfold\n{id}"));
+                }
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let armed = app.mods.armed.as_ref().is_some_and(|(a, _)| *a == id);
                 if ui.button(if armed { "Sure?" } else { "Delete" }).clicked() {
                     if armed {
@@ -272,7 +277,8 @@ pub fn page(app: &mut App, ui: &mut Ui) {
                 if ui.button("Log").clicked() {
                     app.mods.log = Some(id.clone());
                 }
-            }));
+                });
+            });
         }));
         ui.add_space(8.0);
     }

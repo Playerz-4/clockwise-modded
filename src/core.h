@@ -2716,7 +2716,7 @@ static void pin_setup(Pet *p)
 
 /* tails that are part of the picture (Cici's and the one from the accessories move by themselves: foxtail.h): behind the body, and neither an arm nor a leg. (sx, sy): in his picture */
 static double seg_far(const short a[2], const short b[2], double x, double y) { double dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy, t = l > 0 ? clampd(((x - a[0]) * dx + (y - a[1]) * dy) / l, 0, 1.25) : 0; return hypot(x - a[0] - t * dx, y - a[1] - t * dy); }
-static int tail_spot(const Pet *p, int fi, int fr, double sx, double sy)
+static int tail_spot(Pet *p, int fi, int fr, double sx, double sy)
 {
     static const int own[] = { SET_YOTTSU, SET_KAI, SET_GURT, SET_GURTB, SET_KETCHUP, SET_EMOTICON, SET_CRYOGEN, SET_ZANDRO, SET_ZANDROB }; int has = 0; for (size_t i = 0; i < sizeof own / sizeof *own; i++) has |= p->set == own[i]; if (!has) return 0;
     const FrameSet *fs = FS(p); const short (*j)[2] = fs->joint[fi][TBL(fr)]; double x = sx / p->s * 10, y = sy / p->s * 10;      /* tenths of a grid unit, like the tables */

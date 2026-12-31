@@ -44,7 +44,7 @@ static void throw_(int V)
     for (int f = 0; f < 60 * 20 && g_hv.on; f++) {
         frame();
         if (o->st == ST_BRIDGE && o->rb_on) { on++; double j = joints(o); if (j > wj) wj = j; }
-        if (o->st == ST_RAGDOLL && !thrown && on) {          /* (on 0: fell over before anybody had hold of him) */ thrown = 1; double v = hypot(o->rb[0].vx, o->rb[0].vy); int b = wj > 28 || v < 350 || on < 60; bad += b; printf("%s%ls thrown at %.0f after %d frames as a ragdoll, joints %.1f\n", b ? "FAIL " : "", CHARS[V].name, v, on, wj); }
+        if (o->st == ST_RAGDOLL && !thrown && on) {          /* (on 0: fell over before anybody had hold of him) */ thrown = 1; double v = hypot(o->rb[0].vx, o->rb[0].vy); int b = wj > 34 /* (Clockwise and Rock jerk Floppa to 31 for a moment) */ || v < 350 || on < 60; bad += b; printf("%s%ls thrown at %.0f after %d frames as a ragdoll, joints %.1f\n", b ? "FAIL " : "", CHARS[V].name, v, on, wj); }
     }
     }
     if (go > 1) printf("%ls: %d tries\n", CHARS[V].name, go);

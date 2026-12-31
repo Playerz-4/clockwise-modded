@@ -24,7 +24,7 @@
 #define MOD_FUEL_START 40000            /* ...and for starting up */
 #define MOD_FUEL_IN 300                 /* ...and inside of something the program is doing */
 extern int cw_lua_fuel;                 /* lua_all.c */
-typedef struct { char id[64], path[640], err[300]; unsigned long long stamp; int dir, on, stop, errs, seen; unsigned told[8]; int ntold; lua_State *L; int H; size_t mem; unsigned wants; unsigned noted;
+typedef struct { char id[64], path[640], err[300]; unsigned long long stamp; int dir, on, fold /* its settings are collapsed */, stop, errs, seen; unsigned told[8]; int ntold; lua_State *L; int H; size_t mem; unsigned wants; unsigned noted;
     unsigned char *zip; size_t zipn; char home[256];                /* dir: 1 a folder, 2 a zip (kept here while it runs; home: the folder in it) */
     char name[80], about[300], author[80], version[24], file[80];    /* from its manifest.json; file: what lies in the mods folder */
     ModImg *img[MOD_IMGS]; int nimg; size_t imgmem; } Mod;
@@ -931,7 +931,7 @@ static void mod_found(const char *n, void *u)
     if (!mod_plain(id) || strlen(p) >= sizeof g_mod[0].path) { static char told[64]; if (strcmp(told, id)) { snprintf(told, sizeof told, "%s", id); mod_logs(id, "not loaded: its name may only have letters, digits, spaces and - _ . ( )"); } return; }
     Mod *m = NULL; for (int i = 0; i < g_nmod; i++) if (!strcmp(g_mod[i].id, id)) m = &g_mod[i];
     if (m && m->seen) return;                                       /* both foo.lua and foo.zip or foo/main.lua: the first one wins */
-    if (!m) { if (g_nmod == MOD_MAX) return; m = &g_mod[g_nmod++]; memset(m, 0, sizeof *m); snprintf(m->id, sizeof m->id, "%s", id); wchar_t key[64]; mod_key(m, key); m->on = ini_get(L"Mods", key, 1) != 0; }
+    if (!m) { if (g_nmod == MOD_MAX) return; m = &g_mod[g_nmod++]; memset(m, 0, sizeof *m); snprintf(m->id, sizeof m->id, "%s", id); wchar_t key[64]; mod_key(m, key); m->on = ini_get(L"Mods", key, 1) != 0; m->fold = ini_get(L"ModsFold", key, 0) != 0; }
     m->seen = 1;
     if (m->stamp == st && m->L) return;
     if (m->stamp == st && (!m->on || m->stop)) return;
@@ -1184,7 +1184,7 @@ static void mods_state(UiStr *u)
     ui_add(u, "\"mods\":["); int n = 0;
     for (int i = 0; i < g_nmod; i++) {
         Mod *m = &g_mod[i]; if (!m->stamp) continue;
-        ui_add(u, "%s{\"id\":\"%s\",\"file\":\"%s\",\"on\":%d,\"dir\":%d,\"err\":", n++ ? "," : "", m->id, m->file, m->on, m->dir);
+        ui_add(u, "%s{\"id\":\"%s\",\"file\":\"%s\",\"on\":%d,\"dir\":%d,\"fold\":%d,\"err\":", n++ ? "," : "", m->id, m->file, m->on, m->dir, m->fold);
         wchar_t w[320]; ai_u2w(m->err, w, 320); ui_wstr(u, w); ui_add(u, ",");
         int ok = 0; if (mod_begin(m, "json")) { if (mod_run(m, 0, 1, MOD_FUEL)) { size_t k; const char *s = lua_tolstring(m->L, -1, &k); if (s && k < 60000) { ui_raw(u, s, k); ok = 1; } lua_pop(m->L, 1); } }
         if (!ok) { ui_add(u, "\"name\":"); ai_u2w(m->name[0] ? m->name : m->id, w, 320); ui_wstr(u, w); ui_add(u, ",\"about\":"); ai_u2w(m->about, w, 320); ui_wstr(u, w); ui_add(u, ",\"author\":"); ai_u2w(m->author, w, 320); ui_wstr(u, w); ui_add(u, ",\"version\":"); ai_u2w(m->version, w, 320); ui_wstr(u, w); ui_add(u, ",\"opts\":[]"); }
@@ -1228,7 +1228,7 @@ static int mod_remove(Mod *m)
     }
     return !mod_stamp(m->path);
 }
-/* "modtog", "moddel", "modadd" (name, then the text), "modset" (name, setting, value): a line each in the body */
+/* "modtog", "modfold", "moddel", "modadd" (name, then the text), "modset" (name, setting, value): a line each in the body */
 static const char *mods_request(const char *req, const char *body)
 {
     char id[64], p[640], n[80]; const char *e = strchr(body, '\n'); size_t k = e ? (size_t)(e - body) : strlen(body); Mod *m = NULL; int a;
@@ -1270,6 +1270,7 @@ static const char *mods_request(const char *req, const char *body)
             mod_logs(o->id, "switched off: another version of it was added");
         }
     } else if (!m) return NULL;
+    else if (!strncmp(req, "modfold", 7)) { wchar_t key[64]; mod_key(m, key); m->fold = !m->fold; ini_put(L"ModsFold", key, m->fold); }
     else if (!strncmp(req, "modtog", 6)) {
         wchar_t key[64]; mod_key(m, key); m->on = !m->on; ini_put(L"Mods", key, m->on);
         mod_close(m); m->stop = 0; m->err[0] = 0; if (m->on) mod_open(m); else { mod_manifest(m); mod_drop(m); }
