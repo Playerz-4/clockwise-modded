@@ -164,6 +164,7 @@ static inline void rb_update_world(RBody *b)
 }
 static inline void rb_sync_prev(RBody *b)
 {
+    if (b->n <= 0) return;
     memcpy(b->pwx, b->wx, sizeof(float) * b->n); memcpy(b->pwy, b->wy, sizeof(float) * b->n);
 }
 /* give a shape a real mass (uniform density: heavier parts carry more momentum) */

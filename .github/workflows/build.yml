@@ -184,7 +184,7 @@ jobs:
           wait $T || { grep -a 'FAIL\|bad\|rror' notes.log; exit 1; }
           ./doubles > doubles.log || { grep -av '^\[' doubles.log; exit 1; }
           seq 0 2 | xargs -P 3 -I{} sh -c './draws {} > draws{}.log' || { grep -ah 'lines begun\|draw:' draws*.log; exit 1; }
-          mkdir modtmp && ASAN_OPTIONS=detect_leaks=0 ./mtest modtmp 1 10 > mods.log || { grep -a -v '^\[' mods.log; exit 1; }
+          mkdir modtmp && ASAN_OPTIONS=detect_leaks=0 ./mtest modtmp 1 10 > mods.log || { grep -a 'FAIL\|t[0-9]: \|api[0-9]: \| -> \|ERROR\|[0-9] bad$' mods.log || true; tail -n 5 mods.log; exit 1; }
           mkdir modtmp2 modtmp3; ONLYFIGHT=1 ./mtest modtmp2 1 5 > fight.log & T=$!; ONLYMAN=1 ./mtest modtmp3 1 5 > man.log || { grep -a 'FAIL\|bad\|managing' man.log; exit 1; }
           wait $T || { grep -a 'FAIL\|bad\|gunfight' fight.log; exit 1; }
           rm -r modtmp modtmp2 modtmp3
