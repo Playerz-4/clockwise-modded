@@ -9,7 +9,7 @@ static FILE *film; static int fx, fy; enum { A = 220, NX = 9, NY = 5 };
 static void frame(void)
 {
     int l = 0, r = 0; g_ac += FRAME_DT * 1000.0; if (g_ac >= TICK_MS) { g_ac -= TICK_MS; l = 1; } if (l) { r = (++g_tick % 2) == 0; if (r) refresh_plats(); } core_frame(l, r);
-    Pet *p = P(WHO_CICI); if (!p->alive || !g_ft.on) return; double x, y, ux, uy; int fi; ft_root(p, &x, &y, &ux, &uy, &fi); if (p->st != ST_BYE && hypot(x - g_ft.x[0], y - g_ft.y[0]) > 260 * p->s) { bad++; printf("FAIL the tail came off: %.0f px, st %d\n", hypot(x - g_ft.x[0], y - g_ft.y[0]), p->st); }
+    Pet *p = P(WHO_CICI); if (!has_tail(p) || !g_ft.on) return;      /* (hers: others have one too) */ double x, y, ux, uy; int fi; ft_root(p, &x, &y, &ux, &uy, &fi); if (p->st != ST_BYE && hypot(x - g_ft.x[0], y - g_ft.y[0]) > 260 * p->s) { bad++; printf("FAIL the tail came off: %.0f px, st %d\n", hypot(x - g_ft.x[0], y - g_ft.y[0]), p->st); }
     for (int i = 1; i <= FT_N; i++) { double d = hypot(g_ft.x[i] - g_ft.x[i - 1], g_ft.y[i] - g_ft.y[i - 1]) / (6.3 * p->s); if (!(d > 0.5 && d < 1.45)) { bad++; printf("FAIL joint %d: %.2f long\n", i, d); return; } }
 }
 static void shot(void)

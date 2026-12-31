@@ -130,6 +130,7 @@ jobs:
           cc -O2 -w -Isrc tests/cheese_test.c $R -o cheese &
           cc -O2 -w -Isrc tests/halves_test.c $R -o halves &
           cc -O2 -w -Isrc tests/tailgrab_test.c $R -o tailgrab &
+          cc -g -O1 -w -Isrc tests/trey_test.c $R -o trey &
           cc -O2 -w -Isrc tests/rampage_test.c $R -o ramp &
           cc -O2 -w -Isrc tests/moves_test.c $R -o moves &
           cc -O2 -w -DCW_CURSOR_GRAB -Isrc tests/monitors_test.c $R -o monitors &
@@ -173,6 +174,7 @@ jobs:
           seq 1 2 | ASAN_OPTIONS=detect_leaks=0 xargs -P 2 -I{} sh -c './cattail {} > cattail{}.log' || { grep -ahv '^\[' cattail*.log; exit 1; }
           ./tail > tail.log || { grep -av '^\[' tail.log; exit 1; }
           seq 0 3 | xargs -P 4 -I{} sh -c './tailgrab {} > tailgrab{}.log' || { grep -ahv '^\[' tailgrab*.log; exit 1; }
+          ./trey > trey.log || { grep -a 'FAIL\|bad' trey.log; exit 1; }
           ./halves > halves.log || { grep -av '^\[' halves.log; exit 1; }
           ./ears > ears.log || { grep -av '^\[' ears.log; exit 1; }
           ./sunds > sunds.log || { grep -a 'FAIL\|bad\|rror' sunds.log; exit 1; }
@@ -475,6 +477,7 @@ jobs:
           - **New friend**: **the Crazed Man** (straw hat, one skeleton arm, a robot leg and a pixel sword he cuts the air with until the sparks cry for mercy)
           - **Grab them by the tail**: anyone who has a tail can be picked up by it, whatever they are doing, and they dangle from it: Cici, Yottsu, Kai, Gurt, Ketchup, Emoticon, Cryogen, the Zandronum Demon, and whoever wears the cat tail
           - **Ruby Rose** has a new look: soft hair with red ends, silver eyes, a draped hood and a cloak that blows back
+          - **Trey** comes with cat ears and a cat tail (take them off in Accessories)
           - **Mods page**: collapse the options of a mod with Hide options, and it stays that way
           - From 4.0: **Snokus** and **Jessa Stebbins**, the reactive **cat tail**, a new look for **Singus**, pets that react when you throw them around (Pet AI), mods with things you can drag and boxes to type in, and Android fixes for talking to pets and for updating
 

@@ -388,6 +388,7 @@ static int mod_act(lua_State *L, Pet *p, const char *k)
         { "stretch", IDM_STRETCH }, { "group", IDM_GROUP }, { "trick", IDM_TRICK }, { "chatter", IDM_SAY }, { "evil", IDM_EVIL }, { "transform", IDM_ZANDRO } };
     if (K("spawn")) { if (p->alive) return 1; if (g_mod_depth > 1) return 0; spawn((int)(p - g_pets), NULL); return p->alive; }
     if (!mod_here(p)) return 0;
+    if (K("evil")) { handle_cmd(p, IDM_EVIL); return 1; }           /* (only how he looks: also in the middle of a game) */
     if (K("bye")) { begin_bye(p); return 1; }
     if (K("revive")) { revive(p); return 1; }
     if (K("patch")) { patch_up(p); return 1; }

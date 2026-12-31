@@ -61,8 +61,10 @@ static uint32_t *plat_load_image(const wchar_t *path, int *w, int *h) { (void)pa
 static int ini_get(const wchar_t *sec, const wchar_t *key, int def) { (void)sec; (void)key; return def; }
 static void ini_put(const wchar_t *sec, const wchar_t *key, int v) { (void)sec; (void)key; (void)v; }
 #endif
+#ifndef OWN_TEXTS
 static void ini_gets(const wchar_t *sec, const wchar_t *key, wchar_t *out, int cap) { (void)sec; (void)key; (void)cap; out[0] = 0; }
 static void ini_puts(const wchar_t *sec, const wchar_t *key, const wchar_t *v) { (void)sec; (void)key; (void)v; }
+#endif
 #if defined CW_MODS || defined OWN_DIR
 static int plat_custom_file(int slot, char *path, int cap) { if (!g_dir[0]) return 0; snprintf(path, (size_t)cap, "%s/custom%d.cwc", g_dir, slot); return 1; }
 #else

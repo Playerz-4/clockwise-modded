@@ -705,7 +705,7 @@ static void acc_save(Pet *p)
     ini_put(sec, L"custom_slot", p->cslot);
     ini_put(sec, L"custom_size", p->csize);
     ini_put(sec, L"custom_on", p->cworn);
-    ini_put(sec, L"evil", p->evil);
+    ini_put(sec, L"dressed", 1); ini_put(sec, L"evil", p->evil);
     ini_put(sec, L"bee", p->bee); ini_put(sec, L"cat", p->cat);
 }
 static void acc_load(Pet *p)
@@ -725,6 +725,10 @@ static void acc_load(Pet *p)
     ini_gets(sec, L"custom", p->cpath, 260);
     if (p->cpath[0]) p->cimg = plat_load_image(p->cpath, &p->cimg_w, &p->cimg_h);
     if (!p->cimg) p->cworn = 0;
+    if (p->who == WHO_TREY && !ini_get(sec, L"dressed", 0)) {      /* he comes with cat ears and a tail, until somebody changes what he wears. (What was put on him before this stays) */
+        if (p->acc[SLOT_HEAD] < 0 && !(p->cworn && p->cslot == SLOT_HEAD)) p->acc[SLOT_HEAD] = ACC_EARS;
+        if (p->acc[SLOT_BACK] < 0) p->acc[SLOT_BACK] = ACC_TAIL;
+    }
 }
 
 static void posed_pt(Pet *p, int fi, int fr, int body, float *x, float *y);
