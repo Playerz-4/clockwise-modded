@@ -1,8 +1,8 @@
 // Cache only this exact WASM build, not HTML, JavaScript, or CSS.
 // Update the digest when clockwise.wasm is replaced.
-const DIGEST = '090066c794af850787b895fff3c691fd46d06d44f8ffc30015dfdbee445cbc19';
+const DIGEST = '867a7cb24daa20c2840e95c62f9c29ed51817a56bd7258bbda5b3361d87b1b9d';
 const CACHE = 'clockwise-wasm';
-const SIZE = 77936002;
+const SIZE = 85170929;
 const key = new URL('./clockwise/cached-' + DIGEST + '.wasm', import.meta.url).href;
 
 export async function readCachedWasm(log) {
