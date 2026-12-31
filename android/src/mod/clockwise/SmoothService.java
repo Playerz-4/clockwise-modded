@@ -18,7 +18,8 @@ import java.util.List;
 
 /** Optional. Being an accessibility service lets the pets' drawing layer be fully opaque without blocking touches underneath.
  *  For Pet AI it also looks at the screen and presses and types, but only at the moment the engine asks (Overlay.aiLook and
- *  friends), which it does only for the switches the user has turned on. It listens to no events. */
+ *  friends), which it does only for the switches the user has turned on. Of events it is told only that windows changed (so that what Android remembers of them
+ *  stays right), and does nothing with them itself. */
 public class SmoothService extends AccessibilityService {
     static SmoothService instance;
     private static final int MAX = 160;                     // AI_ELS in ai.h
@@ -61,6 +62,7 @@ public class SmoothService extends AccessibilityService {
     }
     private int[] fetch(int display) {
         try {
+            if (Build.VERSION.SDK_INT >= 33) clearCache();                  // moved windows, as they are now
             List<AccessibilityWindowInfo> all = Build.VERSION.SDK_INT >= 30 ? getWindowsOnAllDisplays().get(display) : getWindows();
             if (all == null) return null;
             int[] out = new int[all.size() * 5]; int n = 0; Rect r = new Rect();
@@ -97,6 +99,7 @@ public class SmoothService extends AccessibilityService {
             List<AccessibilityNodeInfo> found = new ArrayList<>();
             String pkg = "";
             try {
+                if (Build.VERSION.SDK_INT >= 33) clearCache();
                 long until = SystemClock.uptimeMillis() + 2500;
                 for (AccessibilityWindowInfo w : getWindows()) {            // front to back
                     if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
