@@ -840,6 +840,35 @@ static int mc_sound(lua_State *L)
     if (g_gun_sound) plat_mod_sound(at, g_msound[at].d, g_msound[at].n);
     lua_pushboolean(L, g_gun_sound); lua_pushnumber(L, wav_seconds(g_msound[at].d, g_msound[at].n)); return 2;
 }
+/* sprite packs: a .clockchar of the mod as the look of a built-in character; taken back when the mod goes off */
+static const Mod *g_skin_of[CW_SKINS];
+static void skin_drop(int set)
+{
+    int at = g_skin[set] - 1; if (at < 0) return;
+    g_skin[set] = 0; g_skin_of[at - CW_CUSTOM] = NULL; cw_custom_free(at);
+}
+static void skin_show(int set)                          /* whoever is out changes at once */
+{
+    free(g_fsc[set]); g_fsc[set] = NULL;
+    for (int i = 0; i < WHO_COUNT; i++) if (g_pets[i].alive && g_pets[i].set == set) rescale(&g_pets[i]);
+}
+static int mc_skin(lua_State *L)
+{
+    int who = (int)luaL_checkinteger(L, 1); const char *f = luaL_optstring(L, 2, NULL);
+    if (who < 0 || who >= WHO_CUSTOM0) return luaL_error(L, "a sprite pack goes over a character the app has");
+    int set = CHARS[who].set;
+    if (!f) { if (g_skin[set] && g_skin_of[g_skin[set] - 1 - CW_CUSTOM] == g_mod_cur) { skin_drop(set); skin_show(set); } return 0; }
+    if (!mod_ends(f, ".clockchar") || !g_mod_cur->dir) return luaL_error(L, "a sprite pack is a .clockchar file in a mod that is a folder or a zip");
+    size_t n; unsigned char *d = (unsigned char *)mod_res(g_mod_cur, f, CW_FILE_MAX, &n); if (!d) return luaL_error(L, "there is no \"%s\" in this mod", f);
+    int at = g_skin[set] - 1;
+    for (int i = 0; at < 0 && i < CW_SKINS; i++) if (!g_skin_of[i]) at = CW_CUSTOM + i;
+    if (at < 0) { free(d); return luaL_error(L, "too many sprite packs at once (%d at most)", CW_SKINS); }
+    skin_drop(set); cw_custom_free(at);
+    const char *why = cw_custom_parse(at, d, n); free(d);
+    if (why) { skin_show(set); return luaL_error(L, "%s: %s", f, why); }
+    g_skin[set] = (unsigned char)(at + 1); g_skin_of[at - CW_CUSTOM] = g_mod_cur; skin_show(set);
+    lua_pushboolean(L, 1); return 1;
+}
 static int mc_quiet(lua_State *L)                                   /* the mod's own sounds stop: one, or all of them */
 {
     const char *f = luaL_optstring(L, 1, NULL);
@@ -874,7 +903,7 @@ static int mod_boot(lua_State *L)                                   /* (protecte
     static const luaL_Reg F[] = { { "count", mc_count }, { "name", mc_name }, { "id", mc_id }, { "busy", mc_busy }, { "version", mc_version }, { "who", mc_who }, { "list", mc_list }, { "known", mc_known }, { "settable", mc_settable },
         { "get", mc_get }, { "set", mc_set }, { "say", mc_say }, { "act", mc_act }, { "shot", mc_shot }, { "blood", mc_blood }, { "send", mc_send }, { "wear", mc_wear }, { "chat", mc_chat }, { "screen", mc_screen }, { "mouse", mc_mouse }, { "windows", mc_windows }, { "clock", mc_clock }, { "log", mc_log },
         { "json", mc_json }, { "world", mc_world }, { "notify", mc_notify }, { "want", mc_want }, { "menu", mc_menu }, { "tool", mc_tool }, { "save", mc_save }, { "saved", mc_saved }, { "file", mc_file }, { "draw", mc_draw }, { "text", mc_text },
-        { "pixels", mc_pixels }, { "body", mc_body }, { "image", mc_image }, { "picture", mc_picture }, { "attach", mc_attach }, { "failed", mc_failed }, { "quiet", mc_quiet }, { "thing", mc_thing }, { "tap", mc_tap }, { "input", mc_input }, { "copy", mc_copy }, { "resize", mc_resize }, { "special", mc_special }, { "sound", mc_sound }, { "size", mc_size }, { "named", mc_named }, { NULL, NULL } };
+        { "pixels", mc_pixels }, { "body", mc_body }, { "image", mc_image }, { "picture", mc_picture }, { "attach", mc_attach }, { "failed", mc_failed }, { "skin", mc_skin }, { "quiet", mc_quiet }, { "thing", mc_thing }, { "tap", mc_tap }, { "input", mc_input }, { "copy", mc_copy }, { "resize", mc_resize }, { "special", mc_special }, { "sound", mc_sound }, { "size", mc_size }, { "named", mc_named }, { NULL, NULL } };
     for (const luaL_Reg *l = LIB; l->func; l++) { luaL_requiref(L, l->name, l->func, 1); lua_pop(L, 1); }
     static const char *const GONE[] = { "dofile", "loadfile", "collectgarbage", "warn", NULL };
     for (int i = 0; GONE[i]; i++) { lua_pushnil(L); lua_setglobal(L, GONE[i]); }
@@ -901,6 +930,7 @@ static void mod_close(Mod *m)
     for (int i = 0; i < WHO_COUNT; i++) for (int k = 0; k < 6; k++) if (g_mworn[i][k].m == m) mod_unwear(i, k);
     for (int i = 0; i < MOD_SOUNDS; i++) if (g_msound[i].m == m) { plat_mod_sound(i, NULL, 0); free(g_msound[i].d); memset(&g_msound[i], 0, sizeof g_msound[i]); }
     for (int i = 0; i < MOD_THINGS; i++) if (g_thing[i].m == m) thing_gone(i);
+    for (int s = 0; s < SET_COUNT; s++) if (g_skin[s] && g_skin_of[g_skin[s] - 1 - CW_CUSTOM] == m) { skin_drop(s); skin_show(s); }
     if (g_ask.m == m) { g_ask.m = NULL; g_ai.writing = 0; }          /* its text box closes */
     if (!m->L) { mod_drop(m); return; }
     for (int i = 0; i < WHO_COUNT; i++) if (g_mod_of[i] == m) { if (g_pets[i].alive && g_pets[i].uq == UQ_MOD) { m->stop |= 2; uq_end(&g_pets[i]); m->stop &= ~2; } g_mod_of[i] = NULL; }

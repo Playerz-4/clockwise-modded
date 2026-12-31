@@ -112,6 +112,7 @@ Tell them what to do. Note the `:`. These answer `true` if they could and `false
 | `p:push(right, up)` | a shove. Works in the air too, on top of the speed they have |
 | `p:evil()` `p:evil(true)` | evil mode on or off, or exactly that. `p.is_evil` tells |
 | `p:wear("Crown")` `p:take_off("Crown")` `p:undress()` | a wrong name shows the list of everything there is. `p:wearing("Crown")` asks |
+| `cw.skin("Kai", "kai.clockchar")` | a sprite pack, see [Sprite packs](#sprite-packs) |
 | `p:nearest()` `p:others()` | the closest other pet; all of them, closest first. Both take a biggest distance |
 | `p:freeze(3)` | stands still for that many seconds |
 | `cw.loop("song.wav")` `cw.sound_stop()` | plays a sound of yours over and over; stops them (or one, by name). `cw.sound` also returns how long the sound is |
@@ -128,6 +129,19 @@ points: 0 ahead, 90 up, -90 down) `p.hp` (100 is healthy, 0 dead) `p.bleeding` `
 Only `p.facing = 1` can be set just like that.
 
 You can keep your own notes on a pet: `p.score = 5`.
+
+## Sprite packs
+
+Give a character the app has a new look. Make it in **Character creator** (six body parts), save it as a file, and put it in your mod
+next to `main.lua`:
+
+```text
+cw.skin("Kai", "kai.clockchar")
+cw.skin("Cici", "cici.clockchar")
+```
+
+Zip `main.lua`, `manifest.json` and the files, and add the zip on the Mods page. Poses, ragdolls and lines stay. Switching the mod off
+brings the old look back. Up to 8 characters at once. Special forms (like evil Gurt) keep their own look. `cw.skin("Kai")` takes yours back.
 
 ## When something happens
 

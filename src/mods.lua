@@ -410,6 +410,12 @@ end
 function cw.ask(question, answers, f, o) o = o or {}; local l, t, r, d = C.screen(); return ask(o.x or (l + r) / 2, o.y or t + (d - t) * 0.4, question, answers, f, o) end
 function Pet.ask(p, question, answers, f, o) idof(p); if not p.out or p.dead then return nil end return ask(p.head_x, p.head_y - 62 * p.size, question, answers, f, o, p) end
 function cw.sound(name) return C.sound(need(name, "string", "the sound")) end
+-- a sprite pack: cw.skin("Kai", "kai.clockchar"); cw.skin("Kai") puts the own look back
+function cw.skin(who, file)
+  local id = type(who) == "table" and who.id or C.who(need(who, "string", "whose look"))
+  if not id then error('there is nobody called "' .. tostring(who) .. '"', 2) end
+  return C.skin(id, file)
+end
 local loops = {}
 function cw.sound_stop(name)
   for n, off in pairs(loops) do if not name or n == name then off(); loops[n] = nil end end

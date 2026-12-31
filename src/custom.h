@@ -29,7 +29,9 @@ typedef struct {
     FrameSet fs;
     unsigned char *raw; size_t raw_len;  /* the file itself, so the creator can open it again */
 } CwCustom;
-static CwCustom g_cust[CW_CUSTOM];
+/* (past the user's own: looks a mod puts over a built-in character, "sprite packs") */
+#define CW_SKINS 8
+static CwCustom g_cust[CW_CUSTOM + CW_SKINS];
 
 /* the front end says where character number `slot` is kept (UTF-8); 0 = it is not kept in a file */
 static int plat_custom_file(int slot, char *path, int cap);

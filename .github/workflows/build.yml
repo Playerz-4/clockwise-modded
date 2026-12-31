@@ -481,6 +481,7 @@ jobs:
           - **Edit personality**: from a friend's right-click menu or the settings window, write how they talk and act with Pet AI
           - Cen's paws turn inward, as they should
           - **Pet AI**: a new switch at the bottom lets them know your computer username (off until you switch it on)
+          - **Sprite pack mods**: `cw.skin("Kai", "kai.clockchar")` gives a built-in character a new look
           - **Mr. Saturn** is built in
           - **Sharp on Retina Macs**: the pets are drawn in the screen's own pixels
           - **C.U.C.E** by GooberSoyona comes built in (switch it on under Mods): Yamato Cannon, Clockwork Sentry, Clockwork Grapnel, Spark Coil, Giant Speakers
