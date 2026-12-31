@@ -57,6 +57,7 @@ static const Loss LOSS[WHO_CUSTOM0] = {
     { L"john dough", L"the bread", { L"@. rise. please rise", L"@ was a good egg. i saved a warm # for you" } }, /* john */
     { L"heyos mangos", L"the mouse, unburned", { L"@.. who hates the mangos now", L"byos @. # keeps the hat" } }, /* mangos */
     { L"jessa", L"the pearls", { L"@ would want us to stay HYDRATED", L"goodbye @. # still shine" } }, /* jessa */
+    { L"snokus", L"the hat", { L"@ was so smart :(", L"mrow.. bye @. have fun up there kay? #" } }, /* snokus */
 };
 static const struct { int who, lost; const wchar_t *say; } LOSS_CLOSE[] = {
     { WHO_AADEN, WHO_KETCHUP, L"KETCHUP NO!! its not like i care or anything... PLEASE GET UP" },

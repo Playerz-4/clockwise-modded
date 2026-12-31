@@ -56,5 +56,6 @@ static const wchar_t *const MIDDLE[WHO_CUSTOM0][3] = {
 [WHO_JOHN] = { L"I had something in the oven!", L"Never interrupt a chef!", L"Now it will not rise. Thank you very much" },
 [WHO_MANGOS] = { L"i was BUSY hating mangos", L"quack!! rude", L"ok NOW the mouse burns 🤑🤑🤑" },
 [WHO_JESSA] = { L"EXCUSE me. I was busy", L"You do NOT interrupt a lady in gloves!", L"I will finish that. And THEN I will deal with you" },
+[WHO_SNOKUS] = { L"what?? meow", L"nyaa i was almost done :3", L"mrow. ok up we go" },
 };
 static const wchar_t *const MIDDLE_ANY[3] = { L"hey, i was in the middle of something!", L"i wasn't done yet!", L"can't you see i'm busy?" };      /* the user's own characters */

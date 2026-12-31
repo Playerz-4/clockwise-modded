@@ -56,6 +56,7 @@
 153 RCDATA "art/mangos.bin"
 154 RCDATA "art/gurtb.bin"
 155 RCDATA "art/jessa.bin"
+156 RCDATA "art/snokus.bin"
 1 24 "app.manifest"
 1 VERSIONINFO
 FILEVERSION 1,0,0,0

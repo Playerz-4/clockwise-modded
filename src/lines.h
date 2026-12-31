@@ -1259,7 +1259,7 @@ static const wchar_t *SG_PATCH[] = { L"thanks", L"ok better", L"patched", L"good
 
 /* ============================================================ conversations
  * a starts, b answers; `who` says who speaks each line ('a' or 'b'). Any pair can also be started by b (roles swap). */
-enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_JASON, WHO_SETH, WHO_MACE, WHO_AFFECTION, WHO_ELENA, WHO_PINK, WHO_PLUM, WHO_SEBITA, WHO_BAD, WHO_COCO, WHO_AIDEN, WHO_CRYOGEN, WHO_OCTAGON, WHO_NORMAL, WHO_GURT, WHO_SKULL, WHO_BREAD, WHO_SBUTTON, WHO_WEBSIM, WHO_SARAH, WHO_VERITY, WHO_AKA, WHO_JUMPLINE, WHO_RFM, WHO_TAPHINE, WHO_EMOTICON, WHO_JANIX, WHO_RUDOLPH, WHO_SUNDS, WHO_KETCHUP, WHO_FLOPPA, WHO_RUBY, WHO_JOHN, WHO_MANGOS, WHO_JESSA, WHO_CUSTOM0,
+enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_JASON, WHO_SETH, WHO_MACE, WHO_AFFECTION, WHO_ELENA, WHO_PINK, WHO_PLUM, WHO_SEBITA, WHO_BAD, WHO_COCO, WHO_AIDEN, WHO_CRYOGEN, WHO_OCTAGON, WHO_NORMAL, WHO_GURT, WHO_SKULL, WHO_BREAD, WHO_SBUTTON, WHO_WEBSIM, WHO_SARAH, WHO_VERITY, WHO_AKA, WHO_JUMPLINE, WHO_RFM, WHO_TAPHINE, WHO_EMOTICON, WHO_JANIX, WHO_RUDOLPH, WHO_SUNDS, WHO_KETCHUP, WHO_FLOPPA, WHO_RUBY, WHO_JOHN, WHO_MANGOS, WHO_JESSA, WHO_SNOKUS, WHO_CUSTOM0,
        WHO_COUNT = WHO_CUSTOM0 + CW_CUSTOM };      /* the last ones are the user's own characters (custom.h) */
 typedef struct { int a, b; const char *who; const wchar_t *l[6]; } Convo;
 
@@ -1681,6 +1681,13 @@ static const Convo CONVOS[] = {
     { WHO_SUNDS, WHO_MANGOS, "abab", { L"jarona jarona jarona mango", L"i hate ur mangos", L"magno mango?", L"im burning your mouse 🤑🤑" } },
     { WHO_MANGOS, WHO_FLOPPA, "abab", { L"is that a gubbeh", L"Nope", L"r u sure", L"Is floppa" } },
     { WHO_GURT, WHO_MANGOS, "abab", { L"yo", L"heyos", L"is that true", L"quack 🤑" } },
+    { WHO_SNOKUS, WHO_CICI, "abab", { L"can i pet you? :3", L"only if i can pet YOU", L"nya", L"mrow :3" } },
+    { WHO_SNOKUS, WHO_TREY, "aba", { L"your smart", L"wait really", L"mhm :3" } },
+    { WHO_SNOKUS, WHO_JUMPLINE, "abab", { L"wanna play obbies?", L"how hard", L"ht15 :3", L"...im good" } },
+    { WHO_SNOKUS, WHO_KETCHUP, "aba", { L"you look like candy today :3", L"suree. what flavor", L"ketchup.. mrow" } },
+    { WHO_SNOKUS, WHO_JESSA, "abab", { L"hiii", L"Is that a CAT on your hat?", L"meow", L"...Fine. That is adorable." } },
+    { WHO_BRANDON, WHO_SNOKUS, "abab", { L"i dont feel so good", L"dont get sick :)", L"ok i wont", L"good :3" } },
+    { WHO_SNOKUS, WHO_ELENA, "aba", { L"have a good day kay?", L"ok that actually made my day", L"nya :3" } },
     { WHO_JESSA, WHO_BRANDON, "aba", { L"You are THIRSTY and NOT in the way that needs WATER!", L"i didnt even say anything", L"You were ABOUT to." } },
     { WHO_JESSA, WHO_TREY, "abab", { L"Have you had any water today?", L"i had a mango", L"That is NOT water.", L"its like 80% water bro" } },
     { WHO_JESSA, WHO_MANGOS, "aba", { L"Is that a HAT?", L"heyos. is that a gubbeh", L"I am NOT a gubbeh. Whatever that is." } },
@@ -2880,6 +2887,38 @@ static const wchar_t *JSB_SCARED[] = { L"Let us be REASONABLE.", L"Put that away
 static const wchar_t *JSB_MOURN[] = { L"You were NOT supposed to go.", L"I will keep a glass of water for you." };
 static const wchar_t *JSB_REVIVE[] = { L"I am BACK. Hold the applause.", L"Death did not have a dress code." };
 static const wchar_t *JSB_PATCH[] = { L"Thank you. REALLY.", L"Good as new. Better, even." };
+
+/* ============================================================ Snokus: a cat in a Santa hat, minesweeper and hard obbies */
+static const wchar_t *SNO_IDLE[] = { L"hiii", L"mrow", L"nya", L"the way you move your mouse is cute :3", L"have fun today kay?", L"what?? meow", L"you look like candy today :3", L"have a good day kay?", L"my best obby is a ht15 :3", L"minesweeper is easy if you listen to the numbers", L"my ears are warm. the hat helps", L"you are doing so good today :3", L"dont forget to eat something kay?", L"mrow? mrow.", L"one more try and then i sleep. one more" };
+static const wchar_t *SNO_CLICK[] = { L"hiii :3", L"mrow?", L"nya!", L"what?? meow", L"that was a boop" };
+static const wchar_t *SNO_DRAG[] = { L"nyaaa where are we going", L"mrow!! high up", L"hold my hat pls" };
+static const wchar_t *SNO_THROWN[] = { L"NYAAAA", L"MY HAAAT", L"mroooow" };
+static const wchar_t *SNO_LAND[] = { L"i landed on my feet. kinda", L"ow.. meow", L"cats always land :3" };
+static const wchar_t *SNO_GETUP[] = { L"ok im ok :3", L"where are my goggles", L"nya. again" };
+static const wchar_t *SNO_WAKE[] = { L"mrow.. morning", L"*stretches*", L"was napping :3" };
+static const wchar_t *SNO_PET[] = { L"purrr", L"nya :3", L"mrow <3", L"again pls" };
+static const wchar_t *SNO_WAVE[] = { L"hiii!!", L"mrow!! over here :3" };
+static const wchar_t *SNO_HI[] = { L"hiii", L"hiii im snokus :3", L"nya! hi" };
+static const wchar_t *SNO_BYE[] = { L"have a good day kay?", L"bye bye :3 dont get sick", L"mrow.. see you" };
+static const wchar_t *SNO_ZZZ[] = { L"zzz.. purrr..", L"zzz.. ht15.." };
+static const wchar_t *SNO_WINDOW[] = { L"cats like high places :3", L"nice view. mrow", L"this is a checkpoint" };
+static const wchar_t *SNO_RIDE[] = { L"wheee :3", L"nya it moves" };
+static const wchar_t *SNO_STARE[] = { L"*stares in cat*", L"hiii :3 i see you" };
+static const wchar_t *SNO_HOP[] = { L"hop :3", L"easy jump" };
+static const wchar_t *SNO_MORNING[] = { L"good morning :3 have fun today kay?", L"mrow. breakfast?" };
+static const wchar_t *SNO_NIGHT[] = { L"its late.. sleep soon kay?", L"good night :3 nya" };
+static const wchar_t *SNO_COMFORT[] = { L"your smart. it will be ok :3", L"can i pet you? :3", L"dont be sad. mrow" };
+static const wchar_t *SNO_TAG[] = { L"tag! nya :3", L"your it hehe" };
+static const wchar_t *SNO_CATCH[] = { L"caught you :3", L"pounce!!" };
+static const wchar_t *SNO_TAGEND[] = { L"that was fun :3", L"need a nap now" };
+static const wchar_t *SNO_KNOCK[] = { L"what?? meow", L"hey.. mrow" };
+static const wchar_t *SNO_HUG[] = { L"hug? :3", L"can i pet you? :3" };
+static const wchar_t *SNO_HUGBACK[] = { L"purrr :3", L"warm. nya" };
+static const wchar_t *SNO_SHOT[] = { L"ow ow meow", L"not nice!! mrow" };
+static const wchar_t *SNO_SCARED[] = { L"*hides in hat*", L"nya nya nya no" };
+static const wchar_t *SNO_MOURN[] = { L"mrow.. come back", L"you were so smart :(" };
+static const wchar_t *SNO_REVIVE[] = { L"im back :3", L"nine lives. eight now" };
+static const wchar_t *SNO_PATCH[] = { L"thank you :3 purrr", L"all better. nya" };
 /* ============================================================ Floppa: a caracal. Real name Gosha. Calm, few words, wants shrimps */
 static const wchar_t *FP_IDLE[] = { L"Peaceful here when there's no Bingus", L"i need shrimps", L"Ok yes", L"i am sitting here. peaceful", L"my ears hear a shrimp bag. somewhere", L"real name is Gosha. but Floppa is ok", L"no Bingus today. good day", L"big ears. big thoughts", L"shrimps?", L"Okai", L"i was looking at the wall. good wall", L"somebody has shrimps. i know it", L"flop", L"i do nothing and i am very good at it" };
 static const wchar_t *FP_CLICK[] = { L"Hi", L"Privet", L"Ok yes", L"Okai", L"Yea", L"Nope", L"do you have shrimps", L"do not touch the ears" };
@@ -3076,5 +3115,6 @@ static const wchar_t *const LONELY[WHO_COUNT][24] = {
     /* ruby */ { L"just me and Crescent Rose", L"hello? team?", L"practicing my hero pose. nobody look", L"more cookies for me i guess", L"i miss Yang", L"talking to yourself is normal. right, Ruby? right" },
     /* john */ { L"Table for one, then", L"All this bread and nobody to break it with", L"I talk to the sourdough. It is a good starter", L"Dough ho... ho", L"The kitchen is quiet. Too quiet", L"More crust for me" },
     /* mangos */ { L"nobody here. not even a gubbeh", L"heyos? ...heyos?", L"just me and the mouse 🤑", L"i even miss the mangos. no i dont", L"quack. (echo)", L"HeY iTs NoBoDy" },
-    /* jessa */ { L"A gala of ONE. Fine.", L"All dressed up and NOBODY to refuse", L"I could dance. Nobody would see. ...I am dancing", L"At least the pearls are here", L"It is quiet. I do NOT miss them. I might", L"One glass of water, please. For me, this time" }
+    /* jessa */ { L"A gala of ONE. Fine.", L"All dressed up and NOBODY to refuse", L"I could dance. Nobody would see. ...I am dancing", L"At least the pearls are here", L"It is quiet. I do NOT miss them. I might", L"One glass of water, please. For me, this time" },
+    /* snokus */ { L"mrow?", L"nobody to pet.. nya", L"its quiet. minesweeper then :3", L"i hope everyone is ok today", L"meow. ...meow.", L"one obby and then ill look for them" }
 };

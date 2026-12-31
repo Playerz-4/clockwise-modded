@@ -33,7 +33,7 @@ typedef struct { double x, y; } V;
 static const double OL = 1.15;
 
 static CGContextRef C;
-static int ONLY = -1, FLIP;            /* FLIP: this picture is mirrored afterwards, so lettering is drawn backwards */
+static int ONLY = -1, PART, FLIP;            /* FLIP: this picture is mirrored afterwards, so lettering is drawn backwards */
 static void fillc(uint32_t c) { CGContextSetRGBFillColor(C, ((c >> 16) & 255) / 255.0, ((c >> 8) & 255) / 255.0, (c & 255) / 255.0, 1); }
 static void strokec(uint32_t c) { CGContextSetRGBStrokeColor(C, ((c >> 16) & 255) / 255.0, ((c >> 8) & 255) / 255.0, (c & 255) / 255.0, 1); }
 static void path_poly(const V *p, int n) { CGContextBeginPath(C); CGContextMoveToPoint(C, p[0].x, p[0].y); for (int i = 1; i < n; i++) CGContextAddLineToPoint(C, p[i].x, p[i].y); CGContextClosePath(C); }
@@ -161,7 +161,7 @@ static void clip_blob(const double (*p)[2], int n)
 }
 static void draw_back(const Pose *P, const Skel *s)
 {
-    if (ONLY >= 0 && ONLY != P_HEAD) return;
+    if ((ONLY >= 0 && ONLY != P_HEAD) || PART == 2) return;
     in_head(s); int sits = !P->leg_ik[0] && P->th[0] > 1.2;                 /* long wavy hair, down to the hips. Sitting it is shorter, or it would go through the floor */
     double b[][2] = { { 0, -14 }, { 12, -9 }, { 16, 2 }, { 17.4, 12 }, { 21, 21 }, { 19.6, 27 }, { 21.4, 34 }, { 15.6, 33 }, { 13, 39 }, { 8, 34.6 }, { 3.6, 39 }, { 1, 33 }, { -4, 34 }, { -6.6, 28 }, { -11.4, 27 }, { -12, 17 }, { -14.4, 8 }, { -13.6, -4 } };
     if (sits) for (int i = 0; i < 18; i++) if (b[i][1] > 12) b[i][1] = 12 + (b[i][1] - 12) * 0.62;
@@ -173,7 +173,8 @@ static void draw_back(const Pose *P, const Skel *s)
 static void draw_head(const Pose *P, const Skel *s)
 {
     if (ONLY >= 0 && ONLY != P_HEAD) return;
-    if (ONLY == P_HEAD) draw_back(P, s);
+    if (ONLY == P_HEAD && PART < 2) draw_back(P, s);
+    if (PART == 1) return;
     in_head(s); int e = P->expr;
     static const double cap[][2] = { { -13, 2 }, { -13.6, -5 }, { -9.4, -12.4 }, { 0, -15.4 }, { 9.4, -12.8 }, { 13.8, -5.4 }, { 13.4, 3 }, { 0, 6 } }; blob(cap, 8, C_HAIR, OL);
     static const double h[][2] = { { -10.6, -6 }, { 0, -11 }, { 10.8, -6 }, { 11.4, 1.4 }, { 8.6, 7.6 }, { 2.6, 11.4 }, { -1.6, 12.4 }, { -5.6, 10.6 }, { -10, 6 }, { -11.6, 1 } }; blob(h, 10, C_SKIN, OL * 0.9);
@@ -343,6 +344,11 @@ static void frame_pose(int f, Pose *p)
 /* ---------------------------------------------------------------- output */
 static uint32_t *render(const Pose *P, int only, int mirror)
 {
+    if (only == P_HEAD && !PART) {                       /* the head as a piece of its own: the long hair hangs behind the body, so it is left out where the body is */
+        PART = 1; uint32_t *b = render(P, only, mirror); PART = 2; uint32_t *h = render(P, only, mirror); PART = 0; uint32_t *t = render(P, P_TORSO, mirror);
+        for (int i = 0; i < PW_ * PH_; i++) { uint32_t k = 255 - (t[i] >> 24), o = 0; uint32_t a = 255 - (h[i] >> 24); for (int j = 0; j < 32; j += 8) { uint32_t v = (b[i] >> j & 255) * k / 255; v = (h[i] >> j & 255) + v * a / 255; o |= (v > 255 ? 255 : v) << j; } h[i] = o; }
+        free(b); free(t); return h;
+    }
     CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
     CGContextRef c = CGBitmapContextCreate(NULL, PW_, PH_, 8, PW_ * 4, cs, kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
     CGColorSpaceRelease(cs);
