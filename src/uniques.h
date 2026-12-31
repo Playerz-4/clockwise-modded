@@ -4,7 +4,7 @@
  * x forwards and y up. Anything that falls, bounces, swings or hops is integrated with gravity. Included by winplay.h. */
 enum { UQ_NONE, UQ_REWIND, UQ_FAST, UQ_SWEEP, UQ_YOYO, UQ_CAN, UQ_MIRROR, UQ_BOX, UQ_TEA, UQ_DIRT,      /* order = CHARS */
        UQ_LAPTOP, UQ_SHOTGUN, UQ_SANDWICH, UQ_REBOOT, UQ_VISOR, UQ_CAT, UQ_CASTLE, UQ_TRAIN, UQ_RAM, UQ_FISH, UQ_MINES, UQ_PJSK, UQ_MILK, UQ_IPOD, UQ_BOOK, UQ_BOOM, UQ_GOLD, UQ_SAW, UQ_COCO, UQ_CHEESE, UQ_ICE, UQ_VOLLEY, UQ_BOGO, UQ_TV, UQ_BOP, UQ_SOULS, UQ_ROBUX, UQ_PRESS, UQ_SWIRL, UQ_MANGOS, UQ_MONSTER, UQ_RED, UQ_JUMPS, UQ_LISTEN,
-       UQ_ORACLE, UQ_DOODLE, UQ_SHRED, UQ_STORM, UQ_SITE, UQ_TOAST, UQ_GADGET, UQ_CANDLES, UQ_SAUCE, UQ_TANTRUM, UQ_RAVE, UQ_SONG, UQ_KAO, UQ_SUNDAE, UQ_SQUIRT, UQ_ROLL, UQ_BOUNCE, UQ_ZAP, UQ_KILL, UQ_RKO, UQ_ZANDRO, UQ_BONES, UQ_GASTER, UQ_SHRIMP, UQ_PETALS, UQ_DOUGH, UQ_HUNT, UQ_BURN, UQ_PARTNER };
+       UQ_ORACLE, UQ_DOODLE, UQ_SHRED, UQ_STORM, UQ_SITE, UQ_TOAST, UQ_GADGET, UQ_CANDLES, UQ_SAUCE, UQ_TANTRUM, UQ_RAVE, UQ_SONG, UQ_KAO, UQ_SUNDAE, UQ_SQUIRT, UQ_ROLL, UQ_BOUNCE, UQ_ZAP, UQ_KILL, UQ_RKO, UQ_ZANDRO, UQ_BONES, UQ_GASTER, UQ_SHRIMP, UQ_PETALS, UQ_DOUGH, UQ_HUNT, UQ_BURN, UQ_SPLASH, UQ_PARTNER };
 #ifndef __cplusplus
 _Static_assert(UQ_WINGS == UQ_PARTNER + 1, "UQ_WINGS");
 #endif
@@ -189,7 +189,7 @@ static void second_line(Pet *p)
         { L"im gonna do it", L"dont try this at home" }, { L"i have invented something", L"Well i do say, behold" }, { L"time for the ritual", L"dont blow on them" }, { L"how hot can it be", L"extra spicy pls" }, { L"IT ALL SUCKS IT ALL SUCKS", L"i am going to lose it" }, { L"helo guys r yall ready", L"this 1 is 4 all of u" }, { L"writing a banger rn", L"one sec im making a song" }, { L"umm wanna c all my faces", L"bunny time hihihi" }, { L"sundae time", L"lets get sundacious" }, { L"somebody say ketchup", L"stand back. or dont lol" } };
     if (p->uq >= UQ_ORACLE && p->uq <= UQ_SQUIRT) say(p, W[p->uq - UQ_ORACLE][rnd(0, 1)], 55);
 }
-static int own_action(Pet *p) { return p->who == WHO_MANGOS ? UQ_BURN : p->who == WHO_JOHN ? UQ_DOUGH : p->who == WHO_RUBY ? UQ_PETALS : p->who == WHO_FLOPPA ? UQ_SHRIMP : p->who == WHO_KETCHUP ? UQ_SQUIRT : p->who == WHO_SUNDS ? UQ_SUNDAE : p->who == WHO_RUDOLPH ? UQ_KAO : p->who == WHO_JANIX ? UQ_SONG : p->who == WHO_EMOTICON ? UQ_RAVE : p->who == WHO_TAPHINE ? UQ_TANTRUM : p->who == WHO_TREY ? (rnd(0, 99) < 60 ? UQ_MANGOS : UQ_LAPTOP) : p->who == WHO_DEW ? UQ_MILK : p->who == WHO_PINK ? UQ_IPOD : p->who == WHO_SINGUS ? UQ_RAM : p->who == WHO_JASON ? UQ_MIRROR : p->who == WHO_PLUM ? UQ_BOOM : p->who == WHO_SEBITA ? UQ_GOLD : p->who == WHO_BAD ? UQ_SAW : p->who == WHO_COCO ? UQ_COCO : p->who == WHO_AIDEN ? UQ_CHEESE : p->who == WHO_CRYOGEN ? UQ_ICE : p->who == WHO_OCTAGON ? UQ_VOLLEY : p->who == WHO_SKULL ? UQ_SOULS : p->who == WHO_BREAD ? UQ_ROBUX : p->who == WHO_SBUTTON ? UQ_PRESS : p->who == WHO_WEBSIM ? UQ_SWIRL : p->who == WHO_SARAH ? UQ_MIRROR : p->who == WHO_VERITY ? UQ_MONSTER : p->who == WHO_AKA ? UQ_RED : p->who == WHO_JUMPLINE ? UQ_JUMPS : p->who == WHO_RFM ? UQ_LISTEN : p->who == WHO_NORMAL ? UQ_BOGO : p->who == WHO_GURT ? UQ_TV : p->who == WHO_SETH ? UQ_BOOK : p->who == WHO_MACE ? UQ_CAN : p->who == WHO_AFFECTION ? UQ_SWEEP : p->who == WHO_ELENA ? UQ_FISH + rnd(0, 2) : p->who + 1; }
+static int own_action(Pet *p) { return p->who == WHO_JESSA ? UQ_SPLASH : p->who == WHO_MANGOS ? UQ_BURN : p->who == WHO_JOHN ? UQ_DOUGH : p->who == WHO_RUBY ? UQ_PETALS : p->who == WHO_FLOPPA ? UQ_SHRIMP : p->who == WHO_KETCHUP ? UQ_SQUIRT : p->who == WHO_SUNDS ? UQ_SUNDAE : p->who == WHO_RUDOLPH ? UQ_KAO : p->who == WHO_JANIX ? UQ_SONG : p->who == WHO_EMOTICON ? UQ_RAVE : p->who == WHO_TAPHINE ? UQ_TANTRUM : p->who == WHO_TREY ? (rnd(0, 99) < 60 ? UQ_MANGOS : UQ_LAPTOP) : p->who == WHO_DEW ? UQ_MILK : p->who == WHO_PINK ? UQ_IPOD : p->who == WHO_SINGUS ? UQ_RAM : p->who == WHO_JASON ? UQ_MIRROR : p->who == WHO_PLUM ? UQ_BOOM : p->who == WHO_SEBITA ? UQ_GOLD : p->who == WHO_BAD ? UQ_SAW : p->who == WHO_COCO ? UQ_COCO : p->who == WHO_AIDEN ? UQ_CHEESE : p->who == WHO_CRYOGEN ? UQ_ICE : p->who == WHO_OCTAGON ? UQ_VOLLEY : p->who == WHO_SKULL ? UQ_SOULS : p->who == WHO_BREAD ? UQ_ROBUX : p->who == WHO_SBUTTON ? UQ_PRESS : p->who == WHO_WEBSIM ? UQ_SWIRL : p->who == WHO_SARAH ? UQ_MIRROR : p->who == WHO_VERITY ? UQ_MONSTER : p->who == WHO_AKA ? UQ_RED : p->who == WHO_JUMPLINE ? UQ_JUMPS : p->who == WHO_RFM ? UQ_LISTEN : p->who == WHO_NORMAL ? UQ_BOGO : p->who == WHO_GURT ? UQ_TV : p->who == WHO_SETH ? UQ_BOOK : p->who == WHO_MACE ? UQ_CAN : p->who == WHO_AFFECTION ? UQ_SWEEP : p->who == WHO_ELENA ? UQ_FISH + rnd(0, 2) : p->who + 1; }
 static int jp_wish(Pet *p); static int jp_jump(Pet *p);
 static int sunds_begin(Pet *p, int who, int kind);
 static int start_unique_any(Pet *p)
@@ -205,7 +205,7 @@ static int start_unique_any(Pet *p)
     }
     if (p->who == WHO_JUMPLINE) return (rnd(0, 99) < 55 && jp_wish(p)) || jp_jump(p);
     int custom = p->who >= WHO_CUSTOM0;
-    if (p->who < 0 || (p->who >= 17 && p->who != WHO_TAPHINE && p->who != WHO_EMOTICON && p->who != WHO_JANIX && p->who != WHO_RUDOLPH && p->who != WHO_SUNDS && p->who != WHO_KETCHUP && p->who != WHO_FLOPPA && p->who != WHO_RUBY && p->who != WHO_JOHN && p->who != WHO_MANGOS && p->who != WHO_SINGUS && p->who != WHO_JASON && p->who != WHO_SETH && p->who != WHO_MACE && p->who != WHO_AFFECTION && p->who != WHO_ELENA && p->who != WHO_PINK && p->who != WHO_PLUM && p->who != WHO_SEBITA && p->who != WHO_BAD && p->who != WHO_COCO && p->who != WHO_AIDEN && p->who != WHO_CRYOGEN && p->who != WHO_OCTAGON && p->who != WHO_NORMAL && p->who != WHO_GURT && p->who != WHO_SKULL && p->who != WHO_BREAD && p->who != WHO_SBUTTON && p->who != WHO_WEBSIM && p->who != WHO_SARAH && p->who != WHO_VERITY && p->who != WHO_AKA && p->who != WHO_JUMPLINE && p->who != WHO_RFM && !custom) /* one per character */ || !uq_free(p)) return 0;
+    if (p->who < 0 || (p->who >= 17 && p->who != WHO_TAPHINE && p->who != WHO_EMOTICON && p->who != WHO_JANIX && p->who != WHO_RUDOLPH && p->who != WHO_SUNDS && p->who != WHO_KETCHUP && p->who != WHO_FLOPPA && p->who != WHO_RUBY && p->who != WHO_JOHN && p->who != WHO_MANGOS && p->who != WHO_JESSA && p->who != WHO_SINGUS && p->who != WHO_JASON && p->who != WHO_SETH && p->who != WHO_MACE && p->who != WHO_AFFECTION && p->who != WHO_ELENA && p->who != WHO_PINK && p->who != WHO_PLUM && p->who != WHO_SEBITA && p->who != WHO_BAD && p->who != WHO_COCO && p->who != WHO_AIDEN && p->who != WHO_CRYOGEN && p->who != WHO_OCTAGON && p->who != WHO_NORMAL && p->who != WHO_GURT && p->who != WHO_SKULL && p->who != WHO_BREAD && p->who != WHO_SBUTTON && p->who != WHO_WEBSIM && p->who != WHO_SARAH && p->who != WHO_VERITY && p->who != WHO_AKA && p->who != WHO_JUMPLINE && p->who != WHO_RFM && !custom) /* one per character */ || !uq_free(p)) return 0;
     int kind = custom ? g_cust[p->who - WHO_CUSTOM0].action : own_action(p);
     if (kind <= UQ_NONE || kind >= UQ_PARTNER) return 0;
     if (p->who == WHO_YOTTSU && kind == UQ_YOYO && rnd(0, 1) && start_heli(p)) return 1;                                                     /* Yottsu's other one */
@@ -650,6 +650,15 @@ static int uq_step(Pet *p)
         if (t == a + sec / 4) say(p, rnd(0, 1) ? L"this is my sweetheart. Crescent Rose!" : L"it's also a gun!", 55);
         if (t == e + sec / 6) say(p, rnd(0, 1) ? L"ta-da!" : L"petals everywhere. sorry", 45);
         return t < 8.3 * sec; }
+    case UQ_SPLASH: {                                   /* a sip from a tall glass, a few words, and the rest goes over whoever stands in front */
+        int a = 2 * sec, b = (int)(5.2 * sec), hit = b + (int)(0.42 * sec);
+        p->frame = t < a ? (t < sec / 2 || t > a - sec / 3 ? XF_ANIM(AN_HOLD, 0) : XF_ANIM(AN_SIP, (t / 6) % 2)) : t < b ? XF_ANIM(AN_POINT, 0) : t < b + 0.7 * sec ? XF_ANIM(AN_PUNCH, 0) : t < 7.4 * sec ? XF_ANIM(AN_SHRUG, 0) : XF_ANIM(AN_HOLD, 0);
+        if (t == a) say(p, L"You are THIRSTY and NOT in the way that needs WATER!", 100);
+        if (t == hit) for (int i = 0; i < WHO_COUNT; i++) {
+            Pet *o = &g_pets[i]; double dx = (o->px - p->px) * p->facing; if (o == p || !o->alive || o->dead || o->rb_on || o->pressed || o->dragging || on_task(o) || !sc_free(o) || o->plat != p->plat || o->plat_bot != p->plat_bot || dx < 0 || dx > 150 * s) continue;
+            pet_knock(o, p->facing * 330 * o->s, -260 * o->s, o->plat); say(o, rnd(0, 1) ? L"HEY I'M ALL WET" : L"cold cold COLD", 45); break; }
+        if (t == b + sec) say(p, rnd(0, 1) ? L"There. Now you have both." : L"You are WELCOME.", 55);
+        return t < 8.4 * sec; }
     case UQ_BURN: {                                     /* a mango: away with it. Then a computer mouse and a match, and it burns down to a black crumb */
         int a = (int)(1.5 * sec), b = (int)(2.3 * sec), d = (int)(3.6 * sec), e = (int)(6.8 * sec);
         p->frame = t < a ? XF_ANIM(AN_HOLD, (t / 6) % 2) : t < b ? XF_ANIM(AN_PUNCH, (t / 4) % 2) : t < e ? XF_ANIM(AN_HOLD, (t / 7) % 2) : XF_ANIM(AN_CHEER, (t / 5) % 2);
@@ -1068,6 +1077,19 @@ static void uq_draw(Pet *p, uint32_t *buf, int fr)
                 double z = i * 2.39996 + t * (0.22 + (i % 5) * 0.03), R = 6 + (i * 7) % 34, x = t < e ? -(double)((i * 13) % 70) * 0.9 + 22 + R * 0.4 * cos(z) : R * 1.7 * cos(i * 2.4) + 4 * sin(t * 0.15 + i), y = t < e ? 62 + R * 1.15 * sin(z) : (96 - (i * 11) % 60) * (1 - age) + 3, w = t < e ? 1 : clampd(1.6 - age * 1.6, 0, 1), th = z * 1.7; if (y < 3) y = 3; if (w < 0.2) continue;
                 pic_blob(&c, x - 1.9 * cos(th), y - 1.9 * sin(th), x + 1.9 * cos(th), y + 1.9 * sin(th), 2.2 * w + 0.8, INK); pic_blob(&c, x - 1.9 * cos(th), y - 1.9 * sin(th), x + 1.9 * cos(th), y + 1.9 * sin(th), 2.2 * w, col[i % 3]); }
         }
+        break; }
+    case UQ_SPLASH: {
+        int a = 2 * sec, b = (int)(5.2 * sec), th = t - b; double full = t < sec / 2 ? 1 : t < a ? 1 - 0.3 * (t - sec / 2) / (a - sec / 2.0) : t < b ? 0.7 : 0, gx = hx + 3, gy = hy + 1, lean = th >= 0 && th < 0.9 * sec ? 1 : 0; int sip = t > sec / 2 && t < a - sec / 3;
+        if (sip) { gx = ex + er * 0.8; gy = ey - er * 0.95; lean = -0.35; }
+        double ux = sin(lean * 1.2), uy = cos(lean * 1.2);           /* which way is up for the glass */
+        double sx = uy, sy = -ux; for (int pass = 0; pass < 3; pass++) for (int i = 0; i <= 14; i++) {      /* the glass, wider towards the rim, and what is in it */
+            if (pass > 1 && (i < 2 || i > 12 * full)) continue;
+            double w = 2.2 + 0.13 * i - (pass > 1 ? 1 : 0), q = i - 1; double x1 = gx + q * ux - w * sx, y1 = gy + q * uy - w * sy, x2 = gx + q * ux + w * sx, y2 = gy + q * uy + w * sy; if (pass) pic_blob(&c, x1, y1, x2, y2, pass > 1 ? 0.8 : 0.95, pass > 1 ? 0xff58b4eau : 0xffe2f2f9u); else pic_line(&c, x1, y1, x2, y2, 1.7, 0xffe2f2f9u); }
+        if (th >= 0 && th < 1.1 * sec) for (int i = 0; i < 15; i++) {           /* the water: a sheet that breaks up into drops */
+            double w = th / (double)sec - i * 0.014; if (w < 0) continue;
+            double v = 92 + (i * 37 % 11) * 6, x = gx + 8 + v * w, y = gy + 8 + (34 + (i * 53 % 7) * 9) * w - 150 * w * w; if (y < 1.5) continue;
+            double l2 = 5.5 - 3 * w; pic_line(&c, x, y, x - l2, y - l2 * 0.25 * (34 - 300 * w) / 34, 2.7 - 1.1 * w + (i % 3) * 0.4, i % 4 ? 0xff58b4eau : 0xffb8e2f8u); }
+        if (th > 0.55 * sec) { double u = clampd((th - 0.55 * sec) / (0.5 * sec), 0, 1), k = t > 7.4 * sec ? clampd((8.4 * sec - t) / (double)sec, 0, 1) : 1; pic_line(&c, gx + 48 - 15 * u * k, 1.4, gx + 48 + 17 * u * k, 1.4, 2.4 * k, 0xff58b4eau); pic_line(&c, gx + 42, 2, gx + 42 + 9 * u * k, 2, 0.8 * k, 0xffd6effbu); }
         break; }
     case UQ_BURN: {
         int a = (int)(1.5 * sec), b = (int)(2.3 * sec), d = (int)(3.6 * sec), e = (int)(6.8 * sec); double x = hx + 5, y = hy + 6;

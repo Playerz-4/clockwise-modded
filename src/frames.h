@@ -88,6 +88,7 @@ enum {
     SET_JOHN,
     SET_MANGOS,
     SET_GURTB,          /* evil */
+    SET_JESSA,
     SET_ZANDRO,         /* who Circuit turns into */
     SET_ZANDROB,        /* his shadow */
     SET_PLAYERZ,

@@ -182,7 +182,7 @@ static void cut_draw(Pet *p, uint32_t *buf, int W, int H, int ox, int oy)
     }
 }
 /* how he turns: 0..1 trembling, arms come out of the ball, legs lift it up, then it is pulled long and is the monster. Seconds */
-enum { MON_BALL = 0, MON_GROW = 1, MON_BACK = 6, MON_DUEL = 10 };
+enum { MON_BALL = 0, MON_GROW = 1, MON_BACK = 6, MON_DUEL = 10, MON_BASH = 11, MON_STOMP = 12 };
 static double mon_ease(double u) { u = clampd(u, 0, 1); return u * u * (3 - 2 * u); }
 static double mon_legs(double q) { double u = clampd((q - 1.5) / 0.6, 0, 1); return u <= 0 ? 0 : 54 * (mon_ease(u) + 0.14 * sin(u * M_PI)); }        /* how high they lift it */
 /* the picture that is there already, pulled wider or longer from the floor up, and torn sideways in stripes */
@@ -364,6 +364,66 @@ static int duel_step(Pet *p, int t)
     if (t % R == 0) { g_duel.side = -sd; g_duel.book = 0; o->py = oy; }      /* they have changed places */
     (void)sec; return 1;
 }
+/* sometimes instead of the pull (same switch): their head against the side of a window, or against its tabs if that is where he stands, or the
+ * floor; three times, and then he jumps on what is left. All of it is undone by reviving them */
+static struct { int wall, dir, hits; double wx, x, y; } g_bash;
+static void bash_gore(Pet *o, double x, double y, double dx, int n)
+{
+    float ox = 0, oy = 0, pts[11][2]; Blood *bl = pet_blood(o, &ox, &oy); if (bl) { bl->s = (float)o->s; bl->g = 0.62f * (float)o->s; bl_spray(bl, (float)x - ox, (float)y - oy, (float)dx, -0.8f, n, 1.2f); bl_spray(bl, (float)x - ox, (float)y - oy, (float)(dx * 0.3), -1.0f, n / 2, 0.8f); }
+    if (o->nwounds < 4) { int rigid = world_pts(o, pts); Wound q; wound_make(&q, (const float(*)[2])pts, rigid, (o->rb_on ? o->rb_fi : o->frame) & 1, (float)o->s, (float)x, (float)y, FS(o)->head_r10 * 0.1f * (float)o->s); wound_add(o->wounds, &o->nwounds, &q); }
+    if (!o->dead && o->hp > 1) o->hp--;
+    o->gen++; if (g_gun_sound) plat_shot_sound(GUN_KNIFE);
+}
+static void bash_begin(Pet *p, Pet *o, double l, double r)
+{
+    double s = p->s, h = stand_height(o) * 0.5, room = h + 26 * s, fl = ground_y(p), y = fl - 104 * s, best = 620 * s; memset(&g_bash, 0, sizeof g_bash); g_bash.dir = p->facing;
+    for (int i = 0; i < g_nplats; i++) {                /* the side of a window that is as high as his hands, with room to stand before it */
+        const Plat *q = &g_plats[i]; if (q->bot || q->win == p->plat || q->wt > y - 20 * s) continue; int low = work_b;
+        for (int k = 0; k < g_nplats; k++) if (g_plats[k].win == q->win && g_plats[k].bot) low = g_plats[k].y;
+        if (low < y + 20 * s) continue;
+        for (int side = 0; side < 2; side++) {
+            double x = side ? q->x1 : q->x0, at = x + (side ? room : -room), d = fabs(at - p->px); if ((!side && q->x0 != q->wl) || at < l || at > r || d > best) continue;
+            best = d; g_bash.wall = 1; g_bash.wx = x; g_bash.dir = side ? -1 : 1;
+        }
+    }
+    g_bash.x = o->px; g_bash.y = o->py; p->uq_ph = MON_BASH; p->uq_t = 0; p->uq_a = 0; (void)h;
+}
+static int bash_step(Pet *p, int t, double l, double r)
+{
+    int sec = TPS, T = sec * 11 / 20; double s = p->s, fl = ground_y(p); Pet *o = p->uq_with >= 0 ? &g_pets[p->uq_with] : NULL;
+    static const wchar_t *const HIT[] = { L"BONK", L"OPEN SESAME", L"KNOCK KNOCK", L"NEW TAB", L"REFRESH", L"CLOSE TAB", L"ACCEPT COOKIES" }, *const OW[] = { L"ow", L"MY HEAD", L"not the TABS", L"i had homework open", L"OW. ctrl z", L"stop. closing. my. tabs" }, *const END[] = { L"SESSION ENDED", L"AND STAY DOWN", L"FLAT. LIKE A PANCAKE", L"SQUISH", L"ALL TABS CLOSED" };
+    if (p->uq_ph == MON_BASH) {
+        if (!o || !puppet_of(o->who, PUP_MONSTER)) { p->angle = 0; p->uq_ph = 5; p->uq_t = 0; return 1; }
+        double h = stand_height(o) * 0.5, x, y, a; int dir = g_bash.dir, q = t - 1 - g_bash.hits * T, out = 0; p->facing = dir;
+        if (!p->uq_a) {                                 /* over to the window first */
+            double at = g_bash.wall ? g_bash.wx - dir * (h + 26 * s) : p->px, d = at - p->px, k = 15 * s * 30 / TPS;
+            if (fabs(d) > k && t < 4 * sec) { p->facing = d < 0 ? -1 : 1; p->px = clampd(p->px + p->facing * k, l, r); p->frame = XF_SPRINT0 + t % 8; } else { if (g_bash.wall && fabs(d) > k) g_bash.wall = 0; else p->px = clampd(at, l, r); p->uq_a = 1; p->uq_t = 0; g_bash.hits = 0; }
+            q = 0;
+        } else if (g_bash.hits < 3) { out = q >= T * 6 / 10; p->frame = g_bash.wall ? XF_ANIM(AN_POINT, 0) : out ? XF_ANIM(AN_HOLD, 0) : XF_ANIM(AN_CHEER, 0); }
+        if (g_bash.wall) { double hx = 0, hy = 0; hand_off(p, XF_ANIM(AN_POINT, 0), 0, &hx, &hy); x = out ? g_bash.wx - dir * h : g_bash.wx - dir * (h + 40 * s); y = p->py + hy + (out ? 4 : -4) * s; a = -dir * M_PI / 2; if (p->uq_a) p->angle += ((out ? -dir * 0.14 : dir * 0.2) - p->angle) * 0.4; } else { x = p->px + dir * 40 * s; y = fl - h - (out ? 0 : 62 * s); a = -dir * M_PI; }
+        double e = out ? 0.75 : 0.35; g_bash.x += (x + h * sin(a) - g_bash.x) * e; g_bash.y += (y + h * cos(a) - g_bash.y) * e;
+        o->px = g_bash.x; o->py = g_bash.y; o->angle += (a - o->angle) * 0.45; o->frame = out ? F_FALL1 : XF_ANIM(AN_SHIVER, (g_tick / 3) % 2);
+        if (p->uq_a && q == T * 8 / 10) { bash_gore(o, x + (g_bash.wall ? dir * h * 0.8 : 0), g_bash.wall ? y : fl - 6 * s, g_bash.wall ? -dir : rnd(0, 1) ? 1 : -1, 22); if (g_bash.hits != 1) say(p, HIT[rnd(0, 6)], 22); else say(o, OW[rnd(0, 5)], 22); }
+        if (p->uq_a && q >= T - 1 && ++g_bash.hits >= 3) {
+            p->angle = 0;            pup_drop(o, -dir * (g_bash.wall ? 140 : -60) * o->s, -120 * o->s); if (o->rb_on) go_down(o); o->bleed_t = 4; o->bleed_left = 900; p->uq_ph = MON_STOMP; p->uq_t = 0; p->uq_a = 0; g_bash.hits = 0;
+        }
+        return 1;
+    }
+    if (!o || !o->alive || !o->dead || o->pressed || o->dragging || !o->rb_on || fabs(o->py - p->py) > 160 * s || t > 9 * sec) { p->hop = 0; p->uq_v += 1; g_mon_got = 1; p->uq_ph = 4; p->uq_t = 0; return 1; }
+    p->uq_b = 0; for (int i = 0; i < o->nrb; i++) p->uq_b += o->rb[i].x / o->nrb;        /* where they lie */
+    double d = clampd(p->uq_b, l, r) - p->px;
+    if (!p->uq_a) {
+        p->frame = F_STAND; if (t < sec * 3 / 4) return 1;
+        if (fabs(d) > 8 * s) { p->facing = d < 0 ? -1 : 1; p->px += p->facing * fmin(fabs(d), 9 * s * 30 / TPS); p->frame = F_WALK0 + (t / 2) % 6; if (t < 5 * sec) return 1; }
+        p->uq_a = t; if (fabs(d) > 60 * s) { p->uq_t = 9 * sec; }
+        return 1;
+    }
+    int k = t - (int)p->uq_a - 1, i = k / T, q = k % T; double u = q / (double)T;
+    if (i >= 3) { p->hop = 0; say(p, END[rnd(0, 4)], 50); p->uq_v += 1; g_mon_got = 1; p->uq_ph = 4; p->uq_t = 0; return 1; }
+    p->px += clampd(d, -3 * s, 3 * s); p->hop = -78 * s * 4 * u * (1 - u); p->frame = u < 0.12 ? F_LAND : u < 0.6 ? XF_LEAP : F_FALL0;
+    if (q == T - 1) { p->hop = 0; bash_gore(o, p->uq_b + rnd(-10, 10) * s, fl - 8 * s, rnd(0, 1) ? 0.9 : -0.9, 26); for (int n = 0; n < o->nrb; n++) { o->rb[n].vy -= rnd(60, 150) * o->s; o->rb[n].vx += rnd(-70, 70) * o->s; } o->rest_t = 0; }
+    return 1;
+}
 static int monster_step(Pet *p, int t, double l, double r)
 {
     int sec = TPS; double s = p->s;
@@ -394,6 +454,7 @@ static int monster_step(Pet *p, int t, double l, double r)
         return 1;
     }
     if (p->uq_ph == 2 && p->uq_with < 0 && g_ramp.on != p->who) { p->uq_with = mon_target(p); o = p->uq_with >= 0 ? &g_pets[p->uq_with] : NULL; }
+    if (p->uq_ph == MON_BASH || p->uq_ph == MON_STOMP) return bash_step(p, t, l, r);
     if (p->uq_ph == 2) duel_begin(p, l, r);
     if (p->uq_ph == MON_DUEL) return duel_step(p, p->uq_t ? t : (p->uq_t = 1));
     if (g_ramp.on == p->who && p->uq_ph < 5) return ramp_step(p, t, l, r);
@@ -415,6 +476,7 @@ static int monster_step(Pet *p, int t, double l, double r)
         p->frame = XF_ANIM(AN_CHEER, 0); double u = fmin(1, t / (0.6 * sec)); u = u * u * (3 - 2 * u);
         mon_hold(p, o, u, t > sec ? 4 * s * sin(t * 1.7) : 0);
         if (t == sec) say(p, MINE[rnd(0, 11)], 45);
+        if (g_cheese && t == sec * 7 / 4 && !g_cheese_now && (g_sp_at < 0 ? rnd(0, 99) < 30 : g_sp.toss == 11)) { bash_begin(p, o, l, r); return 1; }
         if (g_cheese && t == sec * 7 / 4 && g_cheesed.o < 0 && (g_cheese_now || (g_sp_at < 0 && rnd(0, 99) < 60)) && cut_begin(o, (o->facing > 0 ? 1 : -1) * M_PI / 2)) { p->uq_ph = 8; p->uq_t = 0; rip_sound(o, 0); say(p, PULL[rnd(0, 7)], 45); return 1; }
         if (t < 2 * sec + sec / 3) return 1;
         p->facing = p->px - p->work_l > p->work_r - p->px ? -1 : 1; p->frame = XF_ANIM(AN_POINT, 0);       /* to where there is room */
@@ -443,7 +505,7 @@ static int monster_step(Pet *p, int t, double l, double r)
     return t < 2 * sec;
 }
 /* what he says while he holds somebody over his head stands above the two of them, not in front of what he does there */
-static double bubble_lift(Pet *p) { return p->uq == UQ_MONSTER && (p->uq_ph == 3 || p->uq_ph == 8 || p->uq_ph == 4) ? 72 * p->s : p->cut == 1 ? 10 * p->s : 0; }
+static double bubble_lift(Pet *p) { return p->uq == UQ_MONSTER && (p->uq_ph == 3 || p->uq_ph == 8 || p->uq_ph == 4 || p->uq_ph == MON_BASH) ? 72 * p->s : p->cut == 1 ? 10 * p->s : 0; }
 /* 99aka69: blue to red, or back. The red one stays until he has calmed down */
 static int red_step(Pet *p, int t)
 {
@@ -485,7 +547,7 @@ static void monster_tick(void)
     if (g_cheesed.o >= 0) { Pet *o = &g_pets[g_cheesed.o]; if (!o->alive || o->cut != 1 || !puppet_of(g_cheesed.o, PUP_MONSTER)) g_cheesed.o = -1; }
     for (int i = 0; i < WHO_COUNT; i++) {
         Pet *p = &g_pets[i]; if (!p->alive) continue;
-        if (p->st == ST_BRIDGE && p->pup == PUP_MONSTER) { Pet *m = &g_pets[p->uq_with]; if (!m->alive || m->uq != UQ_MONSTER || (m->uq_ph != 3 && m->uq_ph != 8 && m->uq_ph != MON_DUEL) || m->uq_with != i) { cut_undo(p); p->angle = 0; pup_drop(p, 0, -80); } }
+        if (p->st == ST_BRIDGE && p->pup == PUP_MONSTER) { Pet *m = &g_pets[p->uq_with]; if (!m->alive || m->uq != UQ_MONSTER || (m->uq_ph != 3 && m->uq_ph != 8 && m->uq_ph != MON_DUEL && m->uq_ph != MON_BASH) || m->uq_with != i) { cut_undo(p); p->angle = 0; pup_drop(p, 0, -80); } }
         if (p->set == SET_VERITYM && p->uq != UQ_MONSTER && !p->dead && !p->rb_on && on_ground(p) && (p->st == ST_STAND || p->st == ST_WALK || p->st == ST_SIT)) { set_look(p, SET_VERITY); say(p, L"Hm? Nothing happened!", 50); }
     }
     static unsigned face; Pet *r = &g_pets[WHO_RUDOLPH];                  /* Rudolph makes another face now and then */
