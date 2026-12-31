@@ -132,6 +132,7 @@ static void arms(void)
 #define GOOD(s) do { run(s); if (get("t2")->err[0]) printf("t2: %s\n", get("t2")->err); OK(!get("t2")->err[0]); } while (0)
     Pet *t = &g_pets[WHO_TREY], *k = &g_pets[WHO_KAI], *b = &g_pets[WHO_BREAD];
     ready(WHO_TREY); ready(WHO_KAI); ready(WHO_BREAD);
+    for (int f = 0; f < 6000 && !(uq_free(t) && uq_free(k) && uq_free(b) && !t->rb_on && !k->rb_on && !b->rb_on); f++) frame(); t->hp = k->hp = b->hp = HP_MAX;      /* all at once: while one gets ready, another can be knocked over or hurt */
     put("t2", T3 "for _,p in ipairs{t,k,b} do local dx,dy=p.hand_x-p.x,p.y-p.hand_y must(1,math.abs(dx)<120*p.size and dy>-60 and dy<220*p.size and p.hand_angle>=-180 and p.hp==100) end must(2,not pcall(function() t.hp=3 end))"
         "local g=t:hold('pistol') must(3,g and t:holding()==g and g.weapon=='pistol') local x,y=g:tip() must(4,math.abs(x-t.x)<100 and t.y-y<160) must(5,not pcall(t.hold,t,'banana')) must(6,b:hold(function(q) q.dot(0,0,5,'red') end) and k:hold(cw.sprite('ab',{a='red',b='blue'})))"
         "local far,n=0,0 cw.every(0.03,function() n=n+1 end) cw.after(0.3,function() t:push(700,900) end) cw.after(5,function() must(7,n>100) end)");
