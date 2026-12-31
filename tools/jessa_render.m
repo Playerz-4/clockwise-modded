@@ -193,8 +193,11 @@ static void draw_head(const Pose *P, const Skel *s)
     }
     line((V){ -1.9, 6.3 }, (V){ -2.2, 6.7 }, 0.7, 0xdc9c8c);
     if (e == 1) oval(-1.2, 9.3, 1.3, 1.5, 0x96283a, 0.6);
-    else if (e == 5) { static const double q[][2] = { { -3.8, 8.2 }, { -1.2, 8.6 }, { 1.6, 8 }, { 0, 10.6 }, { -2.2, 10.7 } }; blob(q, 5, 0x96283a, 0.6); }
-    else { double c = e == 2 || e == 3 ? -0.9 : e == 4 ? 0.3 : 0.7; strand(-3, 9.1 - c * 0.3, -1.2, 9.3 + c, 0.8, 9 - c * 0.3, 1.1, 0xc8404e); }
+    else if (e == 2 || e == 3) strand(-3, 9.4, -1.2, 8.4, 0.8, 9.3, 1.1, 0xc8404e);
+    else {      /* :3 */
+        if (e == 5) { static const double q[][2] = { { -2.9, 9.4 }, { -1.2, 9 }, { 0.5, 9.4 }, { -0.2, 11.3 }, { -2.2, 11.3 } }; blob(q, 5, 0x96283a, 0.5); }
+        double d = e == 4 ? 0.8 : 1.3; strand(-4.4, 8.3, -3, 8.6 + d, -1.2, 8.5, 1.1, 0xb8323f); strand(-1.2, 8.5, 0.5, 8.6 + d, 2, 8.1, 1.1, 0xb8323f);
+    }
     /* a lock on each side of the face, a wide swoop over the forehead from the parting, and the one that always stands up */
     static const double ll[][2] = { { -9.6, -11 }, { -13.4, -5 }, { -14.4, 3 }, { -13.6, 10 }, { -15.4, 17 }, { -12.4, 22.6 }, { -11.6, 15 }, { -10.6, 8 }, { -11.4, 1 }, { -9.4, -5 } };
     static const double rl[][2] = { { 8, -12 }, { 13.4, -7 }, { 14.8, 2 }, { 14, 10 }, { 16.8, 18 }, { 13.8, 26 }, { 12, 17 }, { 10.8, 9 }, { 11.2, 1 }, { 8.6, -6 } };

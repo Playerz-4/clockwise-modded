@@ -56,5 +56,5 @@
     X(51, JOHN, "res/art/john.bin", 1566192, 867086) \
     X(52, MANGOS, "res/art/mangos.bin", 1031325, 621316) \
     X(53, GURTB, "res/art/gurtb.bin", 1673361, 942758) \
-    X(54, JESSA, "res/art/jessa.bin", 1456479, 811234) \
+    X(54, JESSA, "res/art/jessa.bin", 1459299, 812296) \
     X(55, SNOKUS, "res/art/snokus.bin", 1641003, 885752)
