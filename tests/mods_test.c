@@ -64,6 +64,12 @@ static void gunfight(void)
             if (left > 1 && !p->dead && p->hp < HP_MAX && p->st == ST_RAGDOLL) limp++; double h = ground_y(p) - frame_low(p, F_STAND) - p->py; if (left > 1 && !p->plat && p->hp < HP_MAX && h > high) high = h; }
     }
     printf("gunfight: %d died, %d got up again, limp %d, %.0f px high\n", died, up, limp, high);
+    /* "Spawn gun": one gun, for one of them, who shoots at the others. Put away, it is quiet */
+    { Mod *m = get("guns-for-everyone"); int n = mod_menu_build(&g_pets[WHO_KAI]), one = -1, away = -1; for (int i = 0; i < n; i++) { if (!wcscmp(g_mline[i].t, L"Spawn gun")) one = g_mline[i].cmd; if (!wcscmp(g_mline[i].t, L"Put the guns away")) away = g_mline[i].cmd; } OK(one >= 0 && away >= 0);
+      handle_cmd(&g_pets[WHO_KAI], away); run(1); handle_cmd(NULL, IDM_REVIVE_ALL); run(6); for (int i = 0; i < 6; i++) g_pets[W[i]].hp = HP_MAX;
+      mod_menu_build(&g_pets[WHO_KAI]); handle_cmd(&g_pets[WHO_KAI], one); int most = 0, kai = 0, dead = 0; double hurt = 0;
+      for (int f = 0; f < 300; f++) { run(0.2); int g = 0; for (int i = 0; i < MOD_THINGS; i++) if (g_thing[i].m == m && g_thing[i].who) { g++; kai |= g_thing[i].who == WHO_KAI + 1; } if (g > most) most = g; }
+      for (int i = 0; i < 6; i++) { dead += g_pets[W[i]].dead; hurt += HP_MAX - g_pets[W[i]].hp; } printf("one gun: %d at most, Kai %d, %d dead, %.0f hurt\n", most, kai, dead, hurt); OK(most == 1 && kai && dead >= 1 && !g_pets[WHO_KAI].dead); OK(!m->err[0]); }
     OK(died >= 3); OK(up == 0); OK(limp < 60);      /* (a fifth of a second each, of six pets in five minutes) */
 }
 /* cw.api 5: copies, sizes, clicks, beams, their own moves, waiting, sub-menus */

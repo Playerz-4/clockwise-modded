@@ -1,5 +1,5 @@
--- Guns for Everyone 4: a gunfight on their feet, with the program's own wounds, blood and deaths. Who is shot dead stays down.
-cw.mod{ name = "Guns for Everyone", about = "Everybody gets a gun in their hand. They stand and shoot it out, and whoever dies stays down.", author = "Freebuff", version = "4.0" }
+-- Guns for Everyone 4.1: one gun or a gun for everybody. A gunfight on their feet, with the program's own wounds, blood and deaths. Who is shot dead stays down.
+cw.mod{ name = "Guns for Everyone", about = "One pet or everybody gets a gun in their hand. They stand and shoot it out, and whoever dies stays down.", author = "Freebuff", version = "4.1" }
 if (cw.api or 0) < 4 then error("this mod needs Clockwise 3.8 or newer") end
 
 ---------------------------------------------------------------- settings
@@ -37,9 +37,18 @@ local function arm(p)
   ammo[p.id] = g.mag
   return p:hold(g.image, { weapon = kind, height = g.height, x = g.x, y = g.y, reach_out = g.tip, up = g.up, size = size() / 100, frame = kind == "pistol" and skin_n - 1 or 0 })
 end
+-- whoever has a gun comes first. When only some have one ("Spawn gun"), the others are targets too
 local function target(p)
-  for _, o in ipairs(cw.near(p.x, p.y, 5000, p)) do if not o.dead and not o.held and not o.hidden and o.on_ground and o:holding() then return o end end
+  local other
+  for _, o in ipairs(cw.near(p.x, p.y, 5000, p)) do
+    if not o.dead and not o.held and not o.hidden and o.on_ground then
+      if o:holding() then return o end
+      other = other or o
+    end
+  end
+  return not on and other or nil
 end
+local function armed() if on then return true end for _, p in ipairs(cw.pets()) do if p:holding() then return true end end return false end
 local function streak(k) k.line(-30, 0, 6, 0, "#ffe9a0", 1.6) k.line(-10, 0, 6, 0, "white", 1.2) end
 
 -- what comes out of the gun apart from the bullet: a flash, and the empty shell
@@ -71,7 +80,7 @@ local function fight(p, once)
   local home, last = p.x, 0
   wait[p.id] = nil
   return p:act{ seconds = once and 12 or 600, steady = true, done = function() wait[p.id] = cw.time() + 0.4 end, step = function(q, t)
-    if (not on and not once) or left <= 0 and kick < 0.5 and a < LOW + 8 then return false end
+    if not q:holding() or left <= 0 and kick < 0.5 and a < LOW + 8 then return false end
     local dt = math.min(0.1, t - last); last = t
     if t > look or not o or not o.out or o.dead or not o.on_ground then look = t + 0.5 o = target(q) end
     local others = 0; if not o then for _, e in ipairs(cw.pets()) do if e ~= q and not e.dead then others = others + 1 end end end
@@ -135,23 +144,24 @@ local function fight(p, once)
   end }
 end
 cw.every(0.2, function()
-  if not on then return end
-  for _, p in ipairs(cw.pets()) do if not p.dead and not p:holding() and not p.held then arm(p) end end
+  if on then for _, p in ipairs(cw.pets()) do if not p.dead and not p:holding() and not p.held then arm(p) end end end
   if not auto() then return end
-  for _, p in ipairs(cw.pets()) do if not p.dead and not p.busy and cw.time() > (wait[p.id] or 0) and target(p) then fight(p) end end
+  for _, p in ipairs(cw.pets()) do if not p.dead and not p.busy and p:holding() and cw.time() > (wait[p.id] or 0) and target(p) then fight(p) end end
 end)
 
 ---------------------------------------------------------------- hits and deaths: the program does the wounds, the blood and the falling
 cw.on("shot", function(p)
-  if not on or p.dead then return end
-  local o = target(p); flinch[p.id] = { t = 0, way = o and o.x > p.x and -1 or 1 }
+  if p.dead or not armed() then return end
+  local o = target(p); local way = o and o.x > p.x and -1 or 1
+  if p:holding() then flinch[p.id] = { t = 0, way = way }
+  elseif not p.busy then p:walk_to(math.max(p.left + 40, math.min(p.right - 40, p.x + way * 500)), true) end -- (no gun: run)
   if talk() and not p.saying and math.random(4) == 1 then p:say(pick(SORRY), 1.3) end
 end)
 cw.on("die", function(p, by)
   flinch[p.id], ammo[p.id] = nil, nil
-  if not on then return end
+  if not armed() then return end
   if by and talk() and math.random(2) == 1 then cw.after(0.6, function() if by.out and not by.dead then by:say(pick(WINS), 1.6) end end) end
-  if back() > 0 then cw.after(back(), function() if on and p.out and p.dead then p:revive() end end) end
+  if back() > 0 then cw.after(back(), function() if armed() and p.out and p.dead then p:revive() end end) end
 end)
 cw.on("spawn", function(p) ammo[p.id], wait[p.id], flinch[p.id] = nil, nil, nil end)
 
@@ -160,12 +170,22 @@ local function guns(p)
   on = true; for _, o in ipairs(cw.pets()) do if not o.dead then pcall(function() o:free() end) arm(o) end end -- (free: whatever they are up to is over)
   if p and not p.dead then p:say("everybody gets a gun!", 1.8) end
 end
-cw.menu("Spawn guns", guns)
-cw.menu("Everybody shoot", function() if not on then guns() end for _, p in ipairs(cw.pets()) do if not p.dead and not p.busy then fight(p, true) end end end)
+-- one gun, for this one only
+local function gun(p)
+  if not p or p.dead then return false end
+  if p:holding() then p:say("i already have one", 1.5) return true end
+  pcall(function() p:free() end)
+  if not arm(p) then return false end
+  p:say(pick(TAUNTS), 1.6) return true
+end
+cw.menu("Spawn gun", gun)
+cw.menu("Spawn guns for everyone", guns)
+cw.menu("Everybody shoot", function() if not armed() then guns() end for _, p in ipairs(cw.pets()) do if not p.dead and not p.busy and p:holding() then fight(p, true) end end end)
 cw.menu("Put the guns away", function(p)
   on = false; for _, o in ipairs(cw.pets()) do local h = o:holding(); if h then o:stop() h:remove() end end
   flinch, wait = {}, {}; if p and not p.dead then p:say("guns away", 1.5) end
 end)
 cw.menu("Clean up the blood", function() cw.clean() end)
+cw.tool{ name = "spawn_gun", about = "you alone get a gun in your hand and shoot at the others", run = function(p) gun(p) end }
 cw.tool{ name = "spawn_guns", about = "you give every pet on the screen a gun and everybody shoots each other", run = function(p) guns(p) end }
 if start() then cw.after(2, function() if not on then guns() end end) end
