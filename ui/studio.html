@@ -480,6 +480,7 @@ const pageOff = () => [head('Clockwise'), el('div', { className: 'card' }, el('b
 
 /* ---------- Pet AI. The page is built once and then only its changing parts are filled in, so nobody types into a box that vanishes ---------- */
 const AI_SW = [
+  [32768, 'Pets know your computer username', 'So they can call you by it. It is sent to the AI service with what you say to them.'],
   [1, 'You can talk to pets', (window.cwAndroid ? 'Press and hold one' : 'Right-click one') + ' and pick Talk to. Write in the box above them and press ' + (window.cwAndroid ? 'send' : 'Enter') + '. They answer in their bubble.'],
   [512, 'Pets talk to each other', 'Every few minutes two of them start a conversation the AI writes for them, and others join in when you talk to one.'],
   [32, 'Pets comment on their own', 'Every few minutes somebody has something to say.'],
@@ -496,9 +497,9 @@ const AI_SW = [
   [64, 'Memory', 'Each of them keeps a notebook of their own and sees the last 200 things you two said. Off: nothing is written down or looked at.'],
   [4096, 'Pets look at your screen on their own', "Now and then a random pet looks at your screen and says or does something about it. They look for their names, and tell a friend whose name they find. If you typed something for them, like \"trey open the calculator\", they do it, but always ask once first, because it could be somebody else's words. What is in the window in front goes to the API address, and a picture of the screen too if \"Pets can look at the screen\" is on. \"Turn everything on\" leaves this one alone."]];
 /* a web page cannot see or press anything outside of it: those switches are only in the app */
-const aiGroups = () => S.ai.web ? [['Talking', [1, 512, 16384, 32]], ['What they can do', [256, 8192]], ['Memory', [64]]] : AI_GROUPS;
+const aiGroups = () => window.cwAndroid ? AI_GROUPS.slice(0, -1) : S.ai.web ? [['Talking', [1, 512, 16384, 32]], ['What they can do', [256, 8192]], ['Memory', [64]]] : AI_GROUPS;
 const aiSw = () => { const bits = aiGroups().flatMap(g => g[1]); return AI_SW.filter(x => bits.includes(x[0])); };
-const AI_GROUPS = [['Talking', [1, 512, 16384, 32]], ['What they can see', [2, 4, 2048]], ['What they can do', [8, 16, 1024, 128, 256, 8192]], ['Memory', [64]], ['On their own', [4096]]];
+const AI_GROUPS = [['Talking', [1, 512, 16384, 32]], ['What they can see', [2, 4, 2048]], ['What they can do', [8, 16, 1024, 128, 256, 8192]], ['Memory', [64]], ['On their own', [4096]], ['About you', [32768]]];
 let aiSureT = 0;
 /* everything at once includes clicking without asking, so the first press only says so */
 async function aiAllOn() {
@@ -565,7 +566,7 @@ function aiSync(fields) {
   $('#ai-stand').textContent = a.key ? 'Your pets can think' : 'One thing is missing: a key';
   $('#ai-count').textContent = a.key ? on + ' of ' + aiSw().length + ' switches are on. ' + (window.cwAndroid ? 'Press and hold' : 'Right-click') + ' a pet and pick Talk to.' : 'It is free. The guide below shows where to get one.';
   $('#ai-how').style.display = a.key ? '' : 'none'; $('#ai-free').style.display = a.key ? 'none' : '';
-  $('#ai-allon').disabled = on - (a.sw & 4096 ? 1 : 0) >= aiSw().filter(([bit]) => bit !== 4096).length; $('#ai-alloff').disabled = !on;
+  $('#ai-allon').disabled = on - (a.sw & 4096 ? 1 : 0) - (a.sw & 32768 ? 1 : 0) >= aiSw().filter(([bit]) => bit !== 4096 && bit !== 32768).length; $('#ai-alloff').disabled = !on;
   aiMissing();
   $('#ai-caps').textContent = a.web ? 'Seeing windows, pressing buttons and typing only work in the app for Windows, Mac, Linux and Android.' : a.caps & 4 ? (a.caps & 2 ? '' : 'Pets cannot read window content here' + (window.cwAndroid ? ' yet: allow Accessibility in Permissions.' : ': the accessibility service (at-spi) is not installed.'))
     : window.cwAndroid ? 'To see and press things they need Accessibility: allow it in Permissions.' : S.mac ? 'To see and press things they need Accessibility: allow it in Permissions.' : 'On Wayland no program may look at or press things in other windows, so here they can only talk. Log in with an X11 session to use the rest.';
