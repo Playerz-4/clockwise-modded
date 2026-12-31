@@ -2889,7 +2889,7 @@ static const wchar_t *JSB_REVIVE[] = { L"I am BACK. Hold the applause.", L"Death
 static const wchar_t *JSB_PATCH[] = { L"Thank you. REALLY.", L"Good as new. Better, even." };
 
 /* ============================================================ Snokus: a cat in a Santa hat, minesweeper and hard obbies */
-static const wchar_t *SNO_IDLE[] = { L"hiii", L"mrow", L"nya", L"the way you move your mouse is cute :3", L"have fun today kay?", L"what?? meow", L"you look like candy today :3", L"have a good day kay?", L"my best obby is a ht15 :3", L"minesweeper is easy if you listen to the numbers", L"my ears are warm. the hat helps", L"you are doing so good today :3", L"dont forget to eat something kay?", L"mrow? mrow.", L"one more try and then i sleep. one more" };
+static const wchar_t *SNO_IDLE[] = { L"get good sleep today kay?", L"hiii", L"mrow", L"nya", L"the way you move your mouse is cute :3", L"have fun today kay?", L"what?? meow", L"you look like candy today :3", L"have a good day kay?", L"my best obby is a ht15 :3", L"minesweeper is easy if you listen to the numbers", L"my ears are warm. the hat helps", L"you are doing so good today :3", L"dont forget to eat something kay?", L"mrow? mrow.", L"one more try and then i sleep. one more" };
 static const wchar_t *SNO_CLICK[] = { L"hiii :3", L"mrow?", L"nya!", L"what?? meow", L"that was a boop" };
 static const wchar_t *SNO_DRAG[] = { L"nyaaa where are we going", L"mrow!! high up", L"hold my hat pls" };
 static const wchar_t *SNO_THROWN[] = { L"NYAAAA", L"MY HAAAT", L"mroooow" };
@@ -2899,14 +2899,14 @@ static const wchar_t *SNO_WAKE[] = { L"mrow.. morning", L"*stretches*", L"was na
 static const wchar_t *SNO_PET[] = { L"purrr", L"nya :3", L"mrow <3", L"again pls" };
 static const wchar_t *SNO_WAVE[] = { L"hiii!!", L"mrow!! over here :3" };
 static const wchar_t *SNO_HI[] = { L"hiii", L"hiii im snokus :3", L"nya! hi" };
-static const wchar_t *SNO_BYE[] = { L"have a good day kay?", L"bye bye :3 dont get sick", L"mrow.. see you" };
+static const wchar_t *SNO_BYE[] = { L"have a good day kay?", L"bye bye :3 dont get sick", L"mrow.. see you", L"get good sleep today kay?" };
 static const wchar_t *SNO_ZZZ[] = { L"zzz.. purrr..", L"zzz.. ht15.." };
 static const wchar_t *SNO_WINDOW[] = { L"cats like high places :3", L"nice view. mrow", L"this is a checkpoint" };
 static const wchar_t *SNO_RIDE[] = { L"wheee :3", L"nya it moves" };
 static const wchar_t *SNO_STARE[] = { L"*stares in cat*", L"hiii :3 i see you" };
 static const wchar_t *SNO_HOP[] = { L"hop :3", L"easy jump" };
 static const wchar_t *SNO_MORNING[] = { L"good morning :3 have fun today kay?", L"mrow. breakfast?" };
-static const wchar_t *SNO_NIGHT[] = { L"its late.. sleep soon kay?", L"good night :3 nya" };
+static const wchar_t *SNO_NIGHT[] = { L"get good sleep today kay?", L"its late.. sleep soon kay?", L"good night :3 nya" };
 static const wchar_t *SNO_COMFORT[] = { L"your smart. it will be ok :3", L"can i pet you? :3", L"dont be sad. mrow" };
 static const wchar_t *SNO_TAG[] = { L"tag! nya :3", L"your it hehe" };
 static const wchar_t *SNO_CATCH[] = { L"caught you :3", L"pounce!!" };
