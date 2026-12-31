@@ -374,6 +374,7 @@ fn icon(p: &egui::Painter, tab: Tab, r: egui::Rect, color: Color32) {
                 p.rect_stroke(egui::Rect::from_min_max(at(x, y), at(x + 7., y + 7.)), 1.0, s, egui::StrokeKind::Middle);
             }
         }
+        Tab::Persona => {}          // (not in the menu at the side)
         Tab::Creator => {
             line((4., 20.), (5., 15.));
             line((5., 15.), (16., 4.));
