@@ -466,7 +466,7 @@ jobs:
           - Others: [Windows on ARM](URL/Clockwise-windows-arm64.zip), Windows installer [x64](URL/Clockwise-windows-installer-x64.zip) or [ARM](URL/Clockwise-windows-installer-arm64.zip), [Haiku](URL/Clockwise-Haiku.zip), [web](URL/Clockwise-web-wasm.zip), [Windows Phone](URL/Clockwise-windows-phone-arm.appx) (needs sideloading)
 
           **New in this version**
-          - **New friends**: **Snokus** (a cat in a Santa hat: mrow, minesweeper and very hard obbies) and **Jessa Stebbins** (red dress, white gloves, a :3 smile, and a glass of water for whoever is too thirsty)
+          - **New friends**: **Snokus** (a cat in a Santa hat: mrow, minesweeper and very hard obbies) and **Jessa Stebbins** (red dress, white gloves, and a glass of water for whoever is too thirsty)
           - **Verity cheese pull** can go further (still off until you switch it on in Settings, General): now and then the monster bashes a head against the side of a window instead, sometimes stomps on them after it, and sometimes eats the upper half of somebody it pulled apart. With Pet AI you can ask for it
           - **Mods: things you can drag**, with the mouse or a finger, onto pets or onto each other, and a thing notices when you put a pet on it
           - **Mods can ask you to type something** in the box above a pet
