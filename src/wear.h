@@ -3,6 +3,7 @@
 #include "sprites.h"
 #include "frames.h"
 
+enum { ACC_ALIVE = 11 };                                /* somebody else draws it */
 /* sprite B point = A moved "up" so rs_blit can turn the accessory to match the head */
 static void wear_set_axis(RSprite *w) { w->bx = w->ax; w->by = w->ay - 10; }
 
@@ -15,7 +16,7 @@ static void wear_draw(const RSprite *wear, const int *kind, int n, uint32_t *dst
     float rx = -uy, ry = ux;
     for (int k = 0; k < n; k++) {
         const RSprite *w = &wear[k];
-        if (!w->px) continue;
+        if (!w->px || kind[k] == ACC_ALIVE) continue;
         float x, y, dx = ux, dy = uy;
         switch (kind[k]) {
         case ACC_TOP:  x = hx + ux * top; y = hy + uy * top; break;

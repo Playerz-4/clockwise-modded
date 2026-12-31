@@ -133,6 +133,7 @@ jobs:
           cc -O2 -w -DCW_CURSOR_GRAB -Isrc tests/monitors_test.c $R -o monitors &
           cc -O2 -w -Isrc tests/pals_test.c $R -o pals &
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -Isrc tests/zandro_test.c $R -o zandro &
+          cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -Isrc tests/ears_test.c $R -o ears &
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -Isrc tests/rko_test.c $R -o rko &
           cc -g -O1 -w -fsanitize=address,undefined -fno-sanitize=shift,alignment -Isrc tests/sunds_test.c $R -o sunds &
           cc -O2 -w -DCW_AI -DCW_CURSOR_GRAB -Isrc tests/draw_test.c $R -o draws &
@@ -157,6 +158,7 @@ jobs:
           seq 0 6 | xargs -P 4 -I{} sh -c './monitors {} > monitors{}.log' || { grep -ahv '^\[' monitors*.log; exit 1; }
           ./pals > pals.log || { grep -a 'FAIL' pals.log; exit 1; }
           seq 0 3 | ASAN_OPTIONS=detect_leaks=0 xargs -P 4 -I{} sh -c './rko {} > rko{}.log' || { grep -ah 'FAIL\|rror' rko*.log; exit 1; }
+          ./ears > ears.log || { grep -av '^\[' ears.log; exit 1; }
           ./sunds > sunds.log || { grep -a 'FAIL\|bad\|rror' sunds.log; exit 1; }
           seq 1 2 | xargs -P 2 -I{} sh -c './ramp {} 5 > duel{}.log' || { grep -ah 'seed\|duels' duel*.log; exit 1; }
           ./zandro 4 > zandro.log || { grep -av '^\[' zandro.log; exit 1; }
@@ -459,6 +461,7 @@ jobs:
           - **Loco Sunds** throws bones and calls gaster blasters in green hats, and has new lines
           - **Verity**: turns into the monster much faster, and the monster is brighter and closer to the real one. The ripping sound starts with the pull. The rampage finds everybody who is there
           - **Verity's voice line** whenever you want it: right-click him and choose Say his voice line, or write "say your voice line" in Talk to
+          - **Much better cat ears**: in the wearer's own hair colour, with fluff inside, and springy: they flop, bounce, fold back in a fall and twitch
           - **Seth against Verity**: Seth throws books and leaps out of the way. After five seconds Verity gets bored
           - **Accessories** move with the head and body in every pose: dancing, ducking, thinking, reaching, wrestling
           - **Bring all friends**: a full screen no longer makes the right click slow

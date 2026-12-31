@@ -31,7 +31,7 @@ int main(int c, char **v)
                 if (k == 9 && duel == 100) pet_knock(m, 300, -300, 0);
                 if (k == 10 && duel == 100) despawn(o);
             }
-            if (k == 9 || k == 10) { for (f = 0; f < 60 * 12; f++) frame(); } else if (duel < 20) { if (!m->plat && !o->plat) { printf("seed %d: no duel (%d) px %.0f %.0f st %d uq %d alive %d dead %d frames %d\n", seed, k, m->px, o->px, o->st, m->uq, o->alive, o->dead, f); none++; } } else if (held) lost++; else { won++; if (duel < 60 * 4 || o->dead) { printf("seed %d: bored after %d\n", seed, duel); bad++; } }
+            if (k == 9 || k == 10) { for (f = 0; f < 60 * 12; f++) frame(); } else if (duel < 20) { if (!m->plat && !o->plat) { printf("seed %d: no duel (%d) px %.0f %.0f st %d uq %d alive %d dead %d frames %d\n", seed, k, m->px, o->px, o->st, m->uq, o->alive, o->dead, f); none++; } } else if (held) lost++; else if (!g_duel.bored) { printf("seed %d: somebody came between them after %d\n", seed, duel); none++; } else { won++; if (duel < 290 || o->dead) { printf("seed %d: bored after %d\n", seed, duel); bad++; } }
             if (o->alive && o->st == ST_BRIDGE && o->pup == PUP_MONSTER) { printf("seed %d: Seth stays in the duel (%d)\n", seed, k); bad++; }
             for (f = 0; f < 60 * 6; f++) frame(); if (m->alive && !m->rb_on && m->st == ST_STAND && !m->uq && fabs(m->angle) > 0.2) { printf("seed %d: he stays tilted\n", seed); bad++; }
         }

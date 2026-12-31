@@ -644,13 +644,14 @@ static void acc_rebuild(Pet *p)
             w->w = dw; w->h = dh;
             w->ax = (float)(a->ax10 * 0.1 * dw / a->w); w->ay = (float)(a->ay10 * 0.1 * dh / a->h);
             if (p->acc[k] == ACC_EARS || p->acc[k] == ACC_HALO) w->ay += (float)(head_top(p, 0) * 0.1 * p->s - 0.9 * r_px);       /* on top of the hair, not on the forehead */
-            p->wear_kind[k] = a->kind;
+            p->wear_kind[k] = p->acc[k] == ACC_EARS ? ACC_ALIVE : a->kind;      /* those are drawn by catears.h */
         }
         if (w->px) wear_set_axis(w);
     }
     p->gen++;
 }
 
+#include "catears.h"
 /* draw what he's wearing (placement in wear.h). H = head centre, up = head's up, N = neck, dn = down the torso */
 static void acc_draw(Pet *p, uint32_t *dst, int dw, int dh, int stride, float hx, float hy, float ux, float uy,
                      float nx, float ny, float dnx, float dny, int fi)
@@ -659,6 +660,7 @@ static void acc_draw(Pet *p, uint32_t *dst, int dw, int dh, int stride, float hx
     float k = 0.1f * (float)p->s;
     wear_draw(p->wear, p->wear_kind, SLOT_COUNT, dst, dw, dh, stride, fs->acc_r10 * k, fs->acc_top10 * k, fs->acc_eye10 * k,
               fi ? 1.0f : -1.0f, hx, hy, ux, uy, nx, ny, dnx, dny);
+    if (has_ears(p) && p->wear[SLOT_HEAD].px) ears_draw(p, dst, dw, dh, stride, hx, hy, ux, uy, fi);
 }
 static void unit2(float *x, float *y)
 {
@@ -1792,6 +1794,7 @@ static void present_limbs(Pet *p)
 
 static void present(Pet *p)
 {
+    ears_tick(p);
     if (p->limbs && p->rb_on && (p->st == ST_RAGDOLL || p->st == ST_GETUP || p->st == ST_DRAG || p->st == ST_WHANG || p->st == ST_EDGE || p->st == ST_BRIDGE || p->cut)) { present_limbs(p); return; }
     int fi = p->facing > 0;
     double ang = wrap_pi(p->angle);
