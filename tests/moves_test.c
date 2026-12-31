@@ -44,7 +44,7 @@ static void throw_(int V)
     for (int f = 0; f < 60 * 20 && g_hv.on; f++) {
         frame();
         if (o->st == ST_BRIDGE && o->rb_on) { on++; double j = joints(o); if (j > wj) wj = j; }
-        if (o->st == ST_RAGDOLL && !thrown) { thrown = 1; double v = hypot(o->rb[0].vx, o->rb[0].vy); int b = wj > 28 || v < 350 || on < 60; bad += b; printf("%s%ls thrown at %.0f after %d frames as a ragdoll, joints %.1f\n", b ? "FAIL " : "", CHARS[V].name, v, on, wj); }
+        if (o->st == ST_RAGDOLL && !thrown && on) {          /* (on 0: fell over before anybody had hold of him) */ thrown = 1; double v = hypot(o->rb[0].vx, o->rb[0].vy); int b = wj > 28 || v < 350 || on < 60; bad += b; printf("%s%ls thrown at %.0f after %d frames as a ragdoll, joints %.1f\n", b ? "FAIL " : "", CHARS[V].name, v, on, wj); }
     }
     }
     if (go > 1) printf("%ls: %d tries\n", CHARS[V].name, go);
@@ -54,7 +54,9 @@ static void throw_(int V)
 static void go(int who, int cmd)
 {
     only(who, WHO_TREY, WHO_CICI); Pet *p = &g_pets[who]; for (int k = 0; k < 6000 && !uq_free(p); k++) frame();
-    place(who, 640); place(WHO_TREY, 420); place(WHO_CICI, 900); handle_cmd(p, cmd); double x0 = 1e9, x1 = -1e9, y0 = 1e9; int f = 0, hit = 0;
+    place(who, 640); place(WHO_TREY, 420); place(WHO_CICI, 900);
+    for (int k = 0; cmd == IDM_ZAPNOW && k < 3000 && !(uq_free(p) && (zap_ok(p, &g_pets[WHO_TREY]) || zap_ok(p, &g_pets[WHO_CICI]))); k++) frame();      /* somebody has to stand there */
+    handle_cmd(p, cmd); double x0 = 1e9, x1 = -1e9, y0 = 1e9; int f = 0, hit = 0;
     for (; f < 60 * 25 && p->uq; f++) {
         frame(); if (cmd != IDM_ZAPNOW && p->uq) { x0 = fmin(x0, p->uq_x); x1 = fmax(x1, p->uq_x); y0 = fmin(y0, p->uq_b); }
         hit |= g_pets[WHO_TREY].st == ST_RAGDOLL || g_pets[WHO_CICI].st == ST_RAGDOLL;

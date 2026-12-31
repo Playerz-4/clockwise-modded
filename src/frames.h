@@ -85,6 +85,7 @@ enum {
     SET_KETCHUP,
     SET_FLOPPA,
     SET_RUBY,
+    SET_JOHN,
     SET_ZANDRO,         /* who Circuit turns into */
     SET_ZANDROB,        /* his shadow */
     SET_PLAYERZ,

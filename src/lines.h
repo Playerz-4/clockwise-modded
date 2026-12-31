@@ -1259,7 +1259,7 @@ static const wchar_t *SG_PATCH[] = { L"thanks", L"ok better", L"patched", L"good
 
 /* ============================================================ conversations
  * a starts, b answers; `who` says who speaks each line ('a' or 'b'). Any pair can also be started by b (roles swap). */
-enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_JASON, WHO_SETH, WHO_MACE, WHO_AFFECTION, WHO_ELENA, WHO_PINK, WHO_PLUM, WHO_SEBITA, WHO_BAD, WHO_COCO, WHO_AIDEN, WHO_CRYOGEN, WHO_OCTAGON, WHO_NORMAL, WHO_GURT, WHO_SKULL, WHO_BREAD, WHO_SBUTTON, WHO_WEBSIM, WHO_SARAH, WHO_VERITY, WHO_AKA, WHO_JUMPLINE, WHO_RFM, WHO_TAPHINE, WHO_EMOTICON, WHO_JANIX, WHO_RUDOLPH, WHO_SUNDS, WHO_KETCHUP, WHO_FLOPPA, WHO_RUBY, WHO_CUSTOM0,
+enum { WHO_CLOCKWISE, WHO_CCW, WHO_MINA, WHO_YOTTSU, WHO_BRANDON, WHO_GABRIELLE, WHO_CICI, WHO_ELIA, WHO_NONAME, WHO_TREY, WHO_CIRCUIT, WHO_PIERRE, WHO_ROCK, WHO_KAI, WHO_PLAYERZ, WHO_DEW, WHO_MAXI, WHO_AADEN, WHO_SINGUS, WHO_BURRITO, WHO_JASON, WHO_SETH, WHO_MACE, WHO_AFFECTION, WHO_ELENA, WHO_PINK, WHO_PLUM, WHO_SEBITA, WHO_BAD, WHO_COCO, WHO_AIDEN, WHO_CRYOGEN, WHO_OCTAGON, WHO_NORMAL, WHO_GURT, WHO_SKULL, WHO_BREAD, WHO_SBUTTON, WHO_WEBSIM, WHO_SARAH, WHO_VERITY, WHO_AKA, WHO_JUMPLINE, WHO_RFM, WHO_TAPHINE, WHO_EMOTICON, WHO_JANIX, WHO_RUDOLPH, WHO_SUNDS, WHO_KETCHUP, WHO_FLOPPA, WHO_RUBY, WHO_JOHN, WHO_CUSTOM0,
        WHO_COUNT = WHO_CUSTOM0 + CW_CUSTOM };      /* the last ones are the user's own characters (custom.h) */
 typedef struct { int a, b; const char *who; const wchar_t *l[6]; } Convo;
 
@@ -1675,6 +1675,13 @@ static const Convo CONVOS[] = {
     { WHO_SETH, WHO_RUBY, "abab", { L"I am reading.", L"ooh! is it about heroes?", L"It is about schedules.", L"...do they fight monsters" } },
     { WHO_RUBY, WHO_SUNDS, "abab", { L"are those bones real?", L"heh. want one", L"does it transform", L"into a smaller bone" } },
     { WHO_VERITY, WHO_RUBY, "abab", { L"I know everything!", L"where are the cookies", L"Top shelf!", L"i can't reach the top shelf" } },
+    { WHO_JOHN, WHO_BREAD, "abab", { L"You are beautiful.", L"do you give free robux", L"Who baked you?", L"thats a personal question" } },
+    { WHO_BREAD, WHO_JOHN, "aba", { L"dad?", L"I do not remember baking you.", L"dad." } },
+    { WHO_JOHN, WHO_RUBY, "abab", { L"Cookies. Straight from the oven.", L"i would die for you", L"Take two.", L"COOKIES!!" } },
+    { WHO_JOHN, WHO_TREY, "abab", { L"You baguetter get bready!", L"bro what", L"Because I am freshly baked!", L"ok that was kinda good" } },
+    { WHO_JOHN, WHO_FLOPPA, "abab", { L"A shrimp baguette, perhaps?", L"Ok yes", L"With chives?", L"Nope" } },
+    { WHO_KETCHUP, WHO_JOHN, "abab", { L"your bread is mid", L"This was your last CHIVES!", L"what does that even mean", L"RUN." } },
+    { WHO_JOHN, WHO_CLOCKWISE, "aba", { L"How long until the bread is done?", L"tick", L"Perfect. Exactly what I needed." } },
     { WHO_RUBY, WHO_CLOCKWISE, "aba", { L"nice to meet you! i'm Ruby!", L"tick", L"he gets me" } },
     { WHO_FLOPPA, WHO_TREY, "abab", { L"i need shrimps", L"bro im coding", L"code shrimps", L"ok thats kinda tuff" } },
     { WHO_FLOPPA, WHO_CICI, "abab", { L"Privet", L"YOUR EARS :3", L"yes. big", L"CAN I BOOP" } },
@@ -2765,6 +2772,38 @@ static const wchar_t *RBY_SCARED[] = { L"um. can we talk about this?", L"whoa! s
 static const wchar_t *RBY_MOURN[] = { L"no. no no no", L"get up. please get up", L"i was supposed to protect everybody" };
 static const wchar_t *RBY_REVIVE[] = { L"i'm back!", L"heroes don't quit!", L"did i miss dessert?", L"whoa. everything is petals" };
 static const wchar_t *RBY_PATCH[] = { L"thank you so much!", L"good as new!", L"you're a hero too, you know", L"okay, now a cookie" };
+
+/* ============================================================ John Dough: John Doe of old Roblox, risen again as a baker. Bread puns, and a menace with a baguette */
+static const wchar_t *DOH_IDLE[] = { L"You baguetter get bready, because I am freshly baked!", L"Dough ho ho!", L"The oven is preheated. So am I.", L"I rise. That is what I do.", L"Something smells good. It is me.", L"Never trust a chef with clean sleeves.", L"Knead for speed.", L"My eye? That is the oven light.", L"I used to scare people. Now I feed them.", L"Everything I touch turns to crust.", L"Yeast I could do was say hello." };
+static const wchar_t *DOH_CLICK[] = { L"Order up!", L"Yes, chef? Wait. I am the chef.", L"Careful. Fresh out of the oven.", L"Poke the dough and it pokes back." };
+static const wchar_t *DOH_DRAG[] = { L"Unhand the dough!", L"I am not done proving!", L"Mind the hat!", L"You are stretching me!" };
+static const wchar_t *DOH_THROWN[] = { L"FLYING PIZZAAA!", L"I believe I can FRY!", L"This is not how you toss dough!", L"TOO MUCH AIR IN THE DOUGH!" };
+static const wchar_t *DOH_LAND[] = { L"Flat as a pancake.", L"Knocked back. It is part of the recipe.", L"Oof. Crumbs everywhere.", L"I landed on my good crust." };
+static const wchar_t *DOH_GETUP[] = { L"And he rises again!", L"Dough always rises.", L"You cannot keep good bread down.", L"Dust off the flour. Continue." };
+static const wchar_t *DOH_WAKE[] = { L"Who opened the oven?", L"Is it four in the morning? Good. Baking time.", L"I was resting. Dough must rest.", L"Timer went off." };
+static const wchar_t *DOH_PET[] = { L"Dough ho ho!", L"Gentle. I am still soft.", L"Yes, that is how you knead.", L"You may pat the loaf." };
+static const wchar_t *DOH_WAVE[] = { L"Welcome to my kitchen!", L"Bonjour!", L"Claws out, hello!" };
+static const wchar_t *DOH_HI[] = { L"You baguetter get bready, because I am freshly baked!", L"John Dough, at your service!", L"The baker is here!" };
+static const wchar_t *DOH_BYE[] = { L"Kitchen closed!", L"Bake to you later!", L"I must run. Something is burning." };
+static const wchar_t *DOH_ZZZ[] = { L"zzz.. rising..", L"zzz.. five hundred croissants..", L"zzz" };
+static const wchar_t *DOH_WINDOW[] = { L"A fine shelf to cool on.", L"From up here I can see every crumb.", L"This will do as a counter." };
+static const wchar_t *DOH_RIDE[] = { L"Delivery!", L"Fresh bread, coming through!", L"Do not brake for butter!" };
+static const wchar_t *DOH_STARE[] = { L"Do you want to see the menu?", L"My eye glows. It is rude to point it out.", L"Hungry?" };
+static const wchar_t *DOH_HOP[] = { L"Hup! And flip!", L"Light as a souffle!", L"Up like yeast!" };
+static const wchar_t *DOH_MORNING[] = { L"Bakers are up since three. You are late.", L"Fresh rolls, fresh day!", L"Good morning! It smells like me!" };
+static const wchar_t *DOH_NIGHT[] = { L"The oven never sleeps.", L"Midnight snack? I know a guy. I am the guy.", L"My eye is the only light on in here." };
+static const wchar_t *DOH_COMFORT[] = { L"There, there. Have a warm roll.", L"Even good bread falls sometimes.", L"Cry into the dough. It needs salt." };
+static const wchar_t *DOH_TAG[] = { L"Tag! You are toast!", L"Stamped with flour!", L"You are it! Order up!" };
+static const wchar_t *DOH_CATCH[] = { L"Caught you red-breaded!", L"Into the basket!", L"Gotcha, crumb!" };
+static const wchar_t *DOH_TAGEND[] = { L"I need to cool on a rack.", L"Good game. Rolls for everybody!", L"Well done. Golden brown, even." };
+static const wchar_t *DOH_KNOCK[] = { L"Hot tray! HOT TRAY!", L"Behind you! That is kitchen talk!", L"Pardon my dough." };
+static const wchar_t *DOH_HUG[] = { L"Come here, you little bun.", L"A warm one, straight from the oven!", L"Mind the claws!" };
+static const wchar_t *DOH_HUGBACK[] = { L"Squish. As dough should.", L"You have flour on you now.", L"Dough ho ho! Tighter!" };
+static const wchar_t *DOH_SHOT[] = { L"You put a hole in the loaf!", L"I am bread, not Swiss cheese!", L"This was your last CHIVES!" };
+static const wchar_t *DOH_SCARED[] = { L"Put that down and take a croissant.", L"Not in my kitchen!", L"I am worth more unbaked!" };
+static const wchar_t *DOH_MOURN[] = { L"Who turned off the oven?", L"No. Rise. You have to rise.", L"I had a roll with your name on it." };
+static const wchar_t *DOH_REVIVE[] = { L"RISEN! LIKE GOOD DOUGH!", L"Second proof complete.", L"This was YOUR last CHIVES, not mine!", L"Freshly baked. Again!" };
+static const wchar_t *DOH_PATCH[] = { L"A bit of flour and water and it holds.", L"Good as fresh!", L"Merci. A roll on the house.", L"The crust is closing nicely." };
 /* ============================================================ Floppa: a caracal. Real name Gosha. Calm, few words, wants shrimps */
 static const wchar_t *FP_IDLE[] = { L"Peaceful here when there's no Bingus", L"i need shrimps", L"Ok yes", L"i am sitting here. peaceful", L"my ears hear a shrimp bag. somewhere", L"real name is Gosha. but Floppa is ok", L"no Bingus today. good day", L"big ears. big thoughts", L"shrimps?", L"Okai", L"i was looking at the wall. good wall", L"somebody has shrimps. i know it", L"flop", L"i do nothing and i am very good at it" };
 static const wchar_t *FP_CLICK[] = { L"Hi", L"Privet", L"Ok yes", L"Okai", L"Yea", L"Nope", L"do you have shrimps", L"do not touch the ears" };
@@ -2958,5 +2997,6 @@ static const wchar_t *const LONELY[WHO_COUNT][24] = {
     /* sunds */ { L"are we feeling sundacious? ..just me? ok", L"heh. talking to myself. loco", L"a sundae for one", L"its so quiet i can hear my bones", L"hey its me sunds. hey me", L"knock knock. nobody. heh" },
     /* ketchup */ { L"its so quiet. who do i roast", L"im hilarious and nobody is here to see it", L"aaden? hello?", L"ok ill be nice to myself then. looking good", L"more trash for me", L"lonely raccoon hours" },
     /* floppa */ { L"so peaceful. too peaceful", L"even Bingus would be ok now", L"no.", L"shrimps for one", L"i talk to my ears. they listen", L"Privet? ...Privet" },
-    /* ruby */ { L"just me and Crescent Rose", L"hello? team?", L"practicing my hero pose. nobody look", L"more cookies for me i guess", L"i miss Yang", L"talking to yourself is normal. right, Ruby? right" }
+    /* ruby */ { L"just me and Crescent Rose", L"hello? team?", L"practicing my hero pose. nobody look", L"more cookies for me i guess", L"i miss Yang", L"talking to yourself is normal. right, Ruby? right" },
+    /* john */ { L"Table for one, then", L"All this bread and nobody to break it with", L"I talk to the sourdough. It is a good starter", L"Dough ho... ho", L"The kitchen is quiet. Too quiet", L"More crust for me" }
 };
