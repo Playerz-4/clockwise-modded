@@ -5,11 +5,9 @@ This folder packages the Clockwise web/WASM build as a Manifest V3 Chrome extens
 ## What it does
 
 - Injects the Clockwise WASM engine into the current web page.
-- Shows a popup menu with the character list and common actions.
-- Lets you bring characters onto the page, select one, and run actions (Say, Wave, Sit, Follow, Jump, Trick, Climb up/down, Revive all, Clean blood, Bye).
-- Includes an **Open Studio** button for the full in-page Clockwise settings/character creator.
-
-The full in-page right-click pet menu is still available after activation.
+- The extension popup is the full Clockwise Studio menu (Friends, AI, Mods, General, Play, Physics, etc.).
+- Lets you bring characters, manage settings, configure Pet AI, and use mod-related controls from the extension.
+- The full in-page right-click pet menu is still available after activation.
 
 ## Install (unpacked)
 

@@ -1,0 +1,1313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clockwise</title>
+<style>
+:root{--bg:#1b1b1b;--side:#222;--card:#272727;--raised:#323232;--hover:#3c3c3c;--line:#383838;--ink:#ededed;--dim:#9b9b9b;--strong:#f2f2f2;--on-strong:#161616;--live:#7ed491}
+*{box-sizing:border-box;scrollbar-width:none}
+*::-webkit-scrollbar{display:none;width:0;height:0}
+html,body{margin:0;height:100%;overflow:hidden}
+body{font:13.5px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);display:flex;-webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none;color-scheme:dark}
+input,textarea{user-select:text;-webkit-user-select:text}
+nav{width:208px;flex:none;background:var(--side);border-right:1px solid #2c2c2c;padding:18px 12px;display:flex;flex-direction:column;gap:2px}
+nav h1{font-size:15px;font-weight:650;margin:0 10px 18px}
+nav button{display:flex;align-items:center;gap:10px;border:0;background:none;text-align:left;padding:8px 10px;border-radius:8px;color:var(--dim)}
+nav button svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+nav button:hover{background:var(--card);color:var(--ink)}
+nav button.on{background:var(--raised);color:var(--ink)}
+nav button[data-tab=mods].note i{background:#ff4d4d;color:#fff}
+nav button i{display:none;margin-left:auto;min-width:18px;height:18px;border-radius:9px;background:var(--strong);color:var(--on-strong);font:700 11.5px/18px system-ui,sans-serif;text-align:center}
+nav button.note i{display:block}
+#permtab{display:none}
+#dltab{display:none}
+#dltab.show{display:flex}
+#dltab.note i{background:#e5383b;color:#fff}
+a.dlbig{display:block;text-align:center;background:var(--strong);color:var(--on-strong);font-weight:700;text-decoration:none;border-radius:9px;padding:12px;margin-bottom:8px}
+.dllist a{display:block;padding:5px 0;color:#6db3ff;text-decoration:none}
+#permtab.show{display:flex}
+#permtab.note{color:#ffb4b4;background:#4a1a1a;animation:glow 1.5s ease-in-out infinite}
+#permtab.note i{background:#ff4d4d;color:#fff}
+@keyframes glow{50%{box-shadow:0 0 0 2px #ff4d4d,0 0 18px #ff4d4daa;background:#6b1f1f}}
+@media (prefers-reduced-motion:reduce){#permtab.note{animation:none;box-shadow:0 0 0 2px #ff4d4d,0 0 14px #ff4d4d99}}
+main{flex:1;min-width:0;overflow:auto;padding:28px 30px 40px;overscroll-behavior:contain}
+.wrap{max-width:820px;margin:0 auto}
+header{display:flex;align-items:center;gap:10px;margin-bottom:20px;flex-wrap:wrap}
+h2{margin:0;font-size:22px;font-weight:650;letter-spacing:-.01em;margin-right:auto}
+h3{margin:0 0 12px;font-size:13.5px;font-weight:600}
+h4{margin:22px 2px 10px;font-size:11.5px;font-weight:600;color:var(--dim);text-transform:uppercase;letter-spacing:.07em}
+.card{background:var(--card);border-radius:12px;padding:16px 18px;margin-bottom:12px}
+button,select,input,textarea{font:inherit;color:inherit}
+button{background:var(--raised);border:0;border-radius:7px;padding:6px 12px;cursor:pointer;transition:background .12s}
+button:hover{background:var(--hover)}
+button.pri{background:var(--strong);color:var(--on-strong);font-weight:600}
+button.pri:hover{background:#fff}
+button.on{background:var(--strong);color:var(--on-strong)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #8a8a8a;outline-offset:1px}
+select,input[type=text],textarea{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 11px}
+input[type=range]{accent-color:#d8d8d8}
+input[type=file]{color:var(--dim);font-size:12.5px;max-width:100%}
+input::file-selector-button{font:inherit;color:var(--ink);background:var(--raised);border:0;border-radius:7px;padding:6px 12px;margin-right:10px;cursor:pointer}
+textarea{width:100%;min-height:56px;resize:none;display:block}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row+.row{margin-top:10px}
+.setting{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:11px 0;min-height:44px}
+.setting+.setting{border-top:1px solid var(--line)}
+.setting .seg{margin-left:auto}
+.card.list{padding:3px 18px}
+.seg{display:inline-flex;flex-wrap:wrap;gap:2px;background:var(--bg);border-radius:9px;padding:3px}
+.seg button{background:none;color:var(--dim);padding:4px 12px}
+.seg button:hover{color:var(--ink)}
+.seg button.on{background:var(--hover);color:var(--ink)}
+.switch{width:38px;height:22px;flex:none;border-radius:11px;padding:0;background:#474747;position:relative}
+.switch:hover{background:#525252}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}
+.switch.on{background:var(--live)}
+.switch.on::after{left:19px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:7px}
+.tile{display:flex;flex-direction:column;align-items:center;gap:3px;background:var(--card);border-radius:10px;padding:7px 4px 6px;text-align:center;font-size:12px;font-weight:500;overflow:hidden}
+.tile .face{width:42px;height:52px}
+.tile span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tile:hover{background:var(--raised)}
+.face{width:64px;height:80px;flex:none;border:0;border-radius:0;background:none}
+.out{display:flex;gap:12px;background:var(--card);border-radius:12px;padding:8px 12px;margin-bottom:7px;align-items:center}
+.out .face{width:42px;height:52px}
+.out .who{flex:1;min-width:0}
+.out .name{display:flex;align-items:center;gap:8px;font-weight:600;margin-bottom:6px}
+.out .name::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--live)}
+.out .row{gap:5px}
+.out .row button{padding:4px 10px;font-size:12.5px}
+.dim{color:var(--dim);font-size:12.5px}
+label.line{display:block;margin:12px 0 5px;font-weight:500}
+canvas{touch-action:none;max-width:100%;border-radius:10px;background:repeating-conic-gradient(#ffffff0c 0 25%,#0000 0 50%) 0 0/18px 18px var(--bg)}
+canvas.face{background:none;border-radius:0}
+.cols{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start;margin:12px 0}
+.setting>span small,.what small{display:block;color:var(--dim);font-size:12px}
+.setting.sub{padding-left:18px}
+.field{display:grid;grid-template-columns:92px 1fr auto auto;gap:10px;align-items:center;padding:9px 0}
+.field+.field{border-top:1px solid var(--line)}
+.field input{width:100%;min-width:0}
+.free{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:linear-gradient(100deg,#22563a,#2b6f63 60%,#2f6f8a);border-radius:12px;padding:15px 18px;margin-bottom:12px;color:#fff}
+.load{display:flex;align-items:center;gap:12px;margin:12px 0}
+.load b{min-width:44px;text-align:right;font-variant-numeric:tabular-nums}
+.load progress{flex:1;height:10px;appearance:none;-webkit-appearance:none;border:0;border-radius:5px;overflow:hidden;background:var(--raised)}
+.load progress::-webkit-progress-bar{background:var(--raised)}
+.load progress::-webkit-progress-value{background:var(--live);border-radius:5px}
+.load progress::-moz-progress-bar{background:var(--live);border-radius:5px}
+.news{margin-top:0;padding-left:34px;user-select:text;-webkit-user-select:text}
+.news li{margin:5px 0;overflow-wrap:anywhere}
+.news li::marker{color:var(--live)}
+.aihead{display:flex;align-items:center;gap:14px}
+.aihead div{flex:1}
+.aihead b{display:block;font-size:16px}
+.aihead i{width:10px;height:10px;border-radius:50%;flex:none}
+.aiall{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:24px 2px 8px}
+.aiall h3{margin:0;flex:1 1 160px;font-size:17px}
+button:disabled{opacity:.45;cursor:default}
+.free:hover{background:linear-gradient(100deg,#286645,#338274 60%,#3882a2)}
+.free b{display:block;font-size:15.5px}
+.free span{flex:1}
+.free small{color:#d6efe4}
+.free svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
+.free:hover svg{transform:translateX(4px)}
+.big{font-size:30px;font-weight:700;letter-spacing:-.02em}
+.credit{display:flex;gap:18px;align-items:center;background:var(--card);border-radius:14px;padding:18px 20px;margin-bottom:12px}
+.credit .face{width:77px;height:96px}
+.credit b{font-size:19px}
+.warn{background:#3a1c1c;border:1px solid #7d3030}
+#tut{position:fixed;left:0;right:0;top:0;bottom:0;z-index:5;background:#101312;display:flex;flex-direction:column;padding:22px 28px 20px;gap:14px}
+#tut h2{font-size:25px;margin:0}
+#tut p{margin:4px 0 0;font-size:15px;line-height:1.5;color:#c9cfcc;max-width:760px}
+#tut .top{display:flex;gap:14px;align-items:flex-start}
+#tut .num{flex:none;width:42px;height:42px;border-radius:50%;background:var(--live);color:#10251a;font:700 19px/42px system-ui,sans-serif;text-align:center}
+#tut .x{margin-left:auto;flex:none}
+#tut .pic{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+#tut img{max-width:100%;max-height:100%;border-radius:12px;box-shadow:0 0 0 1px #2d3431,0 18px 50px #000a}
+#tut .bar{display:flex;align-items:center;gap:12px}
+#tut .bar button{padding:11px 22px;font-size:15px;font-weight:600;border-radius:10px}
+#tut .bar .go{background:var(--live);color:#10251a}
+#tut .dots{flex:1;display:flex;gap:7px;justify-content:center}
+#tut .dots i{width:8px;height:8px;border-radius:50%;background:#3a423e;cursor:pointer}
+#tut .dots i.on{background:var(--live);width:22px;border-radius:4px}
+@media (max-width:640px){#tut{padding:14px}#tut h2{font-size:20px}#tut .dots{gap:4px}#tut .dots i{width:6px;height:6px}#tut .dots i.on{width:12px}#tut .bar button{padding:11px 15px}.field{grid-template-columns:1fr auto auto}.field label{grid-column:1/-1}}
+#toast{z-index:9;position:fixed;left:50%;transform:translateX(-50%);bottom:18px;background:var(--strong);color:var(--on-strong);padding:9px 16px;border-radius:9px;display:none;max-width:80%;box-shadow:0 8px 28px #0008;font-weight:500}
+#close{display:none}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.mine{display:flex;flex-direction:column;align-items:center;gap:6px;background:var(--card);border-radius:12px;padding:14px 10px 10px;text-align:center}
+.mine .face{width:77px;height:96px}
+.mine b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mine .row{justify-content:center;gap:5px}
+.mine .row+.row{margin-top:0}
+.mine .row button{font-size:12px;padding:4px 10px}
+.mine.new{border:1px solid #4a4a4a;border-style:dashed;background:none}
+.mine.new .face{width:100%;border-radius:8px}
+.mine.fresh{outline:2px solid var(--live)}
+.fit{height:100%;display:flex;flex-direction:column;gap:12px;max-width:none}
+.fit header,.fit h2{margin:0}
+.fit .card{margin:0}
+.stage{flex:1;min-height:0;display:flex;gap:12px}
+.side{width:250px;flex:none;display:flex;flex-direction:column;gap:8px;min-height:0;overflow:auto}
+.side>*{flex:none}
+.side .row+.row{margin-top:0}
+.board{flex:1;min-width:0;display:flex;gap:14px;align-items:center;justify-content:center;background:var(--card);border-radius:12px;padding:10px}
+.chips{display:grid;grid-template-columns:repeat(2,1fr);gap:5px}
+.chips button{font-size:12.5px;padding:5px 6px}
+.cats{display:grid;grid-template-columns:62px 1fr;gap:7px 10px;align-items:start}
+.cats>span{font-size:11px;font-weight:600;color:var(--dim);text-transform:uppercase;letter-spacing:.07em;padding-top:5px}
+.cats>div{display:flex;flex-wrap:wrap;gap:4px}
+.cats button{display:flex;align-items:center;gap:6px;font-size:12px;padding:4px 9px;border-radius:20px;background:var(--card);color:var(--dim)}
+.cats button::before{content:"";width:6px;height:6px;border-radius:50%;box-shadow:inset 0 0 0 1.2px #6a6a6a}
+.cats button.full{color:var(--ink)}
+.cats button.full::before{background:var(--live);box-shadow:none}
+.cats button:hover{background:var(--raised)}
+.cats button.on{background:var(--strong);color:var(--on-strong)}
+.progress{height:4px;flex:none;border-radius:2px;background:var(--card);overflow:hidden}
+.progress i{display:block;height:100%;background:var(--live);transition:width .2s}
+.editor{flex:1;min-height:0;display:flex;flex-direction:column;gap:9px;background:var(--card);border-radius:12px;padding:13px 14px}
+.editor b{font-size:14.5px}
+.fit .editor textarea{flex:1;min-height:52px}
+.said{display:flex;gap:5px;flex-wrap:wrap;align-items:center;height:24px;overflow:hidden;flex:none}
+.said span{background:var(--strong);color:var(--on-strong);border-radius:11px;padding:2px 10px;font-size:12px;white-space:nowrap;max-width:200px;overflow:hidden;text-overflow:ellipsis}
+.said em{font-style:normal}
+.foot{display:flex;gap:8px;align-items:center}
+.foot .dim{margin-right:auto}
+.parts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%}
+.parts .drop{background:var(--bg);border-radius:10px;padding:14px 12px;display:flex;flex-direction:column;gap:8px}
+@media (max-width:640px){body{flex-direction:column}nav{width:100%;flex-direction:row;overflow:auto;border-right:0;border-bottom:1px solid #2c2c2c;padding:8px}
+nav h1,nav button svg{display:none}nav button{white-space:nowrap}main{padding:14px}}
+/* phones, and any screen made short by the keyboard: stack everything and scroll instead of squeezing */
+@media (max-width:640px),(max-height:560px){.fit{height:auto}.stage{flex:none;flex-direction:column}.side{width:auto;overflow:visible}
+.board{flex:none;min-height:160px}.editor{flex:none}.fit .editor textarea{flex:none;height:104px}.parts{grid-template-columns:1fr 1fr}
+.cats{grid-template-columns:52px 1fr}.foot{flex-wrap:wrap}}
+/* EdgeHTML 15 (Windows 10 Mobile 1709) has no CSS grid and no flex gap: keep the layout usable with margins. */
+@supports not (display:grid){
+  .grid,.gallery,.chips,.parts{display:flex;flex-wrap:wrap;align-items:stretch}
+  .grid>*,.gallery>*,.chips>*,.parts>*{flex:1 1 100px;min-width:100px;margin:3px}
+  .gallery>*{flex-basis:150px;min-width:150px}
+  .chips>*{flex-basis:120px;min-width:120px}
+  .parts>*{flex-basis:140px;min-width:140px}
+  .cats,.field{display:flex;flex-wrap:wrap;align-items:center}
+  .cats>*:first-child{flex:0 0 62px}
+  .cats>*{margin:2px 4px}
+  .cats>div>*{margin:2px}
+  .field label{flex:0 0 92px}
+  .field>*{margin-right:8px}
+  nav button>*+*{margin-left:10px}
+  header>*+*,.row>*+*,.foot>*+*,.aihead>*+*,.credit>*+*,.cols>*+*{margin-left:8px}
+  .row>*,.foot>*,.aiall>*{margin-bottom:4px}
+  .seg button+button{margin-left:2px}
+  .setting>*+*{margin-left:14px}
+  .out>*+*{margin-left:12px}
+  .tile{min-width:92px}
+}
+</style>
+</head>
+<body>
+<nav>
+  <h1>Clockwise</h1>
+  <button data-tab="friends" class="on"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14a6.5 6.5 0 0 1 3.5 6"/></svg>Friends</button>
+  <button data-tab="perms" id="permtab"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.4 8-8 9-4.6-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>Permissions<i>!</i></button>
+  <button data-tab="ai"><svg viewBox="0 0 24 24"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M12 8l.9 2.1L15 11l-2.1.9L12 14l-.9-2.1L9 11l2.1-.9z"/></svg>Pet AI</button>
+  <button data-tab="general"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>General</button>
+  <button data-tab="play"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>Gun and rope</button>
+  <button data-tab="physics"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Physics</button>
+  <button data-tab="gallery"><svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>My characters</button>
+  <button data-tab="creator"><svg viewBox="0 0 24 24"><path d="M15 4l5 5L9 20H4v-5zM13 6l5 5"/></svg>Character creator</button>
+  <button data-tab="mods"><svg viewBox="0 0 24 24"><path d="M10 4a2 2 0 0 1 4 0v2h4v4h-2a2 2 0 0 0 0 4h2v6H6v-6h2a2 2 0 0 0 0-4H6V6h4z"/></svg>Mods<i>!</i></button>
+  <button data-tab="updates"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 3v5h-5"/></svg>Updates<i>1</i></button>
+  <button data-tab="credits"><svg viewBox="0 0 24 24"><path d="M12 20s-8-4.7-8-10.5A4.5 4.5 0 0 1 12 6.700a4.500 4.500 0 0 1 8 2.800C20 15.300 12 20 12 20z"/></svg>Credits</button>
+  <button id="close">Close</button>
+  <button data-tab="download" id="dltab"><svg viewBox="0 0 24 24"><path d="M12 3v11M7 10l5 5 5-5M4 20h16"/></svg>Download<i>1</i></button>
+</nav>
+<main id="main"></main>
+<div id="toast"></div>
+<script>
+"use strict";
+/* EdgeHTML 15 (Windows 10 Mobile 1709) has no Array.flat/flatMap, NodeList.forEach,
+   Element.append/replaceChildren or the ImageData(data,w,h) constructor. */
+(function () {
+  function flatten(input, depth, out) {
+    for (var i = 0; i < input.length; i++) {
+      if (!(i in input)) continue;
+      var v = input[i];
+      if (depth > 0 && Array.isArray(v)) flatten(v, depth - 1, out);
+      else out.push(v);
+    }
+    return out;
+  }
+  if (!Array.prototype.flat) Array.prototype.flat = function (depth) {
+    var d = depth === undefined ? 1 : Number(depth);
+    if (!(d > 0)) d = 0;
+    if (d === Infinity) d = 1e9;
+    return flatten(this, d, []);
+  };
+  if (!Array.prototype.flatMap) Array.prototype.flatMap = function (fn, thisArg) {
+    var out = [];
+    for (var i = 0; i < this.length; i++) if (i in this) out.push(fn.call(thisArg, this[i], i, this));
+    return flatten(out, 1, []);
+  };
+  if (window.NodeList && !NodeList.prototype.forEach) NodeList.prototype.forEach = Array.prototype.forEach;
+
+  if (window.Blob && !Blob.prototype.arrayBuffer) {
+    Blob.prototype.arrayBuffer = function () {
+      return new Promise(function (resolve, reject) {
+        var r = new FileReader();
+        r.onload = function () { resolve(r.result); };
+        r.onerror = function () { reject(r.error || new Error('read')); };
+        r.readAsArrayBuffer(this);
+      });
+    };
+  }
+  if (window.Response && !Response.prototype.arrayBuffer) {
+    Response.prototype.arrayBuffer = function () {
+      return this.blob().then(function (b) { return b.arrayBuffer(); });
+    };
+  }
+  if (!window.TextDecoder) {
+    window.TextDecoder = function () {};
+    window.TextDecoder.prototype.decode = function (input) {
+      var b = input instanceof Uint8Array ? input : new Uint8Array(input && input.buffer ? input.buffer : input), out = '', i = 0;
+      while (i < b.length) {
+        var c = b[i++];
+        if (c < 128) out += String.fromCharCode(c);
+        else if (c > 191 && c < 224) out += String.fromCharCode(((c & 31) << 6) | (b[i++] & 63));
+        else if (c > 223 && c < 240) out += String.fromCharCode(((c & 15) << 12) | ((b[i++] & 63) << 6) | (b[i++] & 63));
+        else { var cp = ((c & 7) << 18) | ((b[i++] & 63) << 12) | ((b[i++] & 63) << 6) | (b[i++] & 63); cp -= 0x10000; out += String.fromCharCode(0xD800 + (cp >> 10), 0xDC00 + (cp & 1023)); }
+      }
+      return out;
+    };
+  }
+  if (window.DOMTokenList) {
+    var tl = document.createElement('div');
+    tl.classList.add('x'); tl.classList.toggle('x', true);
+    if (!tl.classList.contains('x')) {
+      var origToggle = DOMTokenList.prototype.toggle;
+      DOMTokenList.prototype.toggle = function (name, force) {
+        if (force === undefined) return origToggle.call(this, name);
+        if (force) this.add(name); else this.remove(name);
+        return !!force;
+      };
+    }
+  }
+
+  function appendNodes(parent, args, before) {
+    var doc = parent.ownerDocument || document;
+    for (var i = 0; i < args.length; i++) {
+      var n = args[i];
+      if (!(n instanceof Node)) n = doc.createTextNode(String(n));
+      if (before && before.parentNode === parent) parent.insertBefore(n, before);
+      else parent.appendChild(n);
+    }
+  }
+  function addAppend(proto) {
+    if (!proto || proto.append) return;
+    proto.append = function () { appendNodes(this, arguments, null); };
+    proto.prepend = function () { appendNodes(this, arguments, this.firstChild); };
+  }
+  addAppend(window.Element && Element.prototype);
+  addAppend(window.Document && Document.prototype);
+  addAppend(window.DocumentFragment && DocumentFragment.prototype);
+  if (window.Element && !Element.prototype.replaceChildren) {
+    Element.prototype.replaceChildren = function () {
+      while (this.firstChild) this.removeChild(this.firstChild);
+      appendNodes(this, arguments, null);
+    };
+  }
+  if (window.Element && !Element.prototype.remove) {
+    Element.prototype.remove = function () { if (this.parentNode) this.parentNode.removeChild(this); };
+  }
+  try { new ImageData(new Uint8ClampedArray(4), 1, 1); }
+  catch (e) {
+    var gc = null, cache = {}, keys = [];
+    window.ImageData = function (data, w, h) {
+      var key = w + 'x' + h, img = cache[key];
+      if (!img) {
+        if (!gc) { var c = document.createElement('canvas'); c.width = 1; c.height = 1; gc = c.getContext('2d'); }
+        img = gc.createImageData(w, h);
+        cache[key] = img; keys.push(key);
+        if (keys.length > 8) delete cache[keys.shift()];
+      }
+      if (data) img.data.set(data);
+      return img;
+    };
+  }
+})();
+/* ---------- talking to the engine ---------- */
+const waiting = new Map(); let nextCall = 1;
+window.cwReply = (id, data) => { const f = waiting.get(id); if (f) { waiting.delete(id); f(data); } };
+let embedded = false;
+try { embedded = window.parent !== window && (!!window.parent.cwBridge || !!window.parent.cwBridgeAsync); } catch (e) {}
+function call(req) {
+  if (window.__extCall) return Promise.resolve(window.__extCall(req)).then(text => typeof text === 'string' ? JSON.parse(text) : text);
+  if (embedded) {
+    const b = window.parent.cwBridgeAsync || window.parent.cwBridge;
+    return Promise.resolve(b(req)).then(text => typeof text === 'string' ? JSON.parse(text) : text);
+  }
+  const mac = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.cw;
+  if (mac || window.cwAndroid) return new Promise(done => {
+    const id = nextCall++; waiting.set(id, done);
+    if (mac) mac.postMessage({ id, req }); else window.cwAndroid.post(id, req);
+  });
+  return fetch('call' + location.search, { method: 'POST', body: req }).then(r => r.json());
+}
+
+let S = null, tab = 'friends';
+const $ = s => document.querySelector(s);
+function el(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in props || {}) { if (k.startsWith('on')) e[k] = props[k]; else if (k in e) e[k] = props[k]; else e.setAttribute(k, props[k]); }
+  for (const c of kids.flat(9)) if (c !== null && c !== undefined && c !== false && c !== 0) e.append(c);
+  return e;
+}
+let toastTimer = 0;
+function toast(t) { const e = $('#toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toastTimer); toastTimer = setTimeout(() => e.style.display = 'none', 3500); }
+async function send(req) {
+  try {
+    const r = await call(req);
+    if (r.error) { toast(r.error); return false; }
+    const same = req === 'state' && JSON.stringify(r) === JSON.stringify(S);
+    took(r); const typing = req === 'state' && tab === 'mods' && /^(INPUT|SELECT)$/.test((document.activeElement || {}).tagName);
+    if (tab !== 'creator' && !same && !typing) { if (req === 'state') redraw(); else render(); }
+    return true;
+  } catch (e) { toast('Clockwise is not answering. Is it still running?'); return false; }
+}
+const cmd = (id, who = -1) => send('cmd ' + id + ' ' + who);
+const toggle = (label, on, fn) => el('button', { className: on ? 'on' : '', onclick: fn }, label);
+const setting = (label, ...control) => el('div', { className: 'setting' }, el('span', {}, label), ...control);
+const sw = (label, on, fn) => setting(label, el('button', { className: 'switch' + (on ? ' on' : ''), onclick: fn, role: 'switch', 'aria-checked': String(!!on), 'aria-label': label }));
+const seg = (names, sel, fn) => el('div', { className: 'seg' }, names.map((n, i) => toggle(n, sel === i, () => fn(i))));
+const head = (title, ...right) => el('header', {}, el('h2', {}, title), ...right);
+
+/* everyone's picture, asked for again only when someone new turns up */
+let savedStamp = '', justSaved = -1, faces = {}, facesFor = '', faceW = 64, faceH = 80;
+async function loadFaces() {
+  const key = S.friends.map(f => f.who + f.name).join() + savedStamp;
+  if (key === facesFor) return;
+  facesFor = key;
+  try { const r = await call('faces'); faces = r.faces || {}; faceW = r.w; faceH = r.h; render(); } catch (e) {}
+}
+function face(who) {
+  const cv = document.createElement('canvas'); cv.className = 'face';
+  if (faces[who]) {
+    cv.width = faceW; cv.height = faceH;
+    cv.getContext('2d').putImageData(new ImageData(Uint8ClampedArray.from(atob(faces[who]), c => c.charCodeAt(0)), faceW, faceH), 0, 0);
+  }
+  return cv;
+}
+
+/* a new state: the marks in the menu, and the page the engine wants shown ("Talk to ..." without a key) */
+let front = null;
+function took(r) {
+  S = r;
+  const up = document.querySelector('[data-tab=updates]');
+  up.classList.toggle('note', !!r.up && (r.up.st === 3 || r.up.st === 6));
+  document.querySelector('[data-tab=mods]').classList.toggle('note', (r.mods || []).some(m => m.on && m.err));
+  if (r.mac && !window.cwAndroid) { const t = $('#permtab'); t.classList.add('show'); t.classList.toggle('note', macNeeds(r).length > 0); }
+  if (front !== null && r.front !== front) window.focus();
+  front = r.front;
+  if (/^modlog:/.test(r.goto)) { modLog = r.goto.slice(7); show('mods'); }
+  else if (r.goto && r.goto !== tab) show(r.goto);
+}
+
+/* ---------- Android: permissions, start and stop (StudioActivity answers these) ---------- */
+let A = null;
+async function android(req) {
+  const was = A; A = await call(req || 'android');
+  const t = $('#permtab'); t.classList.add('show'); t.classList.toggle('note', !A.overlay);
+  if (!was && (!A.overlay || !A.running)) show(A.overlay ? 'friends' : 'perms');
+  else if (!was || JSON.stringify(was) !== JSON.stringify(A)) { if (!(tab === 'ai' && S)) redraw(); }
+  if (A.running && (!was || !was.running)) { S = null; send('state'); }
+  if (A.mod) send('modsee\n' + A.mod);
+}
+const mark = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#ff6b6b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 3L2.500 20h19zM12 10v4M12 17v.2"/></svg>';
+function permission(name, text, ok, req, must) {
+  const e = el('div', { className: 'setting' }, el('span', {}, name, el('small', {}, text)),
+    ok ? el('b', { style: 'color:var(--live);flex:none' }, 'Allowed') : el('button', { className: must ? 'pri' : '', style: 'flex:none', onclick: () => android(req) }, 'Allow'));
+  if (must && !ok) e.insertAdjacentHTML('afterbegin', mark);
+  return e;
+}
+/* macOS: what each permission is for, and which of them is missing for something that is switched on */
+const macNeeds = s => [!s.mac.ax && (s.winmove || s.ai && s.ai.sw & 12) && 'ax', !s.mac.rec && s.ai && s.ai.sw & 2050 && 'rec'].filter(Boolean);
+function pageMac() {
+  const m = S.mac, need = macNeeds(S);
+  const row = (id, name, text, ok, button) => { const e = permission(name, text, ok, '', need.includes(id)), b = e.querySelector('button'); if (b) { b.textContent = button || 'Open settings'; b.onclick = () => send('perm ' + id); } return e; };
+  return [head('Permissions', el('button', { onclick: () => send('state') }, 'Check again')),
+    el('p', { className: 'dim' }, 'macOS asks before a program may do these things. Everything else works without them.'),
+    el('div', { className: 'card list' + (need.length ? ' warn' : '') },
+      row('ax', 'Accessibility', 'So they can push, pull and climb your windows, and read, press and type if you switch that on in Pet AI.', m.ax),
+      row('rec', 'Screen Recording', 'Called Screen and System Audio Recording on newer Macs. For the names of your windows and for "Pets can look at the screen" in Pet AI. Nothing is recorded or saved.', m.rec),
+      row('note', 'Notifications', 'To hear about new versions, and when a mod fails.', m.note === 1, m.note === 2 ? 'Open settings' : 'Allow')),
+    el('div', { className: 'card' }, el('b', {}, 'How'), el('ol', { className: 'dim', style: 'margin:8px 0 0;padding-left:22px;line-height:1.7' },
+      ['Press Open settings and switch Clockwise on in the list.', 'Come back here: it says Allowed after a few seconds. If macOS offers to quit and open Clockwise again, you can press Later.', 'It is on but still not allowed here? Take Clockwise out of the list with the minus button and press Open settings again.', 'Clockwise is not in the list? Press the plus button there and pick it in Applications.'].map(t => el('li', {}, t))))];
+}
+function pagePerms() {
+  if (S && S.mac && !window.cwAndroid) return pageMac();
+  if (!A) return [head('Permissions')];
+  return [head('Permissions'),
+    el('h4', {}, 'Needed'),
+    el('div', { className: 'card list' + (A.overlay ? '' : ' warn') }, permission('Show over other apps', 'So your friends can walk around on top of everything. Find Clockwise in the list and switch it on.', A.overlay, 'perm overlay', true)),
+    !A.running && el('div', { className: 'card' }, el('div', { className: 'row' }, el('span', { style: 'flex:1' }, A.overlay ? 'All set. Bring them out!' : 'Then they can come out.'), el('button', { className: 'pri', disabled: !A.overlay, style: A.overlay ? '' : 'opacity:.45', onclick: () => android('start') }, 'Start'))),
+    el('h4', {}, 'Nice to have'),
+    el('div', { className: 'card list' },
+      permission('Notifications', 'For the "Clockwise is out" notice and to hear about new versions.', A.notif, 'perm notif'),
+      permission('Accessibility: Clockwise', 'Makes your friends solid instead of a little see-through, and lets them see and press buttons if you switch that on in Pet AI. Without those switches nothing on your screen is read.', A.access, 'perm access'),
+      permission('Run in the background', 'So Android does not put them to sleep.', A.battery, 'perm battery')),
+    A.stuck ? stuckHelp() : !A.access && A.sdk >= 33 && accessHelp()];
+}
+/* Android 13 and newer keep this one switch locked for apps that did not come from a store, until the user unlocks it */
+const accessHelp = () => el('div', { className: 'card', id: 'accesshelp' }, el('b', {}, 'Is the Accessibility switch grey, or did Android block it?'),
+  el('p', { className: 'dim' }, 'It may say "Restricted setting", "Controlled by restricted setting" or "App was denied access". Android locks this switch for apps that are not from the Play Store. To unlock it:'),
+  el('ol', { className: 'dim', style: 'margin:6px 0 12px;padding-left:22px;line-height:1.7' },
+    ['Press Allow at "Accessibility: Clockwise" and try to switch Clockwise on once. Android says no. That is needed first.', 'Come back here and press Open App info.', 'Press the three dots at the top right, then Allow restricted settings. On some devices (Honor, for one) it is a line further down on that page. It only shows up after step 1.', 'Come back, press Allow again and switch Clockwise on.'].map(t => el('li', {}, t))),
+  el('p', { className: 'dim' }, 'Does it say "Restricted by Advanced Protection"? Then your Google account protection forbids it for all apps like this, and it stays off. Your friends work without it: they are only a little see-through and cannot press buttons for you.'),
+  el('button', { onclick: () => android('perm info') }, 'Open App info'));
+/* it is switched on, but Android has stopped it ("This service is malfunctioning") and only starts it again after off and on */
+const stuckHelp = () => el('div', { className: 'card warn', id: 'stuckhelp' }, el('b', {}, 'Accessibility is on, but Android has stopped it'),
+  el('p', { className: 'dim' }, 'Android may call it "Not working" or "malfunctioning". To start it again:'),
+  el('ol', { className: 'dim', style: 'margin:6px 0 12px;padding-left:22px;line-height:1.7' },
+    ['Press Open Accessibility, find Clockwise, switch it off and then on again.', 'If it keeps happening, allow "Run in the background" above. On a Xiaomi, Redmi or Poco also press Open App info, switch on Autostart and set Battery saver to No restrictions.'].map(t => el('li', {}, t))),
+  el('div', { className: 'row' }, el('button', { className: 'pri', onclick: () => android('perm access') }, 'Open Accessibility'), el('button', { onclick: () => android('perm info') }, 'Open App info')));
+/* Pet AI: what is still missing before they can see and press things */
+function aiMissing() {
+  const box = $('#ai-missing'), a = S.ai; if (!box) return;
+  const access = A && A.access, on = (a.sw & 14) === 14, key = access + '|' + on;
+  if (box.dataset.key === key) return;
+  box.dataset.key = key; box.style.display = access && on ? 'none' : '';
+  box.replaceChildren(el('b', {}, 'They cannot see your screen or press anything yet'),
+    el('p', { className: 'dim' }, !access ? 'Android has to allow Accessibility for Clockwise first.' : 'Accessibility is allowed. Now switch on that they may see your windows and do things. They still show you the list first.'),
+    !access ? el('button', { className: 'pri', onclick: () => show('perms') }, 'Open Permissions')
+      : el('button', { className: 'pri', onclick: async () => { for (const bit of [2, 4, 8]) if (!(S.ai.sw & bit)) await send('aisw ' + bit); toast('Now ask one of them to do something.'); } }, 'Let them see and press'));
+}
+const pageOff = () => [head('Clockwise'), el('div', { className: 'card' }, el('b', {}, 'Everyone is at home'), el('p', { className: 'dim' }, A.overlay ? 'Press Start to bring them out.' : 'Clockwise needs a permission first.'),
+  A.overlay ? el('button', { className: 'pri', onclick: () => android('start') }, 'Start') : el('button', { className: 'pri', onclick: () => show('perms') }, 'Open Permissions'))];
+
+/* ---------- Pet AI. The page is built once and then only its changing parts are filled in, so nobody types into a box that vanishes ---------- */
+const AI_SW = [
+  [32768, 'Pets know your computer username', 'So they can call you by it. It is sent to the AI service with what you say to them.'],
+  [1, 'You can talk to pets', (window.cwAndroid ? 'Press and hold one' : 'Right-click one') + ' and pick Talk to. Write in the box above them and press ' + (window.cwAndroid ? 'send' : 'Enter') + '. They answer in their bubble.'],
+  [512, 'Pets talk to each other', 'Every few minutes two of them start a conversation the AI writes for them, and others join in when you talk to one.'],
+  [32, 'Pets comment on their own', 'Every few minutes somebody has something to say.'],
+  [16384, 'Pets react to what you do to them', 'When you throw one around or shoot at them, they say something of their own about it once they are up again. Off: only their usual lines.'],
+  [2, 'Pets can see window names', 'The titles of your open windows are sent along with what you say.'],
+  [4, 'Pets can view window content', 'Buttons and text in the window in front are sent too. Never password boxes.'],
+  [8, 'Pets can do things for you', 'Tell them what to do and they press buttons, type, copy and paste, press the right mouse button, and save screenshots. They only hold keys down after you say yes to it, also when you have switched the asking off. Ask them to play a game or react to a video and they keep going (and keep using your AI key) until you pick one of them up. Needs the two above.'],
+  [2048, 'Pets can look at the screen', 'A picture of your whole screen goes along with what you say to them, so they already see what you mean. Everything on it goes to the API address, so close what is private first. These pictures are not saved.'],
+  [16, 'No approval mode', 'They click and type right away, without showing you the list first. They can get things wrong, so watch them. Stop is in their menu.'],
+  [1024, 'Show off', 'Backflips, grapples, wall kicks, cannonballs... a different way to every button. Off: they just jump there.'],
+  [128, 'Stack up for high buttons', 'If a button is too high, friends climb on each other.'],
+  [256, 'Tricks when asked', 'Wave, hug, parkour around the screen, their special move, in any order you like. With looking at the screen on: ask one to watch a video with you, and up to five of them sit down on a sofa.'],
+  [8192, 'Pets can search the web', 'When you ask something they do not know, they look it up first. Their search words go to exa.ai, Wikipedia or wttr.in, without your name or key. Verity does it to be right about everything.'],
+  [64, 'Memory', 'Each of them keeps a notebook of their own and sees the last 200 things you two said. Off: nothing is written down or looked at.'],
+  [4096, 'Pets look at your screen on their own', "Now and then a random pet looks at your screen and says or does something about it. They look for their names, and tell a friend whose name they find. If you typed something for them, like \"trey open the calculator\", they do it, but always ask once first, because it could be somebody else's words. What is in the window in front goes to the API address, and a picture of the screen too if \"Pets can look at the screen\" is on. \"Turn everything on\" leaves this one alone."]];
+/* a web page cannot see or press anything outside of it: those switches are only in the app */
+const aiGroups = () => window.cwAndroid ? AI_GROUPS.slice(0, -1) : S.ai.web ? [['Talking', [1, 512, 16384, 32]], ['What they can do', [256, 8192]], ['Memory', [64]]] : AI_GROUPS;
+const aiSw = () => { const bits = aiGroups().flatMap(g => g[1]); return AI_SW.filter(x => bits.includes(x[0])); };
+const AI_GROUPS = [['Talking', [1, 512, 16384, 32]], ['What they can see', [2, 4, 2048]], ['What they can do', [8, 16, 1024, 128, 256, 8192]], ['Memory', [64]], ['On their own', [4096]], ['About you', [32768]]];
+let aiSureT = 0;
+/* everything at once includes clicking without asking, so the first press only says so */
+async function aiAllOn() {
+  const b = $('#ai-allon'), note = $('#ai-sure'), calm = () => { clearTimeout(aiSureT); aiSureT = 0; const x = $('#ai-allon'); if (x) { x.textContent = 'Turn everything on'; $('#ai-sure').hidden = true; } };
+  if (aiSureT || S.ai.web) { calm(); if (await send('aiall 1')) toast('Everything is on'); return; }
+  b.textContent = 'Yes, everything'; note.hidden = false; aiSureT = setTimeout(calm, 8000);
+}
+const aiSave = {};
+/* the text on the clipboard; null: the browser does not let us look */
+async function clipText() {
+  try { return window.cwAndroid ? (await call('pastetext')).text || '' : await navigator.clipboard.readText(); } catch (e) { return null; }
+}
+function pageAI() {
+  if (!S.ai) return [head('Pet AI'), el('div', { className: 'card' }, el('b', {}, 'Not in the browser version'), el('p', { className: 'dim' }, 'A web page may not talk to the AI service. Get the app for Windows, Mac, Linux or Android and your friends can talk, see your windows and press buttons for you.'))];
+  const field = (id, label, req, hint) => {
+    const input = el('input', { id: 'ai-' + id, type: 'text', spellcheck: false, autocomplete: 'off', autocapitalize: 'off', placeholder: hint });
+    if (id === 'key') input.style.webkitTextSecurity = 'disc';
+    const save = async () => { const v = input.value.trim(); if (id === 'key' && !v) return; if (await send(req + '\n' + v)) { if (id === 'key') input.value = ''; input.blur(); toast('Saved'); aiSync(true); } };
+    input.onkeydown = e => { if (e.key === 'Enter') save(); };
+    aiSave[id] = () => input.value.trim() && input.value.trim() !== (S.ai[id] || '') ? save() : null;
+    const paste = async () => {
+      const t = await clipText();
+      if (t === null) { input.focus(); toast('Press ' + (/Mac/.test(navigator.platform) ? 'Cmd' : 'Ctrl') + '+V to paste.'); return; }
+      if (!t.trim()) return toast('There is no text on the clipboard.');
+      input.value = t.trim(); save();
+    };
+    return el('div', { className: 'field' }, el('label', { htmlFor: 'ai-' + id }, label), input, el('button', { onclick: paste, 'aria-label': 'Paste ' + label }, 'Paste'), el('button', { onclick: save }, 'Save'));
+  };
+  const aiGroup = ([title, bits]) => [el('h4', {}, title), el('div', { className: 'card list' }, AI_SW.filter(x => bits.includes(x[0])).sort((x, y) => bits.indexOf(x[0]) - bits.indexOf(y[0])).map(([bit, name, text]) => el('div', { className: 'setting' }, el('span', {}, name, el('small', {}, text)),
+      el('button', { className: 'switch', role: 'switch', 'aria-label': name, 'data-bit': bit, onclick: () => send('aisw ' + bit) }))))];
+  const aiMemory = () => el('div', { className: 'card list' }, el('div', { className: 'setting' }, el('span', {}, 'Memory files', el('small', {}, (S.ai.web ? 'What everyone wrote down and what you two said, kept in this browser.' : 'Everyone has two text files that only they see: treymemory.txt is what Trey wrote down, treychat.txt is what you two said.'))),
+      el('div', { className: 'row', style: 'flex:none' }, !window.cwAndroid && !S.ai.web && el('button', { onclick: () => send('aifolder') }, 'Open folder'),
+        el('button', { onclick: async e => { const b = e.currentTarget; if (b.dataset.sure) { delete b.dataset.sure; b.textContent = 'Forget all'; if (await send('aiforget')) toast('They forgot everything.'); } else { b.dataset.sure = 1; b.textContent = 'Really? All of them forget'; setTimeout(() => { delete b.dataset.sure; b.textContent = 'Forget all'; }, 5000); } } }, 'Forget all'))));
+  const box = el('div', { id: 'ai' },
+    head('Pet AI'),
+    el('div', { className: 'card aihead' }, el('i', { id: 'ai-dot' }), el('div', {}, el('b', { id: 'ai-stand' }), el('span', { className: 'dim', id: 'ai-count' })), el('button', { id: 'ai-how', onclick: () => tutorial(1) }, 'How to get a key')),
+    el('button', { id: 'ai-free', className: 'free', onclick: () => tutorial(1) }, el('span', {}, el('b', {}, 'Need a free API?'), el('small', {}, 'A short guide with pictures. It takes about two minutes.')), el('i', { className: 'arrow' })),
+    el('div', { className: 'card list' }, el('div', { className: 'setting' }, el('span', {}, 'Talk to everyone', el('small', {}, 'Say one thing and everybody on the screen answers. A box opens above one of them.')), el('button', { onclick: () => cmd(S.ids.talkAll) }, 'Talk'))),
+    el('h4', {}, 'Connection'),
+    el('div', { className: 'card list' },
+      field('url', 'API URL', 'aiurl', 'https://www.freeai.com/api/v1'), field('key', 'API key', 'aikey', 'Paste your key'), field('model', 'Model', 'aimodel', ''),
+      el('div', { className: 'setting' }, el('span', { id: 'ai-note', className: 'dim' }), el('div', { className: 'row', style: 'flex:none' }, el('button', { id: 'ai-forget', onclick: () => send('aikey\n') }, 'Forget key'), el('button', { className: 'pri', onclick: async () => { for (const id of ['url', 'key', 'model']) await aiSave[id](); send('aitest'); } }, 'Test')))),
+    window.cwAndroid && el('div', { className: 'card warn', id: 'ai-missing' }),
+    el('div', { className: 'aiall' }, el('h3', {}, 'What they may do'), el('button', { id: 'ai-allon', onclick: aiAllOn }, 'Turn everything on'), el('button', { id: 'ai-alloff', onclick: async () => { if (await send('aiall 0')) toast('Everything is off'); } }, 'Turn everything off')),
+    el('p', { className: 'dim', id: 'ai-sure', hidden: true, style: 'color:#f0b45a;margin:0 2px' }, 'Everything means they can see your screen, and click and type without asking first. Press again if that is fine.'),
+    aiGroups().map(([title, bits]) => title === 'Memory' ? [...aiGroup([title, bits]), aiMemory()] : aiGroup([title, bits])).flat(),
+    el('p', { className: 'dim', id: 'ai-caps' }),
+    el('p', { className: 'dim' }, S.ai.web ? 'AI services do not answer web pages directly, so what you say and your key go through the proxy proxi.on.websim.com to the API address you put in. The key is kept in this browser, for this website.' : 'What you say, and what the switches above allow, goes to the API address you put in and nowhere else. The key stays on this device.'));
+  box.querySelector('.arrow').outerHTML = '<svg viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></svg>';
+  setTimeout(() => aiSync(true));
+  return box;
+}
+function aiSync(fields) {
+  const a = S.ai; if (!a || !$('#ai')) return;
+  const put = (id, v) => { const i = $('#ai-' + id); if (fields) i.value = v; };
+  if (fields) { put('url', a.url); put('model', a.model); $('#ai-key').value = ''; }
+  $('#ai-key').placeholder = a.key ? 'Saved, ends in ' + a.key : 'Paste your key';
+  $('#ai-forget').style.display = a.key ? '' : 'none';
+  $('#ai-note').textContent = a.note || (a.key ? 'Key saved.' : 'Put in a key, or get a free one with the button above.');
+  document.querySelectorAll('#ai .switch').forEach(b => { const on = !!(a.sw & b.dataset.bit) !== (b.dataset.bit === '16');       /* the engine's 16 is "ask first" */
+    b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+  const on = aiSw().filter(([bit]) => !!(a.sw & bit) !== (bit === 16)).length;
+  $('#ai-dot').style.background = a.key ? 'var(--live)' : '#e8a33d';
+  $('#ai-stand').textContent = a.key ? 'Your pets can think' : 'One thing is missing: a key';
+  $('#ai-count').textContent = a.key ? on + ' of ' + aiSw().length + ' switches are on. ' + (window.cwAndroid ? 'Press and hold' : 'Right-click') + ' a pet and pick Talk to.' : 'It is free. The guide below shows where to get one.';
+  $('#ai-how').style.display = a.key ? '' : 'none'; $('#ai-free').style.display = a.key ? 'none' : '';
+  $('#ai-allon').disabled = on - (a.sw & 4096 ? 1 : 0) - (a.sw & 32768 ? 1 : 0) >= aiSw().filter(([bit]) => bit !== 4096 && bit !== 32768).length; $('#ai-alloff').disabled = !on;
+  aiMissing();
+  $('#ai-caps').textContent = a.web ? 'Seeing windows, pressing buttons and typing only work in the app for Windows, Mac, Linux and Android.' : a.caps & 4 ? (a.caps & 2 ? '' : 'Pets cannot read window content here' + (window.cwAndroid ? ' yet: allow Accessibility in Permissions.' : ': the accessibility service (at-spi) is not installed.'))
+    : window.cwAndroid ? 'To see and press things they need Accessibility: allow it in Permissions.' : S.mac ? 'To see and press things they need Accessibility: allow it in Permissions.' : 'On Wayland no program may look at or press things in other windows, so here they can only talk. Log in with an X11 session to use the rest.';
+}
+
+/* ---------- the tutorial: how to get a free key ---------- */
+const tutPages = {};
+async function tutorial(n) {
+  const get = async i => tutPages[i] || (tutPages[i] = await call('tut ' + i));
+  const t = await get(n); if (!t.n) return;
+  let box = $('#tut');
+  if (!box) { box = el('div', { id: 'tut', role: 'dialog', 'aria-label': 'How to get a free API key' }); document.body.append(box); }
+  const close = () => { box.remove(); document.removeEventListener('keydown', keys); };
+  const go = i => { if (i < 1) close(); else if (i > t.n) { close(); show('ai'); setTimeout(() => $('#ai-key') && $('#ai-key').focus(), 50); } else tutorial(i); };
+  document.removeEventListener('keydown', tutorial.keys || keys);
+  function keys(e) { if (e.key === 'ArrowRight') go(n + 1); else if (e.key === 'ArrowLeft' && n > 1) go(n - 1); else if (e.key === 'Escape') close(); }
+  tutorial.keys = keys; document.addEventListener('keydown', keys);
+  box.replaceChildren(
+    el('div', { className: 'top' }, el('div', { className: 'num' }, n), el('div', {}, el('h2', {}, t.title), el('p', {}, t.text)), el('button', { className: 'x', onclick: close, 'aria-label': 'Close' }, 'Close')),
+    el('div', { className: 'pic' }, el('img', { src: 'data:image/jpeg;base64,' + t.data, alt: t.title })),
+    el('div', { className: 'bar' }, el('button', { onclick: () => go(n - 1) }, '\u2190 Back'),
+      el('div', { className: 'dots' }, Array.from({ length: t.n }, (_, i) => el('i', { className: i + 1 === n ? 'on' : '', onclick: () => go(i + 1) }))),
+      n === 1 && el('button', { onclick: () => send('aisite') }, 'Open freeai.com'),
+      el('button', { className: 'go', onclick: () => go(n + 1) }, n === t.n ? 'Done' : 'Next \u2192')));
+  if (n < t.n) get(n + 1);
+}
+
+/* ---------- updates and credits ---------- */
+/* ---------- mods ---------- */
+const modSend = (what, ...lines) => send(what + '\n' + lines.join('\n'));
+function modOption(m, o) {
+  const set = v => modSend('modset', m.id, o.id, v);
+  let c;
+  if (o.kind === 'switch') c = el('button', { className: 'switch' + (o.value ? ' on' : ''), role: 'switch', 'aria-checked': String(o.value), 'aria-label': o.name, onclick: () => set(o.value ? 0 : 1) });
+  else if (o.kind === 'choice') { c = el('select', { 'aria-label': o.name, onchange: e => set(e.target.value) }, o.choices.map(x => el('option', { value: x }, x))); c.value = o.value; }
+  else if (o.kind === 'number') {
+    const n = el('b', { style: 'min-width:44px;text-align:right' }, String(o.value));
+    c = el('span', { className: 'row', style: 'flex:none' }, el('input', { type: 'range', 'aria-label': o.name, min: o.min, max: o.max, step: o.step, value: o.value, oninput: e => { n.textContent = e.target.value; }, onchange: e => set(e.target.value) }), n);
+  } else c = el('input', { type: 'text', 'aria-label': o.name, value: o.value, style: 'flex:none;width:200px', onchange: e => set(e.target.value.replace(/\n/g, ' ')) });
+  return el('div', { className: 'setting' }, el('span', {}, o.name, o.about && el('small', {}, o.about)), c);
+}
+async function importMod(file) {
+  if (!/\.(lua|zip)$/i.test(file.name)) return toast('A mod is a .zip or a file that ends in .lua');
+  const most = /zip$/i.test(file.name) ? 32 : 1; if (file.size > most * 1e6) return toast('That file is ' + (file.size / 1e6).toFixed(1) + ' MB. A mod may have ' + most + ' MB at most.');
+  const all = new Uint8Array(await file.arrayBuffer()); let bin = '';
+  for (let i = 0; i < all.length; i += 32768) bin += String.fromCharCode.apply(null, all.subarray(i, i + 32768));
+  if (await send('modadd\n' + file.name + '\n' + btoa(bin))) toast(file.name + ' is in.');
+}
+async function copyText(text) {
+  if (window.cwAndroid) try { return !!(await call('copytext\n' + text)).ok; } catch (e) { return false; }
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) {
+    const t = el('textarea', { style: 'position:fixed;left:0;top:0;opacity:0' }); t.value = text; document.body.append(t); t.select(); const ok = document.execCommand('copy'); t.remove(); return ok;
+  }
+}
+async function copyPrompt() { toast(await copyText(S.modprompt) ? 'Copied. Paste it into your AI and write what mod you want at the end.' : 'Could not copy it.'); }
+let modArmed = '', modLog = null;             // modLog: whose log is open ('' = everybody's), null = none
+const modName = id => ((S.mods || []).find(m => m.id === id) || { name: id }).name;
+const modLines = id => S.modlog.filter(l => !id || l.m === id).reverse();
+async function copyLog(id) {
+  const t = modLines(id).reverse().map(l => l.at + ' ' + l.m + ': ' + (l.fn ? l.fn + ' failed: ' : '') + l.t + (l.n > 1 ? ' (' + l.n + ' times)' : '') + (l.trace ? '\n' + l.trace : '')).join('\n');
+  toast(await copyText(t) ? 'Copied the log.' : 'Could not copy it.');
+}
+function pageModLog() {
+  const ids = [...new Set([...S.mods.map(m => m.id), ...S.modlog.map(l => l.m)])], lines = modLines(modLog);
+  const pick = el('select', { 'aria-label': 'Whose log', onchange: e => { modLog = e.target.value; render(); } }, el('option', { value: '' }, 'All mods'), ids.map(i => el('option', { value: i }, modName(i)))); pick.value = modLog;
+  return [head(modLog ? 'Log of ' + modName(modLog) : 'Mod logs', el('button', { className: 'pri', onclick: () => { modLog = null; render(); } }, 'Back')),
+    el('p', { className: 'dim' }, 'What the mods print and everything that went wrong, the newest first. It starts empty each time Clockwise starts.'),
+    el('div', { className: 'row', style: 'margin-bottom:10px' }, pick, lines.length > 0 && el('button', { onclick: () => copyLog(modLog) }, 'Copy'), lines.length > 0 && el('button', { onclick: () => modSend('modunlog', modLog) }, 'Clear')),
+    el('div', { className: 'card list', id: 'modlog' }, !lines.length && el('div', { className: 'setting dim' }, 'Nothing here yet.'), lines.map(l => el('div', { style: 'padding:8px 0;overflow-wrap:anywhere;font-size:13px' },
+      el('div', { className: 'dim', style: 'font-size:12px' }, l.at + (modLog ? '' : '  ' + modName(l.m)) + (l.n > 1 ? '  ' + l.n + ' times' : '')),
+      l.fn && el('b', { style: 'color:#ff8a8a' }, l.fn + ' failed'), el('div', { style: 'white-space:pre-wrap;font-family:monospace' + (l.e ? ';color:#ff8a8a' : '') }, l.t),
+      l.trace && el('div', { className: 'dim', style: 'white-space:pre-wrap;font-family:monospace;font-size:12px' }, l.trace))))];
+}
+function pageMods() {
+  if (S.mods && modLog !== null) return pageModLog();
+  if (!S.mods) return [head('Mods'), el('div', { className: 'card' }, 'Mods work in the app for Windows, Mac, Linux and Android, not in the browser version.')];
+  const pick = el('input', { type: 'file', style: 'display:none', onchange: e => { const f = e.target.files[0]; e.target.value = ''; if (f) importMod(f); } });
+  return [head('Mods', el('button', { className: 'pri', onclick: () => pick.click() }, 'Add a mod'), !window.cwAndroid && el('button', { onclick: () => send('modfolder') }, 'Open folder'), el('button', { onclick: () => send('modhelp') }, 'How to make one'), S.modprompt && el('button', { onclick: copyPrompt }, 'Copy AI prompt'), el('button', { onclick: () => { modLog = ''; render(); } }, 'Mod logs')), pick,
+    el('p', { className: 'dim' }, 'A mod is a .zip, a folder or a small .lua file that teaches your friends something new. Copy AI prompt gives you a text for ChatGPT, Claude or another AI, so that it can make one for you. Mods can do anything with the pets and nothing with your computer: no files, no internet, no clicking or typing.'),
+    !S.mods.length && el('div', { className: 'card' }, el('b', {}, 'No mods yet'), el('p', { className: 'dim' }, 'Try one of the examples below' + (window.cwAndroid ? '.' : ', or put a .zip, a folder or a .lua file in the mods folder. It starts right away.'))),
+    S.mods.map(m => el('div', { className: 'card' + (m.on && m.err ? ' warn' : '') },
+      el('div', { className: 'setting' }, el('span', {}, m.name + (m.version ? ' ' + m.version : ''), el('small', {}, [m.about, m.author && 'by ' + m.author, S.mods.some(o => o !== m && o.name === m.name) && '(' + m.file + ')'].filter(Boolean).join(' ') || m.id)),
+        el('button', { className: 'switch' + (m.on ? ' on' : ''), role: 'switch', 'aria-checked': String(!!m.on), 'aria-label': m.name, onclick: () => modSend('modtog', m.id) })),
+      m.on && m.err && el('p', { style: 'overflow-wrap:anywhere;margin:6px 0' }, m.err),
+      m.on && !m.fold && m.opts.length > 0 && el('div', { className: 'list' }, m.opts.map(o => modOption(m, o))),
+      el('div', { className: 'row', style: 'justify-content:flex-end' }, m.on && m.opts.length > 0 && el('button', { style: 'margin-right:auto', 'aria-expanded': String(!m.fold), onclick: () => modSend('modfold', m.id) }, m.fold ? 'Show options (' + m.opts.length + ')' : 'Hide options'), el('button', { onclick: () => { modLog = m.id; render(); } }, 'Log'), el('button', { onclick: () => { if (modArmed === m.id) { modArmed = ''; modSend('moddel', m.id); } else { modArmed = m.id; render(); toast(m.dir === 1 ? 'Press again to delete the folder ' + m.file + '. It moves to mods/deleted.' : 'Press again to delete the file ' + m.file + ' for good.'); } } }, modArmed === m.id ? 'Sure?' : 'Delete')))),
+    S.modex.some(x => !x.have) && el('h4', {}, 'Examples'),
+    S.modex.some(x => !x.have) && el('div', { className: 'card list' }, S.modex.map((x, i) => !x.have && el('div', { className: 'setting' }, el('span', {}, x.name, el('small', {}, x.about)), el('button', { onclick: () => send('modex ' + i) }, 'Add')))),
+  ];
+}
+function pageUpdates() {
+  const u = S.up;
+  if (!u) return [head('Updates'), el('div', { className: 'card' }, 'The browser version is always the newest one.')];
+  const ago = u.ago < 0 ? 'not checked yet' : u.ago < 90 ? 'checked just now' : 'checked ' + Math.round(u.ago / 60) + ' minutes ago';
+  const text = { 0: 'Not checked yet', 1: 'Looking for a new version...', 2: u.version ? 'You have the newest version' : 'This is a test build', 3: 'Version ' + u.latest + ' is out!', 4: 'Could not reach GitHub', 5: u.pct >= 100 ? (window.cwAndroid ? 'Opening the installer...' : 'Putting ' + u.latest + ' in place...') : 'Downloading ' + u.latest + '...', 6: window.cwAndroid ? 'Downloaded. Press Install.' : 'Ready. Restart to finish.', 7: 'The download did not work' }[u.st];
+  return [head('Updates', el('button', { onclick: () => send('upcheck') }, 'Check now')),
+    el('div', { className: 'card' }, el('div', { className: 'big' }, text), el('p', { className: 'dim' }, 'You have ' + (u.version || 'a test build') + (u.latest ? ', the newest release is ' + u.latest : '') + ', ' + ago + '.'),
+      u.st === 5 && u.pct >= 0 && el('div', { className: 'load' }, el('progress', { max: 100, value: u.pct, ariaLabel: 'Download' }), el('b', {}, u.pct + '%')),
+      el('div', { className: 'row' },
+        (u.st === 3 || u.st === 7) && el('button', { className: 'pri', onclick: () => send('upget') }, 'Update to ' + u.latest),
+        u.st === 6 && el('button', { className: 'pri', onclick: () => send('uprestart') }, window.cwAndroid ? 'Install' : 'Restart now'),
+        el('button', { onclick: () => send('uppage') }, 'Open on GitHub')),
+      window.cwAndroid && u.st === 3 && el('p', { className: 'dim' }, 'Android asks whether to update, and the first time also whether Clockwise may install apps: allow it. (Android then closes Clockwise once. Open it again and press the button once more, nothing is downloaded twice.) Your settings and characters stay.')),
+    u.news && u.news.length > 0 && el('h4', {}, (u.st === 2 && u.version ? 'New in the version you have, ' : 'New in ') + u.latest),
+    u.news && u.news.length > 0 && el('ul', { className: 'card news' }, u.news.map(t => el('li', {}, t))),
+    el('div', { className: 'card list' }, sw('Tell me when a new version is out', u.notify, () => send('upnotify'))),
+    el('p', { className: 'dim' }, 'Clockwise checks every hour and whenever you come back to this window.')];
+}
+/* the web version only: the newest build for this computer or phone, and the others (GitHub's "latest release" links) */
+const DL = 'https://github.com/gigachadtrey/clockwise-modded/releases/latest';
+const DLS = {
+  windows: ['Windows', 'Clockwise-windows-x64.zip', 'Unzip it and run Clockwise.exe'],
+  mac: ['Mac', 'Clockwise-macos-universal-intel-arm.dmg', 'Drag it into Applications, then right-click it there and choose Open'],
+  linux: ['Linux', 'Clockwise-linux-x64-debian-arch.AppImage', 'chmod +x it, then run it'],
+  android: ['Android and DeX', 'Clockwise-android.apk', 'Allow installing from your browser, then open it'],
+  winarm: ['Windows on ARM', 'Clockwise-windows-arm64.zip', 'Unzip it and run Clockwise.exe'],
+  msi: ['Windows installer (x64)', 'Clockwise-windows-installer-x64.zip', 'Unzip it and run the installer'],
+  msiarm: ['Windows installer (ARM)', 'Clockwise-windows-installer-arm64.zip', 'Unzip it and run the installer'],
+  haiku: ['Haiku', 'Clockwise-Haiku.zip', 'Unzip it and run it'],
+  wp: ['Windows Phone', 'Clockwise-windows-phone-arm.appx', 'Needs sideloading'],
+};
+function myOS() {
+  const ua = navigator.userAgent || '';
+  if (/Windows Phone/i.test(ua)) return 'wp';
+  if (/Android/i.test(ua)) return 'android';
+  if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'ios';
+  if (/Windows/i.test(ua)) return /ARM64|aarch64/i.test(ua) ? 'winarm' : 'windows';
+  if (/Mac OS X|Macintosh/i.test(ua)) return 'mac';
+  if (/Haiku/i.test(ua)) return 'haiku';
+  if (/Linux|X11/i.test(ua) && !/CrOS/.test(ua)) return 'linux';
+  return '';
+}
+const dlLink = (href, className, text) => el('a', { href, className, target: '_blank', rel: 'noopener' }, text);
+function pageDownload() {
+  const mine = myOS(), m = DLS[mine];
+  return [head('Download'),
+    el('div', { className: 'card' }, m ? [dlLink(DL + '/download/' + m[1], 'dlbig', 'Download for ' + m[0]), el('div', { className: 'dim' }, m[2])]
+      : el('div', { className: 'dim' }, mine === 'ios' ? 'There is no app for iPhone or iPad. The friends on this page are the web version.' : 'Pick your system below.')),
+    el('h4', {}, m ? 'Other systems' : 'All downloads'),
+    el('div', { className: 'card dllist' }, Object.keys(DLS).filter(k => k !== mine).map(k => dlLink(DL + '/download/' + DLS[k][1], '', DLS[k][0])), dlLink(DL, '', 'Release notes and all files'))];
+}
+/* what the pets' AI is told about one of them; yours instead of the built-in one */
+function editPersona(who) { send('aipedit ' + who); show('persona'); }
+function pagePersona() {
+  const p = S.persed;
+  if (!p) return [head('Personality')];
+  const box = el('textarea', { id: 'persona', rows: 10, maxLength: 600, value: p.text, placeholder: 'For example: shy, loves trains, talks in short sentences.' });
+  box.dataset.who = p.who; box.style.cssText = 'width:100%;resize:vertical';
+  return [head('Personality'),
+    el('div', { className: 'card' },
+      el('select', { onchange: e => editPersona(+e.target.value) }, S.friends.map(f => el('option', { value: f.who, selected: f.who === p.who }, f.name))),
+      el('p', { className: 'dim' }, 'How ' + p.name + ' talks and acts when Pet AI is on. Their ready-made lines stay the same.'), box,
+      el('div', { className: 'row' },
+        el('button', { className: 'pri', onclick: () => { send('aipsave ' + p.who + '\n' + box.value); toast('Saved'); } }, 'Save'),
+        el('button', { onclick: () => { send('aipsave ' + p.who + '\n'); box.dataset.who = ''; toast('Back to the original'); } }, 'Reset')))];
+}
+function pageCredits() {
+  const who = n => S && S.friends.find(f => f.name === n), pic = n => who(n) ? face(who(n).who) : '';
+  return [head('Credits'),
+    el('div', { className: 'credit' }, pic('Cici'), el('div', {}, el('b', {}, 'Clockwise is by Cici'), el('div', { className: 'dim' }, 'The original desktop friends'))),
+    el('div', { className: 'credit' }, pic('Trey'), el('div', {}, el('b', {}, 'This is a mod by Trey6383'), el('div', { className: 'dim' }, 'github.com/gigachadtrey/clockwise-modded'))),
+    el('div', { className: 'credit' }, pic('Singus'), el('div', {}, el('b', {}, 'More by PrinceSingus'), el('div', { className: 'dim' }, 'Haiku version, Windows Phone version, Discord status, Windows installer, Singus and Burrito'), el('div', { className: 'dim' }, 'github.com/PrinceSingus/clockwise-modded'))),
+    el('div', { className: 'credit' }, pic('Emoticon'), el('div', {}, el('b', {}, 'Emoticon is from LapFox Trax'), el('div', { className: 'dim' }, 'A character by Em Essex (Halley Labs), drawn here as a fan version'))),
+    el('div', { className: 'credit' }, el('div', {}, el('b', {}, 'Basic Cat and Basic Bee'), el('div', { className: 'dim' }, 'The cat is from The Battle Cats by PONOS, the bee is drawn after Bee Swarm Simulator by Onett')))];
+}
+
+/* ---------- settings pages ---------- */
+function pageFriends() {
+  const I = S.ids;
+  const out = S.friends.filter(f => f.out), away = S.friends.filter(f => !f.out);
+  return [head('Friends',
+      away.length > 0 && el('button', { className: 'pri', onclick: () => send('bringall') }, 'Bring everyone'),
+      out.length > 0 && el('button', { onclick: () => cmd(I.byeAll) }, 'Send everyone away'),
+      el('button', { onclick: () => A ? android('stop') : cmd(I.quit) }, A ? 'Send everyone home and stop' : 'Quit Clockwise')),
+    out.length > 0 && el('h4', {}, 'On screen'),
+    out.map(f => el('div', { className: 'out' }, face(f.who), el('div', { className: 'who' },
+      el('div', { className: 'name' }, f.name),
+      el('div', { className: 'row' },
+        el('button', { onclick: () => cmd(I.say, f.who) }, 'Say something'),
+        el('button', { onclick: () => cmd(I.wave, f.who) }, 'Wave'),
+        el('button', { onclick: () => cmd(I.sit, f.who) }, 'Sit'),
+        el('button', { onclick: () => cmd(I.trick, f.who) }, 'Do a trick'),
+        el('button', { onclick: () => cmd(I.follow, f.who) }, 'Follow cursor'),
+        el('button', { onclick: () => editPersona(f.who) }, 'Edit personality'),
+        toggle('Starts with app', f.def, () => cmd(I.def, f.who)),
+        el('button', { onclick: () => cmd(I.bye, f.who) }, 'Send away'))))),
+    away.length > 0 && el('h4', {}, 'Click someone to bring them out'),
+    el('div', { className: 'grid' }, away.map(f => el('button', { className: 'tile', onclick: () => cmd(I.bring + f.who) },
+      face(f.who), el('span', {}, f.name))))];
+}
+function pageGeneral() {
+  const I = S.ids;
+  return [head('General'),
+    el('div', { className: 'card list' },
+      setting('Size', seg(['Tiny', 'Medium', 'Big'], S.size, i => cmd([I.tiny, I.medium, I.big][i]))),
+      I.cgrab !== undefined && sw('Friends may grab the cursor', S.cgrab, () => cmd(I.cgrab)),
+      sw('Friends may mess with your windows', S.winmove, () => cmd(I.winmove)),
+      sw('Verity introduces himself out loud', S.voice, () => cmd(I.voice)),
+      sw('Verity cheese pull', S.cheese, () => cmd(I.cheese)),
+      sw('Bread can zap friends', S.zap, () => cmd(I.zap)),
+      sw('Clockwise can actually kill', S.kill, () => cmd(I.kill)),
+      S.thru >= 0 && sw('Friends go through to other monitors', S.thru, () => cmd(I.thru)),
+      S.thru === 1 && sw('↳ Also when you throw them', S.thruThrow, () => cmd(I.thruThrow)),
+      S.discord >= 0 && sw('Show on Discord', S.discord, () => cmd(I.discord)),
+      !embedded && !window.cwAndroid && sw('Open this window when Clockwise starts', S.launch, () => send('launch')),
+      S.tilt !== undefined && sw('Gravity follows this device', S.tilt, () => send('tilt')),
+      A && sw('Show speed numbers', A.speed, () => android('speed'))),
+    el('p', { className: 'dim' }, 'Verity cheese pull: as a monster he sometimes stretches a friend like cheese until they rip in half, with blood. Now and then he goes on a rampage, chases everybody and rips up to ten apart super fast. You can also start one from his right-click menu, or by asking him with Pet AI. Revive them under Gun and rope, or in the Gun menu.'),
+    el('p', { className: 'dim' }, 'Bread can zap friends: now and then Bread plugs in the toaster and zaps somebody with it, with sound. You can also pick it in Bread\'s right-click menu, or ask with Pet AI. They get up again.'),
+    el('p', { className: 'dim' }, 'Clockwise can actually kill: now and then Clockwise takes a clock hand and strikes somebody down, and they stay dead until you revive them under Gun and rope, or in the Gun menu. You can also pick it in Clockwise\'s right-click menu, or ask with Pet AI.'),
+    S.thru >= 0 && el('p', { className: 'dim' }, 'Friends go through to other monitors: instead of turning round at the edge they walk on to the monitor next to it, and you can carry them over. With the second switch they also fly there when you throw them sideways or up in its direction.'),
+    S.tilt !== undefined && el('p', { className: 'dim' }, 'With gravity following your device: tilt it a little and your friends slide to the low side, tilt it far enough and that side becomes the floor. Shake it and they go flying.'),
+    A && el('p', { className: 'dim' }, 'Drag and throw a friend with your finger. Tap to poke. Double tap, or press and hold, for their menu. On Samsung DeX, open this app on the monitor and they appear there.')];
+}
+function pagePlay() {
+  const I = S.ids;
+  return [head('Gun and rope'),
+    el('h4', {}, 'Gun'),
+    el('div', { className: 'card list' },
+      sw('Gun mode (click a friend to shoot)', S.gun, () => cmd(I.gun)),
+      sw('Gunshot sound', S.gunSound, () => cmd(I.gunSound)),
+      setting('Weapon', seg(S.weapons, S.weapon, i => cmd(I.weapon + i))),
+      setting('Aftermath', el('div', { className: 'row' }, el('button', { onclick: () => cmd(I.clean) }, 'Clean up'), el('button', { onclick: () => cmd(I.revive) }, 'Revive everyone')))),
+    I.rope !== undefined && [el('h4', {}, 'Rope on your cursor'),
+      el('div', { className: 'card list' },
+        setting('Tie on', el('div', { className: 'row' }, S.friends.filter(f => f.out).map(f => toggle(f.name, f.rope, () => cmd(I.rope + f.who))))),
+        setting('Length', seg(S.ropeLens, S.ropeLen, i => cmd(I.ropeLen + i))),
+        setting('', el('button', { onclick: () => cmd(I.ropeClear) }, 'Untie everyone')))]];
+}
+function pagePhysics() {
+  return [head('Physics'), el('div', { className: 'card list' },
+    S.physics.map((g, gi) => setting(g.name, seg(g.opts, g.sel, oi => cmd(S.ids.set + gi * 10 + oi)))))];
+}
+
+function pageGallery() {
+  const I = S.ids, mine = S.friends.filter(f => f.slot >= 0);
+  const create = () => { C = fresh(); show('creator'); };
+  const actionName = id => (S.actions.find(a => a.id === id) || {}).name || '';
+  const pick = el('input', { type: 'file', onchange: e => e.target.files[0] && importChar(e.target.files[0]) });      // no "accept": phones do not know the ending and would hide the files
+  return [head('My characters', el('span', { className: 'dim' }, mine.length + ' of 8'), el('button', { onclick: () => pick.click() }, 'Import')),
+    el('p', { className: 'dim' }, 'Export makes a .clockchar file you can send to anyone. They open it with Import.'),
+    el('div', { className: 'gallery' }, mine.map(f => el('div', { className: 'mine' + (f.slot === justSaved ? ' fresh' : '') },
+        face(f.who), el('b', {}, f.name), el('span', { className: 'dim' }, actionName(f.action)),
+        el('div', { className: 'row' }, f.out ? el('button', { onclick: () => cmd(I.bye, f.who) }, 'Send away') : el('button', { className: 'pri', onclick: () => cmd(I.bring + f.who) }, 'Bring out')),
+        el('div', { className: 'row' }, el('button', { onclick: () => edit(f.slot) }, 'Edit'), el('button', { onclick: () => exportChar(f.slot, f.name) }, 'Export')),
+        el('div', { className: 'row' }, el('button', { onclick: () => remove(f.slot, f.name) }, 'Delete')))),
+      mine.length < 8 && el('button', { className: 'mine new', onclick: create }, el('b', {}, '+ New character'), el('span', { className: 'dim' }, mine.length ? 'Make another' : 'Make your first one')))];
+}
+
+/* ---------- character creator ---------- */
+const W = 240, H = 300, GROUND = 292;
+const PART = ['Body', 'Head', 'Back arm', 'Front arm', 'Back leg', 'Front leg'];     // the file's order
+const DRAW = [2, 4, 0, 5, 1, 3];
+const JOINT = ['Neck', 'Back shoulder', 'Front shoulder', 'Back hip', 'Front hip'];
+const JOINT_OF = [-1, 0, 1, 2, 3, 4];
+const CAT_LABEL = { idle: 'Doing nothing', click: 'Poked', drag: 'Being dragged', thrown: 'Thrown', land: 'Hard landing', getup: 'Getting up',
+  wake: 'Woken up', pet: 'Petted', wave: 'Waving', hi: 'Arriving', bye: 'Leaving', zzz: 'Sleeping', window: 'Sitting on a window',
+  ride: 'Riding a moving window', stare: 'Stared at', hop: 'Jumping', morning: 'In the morning', night: 'Late at night',
+  comfort: 'Comforting a friend', tag: 'Tagging someone', catch: 'Catching someone', tagend: 'End of tag', knock: 'Bumped into',
+  hug: 'Hugging', hugback: 'Hugging back', shot: 'Shot', scared: 'Scared of the gun', mourn: 'A friend is down', revive: 'Revived',
+  patch: 'Patched up', doing: 'Doing their action' };
+const CAT_GROUPS = [['Alone', ['idle', 'zzz', 'morning', 'night', 'hop', 'stare', 'doing']],
+  ['Handled', ['click', 'pet', 'drag', 'thrown', 'land', 'getup', 'wake']],
+  ['Friends', ['hi', 'bye', 'wave', 'hug', 'hugback', 'comfort', 'knock']],
+  ['Play', ['window', 'ride', 'tag', 'catch', 'tagend']],
+  ['Gun', ['shot', 'scared', 'mourn', 'revive', 'patch']]];
+const CAT_WHEN = { idle: 'now and then, while just standing around', zzz: 'while asleep', morning: 'greetings before noon', night: 'when it is late', hop: 'when they jump',
+  stare: 'when your cursor lingers on them', doing: 'during their special action', click: 'when you click them', pet: 'when you pet them', drag: 'while you drag them',
+  thrown: 'as they fly through the air', land: 'after a rough landing', getup: 'as they stand back up', wake: 'when you wake them', hi: 'when they show up',
+  bye: 'when you send them away', wave: 'when they wave', hug: 'when they hug a friend', hugback: 'when a friend hugs them', comfort: 'to a friend who had a bad fall',
+  knock: 'when someone bumps into them', window: 'while sitting on a window', ride: 'while the window they are on moves', tag: 'as they tag someone',
+  catch: 'when they catch someone', tagend: 'when the game is over', shot: 'when they get shot', scared: 'when they see the gun', mourn: 'when a friend goes down',
+  revive: 'when they are brought back', patch: 'after being patched up' };
+let C = fresh();
+function fresh() {
+  return { slot: null, step: 0, cat: 'idle', name: '', action: 1, size: 100, mode: 'sheet', sheet: null, cropping: 1, parts: [null, null, null, null, null, null],
+    sel: 1, joints: [[120, 122], [104, 140], [136, 140], [108, 205], [132, 205]], lines: {} };
+}
+const newCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+function readImage(file) {
+  return new Promise((ok, no) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, 900 / Math.max(img.width, img.height));
+      const c = newCanvas(Math.max(1, Math.round(img.width * k)), Math.max(1, Math.round(img.height * k)));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); ok(c);
+    };
+    img.onerror = () => no(new Error('not a picture'));
+    img.src = url;
+  });
+}
+function bounds(c) {
+  const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+  let x0 = c.width, y0 = c.height, x1 = 0, y1 = 0;
+  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 110) {
+    if (x < x0) x0 = x; if (x >= x1) x1 = x + 1; if (y < y0) y0 = y; if (y >= y1) y1 = y + 1;
+  }
+  return x1 > x0 ? [x0, y0, x1, y1] : null;
+}
+function trim(c) {
+  const b = bounds(c); if (!b) return null;
+  const o = newCanvas(b[2] - b[0], b[3] - b[1]);
+  o.getContext('2d').drawImage(c, -b[0], -b[1]);
+  return { img: o, x: b[0], y: b[1] };
+}
+/* make the plain colour around the edge see-through */
+function clearBackground(c) {
+  const g = c.getContext('2d'), im = g.getImageData(0, 0, c.width, c.height), d = im.data, w = c.width, h = c.height;
+  const bg = [d[0], d[1], d[2]], seen = new Uint8Array(w * h), todo = [];
+  if (d[3] < 40) return toast('The background is already see-through.');
+  for (let x = 0; x < w; x++) todo.push(x, x + (h - 1) * w);
+  for (let y = 0; y < h; y++) todo.push(y * w, y * w + w - 1);
+  while (todo.length) {
+    const i = todo.pop(); if (seen[i]) continue; seen[i] = 1;
+    if (Math.abs(d[i * 4] - bg[0]) + Math.abs(d[i * 4 + 1] - bg[1]) + Math.abs(d[i * 4 + 2] - bg[2]) > 60) continue;
+    d[i * 4 + 3] = 0;
+    if (i % w > 0) todo.push(i - 1); if (i % w < w - 1) todo.push(i + 1); if (i >= w) todo.push(i - w); if (i < w * (h - 1)) todo.push(i + w);
+  }
+  g.putImageData(im, 0, 0);
+}
+const sheetFit = () => { const s = C.sheet, k = Math.min(200 / s.width, 270 / s.height); return { k, x: 120 - s.width * k / 2, y: GROUND - s.height * k }; };
+function autoJoints(i) {
+  const b = partBox(i); if (!b) return;
+  const cx = (b[0] + b[2]) / 2, top = b[1] + Math.min(12, (b[3] - b[1]) * 0.15);
+  if (i === 1) C.joints[0] = [cx, b[3] - 8]; else if (i > 1) C.joints[i - 1] = [cx, top];
+}
+function crop(poly) {
+  const s = C.sheet, c = newCanvas(s.width, s.height), g = c.getContext('2d');
+  g.beginPath(); poly.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.clip();
+  g.drawImage(s, 0, 0);
+  const t = trim(c); if (!t) return toast('Nothing inside that outline.');
+  const f = sheetFit(), i = C.cropping;
+  C.parts[i] = { img: t.img, x: f.x + (t.x + t.img.width / 2) * f.k, y: f.y + (t.y + t.img.height / 2) * f.k, scale: f.k, rot: 0 };
+  autoJoints(i); C.sel = i;
+  const nextEmpty = [1, 0, 3, 2, 5, 4].find(j => !C.parts[j]);
+  if (nextEmpty !== undefined) C.cropping = nextEmpty;
+  render();
+}
+const PLACE = [[120, 165, 90, 100], [120, 75, 110, 100], [100, 170, 36, 80], [140, 170, 36, 80], [106, 245, 40, 92], [134, 245, 40, 92]];
+async function loadPart(i, file) {
+  try {
+    const t = trim(await readImage(file)); if (!t) return toast('That picture is empty.');
+    const [x, y, w, h] = PLACE[i];
+    C.parts[i] = { img: t.img, x, y, scale: Math.min(w / t.img.width, h / t.img.height), rot: 0 };
+    autoJoints(i); C.sel = i; render();
+  } catch (e) { toast('Could not read that picture.'); }
+}
+function drawPart(g, p) {
+  g.save(); g.translate(p.x, p.y); g.rotate(p.rot * Math.PI / 180); g.scale(p.scale * (p.flip ? -1 : 1), p.scale);
+  g.drawImage(p.img, -p.img.width / 2, -p.img.height / 2); g.restore();
+}
+function partCanvas(i) { const c = newCanvas(W, H); if (C.parts[i]) drawPart(c.getContext('2d'), C.parts[i]); return c; }
+function partBox(i) { return C.parts[i] ? bounds(partCanvas(i)) : null; }
+function flipAll() {
+  C.parts.forEach(p => { if (p) { p.x = W - p.x; p.rot = -p.rot; p.flip = !p.flip; } });
+  C.joints.forEach(j => j[0] = W - j[0]);
+  render();
+}
+function copyLimb(from, to) {
+  const p = C.parts[from]; if (!p) return toast('Add the ' + PART[from].toLowerCase() + ' first.');
+  const c = newCanvas(p.img.width, p.img.height), g = c.getContext('2d');
+  g.drawImage(p.img, 0, 0);
+  if (to === 2 || to === 4) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, 0, c.width, c.height); }
+  C.parts[to] = { img: c, x: p.x, y: p.y, scale: p.scale, rot: p.rot, flip: p.flip };
+  C.joints[to - 1] = C.joints[from - 1].slice(); C.sel = to; render();
+}
+
+/* the preview does what the engine does: each part turns about its joint */
+let previewParts = [], previewTimer = 0;
+function startPreview(cv) {
+  clearInterval(previewTimer);
+  previewParts = C.parts.map((p, i) => p ? partCanvas(i) : null);
+  let n = 0;
+  const g = cv.getContext('2d');
+  previewTimer = setInterval(() => {
+    if (!cv.isConnected) return clearInterval(previewTimer);
+    const phase = Math.floor(n / 25) % 3, s = Math.sin(n / 3);
+    const pose = phase === 0 ? [0, 0, -22 * s, 22 * s, 28 * s, -28 * s] : phase === 1 ? [0, 0, 18, 30, 80, 92] : [0, n % 6 < 3 ? 0 : -4, 0, n % 6 < 3 ? 138 : 165, 0, 0];
+    n++;
+    const tmp = newCanvas(W, H), t = tmp.getContext('2d');
+    for (const i of DRAW) {
+      if (!previewParts[i]) continue;
+      const j = i === 0 ? null : C.joints[JOINT_OF[i]];
+      t.save();
+      if (j) { t.translate(j[0], j[1]); t.rotate(pose[i] * Math.PI / 180); t.translate(-j[0], -j[1]); }
+      t.drawImage(previewParts[i], 0, 0); t.restore();
+    }
+    const b = bounds(tmp);
+    g.clearRect(0, 0, W, H);
+    g.drawImage(tmp, 0, b ? GROUND - b[3] : 0);
+    g.fillStyle = '#8886'; g.fillRect(0, GROUND, W, 2);
+  }, 80);
+}
+
+function pointer(cv, down, move, up) {
+  const at = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
+  let on = false;
+  cv.onpointerdown = e => { on = true; try { cv.setPointerCapture(e.pointerId); } catch (x) {} down(at(e)); };
+  cv.onpointermove = e => { if (on) move(at(e)); };
+  cv.onpointerup = cv.onpointercancel = e => { if (on) { on = false; up(at(e)); } };
+}
+function cropCanvas() {
+  const s = C.sheet, cv = newCanvas(s.width, s.height), g = cv.getContext('2d');
+  const narrow = innerWidth <= 640;
+  const k = Math.min(2, (narrow ? innerWidth - 50 : Math.max(240, innerWidth - 560)) / s.width, (narrow ? 420 : Math.max(200, innerHeight - 210)) / s.height);
+  cv.style.width = s.width * k + 'px'; cv.style.height = s.height * k + 'px';
+  let poly = [];
+  const paint = () => {
+    g.clearRect(0, 0, cv.width, cv.height); g.drawImage(s, 0, 0);
+    if (poly.length < 2) return;
+    g.beginPath(); poly.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]));
+    g.lineWidth = Math.max(2, s.width / 200); g.strokeStyle = '#a040ff'; g.stroke();
+  };
+  paint();
+  pointer(cv, p => { poly = [p]; }, p => { poly.push(p); paint(); }, () => { if (poly.length > 4) crop(poly); else { toast('Drag a loop around the part.'); poly = []; paint(); } });
+  return cv;
+}
+function rigCanvas() {
+  const cv = newCanvas(W, H), g = cv.getContext('2d');
+  const tall = innerWidth <= 640 ? Math.min(420, (innerWidth - 50) * H / W) : Math.max(240, Math.min(560, innerHeight - 210, (innerWidth - 570) * H / W));
+  cv.style.width = tall * W / H + 'px'; cv.style.height = tall + 'px';
+  const paint = () => {
+    g.clearRect(0, 0, W, H);
+    g.fillStyle = '#8886'; g.fillRect(0, GROUND, W, 2);
+    for (const i of DRAW) if (C.parts[i]) drawPart(g, C.parts[i]);
+    C.joints.forEach((j, n) => {
+      if (!C.parts[n + 1]) return;
+      g.beginPath(); g.arc(j[0], j[1], 4, 0, 7); g.fillStyle = n + 1 === C.sel ? '#ff3da0' : '#7a3df0'; g.fill();
+      g.lineWidth = 1.5; g.strokeStyle = '#fff'; g.stroke();
+    });
+  };
+  paint();
+  let drag = null;
+  pointer(cv, p => {
+    const n = C.joints.findIndex((j, k) => C.parts[k + 1] && Math.hypot(j[0] - p[0], j[1] - p[1]) < 9);
+    if (n >= 0) { drag = { joint: n }; C.sel = n + 1; return paint(); }
+    const under = i => partCanvas(i).getContext('2d').getImageData(Math.max(0, Math.min(W - 1, p[0] | 0)), Math.max(0, Math.min(H - 1, p[1] | 0)), 1, 1).data[3] > 40;
+    const hit = C.parts[C.sel] && under(C.sel) ? C.sel : DRAW.slice().reverse().find(i => C.parts[i] && under(i));
+    if (hit === undefined) return;
+    C.sel = hit; drag = { part: hit, from: p, x: C.parts[hit].x, y: C.parts[hit].y, j: hit ? C.joints[hit - 1].slice() : null };
+    paint();
+  }, p => {
+    if (!drag) return;
+    if (drag.joint !== undefined) C.joints[drag.joint] = [Math.max(0, Math.min(W, p[0])), Math.max(0, Math.min(H, p[1]))];
+    else {
+      const q = C.parts[drag.part], dx = p[0] - drag.from[0], dy = p[1] - drag.from[1];
+      q.x = drag.x + dx; q.y = drag.y + dy;
+      if (drag.j) C.joints[drag.part - 1] = [drag.j[0] + dx, drag.j[1] + dy];
+    }
+    paint();
+  }, () => { drag = null; render(); });
+  return { cv, paint };
+}
+
+const split = t => t.split(/[\n,]+/).map(s => s.trim().replace(/\t/g, ' ')).filter(Boolean);
+const missing = () => S.cats.filter(k => !split(C.lines[k] || '').length && !(k === 'doing' && !C.action));
+
+async function squeeze(bytes) {
+  if (window.CompressionStream) {
+    try {
+      const s = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+      return new Uint8Array(await new Response(s).arrayBuffer());
+    } catch (e) {}
+  }
+  const out = [];                                   // older web views: stored blocks, no compression
+  for (let i = 0; i < bytes.length; i += 65535) {
+    const b = bytes.subarray(i, i + 65535), n = b.length;
+    out.push(new Uint8Array([i + 65535 >= bytes.length ? 1 : 0, n & 255, n >> 8, ~n & 255, (~n >> 8) & 255]), b);
+  }
+  return new Uint8Array(await new Blob(out).arrayBuffer());
+}
+function freeSlot() { const i = S.slots.indexOf(0); return i < 0 ? null : i; }
+async function save() {
+  if (!C.name.trim()) return toast('Give your character a name.');
+  const nopart = PART.slice(0, 2).filter((n, i) => !C.parts[i]);   // arms and legs are optional
+  if (nopart.length) return toast('Still needs: ' + nopart.join(', ').toLowerCase() + '.');
+  const gaps = missing();
+  if (gaps.length) return toast('Every kind of line is required. Still empty: ' + gaps.map(k => CAT_LABEL[k]).join(', '));
+  const slot = C.slot !== null ? C.slot : freeSlot();
+  if (slot === null) return toast('All your character spots are full. Delete one first.');
+  let head = 'CWC1\nname=' + C.name.trim().replace(/[\n\t]/g, ' ') + '\naction=' + C.action + '\nsize=' + C.size + '\njoints=' + C.joints.flat().map(v => v.toFixed(1)).join(',') + '\n';
+  for (const k of S.cats) head += k + '=' + split(C.lines[k]).join('\t') + '\n';
+  const chunks = [new TextEncoder().encode(head + '\n')];
+  for (let i = 0; i < 6; i++) {
+    const d = partCanvas(i).getContext('2d').getImageData(0, 0, W, H).data;
+    const z = await squeeze(new Uint8Array(d.buffer));
+    chunks.push(new Uint8Array([z.length & 255, z.length >> 8 & 255, z.length >> 16 & 255, z.length >>> 24]), z);
+  }
+  const all = new Uint8Array(await new Blob(chunks).arrayBuffer());
+  let bin = ''; for (let i = 0; i < all.length; i += 32768) bin += String.fromCharCode.apply(null, all.subarray(i, i + 32768));
+  const b64 = btoa(bin);
+  if (await send('save ' + slot + '\n' + b64)) {
+    C.slot = slot; savedStamp = String(Date.now());
+    if (embedded && window.parent.cwKeep) window.parent.cwKeep(slot, b64);
+    const me = S.friends.find(f => f.slot === slot);
+    if (me && !me.out) await cmd(S.ids.bring + me.who);
+    toast(C.name + ' is saved and on screen.');
+    C = fresh(); justSaved = slot; show('gallery');
+  }
+}
+/* a .clockchar file is the character exactly as Clockwise keeps it */
+async function exportChar(slot, name) {
+  let r; try { r = await call('get ' + slot); } catch (e) {}
+  if (!r || !r.data) return toast('Could not export ' + name + '.');
+  const file = (name.replace(/[\\/:*?"<>|\x00-\x1f]/g, '').replace(/^[. ]+|[. ]+$/g, '') || 'character') + '.clockchar';
+  if (native()) return call('export ' + file + '\n' + r.data);         // the app asks where to put it
+  const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(r.data), c => c.charCodeAt(0))], { type: 'application/octet-stream' }));
+  const a = el('a', { href: url, download: file }); document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+async function importChar(file) {
+  if (file.size > 6 * 1024 * 1024) return toast('That is not a Clockwise character.');
+  const slot = freeSlot();
+  if (slot === null) return toast('All your character spots are full. Delete one first.');
+  const all = new Uint8Array(await file.arrayBuffer());
+  let bin = ''; for (let i = 0; i < all.length; i += 32768) bin += String.fromCharCode.apply(null, all.subarray(i, i + 32768));
+  const b64 = btoa(bin);
+  if (!await send('save ' + slot + '\n' + b64)) return;
+  savedStamp = String(Date.now()); justSaved = slot;
+  if (embedded && window.parent.cwKeep) window.parent.cwKeep(slot, b64);
+  const me = S.friends.find(f => f.slot === slot);
+  if (me && !me.out) await cmd(S.ids.bring + me.who);
+  toast((me ? me.name : 'Your character') + ' is here!');
+  show('gallery');
+}
+async function edit(slot) {
+  try {
+    const r = await call('get ' + slot);
+    const all = Uint8Array.from(atob(r.data), c => c.charCodeAt(0));
+    let end = 5; while (!(all[end] === 10 && all[end - 1] === 10)) end++;
+    const c = fresh(); c.slot = slot; c.mode = 'files';
+    for (const line of new TextDecoder().decode(all.subarray(5, end)).split('\n')) {
+      const i = line.indexOf('='); if (i < 0) continue;
+      const k = line.slice(0, i), v = line.slice(i + 1);
+      if (k === 'name') c.name = v; else if (k === 'action') c.action = +v;
+      else if (k === 'size') c.size = Math.min(200, Math.max(50, +v || 100));
+      else if (k === 'joints') { const n = v.split(',').map(Number); c.joints = [0, 1, 2, 3, 4].map(j => [n[2 * j], n[2 * j + 1]]); }
+      else c.lines[k] = v.split('\t').join('\n');
+    }
+    let at = end + 1;
+    for (let p = 0; p < 6; p++) {
+      const len = all[at] | all[at + 1] << 8 | all[at + 2] << 16 | all[at + 3] << 24; at += 4;
+      const s = new Blob([all.subarray(at, at + len)]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      const px = new Uint8ClampedArray(await new Response(s).arrayBuffer()); at += len;
+      const full = newCanvas(W, H); full.getContext('2d').putImageData(new ImageData(px, W, H), 0, 0);
+      const t = trim(full);
+      if (t) c.parts[p] = { img: t.img, x: t.x + t.img.width / 2, y: t.y + t.img.height / 2, scale: 1, rot: 0 };
+    }
+    C = c; show('creator');
+  } catch (e) { toast('Could not open that character for editing.'); }
+}
+async function remove(slot, name) {
+  if (remove.armed !== slot) { remove.armed = slot; toast('Press Delete again to remove ' + name + ' for good.'); return setTimeout(() => remove.armed = null, 4000); }
+  remove.armed = null;
+  if (await send('delete ' + slot)) {
+    if (embedded && window.parent.cwKeep) window.parent.cwKeep(slot, null);
+    if (C.slot === slot) C = fresh();
+    savedStamp = String(Date.now());
+    render();
+  }
+}
+
+/* a picture from the clipboard: the whole character, or the next part in "one per part" */
+const native = () => window.cwAndroid || (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.cw);
+async function useImage(file) {
+  if (C.mode === 'files') {
+    const i = [1, 0, 3, 2, 5, 4].find(j => !C.parts[j]);
+    await loadPart(i !== undefined ? i : C.sel, file);
+  } else {
+    try { C.sheet = await readImage(file); render(); } catch (e) { toast('Could not read that picture.'); }
+  }
+}
+async function pasteImage() {
+  try {
+    if (native()) {
+      const r = await call('paste');
+      if (!r.data) return toast('There is no picture on the clipboard.');
+      return useImage(new Blob([Uint8Array.from(atob(r.data), c => c.charCodeAt(0))]));
+    }
+    for (const item of await navigator.clipboard.read()) {
+      const type = item.types.find(t => t.startsWith('image/'));
+      if (type) return useImage(await item.getType(type));
+    }
+    toast('There is no picture on the clipboard.');
+  } catch (e) { toast('Press ' + (/Mac/.test(navigator.platform) ? 'Cmd' : 'Ctrl') + '+V to paste.'); }
+}
+document.addEventListener('paste', e => {
+  if (tab !== 'creator' || C.step !== 0 || /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'file') return;
+  if (native()) { e.preventDefault(); return pasteImage(); }
+  const file = Array.prototype.slice.call(e.clipboardData.files).find(f => f.type.startsWith('image/'));
+  if (file) { e.preventDefault(); useImage(file); }
+});
+
+/* changes in place, so the text box stays where it is and can be typed in at once */
+function linesStep() {
+  const full = k => split(C.lines[k] || '').length > 0;
+  const chip = {}, title = el('b', {}), when = el('span', { className: 'dim' }), count = el('span', { className: 'dim' }), bar = el('i', {}), said = el('div', { className: 'said' });
+  const box = el('textarea', { placeholder: 'One line each. Separate them with commas or new lines.',
+    oninput: () => { C.lines[C.cat] = box.value; refresh(); },
+    onkeydown: e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); next(); } } });
+  function refresh() {
+    const done = S.cats.length - missing().length, lines = split(C.lines[C.cat] || '');
+    for (const k in chip) chip[k].className = (C.cat === k ? 'on ' : '') + (full(k) ? 'full' : '');
+    count.textContent = done + ' of ' + S.cats.length + ' done';
+    bar.style.width = 100 * done / S.cats.length + '%';
+    said.replaceChildren(...(lines.length ? lines.map(t => el('span', {}, t)) : [el('em', { className: 'dim' }, 'Their speech bubbles show up here.')]));
+  }
+  function show(k) {
+    C.cat = k; title.textContent = CAT_LABEL[k]; when.textContent = 'Said ' + CAT_WHEN[k];
+    box.value = C.lines[k] || ''; refresh(); box.focus();
+  }
+  function next() {
+    const i = S.cats.indexOf(C.cat), rest = S.cats.slice(i + 1).concat(S.cats.slice(0, i));
+    show(rest.find(k => !full(k)) || rest[0]);
+  }
+  const groups = el('div', { className: 'cats' }, CAT_GROUPS.map(([name, keys]) => [el('span', {}, name),
+    el('div', {}, keys.map(k => chip[k] = el('button', { onclick: () => show(k) }, CAT_LABEL[k])))]));
+  setTimeout(() => { if (box.isConnected) show(C.cat); });
+  return [el('div', { className: 'progress' }, bar), groups,
+    el('div', { className: 'editor' },
+      el('div', { className: 'row' }, title, when, el('span', { style: 'margin-left:auto' }), count, el('button', { onclick: next }, 'Next empty one')),
+      box, said)];
+}
+
+function pageCreator() {
+  const mine = S.friends.filter(f => f.slot >= 0);
+  const go = step => { C.step = step; render(); };
+  const filePick = fn => el('input', { type: 'file', accept: 'image/*', onchange: e => e.target.files[0] && fn(e.target.files[0]) });
+  const order = [1, 0, 3, 2, 5, 4];
+  const copies = [el('button', { onclick: () => copyLimb(3, 2) }, 'Copy front arm to back'), el('button', { onclick: () => copyLimb(5, 4) }, 'Copy front leg to back')];
+  let body;
+  if (C.step === 0) {
+    const mode = el('div', { className: 'seg' }, toggle('One picture', C.mode === 'sheet', () => { C.mode = 'sheet'; render(); }),
+      toggle('One per part', C.mode === 'files', () => { C.mode = 'files'; render(); }));
+    body = el('div', { className: 'stage' },
+      el('div', { className: 'side' },
+        el('input', { type: 'text', placeholder: 'Name', maxLength: 24, value: C.name, oninput: e => C.name = e.target.value }),
+        el('div', { className: 'dim' }, 'Special action'),
+        el('select', { onchange: e => C.action = +e.target.value }, S.actions.map(a => el('option', { value: a.id, selected: a.id === C.action }, a.name))),
+        el('div', { className: 'dim', id: 'sizeLabel' }, 'Size: ' + C.size + '%'),
+        el('input', { type: 'range', min: 50, max: 200, step: 5, value: C.size, ariaLabel: 'Size', oninput: e => { C.size = +e.target.value; document.getElementById('sizeLabel').textContent = 'Size: ' + C.size + '%'; } }),
+        el('div', { className: 'dim' }, 'Body parts from'), el('div', {}, mode),
+        el('button', { onclick: pasteImage }, 'Paste from clipboard'),
+        C.mode === 'sheet' && filePick(async f => { try { C.sheet = await readImage(f); render(); } catch (e) { toast('Could not read that picture.'); } }),
+        C.mode === 'sheet' && C.sheet && [
+          el('button', { onclick: () => { clearBackground(C.sheet); render(); } }, 'Remove plain background'),
+          el('div', { className: 'dim' }, 'Pick a part, then drag a loop around it.'),
+          el('div', { className: 'chips' }, order.map(i => toggle((C.parts[i] ? '✓ ' : '') + PART[i], C.cropping === i, () => { C.cropping = i; C.sel = i; render(); })))]),
+      el('div', { className: 'board' },
+        C.mode === 'files' ? el('div', { className: 'parts' }, order.map(i => el('div', { className: 'drop' },
+            el('b', {}, (C.parts[i] ? '✓ ' : '') + PART[i]), filePick(f => loadPart(i, f)))))
+          : C.sheet ? cropCanvas() : el('div', { className: 'dim' }, 'Choose a picture of your whole character, facing left.')));
+  } else if (C.step === 1) {
+    if (!C.parts.some(Boolean)) body = el('div', { className: 'stage' }, el('div', { className: 'board' }, el('div', { className: 'dim' }, 'Add some body parts first.')));
+    else {
+      const rig = rigCanvas(), preview = newCanvas(W, H), sel = C.parts[C.sel];
+      preview.style.width = '96px'; preview.style.alignSelf = 'center';
+      startPreview(preview);
+      const slider = (label, min, max, step, value, fn) => el('label', { className: 'row' }, el('span', { style: 'width:34px' }, label),
+        el('input', { type: 'range', min, max, step, value, oninput: e => { fn(+e.target.value); rig.paint(); }, onchange: () => render() }));
+      body = el('div', { className: 'stage' },
+        el('div', { className: 'side' },
+          el('div', { className: 'dim' }, 'Drag the parts into place, and each dot to where that part bends. Face left, arms and legs hanging down.'),
+          el('b', {}, PART[C.sel]),
+          sel && slider('Size', 0.05, Math.max(3, sel.scale * 2), 0.01, sel.scale, v => sel.scale = v),
+          sel && slider('Turn', -180, 180, 1, sel.rot, v => sel.rot = v),
+          el('button', { onclick: flipAll }, 'My art faces right: flip it'), copies, preview),
+        el('div', { className: 'board' }, rig.cv));
+    }
+  } else {
+    body = linesStep();
+  }
+  return el('div', { className: 'wrap fit' },
+    head(C.slot === null ? 'Character creator' : 'Editing ' + C.name,
+      (C.slot !== null || C.name) && mine.length < 8 && el('button', { onclick: () => { C = fresh(); render(); } }, '+ New')),
+    el('div', {}, el('div', { className: 'seg' }, ['1. Parts', '2. Pose', '3. Lines'].map((n, i) => toggle(n, C.step === i, () => go(i))))),
+    body,
+    el('div', { className: 'foot' }, el('span', { className: 'dim' }, (8 - mine.length) + ' spots left'),
+      C.step > 0 && el('button', { onclick: () => go(C.step - 1) }, 'Back'),
+      C.step < 2 && el('button', { className: C.slot === null ? 'pri' : '', onclick: () => go(C.step + 1) }, 'Next'),
+      (C.step === 2 || C.slot !== null) && el('button', { className: 'pri', onclick: save }, C.slot === null ? 'Save and bring them out' : 'Save changes')));
+}
+
+/* ---------- the window ---------- */
+/* a page that is replaced under a finger loses the press: what comes by itself waits until it is lifted */
+let held = 0, late = false;
+const redraw = () => { if (held && Date.now() - held < 8000) late = true; else render(); };
+addEventListener('pointerdown', () => { held = Date.now(); }, true);
+for (const e of ['pointerup', 'pointercancel']) addEventListener(e, () => setTimeout(() => { held = 0; if (late) { late = false; render(); } }, 120), true);
+/* the same page as before but for the progress bar: only that moves */
+function updatesSame(m) {
+  const u = S && S.up, p = m.firstChild; if (!u) return false;
+  const key = JSON.stringify([u.version, u.latest, u.st, u.notify, u.news, u.pct >= 0, u.pct >= 100, u.ago < 0 ? -1 : u.ago < 90 ? 0 : Math.round(u.ago / 60)]);
+  if (p && p.upKey === key) { const l = p.querySelector('.load'); if (l) { l.firstChild.value = u.pct; l.lastChild.textContent = u.pct + '%'; } return true; }
+  updatesSame.key = key; return false;
+}
+function render() {
+  const m = $('#main'), y = m.scrollTop;
+  if (window.cwAndroid && !(A && A.running) && tab !== 'perms' && tab !== 'credits') { if (A) m.replaceChildren(el('div', { className: 'wrap' }, pageOff())); return; }
+  if (!S && tab !== 'perms' && tab !== 'credits' && tab !== 'download') return;
+  if (tab === 'ai' && S.ai && $('#ai')) { aiSync(); return; }
+  if (tab === 'updates' && updatesSame(m)) return;
+  if (tab === 'persona' && $('#persona') && S.persed && $('#persona').dataset.who == S.persed.who) return;       /* never over what is being typed */
+  const page = { friends: pageFriends, general: pageGeneral, play: pagePlay, physics: pagePhysics, gallery: pageGallery, creator: pageCreator, ai: pageAI, updates: pageUpdates, mods: pageMods, credits: pageCredits, persona: pagePersona, download: pageDownload, perms: pagePerms }[tab];
+  m.replaceChildren(tab === 'creator' ? page() : el('div', { className: 'wrap' }, page()));
+  if (tab === 'updates' && m.firstChild) m.firstChild.upKey = updatesSame.key;
+  m.scrollTop = y;
+  if (S) loadFaces();
+}
+function show(name) {
+  tab = name;
+  document.querySelectorAll('nav button').forEach(o => o.classList.toggle('on', o.dataset.tab === name));
+  if (S || A || name === 'download') { $('#main').replaceChildren(); render(); $('#main').scrollTop = 0; }
+}
+document.querySelectorAll('nav button[data-tab]').forEach(b => b.onclick = () => { justSaved = -1; modLog = null; show(b.dataset.tab); if (!A || A.running) send('state'); });
+if (embedded) { const c = $('#close'); c.style.display = 'block'; c.onclick = () => window.parent.cwCloseMenu(); }
+if (embedded) {                                        /* the Download tab: its red 1 is there until it has been opened once for this release */
+  const b = $('#dltab'), KEY = 'cw-dl-seen', seen = () => { try { return localStorage.getItem(KEY); } catch (e) { return null; } };
+  let newest = '';
+  b.classList.add('show'); b.classList.toggle('note', !seen());
+  b.addEventListener('click', () => { try { localStorage.setItem(KEY, newest || 'any'); } catch (e) {} b.classList.remove('note'); });
+  fetch('https://api.github.com/repos/gigachadtrey/clockwise-modded/releases/latest').then(r => r.ok ? r.json() : null).then(r => {
+    if (r && r.tag_name) { newest = r.tag_name; if (seen() !== newest) b.classList.add('note'); }
+  }).catch(() => {});
+}
+if (window.cwAndroid) { android(); setInterval(() => document.hidden || android(), 1200); } else send('state');
+window.addEventListener('focus', () => { if (S && S.up) send('upfocus'); });
+let resized = 0, lastWidth = innerWidth;
+window.onresize = () => {
+  // on a touch screen the keyboard changes the height; redrawing then would replace the box being typed in and close it
+  if (innerWidth === lastWidth && matchMedia('(pointer:coarse)').matches) return;
+  lastWidth = innerWidth;
+  clearTimeout(resized); resized = setTimeout(() => S && tab === 'creator' && render(), 150);
+};
+let ticks = 0;
+setInterval(() => { if (S && !document.hidden && (!A || A.running)) { ticks++; if (tab === 'ai' || tab === 'updates' || ticks % 3 === 0) send('state'); } }, 700);
+</script>
+</body>
+</html>

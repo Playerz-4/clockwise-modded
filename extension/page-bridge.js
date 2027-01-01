@@ -1,4 +1,4 @@
-﻿// Runs in the page context. Talks to the WASM engine (window.__clockwise / Module.cw).
+// Runs in the page context. Talks to the WASM engine (window.__clockwise / Module.cw).
 (() => {
   const wait = (ms) => new Promise(r => setTimeout(r, ms));
 
@@ -38,15 +38,11 @@
     if (action === 'openStudio') { if (typeof window.cwOpenMenu === 'function') window.cwOpenMenu(); return { ok: true }; }
     if (action === 'cmd') { m._cw_menu_cmd(args.who ?? -1, args.cmd|0); return { ok: true, state: parseState(m) }; }
     if (action === 'bringAll') { callUi(m, 'bringall'); return { ok: true, state: parseState(m) }; }
-    if (action === 'doAction') {
-      const who = args.who|0;
-      // UQ action ids are exposed via state.actions; the menu command IDM_ACT = 2000 + who*4 + kind is internal.
-      // Use cw_do for web-native tricks, else fall back to menu commands by asking engine to perform unique action via _cw_menu_cmd is not available.
-      // So we trigger via the studio-less path: call cw_ui "cmd" is for menu IDs; unique actions aren't menu IDs.
-      // We implement via _cw_menu_cmd on a dedicated action bridge by using the mod/act mechanism? Instead use cw_do mapping for common ones and special-case.
-      return { ok: false, error: 'Direct unique-action triggering is not exposed; use Studio or a supported command.' };
-    }
     if (action === 'cwDo') { const r = m._cw_do(args.who|0, args.what|0); return { ok: true, result: r }; }
+    if (action === 'ui') {
+      const text = callUi(m, String(args.req || ''));
+      return { ok: true, text: text ?? '' };
+    }
     return { ok: false, error: 'Unknown action: ' + action };
   }
 
