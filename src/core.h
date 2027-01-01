@@ -4840,6 +4840,7 @@ static void handle_cmd(Pet *p, int cmd)
         if (!n) plat_quit();
         return; }
     case IDM_BYE_ALL:
+        g_bring = 0; g_bring_left = 0;            /* whoever was still on the way stays away */
         for (int i = 0; i < WHO_COUNT; i++) begin_bye(&g_pets[i]);
         return;
     case IDM_GUN: set_gun(!g_gun); return;

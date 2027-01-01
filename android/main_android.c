@@ -849,6 +849,7 @@ JNI(void, command)(JNIEnv *env, jclass cls, jint who, jint cmd)
     (void)cls; g_env = env;
     Pet *p = who >= 0 && who < WHO_COUNT ? &g_pets[who] : NULL;
     if (!cmd || (p && !p->alive)) return;
+    if (cmd == IDM_BYE_ALL || cmd == IDM_BYE_OTHERS) g_bq_n = 0;          /* whoever was still on the way stays away */
     if (cmd == IDM_BRING_ALL || cmd == IDM_BRING_HALF) {
         g_bq_n = 0;
         for (int i = 0, n = 0; i < WHO_COUNT; i++) if (!g_pets[i].alive && who_exists(i) && (cmd == IDM_BRING_ALL || !(n++ & 1))) g_bq[g_bq_n++] = i;

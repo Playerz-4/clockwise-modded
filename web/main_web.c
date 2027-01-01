@@ -637,6 +637,7 @@ EMSCRIPTEN_KEEPALIVE void cw_menu_cmd(int who, int cmd)
 {
     Pet *p = who >= 0 && who < WHO_COUNT ? &g_pets[who] : NULL;
     if (!cmd || (p && !p->alive)) return;
+    if (cmd == IDM_BYE_ALL || cmd == IDM_BYE_OTHERS) g_bq_n = 0;          /* whoever was still on the way stays away */
     if (cmd == IDM_BRING_ALL || cmd == IDM_BRING_HALF) {                 /* one every few frames: unpacking a friend's art takes a moment */
         g_bq_n = 0; g_bq_anchor = who;
         for (int i = 0, n = 0; i < WHO_COUNT; i++) if (!g_pets[i].alive && who_exists(i) && (cmd == IDM_BRING_ALL || !(n++ & 1))) g_bq[g_bq_n++] = i;
