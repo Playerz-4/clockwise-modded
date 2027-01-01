@@ -140,7 +140,7 @@ static double g_dt = 1.0 / 60.0;     /* simulated seconds per frame (slow motion
 enum { IDM_SAY = 100, IDM_WAVE, IDM_SIT, IDM_FOLLOW, IDM_HEAD, IDM_TINY, IDM_MEDIUM, IDM_BIG,
        IDM_BYE_ONE, IDM_BYE_ALL, IDM_JUMP, IDM_HANG, IDM_EDGE, IDM_ACC_CLEAR, IDM_CUSTOM_LOAD, IDM_CUSTOM_DEL,
        IDM_GUN, IDM_GUNSND, IDM_CLEAN, IDM_REVIVE, IDM_PATCH, IDM_REVIVE_ALL, IDM_CGRAB,
-       IDM_BRING = 200, IDM_SET = 300, IDM_ACC = 500, IDM_CSLOT = 600, IDM_CSIZE = 610, IDM_WEAPON = 620, IDM_BYE_OTHERS = 701, IDM_MAKE_DEFAULT = 702, IDM_DISCORD = 703, IDM_STUDIO = 704, IDM_QUIT = 705,   /* 704: the front ends open the settings window */
+       IDM_BRING = 200, IDM_SET = 300, IDM_ACC = 500, IDM_CSLOT = 600, IDM_CSIZE = 610, IDM_WEAPON = 620, IDM_BYE_OTHERS = 701, IDM_MAKE_DEFAULT = 702, IDM_DISCORD = 703, IDM_STUDIO = 704, IDM_QUIT = 705, IDM_BRING_HALF = 706,   /* 704: the front ends open the settings window */
        IDM_TALKTO = 710, IDM_AISTOP = 711, IDM_VOICE = 712, IDM_TALKALL = 713, IDM_CHEESE = 714, IDM_RAMPAGE = 715, IDM_ROLL = 716, IDM_BOUNCE = 717, IDM_ZAP = 718, IDM_ZAPNOW = 719, IDM_KILL = 720, IDM_KILLNOW = 721, IDM_THRU = 722, IDM_THRUTHROW = 723, IDM_ZANDRO = 724, IDM_RKO = 725, IDM_BONES = 726, IDM_GASTER = 727, IDM_HELLO = 728, IDM_PERSONA = 729,
        /* these have one or more for everybody, so they are kept far apart */
        IDM_ACT = 2000 /* + who * 4 + kind */, IDM_WITH = 2500 /* + who */, IDM_WITH_N = 2600 /* + 2,3,4, or 0 for a lot */, IDM_MOD = 2700 /* + a menu line of a mod */ };     /* (700 is the front ends' "bring all") */
@@ -4450,14 +4450,20 @@ static void spawn(int who, Pet *near_pet)
 }
 
 static int g_bring;                             /* "bring all friends": one every few ticks, so nothing stalls */
+static int g_bring_left;                        /* "just half instead": how many of them still; 0: everybody */
+static void bring_half(void)
+{
+    int away = 0; for (int i = 0; i < WHO_COUNT; i++) away += !g_pets[i].alive && who_exists(i);
+    g_bring_left = (away + 1) / 2; g_bring = away > 0;
+}
 static void bring_tick(void)
 {
     if (g_leaving) { if (alive_count() == 0 || g_tick - g_leaving > (unsigned)(5 * TPS)) plat_quit(); return; }
     static int wait;
     if (!g_bring || ++wait < 8) return;
     wait = 0;
-    for (int i = 0; i < WHO_COUNT; i++) if (!g_pets[i].alive && who_exists(i)) { spawn(i, NULL); return; }
-    g_bring = 0;
+    for (int i = 0; i < WHO_COUNT; i++) if (!g_pets[i].alive && who_exists(i)) { spawn(i, NULL); if (g_bring_left && !--g_bring_left) g_bring = 0; return; }
+    g_bring = 0; g_bring_left = 0;
 }
 /* one more of him: it does and says what he does, in the first custom slot nobody uses. NULL: all of them are taken */
 static int own_action(Pet *p);
@@ -4957,6 +4963,7 @@ static void handle_cmd(Pet *p, int cmd)
         say(p, p->set == SET_TEEN ? L"wh,at h,appened to m,y h,ead" : L"o,h th,ere it is", 60);
         break;
     case IDM_BYE_ONE: begin_bye(p); break;
+    case IDM_BRING_HALF: bring_half(); break;
     case IDM_BYE_OTHERS: g_bring = 0; for (int i = 0; i < WHO_COUNT; i++) if (&g_pets[i] != p) begin_bye(&g_pets[i]); break;
     }
 }

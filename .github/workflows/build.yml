@@ -504,6 +504,7 @@ jobs:
 
           **New in this version**
           - **See what they remember**: on the Edit personality page (also the See button next to Memory files), on Android too
+          - **Bring all friends** now warns you about lag and offers to bring just half
           - **Character files carry their personality**: Export puts what you wrote under Edit personality into the .clockchar
           - From 4.4: platforms for mods. From 4.3: PS4, pets on top of windows on Android and DeX, Cen's helmet cracks
 

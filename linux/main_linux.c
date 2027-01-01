@@ -1316,7 +1316,7 @@ static Menu *build_menu(Pet *p)
     int any = 0;
     for (int k = 0, i; k < WHO_COUNT; k++) if (i = who_nth(k), !g_pets[i].alive && who_exists(i)) { ITEM(fr, CHARS[i].name, IDM_BRING + i, 0); any = 1; }
     if (!any) LABEL(fr, L"Everyone's here");
-    else { SEP(fr); ITEM(fr, L"Bring all friends", IDM_BRING_ALL, 0); }
+    else { Menu *all = mnew(); LABEL(all, L"You will probably lag really bad!"); ITEM(all, L"Bring just half instead", IDM_BRING_HALF, 0); ITEM(all, L"Bring them all anyway", IDM_BRING_ALL, 0); SEP(fr); SUB(fr, L"Bring all friends", all); }
     SUB(m, L"Bring a friend", fr);
     ITEM(sz, L"Tiny", IDM_TINY, g_size == SIZE_TINY);
     ITEM(sz, L"Medium", IDM_MEDIUM, g_size == SIZE_MEDIUM);
@@ -1557,7 +1557,7 @@ static void show_menu(Pet *p)
     open = g_menu_open = 0;
     p = who >= 0 ? &g_pets[who] : NULL;
     if (!cmd || (p && !p->alive)) return;
-    if (cmd == IDM_BRING_ALL) { g_bring = 1; return; }
+    if (cmd == IDM_BRING_ALL) { g_bring = 1; g_bring_left = 0; return; }
     if (cmd == IDM_STUDIO) { open_studio(); return; }
     if (cmd == IDM_TALKTO) { if (p) ai_menu_talk(p); return; }
     if (cmd == IDM_AISTOP) { ai_request("aistop", ""); return; }

@@ -101,9 +101,26 @@ fn friends(app: &mut App, ui: &mut Ui) {
             app.cmd(app.id("byeAll"), -1);
         }
         if !away.is_empty() && primary(ui, "Bring everyone").clicked() {
-            app.link.send("bringall");
+            ui.data_mut(|d| d.insert_temp(egui::Id::new("bring warn"), true));
         }
     });
+    if ui.data(|d| d.get_temp(egui::Id::new("bring warn")).unwrap_or(false)) {
+        card().show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.label(RichText::new("You will probably lag really bad!").strong());
+            ui.label("Would you like to bring just half instead?");
+            ui.horizontal(|ui| {
+                let half = primary(ui, "Just half").clicked();
+                let all = ui.button("Everyone anyway").clicked();
+                if half || all {
+                    app.link.send(if half { "bringhalf" } else { "bringall" });
+                }
+                if ui.button("Cancel").clicked() || half || all {
+                    ui.data_mut(|d| d.insert_temp(egui::Id::new("bring warn"), false));
+                }
+            });
+        });
+    }
     if !out.is_empty() {
         section(ui, "On screen");
     }

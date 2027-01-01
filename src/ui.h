@@ -237,7 +237,8 @@ static char *cw_ui_call(const char *req)
         Pet *p = b >= 0 && b < WHO_COUNT && g_pets[b].alive ? &g_pets[b] : NULL;
         if (a >= IDM_BRING && a < IDM_BRING + WHO_COUNT) handle_cmd(NULL, a);
         else if (b < 0 || p) handle_cmd(p, a);
-    } else if (!strncmp(req, "bringall", 8)) g_bring = 1;
+    } else if (!strncmp(req, "bringall", 8)) { g_bring = 1; g_bring_left = 0; }
+    else if (!strncmp(req, "bringhalf", 9)) bring_half();
 #ifdef __APPLE__
     else if (!strncmp(req, "perm ", 5)) mac_perm(req + 5);
 #endif

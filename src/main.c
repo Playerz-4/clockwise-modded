@@ -1032,7 +1032,11 @@ static void show_menu(Pet *p)
     for (int k = 0, i; k < WHO_COUNT; k++)
         if (i = who_nth(k), !g_pets[i].alive && who_exists(i)) { AppendMenuW(fr, MF_STRING, IDM_BRING + i, CHARS[i].name); any = 1; }
     if (!any) AppendMenuW(fr, MF_STRING | MF_GRAYED, 0, L"Everyone's here");
-    if (any) AppendMenuW(fr, MF_STRING, IDM_BRING_ALL, L"Bring all friends");
+    if (any) {
+        HMENU all = CreatePopupMenu(); AppendMenuW(all, MF_STRING | MF_GRAYED, 0, L"You will probably lag really bad!");
+        AppendMenuW(all, MF_STRING, IDM_BRING_HALF, L"Bring just half instead"); AppendMenuW(all, MF_STRING, IDM_BRING_ALL, L"Bring them all anyway");
+        AppendMenuW(fr, MF_POPUP, (UINT_PTR)all, L"Bring all friends");
+    }
     AppendMenuW(m, MF_POPUP, (UINT_PTR)fr, L"Bring a friend");
     AppendMenuW(sz, MF_STRING | (g_size == SIZE_TINY ? MF_CHECKED : 0), IDM_TINY, L"Tiny");
     AppendMenuW(sz, MF_STRING | (g_size == SIZE_MEDIUM ? MF_CHECKED : 0), IDM_MEDIUM, L"Medium");
@@ -1055,7 +1059,7 @@ static void show_menu(Pet *p)
     if (cmd == IDM_TALKTO) { if (p) ai_menu_talk(p); return; }
     if (cmd == IDM_AISTOP) { ai_request("aistop", ""); return; }
     if (cmd == IDM_CUSTOM_LOAD) { if (p) choose_custom_image(p); return; }
-    if (cmd == IDM_BRING_ALL) { g_bring = 1; return; }
+    if (cmd == IDM_BRING_ALL) { g_bring = 1; g_bring_left = 0; return; }
     if (cmd == IDM_STUDIO) { open_studio(); return; }
     handle_cmd(p, cmd);
 }

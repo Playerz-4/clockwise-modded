@@ -738,11 +738,20 @@ function pageCredits() {
 }
 
 /* ---------- settings pages ---------- */
+function bringEveryone() {
+  const d = el('dialog', { className: 'card', onclose: () => d.remove() });
+  const go = what => () => { d.close(); if (what) send(what); };
+  d.style.cssText = 'max-width:340px;color:inherit;background:var(--card, Canvas)';
+  d.append(el('b', {}, 'You will probably lag really bad!'), el('p', {}, 'Would you like to bring just half instead?'),
+    el('div', { className: 'row' }, el('button', { className: 'pri', onclick: go('bringhalf') }, 'Just half'),
+      el('button', { onclick: go('bringall') }, 'Everyone anyway'), el('button', { onclick: go() }, 'Cancel')));
+  document.body.append(d); d.showModal();
+}
 function pageFriends() {
   const I = S.ids;
   const out = S.friends.filter(f => f.out), away = S.friends.filter(f => !f.out);
   return [head('Friends',
-      away.length > 0 && el('button', { className: 'pri', onclick: () => send('bringall') }, 'Bring everyone'),
+      away.length > 0 && el('button', { className: 'pri', onclick: bringEveryone }, 'Bring everyone'),
       out.length > 0 && el('button', { onclick: () => cmd(I.byeAll) }, 'Send everyone away'),
       el('button', { onclick: () => A ? android('stop') : cmd(I.quit) }, A ? 'Send everyone home and stop' : 'Quit Clockwise')),
     out.length > 0 && el('h4', {}, 'On screen'),

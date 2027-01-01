@@ -541,7 +541,7 @@ static Menu *build_menu(Pet *p)
     int any = 0;
     for (int k = 0, i; k < WHO_COUNT; k++) if (i = who_nth(k), !g_pets[i].alive && who_exists(i)) { ITEM(fr, CHARS[i].name, IDM_BRING + i, 0); any = 1; }
     if (!any) LABEL(fr, L"Everyone's here");
-    else { SEP(fr); ITEM(fr, L"Bring all friends", IDM_BRING_ALL, 0); }
+    else { Menu *all = mnew(); LABEL(all, L"You will probably lag really bad!"); ITEM(all, L"Bring just half instead", IDM_BRING_HALF, 0); ITEM(all, L"Bring them all anyway", IDM_BRING_ALL, 0); SEP(fr); SUB(fr, L"Bring all friends", all); }
     SUB(m, L"Bring a friend", fr);
     ITEM(sz, L"Tiny", IDM_TINY, g_size == SIZE_TINY);
     ITEM(sz, L"Medium", IDM_MEDIUM, g_size == SIZE_MEDIUM);
@@ -637,9 +637,9 @@ EMSCRIPTEN_KEEPALIVE void cw_menu_cmd(int who, int cmd)
 {
     Pet *p = who >= 0 && who < WHO_COUNT ? &g_pets[who] : NULL;
     if (!cmd || (p && !p->alive)) return;
-    if (cmd == IDM_BRING_ALL) {                                         /* one every few frames: unpacking a friend's art takes a moment */
+    if (cmd == IDM_BRING_ALL || cmd == IDM_BRING_HALF) {                 /* one every few frames: unpacking a friend's art takes a moment */
         g_bq_n = 0; g_bq_anchor = who;
-        for (int i = 0; i < WHO_COUNT; i++) if (!g_pets[i].alive) g_bq[g_bq_n++] = i;
+        for (int i = 0, n = 0; i < WHO_COUNT; i++) if (!g_pets[i].alive && who_exists(i) && (cmd == IDM_BRING_ALL || !(n++ & 1))) g_bq[g_bq_n++] = i;
         return;
     }
     if (cmd == IDM_CUSTOM_LOAD) { if (p) js_pick_image(who); return; }

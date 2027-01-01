@@ -886,7 +886,7 @@ static int g_menu_cmd;
 #define IDM_BRING_ALL 700          /* Mac menu only; the ids in core.h stop below this */
 static void bring_all(Pet *near_pet)
 {
-    (void)near_pet; g_bring = 1;
+    (void)near_pet; g_bring = 1; g_bring_left = 0;
 }
 @interface CWMenuTarget : NSObject
 - (void)pick:(NSMenuItem *)it;
@@ -1039,7 +1039,7 @@ static NSMenu *build_menu(Pet *p)
     for (int k = 0, i; k < WHO_COUNT; k++)
         if (i = who_nth(k), !g_pets[i].alive && who_exists(i)) { add_item(fr, wstr(CHARS[i].name), IDM_BRING + i, 0); any = 1; }
     if (!any) add_label(fr, @"Everyone's here");
-    else { add_sep(fr); add_item(fr, @"Bring all friends", IDM_BRING_ALL, 0); }
+    else { NSMenu *all = new_menu(); add_label(all, @"You will probably lag really bad!"); add_item(all, @"Bring just half instead", IDM_BRING_HALF, 0); add_item(all, @"Bring them all anyway", IDM_BRING_ALL, 0); add_sep(fr); add_sub(fr, @"Bring all friends", all); }
     add_sub(m, @"Bring a friend", fr);
     add_item(sz, @"Tiny", IDM_TINY, g_size == SIZE_TINY);
     add_item(sz, @"Medium", IDM_MEDIUM, g_size == SIZE_MEDIUM);
