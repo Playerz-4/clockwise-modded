@@ -519,6 +519,24 @@ static double wrap_pi(double a) { while (a > M_PI) a -= 2 * M_PI; while (a < -M_
 /* ------------------------------------------------------------------ provided by the platform */
 static int  win_rect(Window w, int *x0, int *yt, int *x1, int *yb);    /* visible frame of a window; 0 = gone/hidden */
 static int hang_rect(Window w, int *x0, int *yt, int *x1, int *yb);    /* the same, plus CEIL_WIN */
+/* a mod's platforms (cw.platform): made-up windows with only a top to stand on */
+#define MPLATS 16
+#define MPLAT_WIN(i) ((Window)(uintptr_t)(0x7ffff100 + (i)))
+static struct { void *m; int x, y, w, h; double a; } g_mplat[MPLATS];   /* a: turned about the middle of its top, radians, clockwise */
+static int mplat_no(Window w) { for (int i = 0; i < MPLATS; i++) if (w == MPLAT_WIN(i)) return i; return -1; }
+static int any_rect(Window w, int *x0, int *yt, int *x1, int *yb)     /* win_rect, knowing those too */
+{
+    int i = mplat_no(w); if (i < 0) return win_rect(w, x0, yt, x1, yb);
+    if (!g_mplat[i].m) return 0;
+    *x0 = g_mplat[i].x; *yt = g_mplat[i].y; *x1 = g_mplat[i].x + g_mplat[i].w; *yb = g_mplat[i].y + g_mplat[i].h; return 1;
+}
+static int real_rect(Window w, int *x0, int *yt, int *x1, int *yb) { return mplat_no(w) < 0 && win_rect(w, x0, yt, x1, yb); }   /* another app's window, to move about */
+static void mplat_seg(int i)
+{
+    if (!g_mplat[i].m || g_mplat[i].a != 0 || g_nplats >= MAX_PLATS) return;     /* a slope is only for the limp and the thrown: below */
+    Plat *q = &g_plats[g_nplats++];
+    q->win = MPLAT_WIN(i); q->x0 = q->wl = g_mplat[i].x; q->x1 = g_mplat[i].x + g_mplat[i].w; q->y = q->wt = g_mplat[i].y; q->bot = 0;
+}
 static void pointer_pos(int *x, int *y);
 enum { PUP_NONE, PUP_STACK, PUP_WARP, PUP_SPIDER, PUP_SWING, PUP_BOUNCE, PUP_FLY, PUP_CARRIED, PUP_HOP, PUP_CLING, PUP_TOWER, PUP_HELI, PUP_HEAVE, PUP_MONSTER, PUP_WALL, PUP_ZAP, PUP_RKO, PUP_HUNT };   /* what a puppet (ST_BRIDGE) is doing: stunts.h */
 #ifdef CW_CURSOR_GRAB
@@ -1292,7 +1310,7 @@ static void rb_switch_frame(Pet *p, int frame)
 }
 static int hang_rect(Window w, int *x0, int *yt, int *x1, int *yb)
 {
-    if (w != CEIL_WIN) return win_rect(w, x0, yt, x1, yb);
+    if (w != CEIL_WIN) return any_rect(w, x0, yt, x1, yb);
     *x0 = work_l; *x1 = work_r; *yt = work_t - 4000; *yb = work_t;    /* its "bottom edge" is the top of the screen */
     return 1;
 }
@@ -1346,7 +1364,7 @@ static int live_get(Window w, int bot, int *wl, int *wt, int *pwl, int *pwt)
         int x0, yt, x1, yb;
         int had = g_live[slot].ok, ol = g_live[slot].wl, ot = g_live[slot].wt;
         int oh = g_live[slot].h;
-        g_live[slot].ok = win_rect(w, &x0, &yt, &x1, &yb);
+        g_live[slot].ok = any_rect(w, &x0, &yt, &x1, &yb);
         if (g_live[slot].ok) { g_live[slot].wl = x0; g_live[slot].wt = yt; g_live[slot].h = yb - yt; }
         g_live[slot].ph = had ? oh : g_live[slot].h;
         g_live[slot].pwl = had ? ol : g_live[slot].wl; g_live[slot].pwt = had ? ot : g_live[slot].wt;
@@ -1358,7 +1376,7 @@ static int live_get(Window w, int bot, int *wl, int *wt, int *pwl, int *pwt)
     return 1;
 }
 static Window g_front_win; static unsigned g_win_asked;      /* the app window in front: it is being used, so nobody moves it, unless the user asked for that a moment ago */
-static void plats_begin(void) { g_front_win = 0; g_nplats = 0; g_nocc = 0; g_nhseg = 0; g_nwinfo = 0; }
+static void plats_begin(void) { g_front_win = 0; g_nplats = 0; g_nocc = 0; g_nhseg = 0; g_nwinfo = 0; for (int i = 0; i < MPLATS; i++) mplat_seg(i); }
 /* one window, in top-to-bottom order. is_plat: an ordinary app window he may stand on */
 static void plats_window(Window w, int x0, int yt, int x1, int yb, int is_plat)
 {
@@ -1521,6 +1539,11 @@ static int flight_surfaces(Pet *p, RBSurf *out)
         if (p->flight != FLIGHT_TARGET && q->bot) continue;      /* a bottom edge only catches someone aiming for it */
         if (q->y < p->work_t + 40 * p->s || q->y >= p->work_b - 4) continue;
         out[n++] = plat_surface(p, q, id++);
+    }
+    for (int i = 0; i < MPLATS && id < SF_MAX && n < SF_MAX; i++) if (g_mplat[i].m && g_mplat[i].a != 0) {     /* tilted: they slide down it */
+        double c = cos(g_mplat[i].a), s = sin(g_mplat[i].a), cx = g_mplat[i].x + g_mplat[i].w / 2.0, cy = g_mplat[i].y, t = c * cx + s * cy;
+        RBSurf q = rb_top(0, 0, t - g_mplat[i].w / 2.0, t + g_mplat[i].w / 2.0, 0, 0, id);
+        q.nx = s; q.ny = -c; q.d0 = q.d1 = s * cx - c * cy; g_sfwin[id] = MPLAT_WIN(i); g_sfbot[id++] = 0; out[n++] = q;
     }
     return n;
 }
@@ -2392,7 +2415,7 @@ static void window_dice(Pet *p, RBSurf *sf, int *pns)
     RBSurf keep[SF_MAX + 8];
     for (int i = 0; i < ns; i++) {
         RBSurf *s = &sf[i];
-        if (!(s->oneway && s->id >= 0)) { keep[out++] = *s; continue; }
+        if (!(s->oneway && s->id >= 0) || mplat_no(g_sfwin[s->id]) >= 0) { keep[out++] = *s; continue; }      /* (a mod's platform always holds) */
         Window win = g_sfwin[s->id];
         double top = -s->d1;
         int slot = -1, free_slot = -1;
@@ -3584,7 +3607,7 @@ static void climb_arrive(Pet *p)
     int kind = p->climb_kind, wall = p->climb_wall; Window w = p->climb_win;
     p->climb_kind = 0;
     int x0, yt, x1, yb;
-    if (!win_rect(w, &x0, &yt, &x1, &yb)) { set_state(p, ST_STAND, 40); return; }
+    if (!any_rect(w, &x0, &yt, &x1, &yb)) { set_state(p, ST_STAND, 40); return; }
     double wx = wall < 0 ? x0 : x1, gy = kind == 2 ? yt + 34 * p->s : (p->climb_gy > 0 ? p->climb_gy : p->py - stand_height(p) * 0.55);
     p->facing = wall < 0 ? 1 : -1;
     if (!scripted_grab(p, w, wall, wx, gy)) { set_state(p, ST_STAND, 40); return; }
@@ -3604,7 +3627,7 @@ static int try_climb_wall(Pet *p, int kind)
             HSeg *h = &g_hseg[i];
             if (h->kind != 1 && h->kind != 2) continue; g_cw_cnt[0]++;
             int x0, yt, x1, yb;
-            if (!win_rect(h->win, &x0, &yt, &x1, &yb)) continue;
+            if (!any_rect(h->win, &x0, &yt, &x1, &yb)) continue;
             if (x1 - x0 >= pw - 40) continue;                           /* maximised */
             double wx = h->kind == 1 ? x0 : x1, sx = wx + (h->kind == 1 ? -26 : 26) * s;
             double gyy = gy; if (gyy > h->b - 14 * s) gyy = h->b - 14 * s;       /* the wall ends a little above his hands: reach up to its lowest part */
@@ -3619,7 +3642,7 @@ static int try_climb_wall(Pet *p, int kind)
     } else {                                                            /* from the top of a window: down its wall, round to the underside */
         if (!p->plat || p->plat_bot) return 0;
         int x0, yt, x1, yb;
-        if (!win_rect(p->plat, &x0, &yt, &x1, &yb)) return 0;
+        if (!any_rect(p->plat, &x0, &yt, &x1, &yb)) return 0;
         if (x1 - x0 >= pw - 40 || yb - yt < 130 * s || yb + hs * 1.1 > p->work_b - 12) return 0;
         for (int side = 1; side <= 2; side++) {
             double wx = side == 1 ? x0 : x1, sx = wx + (side == 1 ? 18 : -18) * s;
@@ -3649,7 +3672,7 @@ static int try_hang(Pet *p)
         HSeg *q = &g_hseg[i];
         if (q->kind != 0 || q->win == p->plat || (g_want_hang && q->win != g_want_hang)) continue;
         int x0, yt, x1, yb;
-        if (!win_rect(q->win, &x0, &yt, &x1, &yb)) continue;
+        if (!any_rect(q->win, &x0, &yt, &x1, &yb)) continue;
         if (x1 - x0 >= (p->work_r - p->work_l) - 40 && yb - yt >= (p->work_b - p->work_t) - 80) continue;   /* maximised */
         if (yb < p->work_t + 90 * p->s || yb > p->py - hs * 0.6) continue;
         double R = p->py - (yb + hs * 1.05);                          /* how far his feet must rise */
@@ -3663,7 +3686,7 @@ static int try_hang(Pet *p)
         bn++; if (rnd(0, (int)bn - 1) == 0) { best = i; bx = tx; }
     }
     if (best < 0) { if (getenv("CLOCKWISE_DEBUG_HANG")) fprintf(stderr, "[hang] no candidate px=%.0f py=%.0f hs=%.0f nhseg=%d\n", p->px, p->py, hs, g_nhseg); return 0; }
-    HSeg *q = &g_hseg[best]; int x0, yt, x1, yb; win_rect(q->win, &x0, &yt, &x1, &yb);
+    HSeg *q = &g_hseg[best]; int x0, yt, x1, yb; any_rect(q->win, &x0, &yt, &x1, &yb);
     double R = p->py - (yb + hs * 1.05);
     double vy0 = -sqrt(2 * g * R), T = -vy0 / g;
     p->jvx = (bx - p->px) / T; p->jvy = vy0;
@@ -3700,7 +3723,7 @@ static int hang_win_try(Pet *p)
 static int wall_grab_try(Pet *p)
 {
     int x0, yt, x1, yb;
-    if (!RAGDOLL_LIMBS || !win_rect(p->tgt_win, &x0, &yt, &x1, &yb)) return 0;
+    if (!RAGDOLL_LIMBS || !any_rect(p->tgt_win, &x0, &yt, &x1, &yb)) return 0;
     double mnx, mny, mxx, mxy; body_box(p, &mnx, &mny, &mxx, &mxy);
     if (mnx > mxx || p->vy < -900) return 0;
     double cx = (mnx + mxx) / 2, cy = (mny + mxy) / 2;
@@ -3788,7 +3811,7 @@ static void begin_edge_sit(Pet *p, int side)
 {
     Window w = p->plat;
     int x0, yt, x1, yb;
-    if (!w || !win_rect(w, &x0, &yt, &x1, &yb)) { set_state(p, ST_STAND, 40); return; }
+    if (!w || !any_rect(w, &x0, &yt, &x1, &yb)) { set_state(p, ST_STAND, 40); return; }
     p->facing = side;
     rb_begin_body(p, F_SIT, p->px, p->py, 0, 0, 0, 0);               /* sitting pose, then limp */
     limbs_begin(p);
@@ -3809,7 +3832,7 @@ static void begin_edge_sit(Pet *p, int side)
 static void edge_frame(Pet *p)
 {
     int x0, yt, x1, yb;
-    if (!win_rect(p->wh_win, &x0, &yt, &x1, &yb) || !p->limbs || p->bidx[L_TORSO] < 0) { release_scripted(p, 1); return; }
+    if (!any_rect(p->wh_win, &x0, &yt, &x1, &yb) || !p->limbs || p->bidx[L_TORSO] < 0) { release_scripted(p, 1); return; }
     double dt = FRAME_DT;
     p->wh_t += dt;
     p->tg_x = x0 + p->wh_dx; p->tg_y = yt + p->wh_dy;

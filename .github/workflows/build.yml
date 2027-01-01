@@ -503,12 +503,8 @@ jobs:
           - Others: [Windows on ARM](URL/Clockwise-windows-arm64.zip), Windows installer [x64](URL/Clockwise-windows-installer-x64.zip) or [ARM](URL/Clockwise-windows-installer-arm64.zip), [Haiku](URL/Clockwise-Haiku.zip), [web](URL/Clockwise-web-wasm.zip), [Windows Phone](URL/Clockwise-windows-phone-arm.appx) (needs sideloading)
 
           **New in this version**
-          - **New: PS4** (homebrew, for jailbroken consoles), by mcfurrying on Discord: [Clockwise-ps4.pkg](URL/Clockwise-ps4.pkg). It runs as its own screen, without mods or Pet AI
-          - **Mod API**: sound volume, `g.alpha`, `cw.shake`, and mods can unlock new characters for good
-          - **Cen's helmet cracks** when a weapon hits it, and mends after a couple of minutes
-          - **Android and DeX**: pets stand and walk on top of your windows (needs the accessibility permission)
-          - Cen's far paw faces front, paw beans and all
-          - From 4.2: **Cen**, **Mr. Saturn**, C.U.C.E, sprite pack mods, **Edit personality**, and sharp pets on Retina Macs
+          - **Mod API: platforms.** `cw.platform{x, y, width}` makes something to stand on, move, tilt and remove, with `on_land`; `pet:parts()` says where their head, hands and feet are
+          - From 4.3: **PS4** (homebrew, jailbroken consoles, port by mcfurrying on Discord), pets on top of windows on Android and DeX, Cen's helmet cracks, screen shake and unlockable characters for mods
 
           **First run**
           - Android: allow installing from that source, open the app and press Allow in the red Permissions tab. Coming from 3.5 or older, uninstall that one first, one last time: from now on it updates itself.

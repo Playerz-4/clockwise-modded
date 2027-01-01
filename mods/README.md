@@ -299,6 +299,32 @@ worn:remove()
 pictures; `pet:carry` returns nil if there are more. They are not shown while the pet tumbles about. 64 pictures per mod.
 They needn't all fit into memory: the ones nobody has drawn for a while are put away and come back by themselves.
 
+## Platforms and body parts
+
+`cw.platform{ x = 300, y = 500, width = 240 }` makes something solid for pets to stand on, walk along, jump to and get thrown onto, limp limbs and all.
+`x`, `y` are its left end and its top, in screen pixels like `cw.screen()`. Only the top is solid, so they can come up through it from below.
+It cannot be seen: draw it yourself, for instance with a `cw.thing`. There are 16 at most; it gives `nil` when all are taken. Switching the mod off removes them.
+
+| | |
+|---|---|
+| `q:move(x, y)` | somewhere else (also `width`, `height`). Move it a little at a time and whoever stands on it rides along; a big jump flings them |
+| `q:rotate(degrees)` | tilt it about the middle of its top, clockwise, -80 to 80 (or `angle =` in the table). A tilted one is a slide: limp and thrown pets hit it and slide off, nobody can stand or walk on it |
+| `q:remove()` | gone; whoever stood on it falls |
+| `q:holds(pet)` | is the pet standing on it |
+| `on_land = function(pet, q)` | in the table you give: a pet has landed on it |
+| `pet:parts()` | where `head`, `neck`, `hips`, `hand`, `foot`, `elbow`, `knee` are now, each `{x=, y=}`, and the `back_` ones (a one-piece body has only `head` and `feet`) |
+
+```lua
+cw.menu("A platform here", function()
+  local left, top, right, bottom = cw.screen()
+  local q = cw.platform{ x = (left + right) / 2 - 120, y = bottom - 160, width = 240,
+                         on_land = function(pet) pet:say("nice ledge") end }
+  if q then cw.after(20, function() q:remove() end) end
+end)
+```
+
+Gravity is `cw.gravity`, and `pet:throw(right, up)` sets a pet moving.
+
 ## Copies and sizes
 
 `p:duplicate()` brings out **one more of the same pet**: it walks, talks, fights and does its special move like the first one, and every function works on

@@ -536,6 +536,29 @@ static int mc_windows(lua_State *L)                                 /* where the
     for (int i = 0, n = 0; i < g_nplats; i++) if (!g_plats[i].bot) { lua_createtable(L, 0, 3); lua_pushinteger(L, g_plats[i].x0); lua_setfield(L, -2, "left"); lua_pushinteger(L, g_plats[i].x1); lua_setfield(L, -2, "right"); lua_pushinteger(L, g_plats[i].y); lua_setfield(L, -2, "y"); lua_rawseti(L, -2, ++n); }
     return 1;
 }
+/* (number or 0 for a new one, x, y, width, height): its number, or nothing when all are taken. (number): gone */
+static int mc_platform(lua_State *L)
+{
+    int i = (int)luaL_checkinteger(L, 1) - 1;
+    if (lua_gettop(L) == 1) { if (i >= 0 && i < MPLATS && g_mplat[i].m == g_mod_cur) { g_mplat[i].m = NULL; int n = 0; for (int k = 0; k < g_nplats; k++) if (g_plats[k].win != MPLAT_WIN(i)) g_plats[n++] = g_plats[k]; g_nplats = n; } return 0; }
+    double a = fmod(luaL_optnumber(L, 6, 0), 360); a = a != a ? 0 : a > 180 ? a - 360 : a < -180 ? a + 360 : a; a = clampd(a, -80, 80) * M_PI / 180;
+    int x = (int)mod_num(L, 2, -1e5, 1e5), y = (int)mod_num(L, 3, -1e5, 1e5), w = (int)mod_num(L, 4, 20, 1e4), h = (int)mod_num(L, 5, 4, 2000);
+    int made = i < 0; if (made) for (i = 0; i < MPLATS && g_mplat[i].m; i++) {}
+    if (i >= MPLATS || (!made && g_mplat[i].m != g_mod_cur)) return 0;
+    g_mplat[i].m = g_mod_cur; g_mplat[i].x = x; g_mplat[i].y = y; g_mplat[i].w = w; g_mplat[i].h = h;
+    int flip = !made && (g_mplat[i].a != 0) != (a != 0); g_mplat[i].a = a;
+    if (flip) { int n = 0; for (int k = 0; k < g_nplats; k++) if (g_plats[k].win != MPLAT_WIN(i)) g_plats[n++] = g_plats[k]; g_nplats = n; made = 1; }     /* level <-> tilted */
+    if (made) mplat_seg(i); else for (int k = 0; k < g_nplats; k++) if (g_plats[k].win == MPLAT_WIN(i)) { g_plats[k].x0 = g_plats[k].wl = x; g_plats[k].x1 = x + w; g_plats[k].y = g_plats[k].wt = y; }
+    lua_pushinteger(L, i + 1); return 1;
+}
+static int mc_standing(lua_State *L) { Pet *p = &g_pets[mod_who(L, 1)]; int i = mod_here(p) && p->plat ? mplat_no(p->plat) : -1; if (i < 0) return 0; lua_pushinteger(L, i + 1); return 1; }
+static int mc_parts(lua_State *L)                                   /* (pet) where the parts of him are: x, y of each joint (2 for a one-piece body) */
+{
+    Pet *p = &g_pets[mod_who(L, 1)]; if (!mod_here(p)) return 0;
+    float pts[11][2]; int n = world_pts(p, pts) ? 2 : 11;
+    for (int i = 0; i < n; i++) { lua_pushnumber(L, pts[i][0]); lua_pushnumber(L, pts[i][1]); }
+    return n * 2;
+}
 static int mc_clock(lua_State *L) { time_t t = time(NULL); struct tm *q = localtime(&t); if (!q) return 0; int v[7] = { q->tm_year + 1900, q->tm_mon + 1, q->tm_mday, q->tm_hour, q->tm_min, q->tm_sec, q->tm_wday + 1 }; for (int i = 0; i < 7; i++) lua_pushinteger(L, v[i]); return 7; }
 static int mc_named(lua_State *L) { mod_cut(g_mod_cur->name, sizeof g_mod_cur->name, luaL_checkstring(L, 1)); return 0; }     /* what notifications call it */
 static int mc_log(lua_State *L) { mod_logs(g_mod_cur->id, luaL_checkstring(L, 1)); return 0; }
@@ -990,7 +1013,7 @@ static int mod_boot(lua_State *L)                                   /* (protecte
 {
     static const luaL_Reg LIB[] = { { LUA_GNAME, luaopen_base }, { LUA_COLIBNAME, luaopen_coroutine }, { LUA_TABLIBNAME, luaopen_table }, { LUA_STRLIBNAME, luaopen_string }, { LUA_MATHLIBNAME, luaopen_math }, { LUA_UTF8LIBNAME, luaopen_utf8 }, { NULL, NULL } };
     static const luaL_Reg F[] = { { "count", mc_count }, { "name", mc_name }, { "id", mc_id }, { "busy", mc_busy }, { "version", mc_version }, { "who", mc_who }, { "list", mc_list }, { "known", mc_known }, { "settable", mc_settable },
-        { "get", mc_get }, { "set", mc_set }, { "say", mc_say }, { "act", mc_act }, { "shot", mc_shot }, { "blood", mc_blood }, { "send", mc_send }, { "wear", mc_wear }, { "chat", mc_chat }, { "screen", mc_screen }, { "mouse", mc_mouse }, { "windows", mc_windows }, { "clock", mc_clock }, { "log", mc_log },
+        { "get", mc_get }, { "set", mc_set }, { "say", mc_say }, { "act", mc_act }, { "shot", mc_shot }, { "blood", mc_blood }, { "send", mc_send }, { "wear", mc_wear }, { "chat", mc_chat }, { "screen", mc_screen }, { "mouse", mc_mouse }, { "windows", mc_windows }, { "platform", mc_platform }, { "standing", mc_standing }, { "parts", mc_parts }, { "clock", mc_clock }, { "log", mc_log },
         { "json", mc_json }, { "world", mc_world }, { "notify", mc_notify }, { "want", mc_want }, { "menu", mc_menu }, { "tool", mc_tool }, { "save", mc_save }, { "saved", mc_saved }, { "file", mc_file }, { "draw", md_draw }, { "text", md_text },
         { "pixels", md_pixels }, { "body", mc_body }, { "image", mc_image }, { "picture", md_picture }, { "attach", mc_attach }, { "failed", mc_failed }, { "skin", mc_skin }, { "quiet", mc_quiet }, { "volume", mc_volume }, { "alpha", mc_alpha }, { "shake", mc_shake }, { "character", mc_character }, { "thing", mc_thing }, { "tap", mc_tap }, { "input", mc_input }, { "copy", mc_copy }, { "resize", mc_resize }, { "special", mc_special }, { "sound", mc_sound }, { "size", mc_size }, { "named", mc_named }, { NULL, NULL } };
     for (const luaL_Reg *l = LIB; l->func; l++) { luaL_requiref(L, l->name, l->func, 1); lua_pop(L, 1); }
@@ -1020,6 +1043,7 @@ static void mod_close(Mod *m)
     for (int i = 0; i < MOD_SOUNDS; i++) if (g_msound[i].m == m) { plat_mod_sound(i, NULL, 0); free(g_msound[i].cut); free(g_msound[i].d); memset(&g_msound[i], 0, sizeof g_msound[i]); }
     for (int i = 0; i < MOD_THINGS; i++) if (g_thing[i].m == m) thing_gone(i);
     if (g_shake_m == m) { g_shake_amp = 0; g_shake_x = g_shake_y = 0; }
+    for (int i = 0; i < MPLATS; i++) if (g_mplat[i].m == m) g_mplat[i].m = NULL;
     for (int s = 0; s < SET_COUNT; s++) if (g_skin[s] && g_skin_of[g_skin[s] - 1 - CW_CUSTOM] == m) { skin_drop(s); skin_show(s); }
     if (g_ask.m == m) { g_ask.m = NULL; g_ai.writing = 0; }          /* its text box closes */
     if (!m->L) { mod_drop(m); return; }

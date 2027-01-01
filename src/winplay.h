@@ -11,7 +11,7 @@ static int win_in_use(Window w) { return w == g_front_win && g_tick >= g_win_ask
 static int win_nudge(Pet *p, Window w, int dx, int dy, int dw, int dh)
 {
     int x0, yt, x1, yb;
-    if (!g_winmove || !w || win_in_use(w) || !win_rect(w, &x0, &yt, &x1, &yb)) return 0;
+    if (!g_winmove || !w || win_in_use(w) || !real_rect(w, &x0, &yt, &x1, &yb)) return 0;
     if (x1 - x0 >= p->work_r - p->work_l - 40 && yb - yt >= p->work_b - p->work_t - 40) return 0;
     if (x0 + dx < p->work_l - 2 && dx < 0) dx = 0;
     if (x1 + dx + dw > p->work_r + 2 && dx + dw > 0) { dx = 0; dw = 0; }
@@ -53,7 +53,7 @@ static int try_ceiling(Pet *p)
 static int try_job_jump(Pet *p, Window w, int wall)
 {
     int x0, yt, x1, yb;
-    if (!RAGDOLL_LIMBS || !on_ground(p) || p->st == ST_SIT || p->rb_on || p->rope || !win_rect(w, &x0, &yt, &x1, &yb)) return 0;
+    if (!RAGDOLL_LIMBS || !on_ground(p) || p->st == ST_SIT || p->rb_on || p->rope || !real_rect(w, &x0, &yt, &x1, &yb)) return 0;
     double hs = stand_height(p), s = p->s, g = GRAV;
     double gy = clampd(p->py - hs * 1.3, yt + 40 * s, yb - 40 * s);
     double wx = wall < 0 ? x0 : x1, tx = wx + wall * 24 * s, feet = gy + hs * 0.6, R = p->py - feet;
@@ -74,7 +74,7 @@ static int job_wall_try(Pet *p)
 {
     int x0, yt, x1, yb;
     if (p->vy < -140) return 0;
-    if (!win_rect(p->tgt_win, &x0, &yt, &x1, &yb)) { p->tgt_kind = TGT_FLOOR; p->job = 0; return 0; }
+    if (!real_rect(p->tgt_win, &x0, &yt, &x1, &yb)) { p->tgt_kind = TGT_FLOOR; p->job = 0; return 0; }
     int wall = p->tgt_side; double wx = wall < 0 ? x0 : x1;
     if (fabs(p->px - wx) > 90 * p->s || !scripted_grab(p, p->tgt_win, wall, wx, clampd(p->tgt_y, yt + 40 * p->s, yb - 40 * p->s))) { p->tgt_kind = TGT_FLOOR; p->job = 0; return 0; }
     p->job = 1; p->wh_dur = 9;
@@ -143,7 +143,7 @@ static int start_stretch(void)
         Plat *q = &g_plats[rand() % g_nplats];
         if (q->bot || win_in_use(q->win)) continue;
         int x0, yt, x1, yb;
-        if (!win_rect(q->win, &x0, &yt, &x1, &yb) || yb - yt < 120 || x1 - x0 > (work_r - work_l) - 160) continue;
+        if (!real_rect(q->win, &x0, &yt, &x1, &yb) || yb - yt < 120 || x1 - x0 > (work_r - work_l) - 160) continue;
         int a = -1, b = -1;
         for (int j = 0; j < WHO_COUNT; j++) {
             Pet *p = &g_pets[j];
@@ -223,8 +223,8 @@ static void br_tick(void)
     int wl, wt, pwl, pwt;
     for (int k = 0; k <= g_br.n; k++) { Pet *p = &g_pets[k < g_br.n ? g_br.m[k] : g_br.jumper]; if (!p->alive || p->st != ST_BRIDGE) { br_stop(0); return; } }
     int xa, ya, xa1, yb;
-    if (!live_get(g_br.wa, 0, &wl, &wt, &pwl, &pwt) || !win_rect(g_br.wa, &xa, &ya, &xa1, &yb) || abs(ya - g_br.awt) > 30) { br_stop(0); return; }
-    if (!win_rect(g_br.wb, &xa, &ya, &xa1, &yb) || abs(ya - g_br.bwt) > 30 || abs(xa - g_br.bx) > 40) { br_stop(0); return; }
+    if (!live_get(g_br.wa, 0, &wl, &wt, &pwl, &pwt) || !real_rect(g_br.wa, &xa, &ya, &xa1, &yb) || abs(ya - g_br.awt) > 30) { br_stop(0); return; }
+    if (!real_rect(g_br.wb, &xa, &ya, &xa1, &yb) || abs(ya - g_br.bwt) > 30 || abs(xa - g_br.bx) > 40) { br_stop(0); return; }
     int t = ++g_br.t, n = g_br.n;
     double gap = g_br.bx - g_br.ax, seg = gap / n, slope = atan2((double)(g_br.by - g_br.ay), gap);
     Pet *j = &g_pets[g_br.jumper];
@@ -276,7 +276,7 @@ static void wide_tick(void)
 {
     int x0, yt, x1, yb;
     if (!g_wide.steps || g_tick < g_wide.at || g_tick % 3) return;
-    if (!g_winmove || !win_rect(g_wide.w, &x0, &yt, &x1, &yb) || abs(x1 - x0 - g_wide.wide) > 8) { g_wide.steps = 0; return; }
+    if (!g_winmove || !real_rect(g_wide.w, &x0, &yt, &x1, &yb) || abs(x1 - x0 - g_wide.wide) > 8) { g_wide.steps = 0; return; }
     if (win_in_use(g_wide.w)) { g_wide.at = g_tick + TPS; return; }
     if (!win_nudge(&g_pets[0], g_wide.w, 3, 0, -6, 0)) { g_wide.steps = 0; return; }
     g_wide.wide -= 6; g_wide.steps--;
@@ -285,7 +285,7 @@ static void wide_tick(void)
 static void hands_off(void)
 {
     int x0, yt, x1, yb; g_pull.left = 0;
-    if (g_wide.steps && win_rect(g_wide.w, &x0, &yt, &x1, &yb) && abs(x1 - x0 - g_wide.wide) <= 8) { g_quiet_win = g_wide.w; g_quiet_until = g_frame + 30; plat_win_nudge(g_wide.w, 3 * g_wide.steps, 0, -6 * g_wide.steps, 0); }
+    if (g_wide.steps && real_rect(g_wide.w, &x0, &yt, &x1, &yb) && abs(x1 - x0 - g_wide.wide) <= 8) { g_quiet_win = g_wide.w; g_quiet_until = g_frame + 30; plat_win_nudge(g_wide.w, 3 * g_wide.steps, 0, -6 * g_wide.steps, 0); }
     g_wide.steps = 0;
     for (int i = 0; i < WHO_COUNT; i++) { Pet *p = &g_pets[i]; if (p->alive && p->job && p->st == ST_WHANG) release_scripted(p, 0); }
 }
@@ -317,7 +317,7 @@ static void wp_tick(void)
             Pet *b = &g_pets[j];
             if (!b->alive || b->st != ST_WHANG || !b->job || b->wh_wall != 1 || b->wh_win != a->wh_win || b->hang_phase != 2) continue;
             if (g_tick % 3) continue;
-            int x0, yt, x1, yb, had = win_rect(a->wh_win, &x0, &yt, &x1, &yb);
+            int x0, yt, x1, yb, had = real_rect(a->wh_win, &x0, &yt, &x1, &yb);
             if (!win_nudge(a, a->wh_win, -3, 0, 6, 0)) { release_scripted(a, 0); release_scripted(b, 0); break; }      /* the user took it, or there is no more room */
             if (g_wide.w != a->wh_win || !g_wide.steps) { g_wide.w = a->wh_win; g_wide.steps = 0; }
             if (had) { g_wide.steps++; g_wide.wide = x1 - x0 + 6; g_wide.at = g_tick + 8 * TPS; }

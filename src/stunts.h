@@ -187,7 +187,7 @@ static int try_wallbounce(Pet *p)
     double h = stand_height(p), up = max_rise(p);
     for (int i = 0; i < g_nplats; i++) {
         Plat *q = &g_plats[i]; int x0, yt, x1, yb;
-        if (q->bot || !win_rect(q->win, &x0, &yt, &x1, &yb)) continue;
+        if (q->bot || !real_rect(q->win, &x0, &yt, &x1, &yb)) continue;
         for (int side = -1; side <= 1; side += 2) {
             double wx = side < 0 ? x0 : x1, tx = wx + side * half_w(p) * 0.6;
             double hi = p->py - up; if (hi < yt + h * 0.5) hi = yt + h * 0.5;           /* as high up that side as he can */
@@ -237,7 +237,7 @@ static int spider_windows(Plat **out, int cap)          /* visible top edges of 
     int n = 0;
     for (int i = 0; i < g_nplats && n < cap; i++) {
         Plat *q = &g_plats[i]; int x0, yt, x1, yb;
-        if (q->bot || q->y < work_t + 60 || q->y > work_b - 160 || !win_rect(q->win, &x0, &yt, &x1, &yb)) continue;
+        if (q->bot || q->y < work_t + 60 || q->y > work_b - 160 || !real_rect(q->win, &x0, &yt, &x1, &yb)) continue;
         if (x1 - x0 > (work_r - work_l) * 0.94 && yb - yt > (work_b - work_t) * 0.9) continue;        /* maximized */
         out[n++] = q;
     }

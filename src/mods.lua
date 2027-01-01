@@ -183,6 +183,7 @@ function cw.sprite(text, colors)
 end
 
 ---------------------------------------------------------------- what happens
+local platforms = {}   -- cw.platform, by number
 local EVENTS = {}; for _, n in ipairs { "tick", "second", "minute", "spawn", "leave", "state", "grab", "drop", "thrown", "land", "window", "die", "revive", "click", "rub", "say", "talk", "option", "stop", "hurt", "knocked_out", "shot", "message" } do EVENTS[n] = {} end
 function cw.on(name, f)
   if not EVENTS[name] then error('there is no event "' .. tostring(name) .. '"', 2) end
@@ -195,6 +196,7 @@ local hit_by = {}                                          -- who did it, as far
 local caught_
 function H.event(name, a, b, c)
   if name == "drop" then caught_(a) end
+  if name == "land" then local q = platforms[C.standing(a)]; if q and q.on_land then q.on_land(wrap(a), q) end end
   if name == "shot" then fire(name, wrap(a), tonumber(b), hit_by[a]) return end
   if name == "die" then local by = hit_by[a]; hit_by[a] = nil; fire(name, wrap(a), by) return end
   if name == "revive" or name == "leave" then hit_by[a] = nil end
@@ -645,6 +647,32 @@ function Pet.spawn(p) return cw.spawn(p) end
 function cw.screen() local l, t, r, b = C.screen(); return { left = l, top = t, right = r, bottom = b, width = r - l, height = b - t } end
 function cw.mouse() return C.mouse() end
 function cw.windows() local l = C.windows(); return l end
+-- platforms of a mod's own: only their top is solid (one way), so they can be jumped up through
+local Platform = {}; Platform.__index = Platform
+function Platform:rotate(degrees) self.angle = degrees or 0; return self:move() end
+function Platform:move(x, y, width, height)
+  if not platforms[self.id] then return false end
+  self.x, self.y, self.width, self.height = x or self.x, y or self.y, width or self.width, height or self.height
+  return C.platform(self.id, self.x, self.y, self.width, self.height, self.angle) ~= nil
+end
+function Platform:remove() if platforms[self.id] == self then platforms[self.id] = nil; C.platform(self.id) end end
+function Platform:holds(p) return platforms[self.id] == self and C.standing(idof(p)) == self.id end
+function cw.platform(o)
+  need(o, "table", "where and how big")
+  local q = setmetatable({ x = o.x or o[1], y = o.y or o[2], width = o.width or o[3] or 200, height = o.height or o[4] or 20, on_land = o.on_land, angle = o.angle or 0 }, Platform)
+  need(q.x, "number", "x"); need(q.y, "number", "y")
+  q.id = C.platform(0, q.x, q.y, q.width, q.height, q.angle)
+  if not q.id then return nil end
+  platforms[q.id] = q; return q
+end
+local PARTS = { "head", "neck", "hips", "back_elbow", "back_hand", "elbow", "hand", "back_knee", "back_foot", "knee", "foot" }
+function Pet.parts(p)
+  local v = { C.parts(idof(p)) }
+  if #v == 0 then return nil end
+  local names = #v == 4 and { "head", "feet" } or PARTS
+  local t = {}; for i, n in ipairs(names) do t[n] = { x = v[i * 2 - 1], y = v[i * 2] } end
+  return t
+end
 function cw.gravity(x) if x == nil then return C.world("gravity") end C.world("gravity", x) end
 function cw.bounce(x) if x == nil then return C.world("bounce") end C.world("bounce", x) end
 function cw.speed(x) if x == nil then return C.world("speed") end C.world("speed", x) end
