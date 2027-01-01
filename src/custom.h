@@ -28,6 +28,7 @@ typedef struct {
     uint32_t *words;                     /* run-length frames, like the built-in characters' */
     FrameSet fs;
     unsigned char *raw; size_t raw_len;  /* the file itself, so the creator can open it again */
+    char persona[2404];          /* "persona=" in the file: how they talk and act when Pet AI is on */
 } CwCustom;
 /* (past the user's own: looks a mod puts over a built-in character, "sprite packs") */
 #define CW_SKINS 8
@@ -286,6 +287,20 @@ static void cw_custom_free(int slot)
     for (int i = 0; i < CW_CATS; i++) free((void *)c->list[i]);
     memset(c, 0, sizeof *c);
 }
+/* a copy of a character file that says persona (one line of text); free it. NULL: not a character file */
+static unsigned char *cw_with_persona(const unsigned char *d, size_t n, const char *persona, size_t *len)
+{
+    if (n < 6 || memcmp(d, "CWC1\n", 5)) return NULL;
+    size_t k = strlen(persona), o = 5, at = 5; unsigned char *out = (unsigned char *)malloc(n + k + 16); if (!out) return NULL;
+    memcpy(out, d, 5);
+    memcpy(out + o, "persona=", 8); o += 8; for (size_t i = 0; i < k; i++) out[o++] = (unsigned char)persona[i] < 32 ? ' ' : persona[i]; out[o++] = '\n';
+    while (at < n && d[at] != '\n') {                                  /* the other lines, up to the empty one */
+        const unsigned char *nl = (const unsigned char *)memchr(d + at, '\n', n - at); size_t l = nl ? (size_t)(nl - (d + at)) + 1 : n - at;
+        if (l < 8 || memcmp(d + at, "persona=", 8)) { memcpy(out + o, d + at, l); o += l; }
+        at += l;
+    }
+    memcpy(out + o, d + at, n - at); *len = o + (n - at); return out;
+}
 /* returns NULL and fills g_cust[slot], or says what is wrong */
 static const char *cw_custom_parse(int slot, const unsigned char *d, size_t n)
 {
@@ -311,6 +326,11 @@ static const char *cw_custom_parse(int slot, const unsigned char *d, size_t n)
                 wchar_t w[128]; int len = cw_utf8(v, nl - v > 60 ? v + 60 : nl, w);
                 if (len > 24) len = 24;
                 memcpy(c.name, w, (size_t)len * sizeof(wchar_t)); c.name[len] = 0;
+            } else if (kl == 7 && !memcmp(s, "persona", 7)) {
+                size_t k = (size_t)(nl - v) < sizeof c.persona - 1 ? (size_t)(nl - v) : sizeof c.persona - 1;
+                while (k && k < (size_t)(nl - v) && (v[k] & 0xC0) == 0x80) k--;       /* not in the middle of a letter */
+                for (size_t i = 0; i < k; i++) c.persona[i] = (unsigned char)v[i] < 32 ? ' ' : v[i];
+                c.persona[k] = 0;
             } else if (kl == 6 && !memcmp(s, "action", 6)) c.action = atoi(num);
             else if (kl == 4 && !memcmp(s, "size", 4)) { c.size = atoi(num); if (c.size <= 0) c.size = 100; if (c.size < 50) c.size = 50; if (c.size > 200) c.size = 200; }
             else if (kl == 6 && !memcmp(s, "joints", 6)) {

@@ -270,6 +270,11 @@ pub fn page(app: &mut App, ui: &mut Ui) {
                         }
                         app.ai.sure = if sure { 0.0 } else { now + 5.0 };
                     }
+                    if ui.button("See").clicked() {
+                        let who = app.state["friends"][0]["who"].as_i64().unwrap_or(0);
+                        app.link.send(format!("aipedit {who}"));
+                        app.tab = Tab::Persona;
+                    }
                     if ui.button("Open folder").clicked() {
                         app.link.send("aifolder");
                     }

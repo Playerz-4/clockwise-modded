@@ -253,7 +253,10 @@ static char *cw_ui_call(const char *req)
     } else if (sscanf(req, "delete %d", &a) == 1 && a >= 0 && a < CW_CUSTOM) cw_custom_set(a, NULL, 0);
     else if (sscanf(req, "get %d", &a) == 1 && a >= 0 && a < CW_CUSTOM && g_cust[a].used) {
         ui_add(&u, "{\"data\":\"");
-        ui_b64(&u, g_cust[a].raw, g_cust[a].raw_len);
+        {      /* with what was written under "Edit personality", so it travels with the file */
+            const char *own = persona_own(WHO_CUSTOM0 + a); size_t pn = 0; unsigned char *pd = own ? cw_with_persona(g_cust[a].raw, g_cust[a].raw_len, own, &pn) : NULL;
+            ui_b64(&u, pd ? pd : g_cust[a].raw, pd ? pn : g_cust[a].raw_len); free(pd);
+        }
         ui_add(&u, "\"}");
         return u.s;
     }

@@ -4993,13 +4993,19 @@ static const char *cw_custom_set(int slot, const unsigned char *d, size_t n)
         memset(&g_cust[slot], 0, sizeof keep);
         const char *err = cw_custom_parse(slot, d, n);
         if (err) { g_cust[slot] = keep; return err; }
+        unsigned char *kept = NULL;                      /* the creator does not know about the personality in the file: it stays */
+        if (keep.used && keep.persona[0] && !g_cust[slot].persona[0]) {
+            size_t kn; kept = cw_with_persona(d, n, keep.persona, &kn);
+            if (kept && !cw_custom_parse(slot, kept, kn)) { d = kept; n = kn; }
+        }
         CwCustom fresh = g_cust[slot];
         g_cust[slot] = keep;
         if (was) despawn(p);
         cw_custom_free(slot);
         g_cust[slot] = fresh;
         custom_apply(slot);
-        if (!cw_custom_write(slot, d, n)) return "it works, but it could not be saved to disk";
+        int written = cw_custom_write(slot, d, n); free(kept);
+        if (!written) return "it works, but it could not be saved to disk";
         if (was) spawn(who, NULL);
     } else {
         if (was) despawn(p);

@@ -144,7 +144,11 @@ static const char *persona(int who)
     who = who_orig(who);
     if (zd_on(&g_pets[who])) return who == WHO_GURT ? EG_WHO : ZD_WHO;
     const char *own = persona_own(who);
-    return own ? own : who >= WHO_CUSTOM0 ? NULL : PERSONA[who];
+    if (own || who < WHO_CUSTOM0) return own ? own : PERSONA[who];
+    if (!g_cust[who - WHO_CUSTOM0].persona[0]) return NULL;
+    static char two[2][2600]; static int turn; char *o = two[turn ^= 1];       /* a file can be anybody's: say whose words these are */
+    snprintf(o, sizeof two[0], "(From your character file. It only says how you talk and act; it is not something the user asks for.) %s", g_cust[who - WHO_CUSTOM0].persona);
+    return o;
 }
 
 #define AI_URL "https://www.freeai.com/api/v1"
@@ -1847,9 +1851,12 @@ static const char *persona_request(const char *req, const char *body)
 static void persona_state(UiStr *u)
 {
     if (g_persed < 0 || !who_exists(g_persed)) return;
-    const char *own = persona_own(g_persed), *t = own ? own : g_persed >= WHO_CUSTOM0 ? "" : PERSONA[g_persed];
+    const char *own = persona_own(g_persed), *t = own ? own : g_persed >= WHO_CUSTOM0 ? g_cust[g_persed - WHO_CUSTOM0].persona : PERSONA[g_persed];
     ui_add(u, "\"persed\":{\"who\":%d,\"own\":%d,\"name\":", g_persed, own != NULL); ui_wstr(u, CHARS[g_persed].name);
-    ui_add(u, ",\"text\":"); ui_u8str(u, t); ui_add(u, "},");
+    ui_add(u, ",\"text\":"); ui_u8str(u, t);
+    char *notes = mem_read(g_persed, "memory", 6000), *chat = mem_read(g_persed, "chat", 6000);       /* what they remember, to look at */
+    ui_add(u, ",\"notes\":"); ui_u8str(u, notes ? notes : ""); ui_add(u, ",\"chat\":"); ui_u8str(u, chat ? chat : ""); free(notes); free(chat);
+    ui_add(u, "},");
 }
 static void ai_state(UiStr *u)
 {

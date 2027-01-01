@@ -503,8 +503,9 @@ jobs:
           - Others: [Windows on ARM](URL/Clockwise-windows-arm64.zip), Windows installer [x64](URL/Clockwise-windows-installer-x64.zip) or [ARM](URL/Clockwise-windows-installer-arm64.zip), [Haiku](URL/Clockwise-Haiku.zip), [web](URL/Clockwise-web-wasm.zip), [Windows Phone](URL/Clockwise-windows-phone-arm.appx) (needs sideloading)
 
           **New in this version**
-          - **Mod API: platforms.** `cw.platform{x, y, width}` makes something to stand on, move, tilt and remove, with `on_land`; `pet:parts()` says where their head, hands and feet are
-          - From 4.3: **PS4** (homebrew, jailbroken consoles, port by mcfurrying on Discord), pets on top of windows on Android and DeX, Cen's helmet cracks, screen shake and unlockable characters for mods
+          - **See what they remember**: on the Edit personality page (also the See button next to Memory files), on Android too
+          - **Character files carry their personality**: Export puts what you wrote under Edit personality into the .clockchar
+          - From 4.4: platforms for mods. From 4.3: PS4, pets on top of windows on Android and DeX, Cen's helmet cracks
 
           **First run**
           - Android: allow installing from that source, open the app and press Allow in the red Permissions tab. Coming from 3.5 or older, uninstall that one first, one last time: from now on it updates itself.

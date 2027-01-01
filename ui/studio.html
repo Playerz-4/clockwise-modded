@@ -531,7 +531,8 @@ function pageAI() {
   const aiGroup = ([title, bits]) => [el('h4', {}, title), el('div', { className: 'card list' }, AI_SW.filter(x => bits.includes(x[0])).sort((x, y) => bits.indexOf(x[0]) - bits.indexOf(y[0])).map(([bit, name, text]) => el('div', { className: 'setting' }, el('span', {}, name, el('small', {}, text)),
       el('button', { className: 'switch', role: 'switch', 'aria-label': name, 'data-bit': bit, onclick: () => send('aisw ' + bit) }))))];
   const aiMemory = () => el('div', { className: 'card list' }, el('div', { className: 'setting' }, el('span', {}, 'Memory files', el('small', {}, (S.ai.web ? 'What everyone wrote down and what you two said, kept in this browser.' : 'Everyone has two text files that only they see: treymemory.txt is what Trey wrote down, treychat.txt is what you two said.'))),
-      el('div', { className: 'row', style: 'flex:none' }, !window.cwAndroid && !S.ai.web && el('button', { onclick: () => send('aifolder') }, 'Open folder'),
+      el('div', { className: 'row', style: 'flex:none' }, el('button', { onclick: () => editPersona((S.friends.find(f => f.out) || S.friends[0]).who) }, 'See'),
+        !window.cwAndroid && !S.ai.web && el('button', { onclick: () => send('aifolder') }, 'Open folder'),
         el('button', { onclick: async e => { const b = e.currentTarget; if (b.dataset.sure) { delete b.dataset.sure; b.textContent = 'Forget all'; if (await send('aiforget')) toast('They forgot everything.'); } else { b.dataset.sure = 1; b.textContent = 'Really? All of them forget'; setTimeout(() => { delete b.dataset.sure; b.textContent = 'Forget all'; }, 5000); } } }, 'Forget all'))));
   const box = el('div', { id: 'ai' },
     head('Pet AI'),
@@ -721,7 +722,10 @@ function pagePersona() {
       el('p', { className: 'dim' }, 'How ' + p.name + ' talks and acts when Pet AI is on. Their ready-made lines stay the same.'), box,
       el('div', { className: 'row' },
         el('button', { className: 'pri', onclick: () => { send('aipsave ' + p.who + '\n' + box.value); toast('Saved'); } }, 'Save'),
-        el('button', { onclick: () => { send('aipsave ' + p.who + '\n'); box.dataset.who = ''; toast('Back to the original'); } }, 'Reset')))];
+        el('button', { onclick: () => { send('aipsave ' + p.who + '\n'); box.dataset.who = ''; toast('Back to the original'); } }, 'Reset'))),
+    el('h4', {}, 'What they remember'),
+    el('div', { className: 'card' }, [['Their notebook', p.notes], ['What you two said', p.chat]].map(([t, v]) => el('div', {}, el('b', {}, t),
+      el('p', { className: 'dim', style: 'white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto' }, v || 'Nothing yet.'))))];
 }
 function pageCredits() {
   const who = n => S && S.friends.find(f => f.name === n), pic = n => who(n) ? face(who(n).who) : '';

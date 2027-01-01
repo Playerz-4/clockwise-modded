@@ -58,6 +58,15 @@ fn persona(app: &mut App, ui: &mut Ui) {
             }
         });
     });
+    section(ui, "What they remember");
+    card().show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        for (title, key) in [("Their notebook", "notes"), ("What you two said", "chat")] {
+            ui.label(RichText::new(title).strong());
+            let t = text(&p[key]);
+            ui.label(if t.is_empty() { "Nothing yet." } else { t });
+        }
+    });
     ui.data_mut(|d| d.insert_temp(id, held));
 }
 
