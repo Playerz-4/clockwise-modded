@@ -2825,6 +2825,7 @@ static void catch_in_air(Pet *p)
     p->pin.tx = cx; p->pin.ty = cy;
     set_state(p, ST_DRAG, 0);
     if (p->b_life <= 0 && rnd(0, 99) < 50) say(p, pick(CHARS[p->who].drag), 60);
+    if (!p->limbs && !sit_body(p)) drag_limbs_on(p);      /* caught while falling stiff: limp again, not only once he has stood up */
 }
 
 static int stretch_hold(Pet *p);

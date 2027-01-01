@@ -621,6 +621,16 @@ static void ai_ask(void)
                "Keep your spelling, capitals and punctuation habits, in any language. Do not just repeat the lines above, make new ones. Even while doing a job for the user you talk like yourself.\n");
     ui_add(&s, "Friends on screen with you:");
     for (int i = 0, k = 0; i < WHO_COUNT && k < 12; i++) if (g_pets[i].alive && i != p->who) { ui_add(&s, k++ ? "; " : " "); ai_w8(&s, CHARS[i].name); if (g_pets[i].dead) ui_add(&s, " (dead right now)"); if (k <= 6) ai_about(&s, i); }
+    {   /* and everybody who is not: names for all of them, who they are for the ones the talk is about */
+        int k = 0, told = 0;
+        for (int i = 0; i < WHO_COUNT; i++) {
+            if (g_pets[i].alive || i == p->who || !who_exists(i) || who_orig(i) != i) continue;
+            if (!k++) ui_add(&s, "\nYour other friends, who are away (not on screen) but whom you know: "); else ui_add(&s, ", ");
+            ai_w8(&s, CHARS[i].name);
+            char n[100]; int l = 0; for (const wchar_t *w = CHARS[i].name; *w && l < 99 && *w < 128; w++) n[l++] = (char)*w; n[l] = 0;
+            if (l > 2 && told < 4 && strstr(g_ai.task, n)) { told++; ai_about(&s, i); }
+        }
+    }
     ui_add(&s, "\n\nAnswer with ONE JSON object and nothing else: {\"say\":\"...\",\"actions\":[...],\"done\":true}\n"
                "\"say\" is shown in a small speech bubble: at most 25 words, in character, in the user's language. Never use em dashes.\n"
                "Private things such as email addresses, phone numbers, home addresses, passwords and card numbers, whether the user wrote them or they stand on the screen: never repeat one in \"say\" and never remember one, unless the user specifically asks you to. You can still use one in a job that needs it.\n");
